@@ -107,6 +107,7 @@ function showPreview(i){
  if(chosen.offsetLeft<list.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>list.scrollLeft+list.offsetWidth)list.scrollLeft=chosen.offsetLeft-8;
  if(chosen.offsetTop<list.scrollTop||chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chosen.offsetTop-5;
  box.innerHTML='<div class="mapBox"><canvas id="atlas" aria-label="Map of '+r.name+'"></canvas></div><div class="mapWords"><h4>'+r.name+'</h4><button data-cmd="stops">'+r.points.length+' stops '+icon('next')+'</button></div><p>'+(r.custom?'Custom section · '+r.stops[0]+' → '+r.stops.at(-1)+(r.concept?' · Fictional route':''):r.about)+'</p>'+
+  (typeof foodTrail==='undefined'?'':foodTrail.button(r))+
   '<div class="presets directions" role="group" aria-label="Which direction?">'+[false,true].map(rev=>'<button data-direction="'+Number(rev)+'" aria-pressed="'+(rev===mapReverse)+'"><span aria-hidden="true">'+(r.loop?(rev?'↺':'↻'):(rev?'←':'→'))+'</span> '+directionLabel(r,rev)+'</button>').join('')+'</div>'+
   endpoints(r)+
  '<div class="presets lengths">'+[[0,'Sprint',r.km],[1,'Long drive',r.longKm]].map(([v,t,k])=>'<button data-long="'+v+'" aria-pressed="'+(mapLong==v)+'">'+t+' · '+kmLabel(k)+'</button>').join('')+'</div>'+
@@ -144,6 +145,7 @@ function stopSheet(){
  '<div class="mapWords"><h4>'+r.name+'</h4><b>'+kmLabel(r.length/1000)+'</b></div>'+
  '<p id="mapNote">'+(live?'Next · '+r.stops[mapFocus]+' in '+formatDistance(r.marks[mapFocus]-g.dist):r.custom?r.stops[0]+' → '+r.stops.at(-1):r.about)+'</p>'+(live?'<div class="flowLegend">150 m ahead · White arrow = you · <strong>Rivals</strong> · <b>Moving</b> · <i>Slow or crossing</i><br>Dots are riders. Diamonds are potholes.</div>':'')+'</div>'+
  '<div class="stopList">'+r.points.map(([name,,,type],i)=>'<button data-stop="'+i+'" class="'+(live&&i<=g.checkpoint?'past':'')+'" aria-pressed="'+(mapFocus===i)+'"><b>'+fmt(i+1)+'</b><span>'+name+(type?'<small>'+featureNames[type]+'</small>':'')+'</span><small>'+kmLabel(r.marks[i]/1000)+'</small></button>').join('')+'</div></div>'+
+ (typeof foodTrail==='undefined'?'':foodTrail.button(r))+
  btn(live?'resume':'backToMap',live?'Resume drive':'Back to routes',true));
  const list=$('.stopList'),active=$('[data-stop][aria-pressed=true]');
  if(active)list.scrollTop=active.offsetTop-list.clientHeight*.36;

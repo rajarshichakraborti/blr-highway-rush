@@ -69,7 +69,13 @@ function revealCar(smooth=false){
  if(left<rail.scrollLeft-2||right>rail.scrollLeft+rail.clientWidth+2)
  rail.scrollTo({left:clamp(ci-Math.floor((count-1)/2),0,cars.length-count)*stride,behavior:smooth?'smooth':'instant'});
 }
-function scene(i){const r=routes[i];return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
+function scene(i){
+ const r=routes[i];
+ if(r.urban){
+  const wet=prefs.rain||isNight(r);
+  return '<div class="scene" style="background-image:url(art/'+(wet?'monsoon':'canopy')+'.webp);background-position:center '+(wet?44:56)+'%"></div>'
+ }
+ return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
 function showRoute(i){
  ri=i;const r=selectedRoute(i);art(skyName(r));$('#setting').classList.toggle('delhi',r.group===4);$('#setting').classList.toggle('moon',isNight(r));
  $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(prefs.density==='jam'?'Traffic jam':r.reverse?directionLabel(r,true):r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':prefs.bots>1?prefs.bots+' AI rivals':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
@@ -121,10 +127,11 @@ function openPage(p){
  }
 }
 function dismiss(){if(panel==='engine')engineRoom.stop();if(modal.open)modal.close();panel=''}
-function back(){if(panel==='engine')return engineRoom.returnPage();if(panel==='waiting'||panel==='invite')duel.leave();if(panel==='stops')restorePicker();else if(mode==='paused')resume();else if(mode==='done')quit();else dismiss()}
+function back(){if(panel==='food')return foodTrail.back();if(panel==='engine')return engineRoom.returnPage();if(panel==='waiting'||panel==='invite')duel.leave();if(panel==='stops')restorePicker();else if(mode==='paused')resume();else if(mode==='done')quit();else dismiss()}
 modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
+ if(typeof foodTrail!=='undefined'&&foodTrail.action(action))return;
  if(typeof engineRoom!=='undefined'&&engineRoom.action(action))return;
  if(action!=='audio'){sound.init();sound.tick(640,.09,'sine',.19,910)}
  if(typeof duel!=='undefined'&&duel.action(action))return;
@@ -455,6 +462,7 @@ if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.h
 if(typeof commute!=='undefined'){
  const launch=new URL(window.location.href).searchParams;
  if(launch.has('room')&&typeof duel!=='undefined')duel.boot(launch.get('room'));
+ else if(launch.get('play')==='food'&&typeof foodTrail!=='undefined')foodTrail.open();
  else if(launch.get('play')==='stats')openPage('activity');
  else if(launch.get('play')==='sound')engineRoom.open();
  else if(launch.get('play')==='steering')openPage('settings');

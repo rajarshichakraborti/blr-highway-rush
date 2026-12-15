@@ -12,6 +12,12 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Bengaluru food stops
+
+[Drive Sahil’s food routes](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=food). Pick a route, tap a restaurant to read its original post, or choose **Drive this route**. Look for orange dots on the map. During a drive, open **Pause → Map → Sahil’s food picks** to see distances ahead.
+
+Thanks to [Sahil Khan’s blog](https://sahilk.in/blog) for the restaurant recommendations. The [release notes](CHANGELOG.md) link to his articles. These are illustrated game locations. The street photos show Bengaluru by day and at night.
+
 ## Beat the commute
 
 Take the same car, weather and traffic as your friends. The daily challenge changes at midnight in Bengaluru. A collision costs three seconds and a red light costs five. Dodge potholes for 25 points each. Points are separate from your finishing time. Brake before the gravel, then accelerate as grip returns.

@@ -4,6 +4,18 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Sahil’s food picks and Bengaluru street photos
+
+[Open the food guide](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=food) · [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/?play=food)
+
+**Food recommendations by [Sahil Khan](https://sahilk.in/blog)**, adapted from his [Bengaluru food guide](https://sahilk.in/blog/bangalore-food-recommendations), [Jsan review](https://sahilk.in/blog/jsan-indiranagar) and [Kuchina preview](https://sahilk.in/blog/kuchina-indiranagar-preview). Each pick links to the original article.
+
+- 17 picks appear across nine drives. Choose Cooke Town to Koramangala, Cooke Town to Lavelle Road, Indiranagar to Koramangala, Hosur Road via Koramangala, KIA Airport Road, the complete Outer Ring Road or its North, East and South sectors.
+- Orange map dots and shop signs identify food stops. The paused route guide shows what’s ahead and what you’ve passed. Distances follow your chosen direction, section and drive length.
+- Empire appears separately as a local landmark near Koramangala 5th Block. It carries no blog attribution.
+- Two original Bengaluru road photographs appear on city route cards, in the guide and on shopfronts. Tap the photograph to switch between the shaded street and the rainy flyover. Both web copies omit camera and location metadata.
+- Placements are illustrative and the dishes reflect the posts at the time of writing. The guide does not track current menus or opening hours.
+
 ## Engine recordings, city traffic and daily leaderboard
 
 [Preview engine sounds](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Play Airport Road](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy) · [See the top 20](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard)

@@ -43,6 +43,7 @@ const grid=(()=>{
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
      btn('gridGo',icon('flag')+(density==='jam'?'Drive in traffic':prefs.longDrive?'Start drive':'Start race'),true)+
      '<div class="teamModes">'+btn('online','Multiplayer')+btn('nearby',icon('pin')+'Use my location')+'</div>'+btn('jam',density==='jam'?'Switch to adaptive traffic':'Try a traffic jam'))+
+   (online||typeof foodTrail==='undefined'?'':foodTrail.button(r))+
    '<button class="mapOther" data-cmd="routes">Change route '+icon('next')+'</button>');
   drawRouteMap($('#gridRoute'),r,0,false,0)
  }
@@ -72,7 +73,7 @@ const grid=(()=>{
   }else return false;
   return true
  }
- return {show,action,paint,pick}
+ return {show,action,paint,pick,currentRoute:()=>runRoute(ri,prefs.longDrive,prefs.section,direction)}
 })();
 // Short, non-graphic callouts remain readable without audio.
 function streetReaction(kind){

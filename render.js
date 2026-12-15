@@ -413,7 +413,10 @@ function visibleItems(g,near,far){
  let items=[];
  for(const k of g.blocks.keys())if(k<Math.floor(near/120)||k>Math.floor(far/120))g.blocks.delete(k);
  for(let k=Math.max(0,Math.floor(near/120));k<=Math.floor(far/120);k++){
-  if(!g.blocks.has(k))g.blocks.set(k,cityLandmarks.add(g,k,cityPosts.add(g,k,makeBlock(g,k))));
+  if(!g.blocks.has(k)){
+   const block=cityLandmarks.add(g,k,cityPosts.add(g,k,makeBlock(g,k)));
+   g.blocks.set(k,typeof foodTrail==='undefined'?block:foodTrail.add(g,k,block))
+  }
   for(const it of g.blocks.get(k))if(it.z>near&&it.z<far)items.push(it)
  }
  for(const gate of g.gates)if(gate.z>near&&gate.z<far)items.push(gate);

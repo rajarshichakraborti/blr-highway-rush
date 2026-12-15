@@ -196,6 +196,7 @@
       }
       if(['full','concept'].includes(route.id))place('BENGALURU',...xy(0,1.5),'#758fa9','area',false,true);
     }
+    if(!mini&&typeof foodTrail!=='undefined')foodTrail.pins(c,route,line);
     let prev;
     knots.forEach(([x,y],i)=>{
       if(mini||i===0||i===last||i===focus||prev&&!show.has(i)&&Math.hypot(prev[0]-x,prev[1]-y)<6)return;
