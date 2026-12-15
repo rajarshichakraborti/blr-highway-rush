@@ -55,6 +55,7 @@ async function main(){
   await until(()=>evaluate("document.querySelector('[data-cmd=gridGo]')!==null"),'A4 starting grid');
   assert.equal(await evaluate('cars.length'),15);assert.equal(await evaluate('cars[ci].id'),'a4');
   assert.equal(await evaluate('prefs.view'),'cockpit');assert.equal(await evaluate('prefs.carLook'),'detail');
+  assert.equal(await evaluate('hudStyle'),'immersive');
   await evaluate("document.querySelector('[data-cmd=gridGo]').click()");
   await until(()=>evaluate("typeof mode!=='undefined'&&mode==='drive'"),'race countdown',45000);
   await until(()=>evaluate("document.querySelector('#world')?.dataset.renderer==='webgl2'"),'actual WebGL 2 renderer',45000);
@@ -92,6 +93,8 @@ async function main(){
   await evaluate("command('settings')");
   assert.equal(await evaluate("!!document.querySelector('[data-cmd=gyroEnable]')"),true);
   assert.equal(await evaluate("document.querySelectorAll('[data-pref=gyroSensitivity]').length"),3);
+  await evaluate("changePref('hudStyle','full')");assert.equal(await evaluate("document.querySelector('#race').classList.contains('immersive')"),false);
+  await evaluate("changePref('hudStyle','immersive')");assert.equal(await evaluate("document.querySelector('#race').classList.contains('immersive')"),true);
   assert.deepEqual(errors,[],'Uncaught browser exceptions');
   console.log('PASS real Chrome WebGL 2, A4 Stage 1 cockpit/chase, 15 cars, keyboard drive, portrait/landscape, touch input, tilt settings; screenshot encoded '+carshot.data.length+' chars');
  }finally{
