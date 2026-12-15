@@ -41,7 +41,8 @@ function graphicsSettings(){
    '<p class="note">'+note+' Switch graphics below to change the camera framing.</p>'+
    '<div class="region">Graphics</div>'+
    presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
-   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'
+   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
+   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -70,6 +71,11 @@ function settingsSheet(){
 }
 function changePref(name,value){
  if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
+ if(name==='hudStyle'&&typeof hudStyle!=='undefined'){
+   if(!['full','immersive'].includes(value))return;
+   hudStyle=value;storage.set('hudStyle',value);syncTools();
+   if(panel==='settings'){const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll}return
+ }
  if(name==='assist'&&typeof setAssist==='function'){
    if(g?.daily||g?.multi||g?.tharRun)return;
    setAssist(value==='easy');
@@ -120,6 +126,7 @@ function syncTools(){
  $('#driveMode').textContent=title;
  $('#driveLabel').textContent=prefs.rain?'Monsoon':'Drive settings';
  $('#race').classList.toggle('cockpit',prefs.view==='cockpit');
+ if(typeof hudStyle!=='undefined')$('#race').classList.toggle('immersive',hudStyle==='immersive');
  $('#driveMode').classList.toggle('dynamic',prefs.drive===2);
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }
