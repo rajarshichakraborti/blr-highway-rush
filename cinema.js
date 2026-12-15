@@ -2,7 +2,109 @@
 // A Canvas 2D lighting pass for the highway. It runs on the world layer only,
 // so the cockpit, map, controls and speedometer keep their original contrast.
 const cinema=(()=>{
- let glow,spread,lit;
+ let glow,spread,lit,paving,beams;
+ // Reuse one small, road-width texture. It stores an overlay rather than an
+ // opaque road so the deck colours, shadows and weather can still vary.
+ function asphalt(lanes){
+  const rnd=generator(19742+lanes),w=512,h=512,span=3.65*lanes+.98;
+  return makeTile(w,h,c=>{
+   const image=c.createImageData(w,h),pixels=image.data;
+   for(let x=0;x<w;x++){
+    const m=(x+.5)*span/w;
+    const edge=Math.min(m,span-m);
+    const track=Math.abs((m-.49)%3.65-1.825);
+    const wear=Math.max(0,1-Math.abs(track-.81)*1.86);
+    const verge=Math.max(0,1-edge*.82);
+    const line=(rnd()-.5)*.053;
+    let streak=0;
+    for(let y=0;y<h;y++){
+     streak=.904*streak+.096*(rnd()-.5);
+     const level=(rnd()-.5)*.28+streak*.54+line-wear*.148-verge*.26;
+     const i=(y*w+x)*4;
+     pixels[i]=level>0?163:7;pixels[i+1]=level>0?168:13;
+     pixels[i+2]=level>0?172:25;pixels[i+3]=Math.abs(level)*255
+    }
+   }
+   c.putImageData(image,0,0);
+   // Short tar joints, repairs and flecks of exposed aggregate. All marks
+   // stay faint so a repair cannot be mistaken for a gameplay pothole.
+   for(let j=0;j<23;j++){
+    const left=24+rnd()*(w-102),top=12+rnd()*(h-80),width=12+57*rnd();
+    c.fillStyle=j%3?'#10182818':'#e0dec111';
+    c.fillRect(left,top,width,5+52*rnd());
+    c.strokeStyle='#0f152837';c.lineWidth=.58+rnd()*.62;
+    c.beginPath();c.moveTo(left,top);
+    for(let q=1;q<=12;q++)c.lineTo(left+width*q/12,top+(rnd()-.5)*1.4);
+    c.stroke()
+   }
+   for(let j=0;j<5100;j++){
+    c.fillStyle=j%3?'#080d1e27':'#ede0c425';
+    c.fillRect(12+rnd()*(w-24),rnd()*h,.35+rnd()*1.5,.35+rnd()*.65)
+   }
+  })
+ }
+ // The cutoff is asymmetrical for left-hand traffic. Two individual lamp
+ // footprints overlap down the centre of the road and fade by 52 metres.
+ function lowBeams(){
+  return makeTile(192,208,(c,w,h)=>{
+   const image=c.createImageData(w,h),pixels=image.data;
+   for(let y=0;y<h;y++){
+    const m=(h-y)/4;
+    const near=clamp((m-2.9)/3.4,0,1),spread=.56+m*.145;
+    for(let x=0;x<w;x++){
+     const side=(x-w/2)/8;
+     const reach=clamp((37-m+clamp(-side*3.7,0,12))/9,0,1);
+     const l=(side+.65+.037*m)/spread,r=(side-.65)/spread;
+     const i=(y*w+x)*4;
+     pixels[i]=210;pixels[i+1]=231;pixels[i+2]=255;
+     pixels[i+3]=Math.min(94,near*reach*(84-m*1.57)*(Math.exp(-l*l)+Math.exp(-r*r)))
+    }
+   }
+   c.putImageData(image,0,0)
+  })
+ }
+ // Screen rows are evenly spaced. Their source distances are not. Apply
+ // reciprocal depth so the road scrolls at wheel speed, even in the cabin.
+ function pavement(c,g,a,b,w,h,camX,look,scale){
+  // Share each integer screen edge with the next strip. A subpixel overlap
+  // here would composite the translucent low beams twice at every join.
+  const top=Math.round(b.y),bottom=Math.round(a.y),dh=bottom-top,m=b.z-g.dist;
+  if(dh<1||top>=h||m>48)return;
+  if(paving?.lanes!==g.route.lanes)paving={lanes:g.route.lanes,tile:asphalt(g.route.lanes)};
+  if(g.night&&!beams)beams=lowBeams();
+  const visible=Math.min(dh,h-top),length=b.z-a.z;
+  const count=Math.ceil(visible/(scale>.86?7:12)),step=visible/count;
+  const sourceY=((32-b.z%32)%32)*16;
+  // Lateral travel tilts the nose even without tyre slip. Use the same
+  // rising steering deflection as the chase silhouette, plus true slip yaw.
+  const width=g.half*2,aim=(g.yaw||0)-look+.055*(g.steer||0)*clamp(g.v/30,0,1);
+  // Stop sampling asphalt before the geometry steps from 2 to 4 m. This
+  // also keeps every source rectangle inside a single 32 m repeat.
+  const amplitude=(g.night?.62:.96)*(1-.37*clamp((g.v-54)/129,0,1))*clamp((42-m)/14,0,1);
+  let start=0,y=top;
+  for(let j=0;j<count;j++){
+   const next=top+Math.round((j+1)*step),size=next-y;
+   const t=(y-top+size*.5)/dh,end=(next-top)/dh;
+   const u=b.u+(a.u-b.u)*t;
+   const finish=end*a.u/(b.u+(a.u-b.u)*end);
+   const centre=b.x+(a.x-b.x)*t,sz=width*u;
+   if(amplitude){
+    c.globalAlpha=amplitude;
+    c.drawImage(paving.tile,0,sourceY+start*length*16,512,(finish-start)*length*16,centre-sz*.5,y,sz,size)
+   }
+   if(g.night&&m>2.9){
+    const z=m-(start+finish)*length*.5;
+    const axis=w*.5+(g.x-camX+aim*z)*u;
+    const x1=Math.max(0,centre-sz*.5,axis-12*u),x2=Math.min(w,centre+sz*.5,axis+12*u);
+    if(x2>x1){
+     c.globalAlpha=1;
+     c.drawImage(beams,96+8*(x1-axis)/u,4*(52-m+start*length),8*(x2-x1)/u,4*(finish-start)*length,x1,y,x2-x1,size)
+    }
+   }
+   start=finish;y=next
+  }
+  c.globalAlpha=1
+ }
  function palette(g,day){
   return g.night?'night':prefs.rain?'rain':day?'day':'sunset'
  }
@@ -108,5 +210,5 @@ const cinema=(()=>{
   if(scale>.76)bloom(c,w,h,g.night,day,prefs.rain);
   c.restore()
  }
- return {sky,distance,shadows,shadowBand,finish}
+ return {sky,distance,shadows,shadowBand,pavement,finish}
 })();

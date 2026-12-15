@@ -127,7 +127,7 @@ function makeTraffic() {
   box(17,19,366,222,19,'#0a1c33','#00276d',4);
   glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
   box(93,27,214,37,3,'#110f12','#445260',2);
-  word('500D   K R PURAM',200,54,25,'#ffb838',192);
+  word('CITY SERVICE',200,54,25,'#ffb838',192);
   for(let x=96;x<306;x+=4)box(x,30,1,31,0,'#15160955');
   for(let y=201;y<228;y+=10)box(33,y,334,4,1,'#02090e88');
   pair(()=>{
@@ -541,4 +541,48 @@ function makeTraffic() {
   });
   }
   return cars;
+}
+
+// Destination pairs informed by historical BMTC route directories (not a
+// timetable). See github.com/openbangalore/bmtc, data/2014/routes_2014.csv
+// and data/misc/bmtc_{big_10,vaayu_vajra}_routes_details_2012.csv.
+function busDestination(r,z){
+  const back=r.reverse;
+  switch(r.id){
+    case 'airport':case 'hebbal':return back?'8   E-CITY':'8   AIRPORT';
+    case 'north':return back?'500D  HEBBAL':'500D  SILK BOARD';
+    case 'east':return back?'500C  KR PURAM':'500C  SILK BOARD';
+    case 'south':case 'west':case 'full':return '500  RING ROAD';
+    case 'bridge':return back?'G12  SHANTINAGAR':'G12  HOSKOTE';
+    case 'hosur':{
+      // The drive begins well outside the Big 10 corridor. Only use G3
+      // once the bus is on the Adugodi – Electronic City segment.
+      const ix=r.stops.indexOf('Adugodi');
+      if(ix<0?r.from>=8:back?z<=r.marks[ix]:z>=r.marks[ix])
+        return back?'G3  BRIGADE RD':'G3  E-CITY';
+    }
+  }
+  return 'CITY SERVICE'
+}
+function busLights(c,g,o,x,y,w){
+  c.save();
+  c.translate(x,y);
+  c.transform(1,0,-(o.lean||0),1,0,0);
+  c.scale(w/400,w/400);
+  c.translate(-200,-485);
+  if(w>45){
+    c.fillStyle='#110f12';c.fillRect(82,25,236,41);
+    c.font='bold 29px Cond,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle='#ffc354';c.fillText(busDestination(g.route,o.z),200,46,224)
+  }
+  const b=o.boarding,m=o.pullOut;
+  let direction=0;
+  if(b&&b.q-o.q<42)direction=b.left<.65?1:-1;
+  else if(m&&m.elapsed>0)direction=Math.sign((m.elapsed>m.seconds+m.hold?m.home:m.to)-o.x);
+  if(direction&&Math.floor(g.time*3)%2===0){
+    const left=direction<0?20:354;
+    c.fillStyle='#ff9400';c.fillRect(left-4,299,34,29);
+    c.fillStyle='#ffed96';c.fillRect(left,304,26,18)
+  }
+  c.restore()
 }

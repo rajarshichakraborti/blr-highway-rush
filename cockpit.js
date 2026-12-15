@@ -624,7 +624,7 @@ var drawCockpit = (() => {
     }
     needle(c,-109,rev,s.accent);
     needle(c,109,speed/(s.jeep?240:320),s.accent);
-    label(c,(boosting||prefs.drive===2?'S':manual?'M':'D')+gear,-24,-40,13,ink);
+    label(c,(boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
     label(c,boosting?'BOOST':['COMFORT','AUTO','DYNAMIC'][prefs.drive],18,-39,9,boosting?ink:'#a8c8dc',38);
     label(c,Math.round(speed),0,-5,35,ink,75);
     c.restore();
@@ -725,7 +725,7 @@ var drawCockpit = (() => {
         for(const side of [-1,1])circle(c,.42*side,-.56,.11,'#fff4c2');
         c.restore();continue
       }
-      const col=t.rival?'#31849a':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
+      const col=t.rival?'#31849a':t.type==='thar'?'#ca2f27':t.type==='creta'?'#fdfaf3':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
       rect(c,-.93,tall?-2.7:-1.44,1.86,tall?2.68:1.44,.24,col);
       rect(c,-.78,tall?-2.52:-1.34,1.56,tall?1.45:.52,.1,'#0d1c28');
       if(t.type==='bus')line(c,-.91,-.95,.91,-.95,'#f2f8ff',.09);

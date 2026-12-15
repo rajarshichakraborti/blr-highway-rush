@@ -4,6 +4,8 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
 
+[Preview engines](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Daily leaderboard](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard) · [Most driven cars](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stats) · [Save playlists](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=playlist) · [Honking SUVs](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy)
+
 [Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to switch between Cinematic and Standard graphics, or to change steering sensitivity.
 
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
@@ -38,7 +40,7 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 | Change drive mode | M |
 | Change camera | C |
 | Map | Tab |
-| Radio / next track | R / N |
+| Radio / previous / play or pause / next | R / J / K / N |
 | Pause | P or Esc |
 
 ## Routes and vehicles
@@ -73,11 +75,21 @@ Keep each feed entry to one of the two permitted handles and a short attributed 
 
 ## Game activity
 
-The two official releases share aggregate page visits, plays and finishes from 15 December 2026. Tap the count next to Select car to see the totals. A new drive counts when the car gets moving. Resuming a saved drive never adds a play. Totals include repeats, tests and reloads. No per-person tracking is used. Only the event type is sent to the game’s statistics service. Offline and self-hosted copies play without that service.
+The two official releases share aggregate page visits, plays and finishes from 15 December 2026. Tap the count next to Select car to see the totals. A new drive counts when the car gets moving. Resuming a saved drive never adds a play. Totals include repeats, tests and reloads. No per-person tracking is used. The aggregate service receives the event type and, on a new drive, a non-personal model ID. The most-driven ranking counts actual starts including retries and fixed daily cars. It excludes older events without model data. Offline games and forks play without that service.
+
+After a daily finish, drivers can explicitly post a nickname and their penalty-adjusted time to the shared top 20. The board accepts the fastest time for each random local token on that day. To withdraw a time, use the same game link and browser before clearing local storage. Scores are reported by the client and checked for plausibility. This is a friendly competition. The board changes at midnight IST and the server discards prior scores on the next request. The official sites use the same backend. A fork does not include the server or connect to it.
 
 ## Sound and saved games
 
-The four in-game tracks use original Web Audio compositions. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial recordings are excluded from this distribution.
+The six in-game tracks use original Web Audio compositions. Select Auto mix for continuous playback, Shuffle or Repeat one. Saved shortcuts hold one Spotify playlist or album and one YouTube Music playlist link in this browser. They open the service’s own player. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial songs are excluded from this distribution.
+
+On the starting grid, choose **Engine sound** to rev each option, then **Use this sound** to save the selection. Factory is a simulation for the selected car. The other three choices are real, adapted exhaust recordings that follow the tachometer and accelerator. Their labels identify the recorded engines. They do not represent recordings of the classified cars. Serve over HTTP or HTTPS to load WAV files. If a bank is unavailable the simulated engine keeps running. [Recording credits and CC BY 3.0 attribution](audio/CREDITS.txt)
+
+### References
+
+- The [MY14 Audi specification sheet](https://www.team-bhp.com/forum/attachments/long-term-ownership-reviews/1195219d1390424041-my-white-knight-14-audi-a4-tdi-177-bhp-drive-select-audi-product-reckoner-my14_ver-2.0.pdf#page=4), [Team-BHP A4 guide](https://www.team-bhp.com/forum/luxury-imports-niche/282603-used-buying-guide-audi-a4-b8-b8-5-2008-2016-a.html) and [Compass review](https://www.team-bhp.com/forum/official-new-car-reviews/189786-jeep-compass-official-review.html) informed the model. Other references included descriptions of [Multitronic driving](https://www.youtube.com/watch?v=ybdppq22Mlo) and [valved exhaust audio](https://www.youtube.com/watch?v=Ps09mRiHNEs). Tuning and shift behaviour are approximations.
+- [Justin Gaudelli’s engine sound library](https://github.com/justinagaudelli-eng/supercar-engine-sound/tree/3a3875f33f4025b05472bc1312eba1b3e0debac7/public/samples) supplied the audio packs. [ELITE MOTORS](https://github.com/krrish5235/ELITE-MOTORS-) inspired the preview control. [Awesome Mobile Graphics](https://github.com/shihchinw/awesome-mobile-graphics) was a rendering reference.
+- [Traffic Data Bengaluru](https://github.com/traffic-kowshik/traffic-data-bengaluru/blob/main/data/bmtc/samples/06_route_details.json) informed the nominal bus stop spacing. Destination signs draw on archived routes in [OpenBangalore](https://github.com/openbangalore/bmtc/tree/master/data). Stops and queues are simulated. [Drives](https://github.com/venkanna37/Drives) documents historic mapping coverage and supplies no live traffic.
 
 Personal records, settings and the most recent long drive are saved in browser storage when available. Storage is local to the site on the current device. Setup links include game choices. Challenge links also include race results and replay data. Local audio stays on the device. Nearby routes can use a one-time location fix with your permission. Coordinates stay on your device.
 
@@ -86,7 +98,7 @@ Font licenses are included in the fonts directory.
 
 ## Tests
 
-From the repository root with Node.js 22 or later, run the following commands.
+With Node.js 24, run **bash tests/check.sh** at the repository root, or run individual suites below.
 
 ```sh
 node tests/qa-city.cjs
@@ -101,6 +113,13 @@ node tests/rivals.cjs
 node tests/flow-map.cjs
 node tests/nearby.cjs
 node tests/radio.cjs
+node tests/rowdy.cjs
+node tests/boost.cjs
+node tests/drivetrain.cjs
+node tests/motorbank.cjs
+node tests/pavement.cjs
+node tests/bmtc-stops.cjs
+node tests/leaderboard.cjs
 node tests/horn-traffic.cjs
 node tests/instruments.cjs
 node tests/fuel.cjs

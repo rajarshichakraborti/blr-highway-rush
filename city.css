@@ -44,11 +44,10 @@
 /* Driving display */
 #roadTime{font-weight:700;font-size:clamp(11px,.86vw,16px);color:#eef6ff;margin-top:4px;white-space:nowrap;text-shadow:0 1px 5px black}
 #mini{margin-top:21px}
-#warnings,#songText{pointer-events:none;position:absolute;font:700 clamp(13px,1.14vw,21px)/1.25 Cond}
+#warnings{pointer-events:none;position:absolute;font:700 clamp(13px,1.14vw,21px)/1.25 Cond}
 #warnings{top:calc(max(3.5dvh,env(safe-area-inset-top)) + clamp(79px,6.45vw,111px));left:50%;transform:translateX(-50%);display:flex;justify-content:center;white-space:nowrap;gap:.4em}
-#warnings span,#songText{border-radius:5px;background:#07101ee6;padding:.4em .85em;text-transform:uppercase;letter-spacing:.05em}
+#warnings span{border-radius:5px;background:#07101ee6;padding:.4em .85em;text-transform:uppercase;letter-spacing:.05em}
 #warnings .green{color:#6effa5}#warnings .red,#gripCue.slip{color:#ff927d}#warnings .amber,#gripCue.caution{color:#ffe548}
-#songText{top:calc(max(3.5dvh,env(safe-area-inset-top)) + clamp(48px,4.45vw,77px));right:var(--side);max-width:24%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #callout:not(.count){top:28%;font-size:clamp(20px,min(4.4dvh,6vw),60px)}
 #trackName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1130px){
@@ -67,7 +66,6 @@
  #mini{margin:0}
  #warnings{top:calc(max(3dvh,env(safe-area-inset-top)) + 18dvh + 46px);font-size:13px}
  #callout:not(.count){top:34%;font-size:clamp(19px,5.65vw,40px)}
- #songText{top:auto;right:auto;bottom:5.5%;left:50%;transform:translateX(-50%);max-width:68%}
  #position b{font-size:clamp(10px,2.7vw,14px)}
  #position{left:2.8vw}
 }
@@ -108,7 +106,6 @@
  #mini{margin-top:14px}
  #warnings{top:calc(4dvh + 63px);font-size:11px}
  #callout:not(.count){top:34%;font-size:19px}
- #songText{font-size:11px;top:calc(4dvh + 35px)}
 }
 @media(max-height:550px) and (min-aspect-ratio:6/5) and (max-width:733px){
  header nav [data-cmd=help]{display:none}
@@ -194,3 +191,6 @@ header nav button.how{gap:.45em;padding:0 .9em}
 #potholePoints{font:700 clamp(14px,1.3vw,19px) Cond;color:var(--lime);margin-bottom:.3em;position:absolute;right:0;bottom:-1.7em;text-shadow:0 1px 4px #060c11}
 #race.cockpit #potholePoints{bottom:-1.8em}
 @media(max-width:370px){#potholePoints{font-size:12px}}
+#controls button[data-control=boost].waiting{color:#ffdc82;background:#17140ef2;border-color:#ffcb6d99}
+#controls button[data-control=boost].waiting span{white-space:pre-line;font:700 clamp(12px,1.05vw,17px)/1.05 Cond}
+@media(max-width:620px){#controls button[data-control=boost].waiting svg{display:none}}

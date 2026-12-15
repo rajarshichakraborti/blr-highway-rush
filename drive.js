@@ -1,7 +1,7 @@
 'use strict';
 // Shared between the garage, the HUD and the pause screen.
 const driveModes=[
- {name:'Comfort', response:.78, steering:.86, engine:.76, top:.89, note:'Softer inputs and a lower cruising speed.'},
+ {name:'Comfort', response:.78, steering:.86, engine:.76, top:.89, note:'Road-paced acceleration and softer turn-in. The A4 uses its CVT in D.'},
  {name:'Auto', response:1, steering:1, engine:1, top:1, note:'Balanced throttle and steering for traffic.'},
  {name:'Dynamic', response:1.25, steering:1.16, engine:1.19, top:1, note:'S mode · Faster launch, higher revs and sharper turn-in. Watch the heat.'}
 ];
@@ -31,19 +31,19 @@ function graphicsSettings(){
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+
- btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn('help','How to play')+btn('close','Resume drive',true));
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+ btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings','<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
   (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
   '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold accelerator'],[1,'Auto accelerate']],prefs.autoGas)+
   '<p class="note">Auto accelerate takes over after your first press of the accelerator. Hold the brake to slow down.</p>'+
-  '<div class="aux">'+btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
+  '<div class="aux">'+btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
   (inRun?'':btn('help','How to play'))+
   btn('close',inRun?'Resume drive':'Done',true))
  updateReport(inRun?g.reading:garageRead);

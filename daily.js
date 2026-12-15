@@ -40,9 +40,10 @@ const commute=(()=>{
    const context=demo?'Beat the ghost car to Silk Board. You can drive through the ghost.':friend?'Beat your friend’s time. Their ghost car can’t hit you.':self?'Race the ghost of your best run. Can you shave off a second?':link&&(code||validTime)?'The replay is missing. You can still race the clock.':'Set a time, then send your run to a friend to race.';
    const controls=typeof matchMedia!=='undefined'&&(matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:600px)').matches)?
      'Hold Accelerator. Drag the joystick to steer and brake before turns. Tap Speed Mode to boost.':'Hold ↑ or W to accelerate. Steer with ← →, brake with ↓ and boost with Space.';
+   const hasBoard=typeof dailyBoard!=='undefined'&&dailyBoard.enabled&&d.key===today();
    const stamp=demo?'Ghost race':d.key===today()?'Today':d.key;
    sheet('Beat '+time(d.target),
-     '<div class="dailyMeta"><span>'+heading+'</span><b>'+stamp+'</b></div>'+
+     '<div class="dailyMeta"><span>'+heading+'</span>'+(hasBoard?'<button data-cmd="leaderboard">'+icon('trophy')+' Leaderboard</button>':'<b>'+stamp+'</b>')+'</div>'+
      '<div class="dailyPhoto" style="background-image:linear-gradient(90deg,#06101bad,#06101b25),url(art/'+(d.hour>=19?'night':'sky0')+'.webp)"><img src="art/'+(car.sprite||car.id)+'.webp" alt="'+car.name+'"></div>'+
      '<div class="commuteRoute">'+title(d)+'</div>'+
      '<div class="dailySub">'+kmLabel(d.route.length/1000)+' · '+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+car.year+' '+car.name+' · '+tuned+'</div>'+
@@ -51,9 +52,22 @@ const commute=(()=>{
      btn('goDaily',icon('flag')+(demo?'Race the ghost':friend?'Race your friend':self?'Race your ghost':'Race now'),true)+
      '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('freeCar','Change car · Free drive')+'</div>'+btn('online','Multiplayer · 1 vs 1 or 2 vs 2'))
  }
+ function leaderboard(){
+   if(mode!=='home'||typeof dailyBoard==='undefined')return;
+   const d=calendar(today()),saved=previous(d);
+   const time=saved&&Number.isFinite(saved.total)?Math.round(saved.total*100):0;
+   const same=panel==='daily'&&briefing?.key===d.key;
+   panel='leaderboard';
+   sheet('Daily leaderboard','<div class="commuteRoute">'+title(d)+'</div>'+
+    '<div class="dailySub">'+cars[d.car].name+' · '+kmLabel(d.route.length/1000)+' · '+(d.rain?'Monsoon':'Dry')+'</div>'+
+    btn(same?'goDaily':'daily',icon('flag')+(same?'Race now':'Play today’s challenge'),true)+
+    dailyBoard.markup(time,true));
+   dailyBoard.mount(d.key,time,true)
+ }
  function boot(fromSetup){
    if(!window.location?.href)return;
    const u=new URL(window.location.href),params=u.searchParams,hash=new URLSearchParams(u.hash.slice(1));
+   if(params.get('play')==='leaderboard'){leaderboard();return}
    if(params.get('race')==='silk-board'){open('2026-12-15',paceCar,58.34,true,true);return}
    if(params.has('daily')||hash.has('daily')||hash.has('ghost')){
      const code=hash.get('ghost')||'',key=params.get('daily')||hash.get('daily');
@@ -103,14 +117,18 @@ const commute=(()=>{
    const saved=previous(d),best=!saved||total<saved.total;
    result={code:record?code:'',total};
    if(best)storage.set(bestKey(d),result);
+   const showBoard=typeof dailyBoard!=='undefined'&&dailyBoard.enabled&&d.key===today();
+   const centis=Math.round(total*100);
    const verdict=diff===0?'Dead heat':diff<0?'You beat '+(d.demo?'the ghost':d.friend?'your friend':d.tape?'your ghost':'the target')+' by '+Math.abs(diff).toFixed(2)+'s':'Missed by '+diff.toFixed(2)+'s';
    sheet(diff<0?'You did it!':diff===0?'Photo finish':'Go again?',
      '<div class="region">'+title(d)+'</div><div class="bigtime">'+time(total)+'</div>'+
      '<p class="outcome">'+verdict+'</p>'+
      '<div class="resultRow"><span>Drive<strong>'+time(g.time)+'</strong></span><span>'+g.hits+' hit'+(g.hits===1?'':'s')+'<strong>+'+3*g.hits+'s</strong></span><span>'+g.reds+' red light'+(g.reds===1?'':'s')+'<strong>+'+5*g.reds+'s</strong></span></div>'+
      surfaceResult()+'<p class="note">'+(best?'New personal best':'Best '+time(saved.total))+' · '+d.label+' '+time(d.target)+'<br>'+(record?'Share your ghost. Friends get your car, route, traffic and weather.':'Share your time. This run has no replay.')+'</p>'+
+     (showBoard?dailyBoard.markup(centis,false):'')+
      btn('dailySend',icon('linkIcon')+'Challenge a friend',true)+
-     '<div class="dailyExtras">'+btn('start','Retry')+btn('dailyCopy','Copy link')+'</div>'+btn('quit','Back to garage'),false)
+     '<div class="dailyExtras">'+btn('start','Retry')+btn('dailyCopy','Copy link')+'</div>'+btn('quit','Back to garage'),false);
+   if(showBoard)dailyBoard.mount(d.key,centis)
  }
  function invite(){
    const d=active||briefing,u=new URL(window.location.href);
@@ -138,7 +156,8 @@ const commute=(()=>{
    }
  }
  function action(cmd){
-   if(cmd==='daily')open();
+   if(cmd==='leaderboard')leaderboard();
+   else if(cmd==='daily')open();
    else if(cmd==='close'&&panel==='daily'){
      try{history.replaceState(null,'',window.location.pathname)}catch{}
      storage.set('welcomed',true);dismiss()

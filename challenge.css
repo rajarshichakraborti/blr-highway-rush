@@ -16,3 +16,24 @@
 @media(max-width:380px) and (orientation:portrait){.deck-title{gap:6px}.deck-title h2{font-size:18px}#plays{gap:4px}}
 @media(max-width:340px) and (orientation:portrait){#index{display:none}}
 @media(max-width:740px) and (orientation:landscape){header .driveSet span{display:none}}
+.dailyMeta [data-cmd=leaderboard],.rankHead button,#removeRank{font:700 13px Body;color:#71e2ff;min-height:36px;gap:5px}
+.dailyMeta [data-cmd=leaderboard] svg,.rankHead svg{width:1.2em;height:1.2em}
+.rushRanks{padding:10px 13px 12px;margin-top:13px;border:1px solid #ffffff20;background:#ffffff05;border-radius:11px}
+.rankHead,.rankHead b,#postTime div,#rankEntries li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rankHead b{font:700 15px Body;color:var(--lime)}
+#postTime label{display:block;color:#f6f7f9;font:13px/1.4 Body;margin:4px 0 8px}
+#postTime input{user-select:text;-webkit-user-select:text;flex:1;min-width:0;background:#090f17;font:16px Body;color:white;border-radius:7px;border:1px solid #ffffff40;padding:0 10px;height:43px}
+#postTime input:focus{outline:2px solid var(--lime)}
+#postTime button{font:700 14px Body;color:#101608;background:var(--lime);min-height:43px;padding:0 14px;border-radius:7px;flex:none}
+#rankPrivacy,#rankStatus{color:#c3cfdd;font:12px/1.45 Body;margin:8px 0 0}
+#rankStatus:empty{display:none}
+#rankStatus{color:white;font-size:14px}
+#removeRank{color:#ffc292}
+#rankEntries{list-style:none;max-height:38dvh;overflow-y:auto}
+#rankEntries li{font-size:14px;border-top:1px solid #ffffff1f;padding:11px 4px;gap:12px}
+#rankEntries li:first-child{margin-top:8px}
+#rankEntries li b{width:30px;flex:none;color:#a9b6c7}
+#rankEntries li span{flex:1;overflow-wrap:anywhere;unicode-bidi:isolate}
+#rankEntries li strong{font-variant-numeric:tabular-nums}
+#rankEntries li:first-child b,#rankEntries .myRank{color:var(--lime)}
+@media(max-width:365px){.rankHead b{font-size:13px}#postTime button{padding:0 8px}.dailyMeta [data-cmd=leaderboard],.rankHead button{font-size:12px}.dailyMeta [data-cmd=leaderboard] svg{display:none}.rushRanks{padding:8px}}

@@ -1,4 +1,4 @@
-// Procedural drive audio. All continuous sources run on the Web Audio clock.
+// Drive audio with optional recorded exhaust. All continuous sources run on the Web Audio clock.
 // The game thread only moves the filters, gains and playback rates.
 function createDriveAudio(ctx, master) {
   'use strict';
@@ -120,7 +120,7 @@ function createDriveAudio(ctx, master) {
     src.start(ctx.currentTime,offset);
     return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
   }
-  function begin(type,wet){
+  function begin(type,wet,pack){
     const output=gain(master), env=texture(false);
     const motor=layer(output,exhaust(type),'lowpass',440,-1);
     const cleanMotor=motor.src.onended;
@@ -129,7 +129,14 @@ function createDriveAudio(ctx, master) {
     const tires=layer(output,env,'bandpass',680,.88,1.42);
     const rain=wet ? layer(output,texture(true),'lowpass',4800,-2) : null;
     output.gain.setTargetAtTime(1,ctx.currentTime,.018);
-    return {type,output,motor,air,tires,rain,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    const turbo=layer(output,env,'bandpass',1600,4.7,.73);
+    const s={type,pack,output,motor,air,tires,rain,turbo,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    if(pack!=='factory'&&typeof engineBanks!=='undefined'){
+     engineBanks.load(ctx,pack).then(bank=>{
+       if(scene===s&&bank&&ctx.state!=='closed')s.samples=engineBanks.attach(ctx,output,bank)
+     })
+    }
+    return s;
   }
   function stop(){
     const s=scene;
@@ -138,17 +145,18 @@ function createDriveAudio(ctx, master) {
     const t=ctx.currentTime;
     s.output.gain.cancelScheduledValues(t);
     s.output.gain.setTargetAtTime(0,t,.013);
-    for(const layer of [s.motor,s.air,s.tires,s.rain]){
+    s.samples?.close();
+    for(const layer of [s.motor,s.air,s.tires,s.rain,s.turbo]){
       if(layer)layer.src.stop(t+.09);
     }
   }
-  function update(g,throttle,rain,profile){
+  function update(g,throttle,rain,profile,pack="factory",cabin=false){
     if(!g||ctx.state==='closed')return;
     const t=ctx.currentTime, id=g.car?.id;
     const multiAir=id==='compasspetrol', multiJet=id==='compass';
     const type=multiAir||multiJet||id==='macan'||id==='cayenne'?id:id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
-    if(scene&&scene.type!==type)stop();
-    if(!scene)scene=begin(type,rain);
+    if(scene&&(scene.type!==type||scene.pack!==pack))stop();
+    if(!scene)scene=begin(type,rain,pack);
     const s=scene;
     // Smooth targets at a fixed upper control rate, even on 120 Hz displays.
     if(t-s.last<.022)return;
@@ -162,25 +170,31 @@ function createDriveAudio(ctx, master) {
     let gear=1;
     while(gear<gears.length-1 && ratio>gears[gear])gear++;
     gear=g.motorState?.gear??gear;
-    if(s.gear && gear>s.gear && gas)s.cut=t;
+    if(s.gear && gear>s.gear && gas&&!g.motorState?.cvt&&!s.cvt)s.cut=t;
+    s.cvt=g.motorState?.cvt;
     s.gear=gear;
     const after=t-s.cut;
     // The dry dual-clutch recovers quickly. The six-speed has a longer lift.
     const shiftTime=multiJet?.31:multiAir?.115:.19;
     const shiftFloor=multiJet?.3:multiAir?.68:.45;
-    const shift=shiftFloor+(1-shiftFloor)*unit((after/shiftTime-.37)/.63);
+    const shift=g.motorState?.cvt?1:g.motorState?.shift!==undefined?1-g.motorState.shift*(g.motorState.cut??.42):shiftFloor+(1-shiftFloor)*unit((after/shiftTime-.37)/.63);
     const low=gear===1?(multiAir?.103:.14):.418;
     const rev=g.motorState?.rev??unit(low+(.763-low)*(ratio-gears[gear-1])/(gears[gear]-gears[gear-1])+.065*boost);
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
-    const rpm=(type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle);
-    const speedScale=1+(drive-1)*.13;
+    const rpm=g.motorState?.rpm||((type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle));
+    const spool=unit(g.motorState?.spool??gas*rev),muffle=cabin?.68:1;
     const load=gas*shift, hard=g.brake?1:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
     const spray=rain?1:0;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
-    target(s.motor.rate, rpm/3000*speedScale,after<.14?.043:.079);
-    target(s.motor.hz,260+rev*380+drive*(load*(multiAir?920:multiJet?530:660)+boost*460),.06);
-    target(s.motor.level,(.128+.174*rev+.207*load+.061*boost)*drive*shift,after<.11?.019:.058);
+    target(s.motor.rate, rpm/3000,after<.14?.043:.079);
+    target(s.motor.hz,muffle*(260+rev*380+drive*(load*(multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
+    const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
+    target(s.motor.level,amount*(s.samples?.09:1),after<.11?.019:.052);
+    // Spool rises with manifold pressure, then hisses briefly on lift.
+    target(s.turbo.hz,820+spool*1210+rev*940,.055);
+    target(s.turbo.level,muffle*spool*(.082+.11*rev+(gas?0:.29))*(s.samples?.42:1),.046);
+    if(s.samples)s.samples.update(rpm,load,amount*3.22,cabin);
     target(s.air.hz,300+660*road+620*boost,.12);
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,roll*(.038+.31*road**1.6+.096*boost),.12);

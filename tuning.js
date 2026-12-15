@@ -83,7 +83,7 @@ function usedDetails(){
  const c=cars[ci], current=mapIndex()||2, p=specs(c,current),stock=specs(c,0),[axle,gear,count]=transmission[c.id];
  sheet(c.year+' '+c.name+' · '+c.engine,
    '<div class="region">OLX India · Used car</div><p>'+c.place+'<br>₹'+c.price+' lakh · '+c.km.toLocaleString('en-IN')+' km<br>'+axle+' · '+(gear.includes('CVT')?'':count+'-speed ')+gear+'</p>'+
-   sourceLink('View OLX listing','https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad)+
+   (typeof engineRoom==='undefined'?'':engineRoom.button())+sourceLink('View OLX listing','https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad)+
    '<p class="note">Listing snapshot, 15 Dec 2026. Availability and prices can change. Paint, equipment and modifications are simulated.'+(c.id.startsWith('compass')?' Both Compass variants use the 4×4 body artwork.':'')+'</p>'+
    '<div class="lineItem">Setup<b>Stock</b><strong>'+p.map.brand+' · S'+p.map.stage+'</strong></div>'+
    [['Power','hp','hp'],['Torque','nm','Nm'],['Top speed','top','km/h']].map(([name,k,u])=>'<div class="lineItem">'+name+'<b>'+stock[k]+' '+(k==='hp'?stock.map.unit:u)+'</b><strong>'+p[k]+' '+(k==='hp'?p.map.unit:u)+'</strong></div>').join('')+

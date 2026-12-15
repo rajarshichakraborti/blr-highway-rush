@@ -4,6 +4,20 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Engine recordings, city traffic and daily leaderboard
+
+[Preview engine sounds](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Play Airport Road](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy) · [See the top 20](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard)
+
+- **Driving feel.** All 12 cars have distinct idle speeds, torque bands, shift times and turbo response. The A4’s Multitronic holds revs in D and has simulated steps in S. Under test, the stock A4 reached 100 km/h in 7.88 seconds in Comfort on level ground. Auto and Dynamic keep arcade pacing.
+- **Sound.** Tap Engine sound on the starting grid to preview your car’s simulation or one of three recorded exhaust options. The 911 Turbo, GT3 RS and Huracán Performante options blend 27 licensed audio loops according to engine speed and load. Changing the sound leaves the car and tune alone. [Audio credits](audio/CREDITS.txt)
+- **Boost.** Drive with W, ↑ or the accelerator. Space and Shift activate Speed Mode. Its button shows when to recharge, release the button, cool the engine or wait for fuel.
+- **Roads.** The cinematic view adds asphalt wear, moving low beams, traffic brake lights and contact shadows. Fixed visible seams between road sections.
+- **Traffic.** Thars and Cretas can honk and cut in late. They back off if another vehicle is already alongside. Some BMTC buses signal, stop for passengers and pull out again. Fixed a collision that left a bus straddling two lanes.
+- **Daily leaderboard.** Finish today’s challenge, then choose whether to post your time under a nickname. The 20 quickest times are public until midnight IST. You can remove your entry in the browser you used to post.
+- **Most driven.** [Game activity](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stats) ranks cars by new drives that actually got moving. Earlier drives remain in the overall total. No historical car choices were inferred.
+- **Highway radio.** Six original tracks play continuously with crossfades, shuffle or repeat. Use the dashboard or J, K and N. Local audio plays within the session. [Save playlist links](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=playlist) to open Spotify or YouTube Music in their own players.
+- **Verification.** 27 client suites plus four integration suites passed. This included simulated 30, 60 and 120 Hz driving, audio transitions, 99 daily leaderboard requests, multiplayer and counter tests. Also checked Chrome at desktop and phone viewport sizes. No physical phone certification.
+
 ## Cinematic graphics
 
 [Drive KIA Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) or choose **Dusk** in Drive settings on any route.

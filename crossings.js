@@ -1,7 +1,7 @@
 'use strict';
 // Crossing paths and art share a ground anchor. These are local encounters,
 // separate from through traffic. There is never a pass or near-miss reward.
-var {streetTick,streetItems}=(()=>{
+var {streetTick,streetItems,roadSUV}=(()=>{
  const types=['ebike','person','thar','cycle','creta','scooter'];
  const widths={ebike:.87,person:.98,thar:2.09,cycle:1.91,creta:2.04,scooter:1.98};
  const kindOf=type=>type==='person'?'person':type==='thar'||type==='creta'?'suv':'bike';
@@ -35,9 +35,9 @@ var {streetTick,streetItems}=(()=>{
      // Dart one lane out, then peel back into a frontage road.
      const dt=Math.min(t,5.25);
      u.z=u.origin+u.speed*(dt-.4+.4*Math.exp(-dt/.4));
-     const inLane=ease(dt/1.04)-ease((dt-4.05)/1.2);
+     const inLane=ease((dt-.21)/.83)-ease((dt-4.05)/1.2);
      u.x=u.side*(u.edge-(u.edge-1.58)*inLane);
-     u.lean=-u.side*.047*Math.sin(Math.PI*2*dt/1.04)*Math.max(0,1-dt/1.04);
+     u.lean=-u.side*.061*Math.sin(Math.PI*2*clamp((dt-.21)/.83,0,1));
      return t>=5.25
    }
    if(u.type==='ebike'){
@@ -81,6 +81,10 @@ var {streetTick,streetItems}=(()=>{
        if(blocked)continue;
        u.origin=u.z;u.edge=Math.abs(u.x);alert(g,u)
      }
+     if(suv&&!u.hit&&!g.multi&&typeof rowdyToot==='function'){
+       const n=u.toots||0;
+       if(n<3&&u.elapsed>=[0,.27,.57][n]){rowdyToot(g,u,u.type,n);u.toots=n+1}
+     }
      u.elapsed+=dt;
      if(position(u,u.elapsed)){users.splice(i,1);continue}
      const range=suv?4.4:wrong?3.1:2.75;
@@ -114,7 +118,7 @@ var {streetTick,streetItems}=(()=>{
      const frame=u.type==='person'||u.type==='cycle'?Math.floor(u.elapsed*10)%8:0;
      const key=[u.type,u.side,frame,!!g.night].join('.');
      if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
-     items.push({x:u.x,z:u.z,w:u.w,art:cache.get(key),lean:u.lean,road:true})
+     items.push({x:u.x,z:u.z,w:u.w,art:cache.get(key),lean:u.lean,road:true,hornUntil:u.hornUntil,calling:u.type})
    }
  }
  // Cache eight walk/pedal poses. Rear SUV profiles and the oncoming electric
@@ -275,5 +279,10 @@ var {streetTick,streetItems}=(()=>{
      if(night){c.globalCompositeOperation='source-atop';rect(0,0,W,H,'#06112b38')}
    })
  }
- return {streetTick,streetItems}
+ function roadSUV(type,night){
+   const key=type+'.road.'+!!night;
+   if(!cache.has(key))cache.set(key,paint({type,kind:'suv',side:1},0,night));
+   return cache.get(key)
+ }
+ return {streetTick,streetItems,roadSUV}
 })();

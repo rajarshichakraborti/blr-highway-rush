@@ -61,35 +61,40 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' differs from '+b);
  const {api,car,p,env,$}=harness();
  let shifts=0;
  for(const c of api.cars)for(const tune of [0,3]){
+  env.prefs.drive=c.id==='a4'?2:1; // only S has steps on the Multitronic
   const g=car(c.id,null,tune),s=g.motorState;
   assert.equal(s.petrol,['bmw','macan','compasspetrol'].includes(c.id));
-  assert.equal(s.gear,1);assert.ok(s.rpm>=750&&s.rpm<950);
+  assert.equal(s.gear,1);assert.ok(s.rpm>=750&&s.rpm<=950);if(c.id==='compass')assert.equal(s.rpm,950);
   assert.equal(s.gears.length-1,api.transmission[c.id][2],c.id+' gearbox differs from garage');
-  near(s.gears[1],({6:.164,7:.132,8:.112})[api.transmission[c.id][2]]);
+  near(s.gears[1],({6:.19,7:.17,8:.145})[api.transmission[c.id][2]]);
   for(let i=1;i<s.gears.length-1;i++){
-   const at=g.stats.top*s.gears[i];
+   const at=c.top*s.gears[i]*(env.prefs.drive===2?1.065:1);
    g.v=at-.01;p.read(g);const before=s.rpm;assert.equal(s.gear,i);
-   g.v=at+.01;p.read(g);assert.equal(s.gear,i+1);assert.ok(before-s.rpm>1000);
-   g.v=at-.01;p.read(g);assert.equal(s.gear,i);assert.equal(s.rpm,before);shifts++
+   g.v=at+.01;p.read(g);assert.equal(s.gear,i+1);assert.ok(before-s.rpm>600);
+   g.v=at-.01;p.read(g);assert.equal(s.gear,i+1,'no hunting near shift point');
+   g.v=at*.85;p.read(g);assert.equal(s.gear,i);assert.ok(s.rpm<before);shifts++
   }
   g.v=g.stats.top+51;g.boost=true;p.read(g);
-  assert.equal(s.gear,s.gears.length-1);assert.ok(s.rev<=1&&s.rev>.8);
+  assert.equal(s.gear,s.gears.length-1);assert.ok(s.rev<=.93&&s.rpm>=4000);assert.equal(s.rpm,Math.round(Math.min(s.change*g.v/c.top/s.gears.at(-1),(s.petrol?8000:6000)*.93)));
   assert.equal(s.rpm,Math.round(s.rev*(s.petrol?8000:6000)));
  }
- const g=car();g.v=g.stats.top*.54;p.read(g);p.hud(g);
- const rpm=g.motorState.rpm;assert.match($('#tach').textContent,/^D\d · \d+ RPM$/);
- env.prefs.drive=2;p.read(g);p.hud(g);assert.match($('#tach').textContent,/^S/);assert.ok(g.motorState.rpm>rpm);
- env.prefs.drive=0;p.read(g);assert.equal(g.motorState.rpm,rpm);
+ const g=car();g.v=g.stats.top*.54;
+ const run=(seconds,pedal)=>{for(let n=0;n<seconds*100;n++)p.step(g,.01,pedal)};
+ run(1.5,true);p.hud(g);
+ const rpm=g.motorState.rpm;assert.match($('#tach').textContent,/^D · [0-9]+ RPM$/);
+ assert.ok(g.motorState.cvt&&rpm>3800&&rpm<4000);
+ env.prefs.drive=2;p.read(g);p.hud(g);assert.match($('#tach').textContent,/^S[0-9] ·/);assert.ok(!g.motorState.cvt&&g.motorState.rpm>rpm);
+ env.prefs.drive=0;run(1.5,true);assert.ok(g.motorState.cvt&&g.motorState.rpm<rpm);
  g.boost=true;p.read(g);p.hud(g);assert.match($('#tach').textContent,/^S/);assert.ok(g.motorState.rpm>rpm);
  console.log('PASS',api.cars.length,'cars,',shifts,'shift thresholds, RPM scales, drive and boost indicators')
 }
 {
- const {car,p,messages,$}=harness();
+ const {car,p,messages,$,env}=harness();env.prefs.drive=2;
  const g=car(),s=g.motorState;
  function run(game,seconds,pedal=true){for(let n=0;n<seconds*100;n++)p.step(game,.01,pedal)}
  assert.equal(p.power(g),1);run(g,20);assert.equal(s.heat,0);
  g.v=g.stats.top*s.gears[1]*.8;run(g,5);assert.ok(s.rpm<4000);assert.equal(s.heat,0);
- g.v=g.stats.top*s.gears[1]*.995;run(g,4.5);p.hud(g);
+ g.v=g.stats.top*s.gears[1]*1.06;run(g,4.5);p.hud(g);
  assert.ok(s.rpm>=4000&&s.heat>.55&&!s.hot&&p.power(g)<1);
  assert.equal($('#powerInfo').className,'warm');assert.match($('#temperature').textContent,/Heat \d+%/);
  run(g,10);p.hud(g);assert.equal(s.heat,1);assert.ok(s.hot);near(p.power(g),.47);

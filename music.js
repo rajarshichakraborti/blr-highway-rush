@@ -1,12 +1,13 @@
-// BLR Highway Rush • four original stereo instrumentals.
+// BLR Highway Rush • six original stereo instrumentals.
 // Generate a short pickup immediately, then mix the remaining score in small
 // jobs. Once prepared, Web Audio loops a single buffer without a JS clock.
-function createRushMusic(audioContext, destinationNode, trackIndex) {
+function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
   'use strict';
-  const ac = audioContext, song = [0, 1, 2, 3].includes(trackIndex) ? trackIndex : 0;
-  const bpm = [116, 82, 136, 76][song], rate = 24000;
+  const ac = audioContext, song = [0, 1, 2, 3, 4, 5].includes(trackIndex) ? trackIndex : 0;
+  const bpm = [116, 82, 136, 76, 100, 124][song], rate = 24000;
   const bar = Math.round(rate * 240 / bpm), step = bar / 16, size = bar * 16;
   const disco = song === 0, jazz = song === 1, rush = song === 2, rain = song === 3;
+  const dhol = song === 4, house = song === 5;
   const gain = ac.createGain();
   gain.connect(destinationNode);
   let stopped = false, timer = 0, first, nextBar = 0, jobs = null;
@@ -25,7 +26,7 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
     source.start(when, offset);
     return source;
   }
-  function stop() {
+  function stop(fade = .045) {
     if (stopped) return;
     stopped = true;
     clearTimeout(timer);
@@ -33,11 +34,11 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
     if (ac.state === 'running') {
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(gain.gain.value, t);
-      gain.gain.linearRampToValueAtTime(0, t + 0.045);
+      gain.gain.linearRampToValueAtTime(0, t + fade);
     } else {
       gain.disconnect();
     }
-    for (const source of sources) source.stop(t + 0.05);
+    for (const source of sources) source.stop(t + fade + .005);
     if (!sources.size) gain.disconnect();
     release();
   }
@@ -68,6 +69,20 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       [35,54,57,62,64], [31,54,57,59,62], [40,55,59,62,66], [33,55,59,62,64],
       [31,54,57,59,62], [38,54,57,59,64], [35,54,57,62,64], [33,55,59,62,64],
       [40,55,59,62,66], [31,54,57,59,62], [38,54,57,59,64], [33,55,59,62,64]
+    ],
+    [
+      // Dhol on 100 Feet. A minor, with a raised seventh on the turnaround.
+      [33,52,55,60,71], [31,50,55,59,64], [29,53,57,60,64], [40,52,55,59,62],
+      [33,52,55,60,71], [31,50,55,59,64], [29,53,57,60,64], [40,52,56,59,62],
+      [38,53,57,60,64], [33,52,57,60,64], [29,53,57,60,64], [40,52,56,59,62],
+      [33,52,55,60,71], [31,50,55,59,64], [29,53,57,60,64], [40,52,56,59,62]
+    ],
+    [
+      // Indiranagar 2 AM. Fm9, Dbmaj9, Abmaj9, Eb6/9.
+      [41,51,55,56,60], [37,53,56,60,63], [32,51,55,58,60], [39,53,55,58,60],
+      [41,51,55,56,60], [37,53,56,60,63], [34,53,56,60,61], [39,53,55,58,60],
+      [37,53,56,60,63], [32,51,55,58,60], [34,53,56,60,61], [36,52,55,58,62],
+      [41,51,55,56,60], [37,53,56,60,63], [34,53,56,60,61], [39,53,55,58,60]
     ]
   ][song];
   // Lead events in sixteenths, MIDI note, held length. Spaces are intentional.
@@ -144,6 +159,42 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       [0,64,2.7, 3,62,3.35, 7,59,3.48, 11,57,1.4, 13,59,2.36],
       [0,62,3.7, 4,66,1.79, 6,69,2.62, 9,66,3.55, 13,64,2.64],
       [0,62,5.61, 7,59,2.45, 10,57,3.9]
+    ],
+    [
+      [0,76,1.5, 2,76,.8, 3,74,.6, 4,72,2.4, 7,69,.8, 8,72,2.7, 12,69,1.4, 14,72,.8],
+      [0,71,2.5, 3,67,1.5, 6,71,1.4, 8,74,3.4, 13,71,.65, 14,69,1.2],
+      [0,72,1.4, 2,72,.7, 3,71,.64, 4,69,2.5, 8,65,1.4, 10,69,1.6, 12,72,3],
+      [1,71,2.4, 4,67,4.9, 10,64,1.7, 13,67,.7, 14,69,1.1],
+      [0,76,1.5, 2,76,.8, 3,74,.6, 4,72,2.4, 7,69,.8, 8,72,2.7, 12,76,1.4, 14,79,.8],
+      [0,79,3.4, 4,76,1.4, 6,74,1.6, 8,71,3.4, 12,74,1.4, 14,71,1.4],
+      [0,72,1.4, 2,72,.7, 3,71,.64, 4,69,2.5, 8,65,1.4, 10,69,1.6, 12,72,3],
+      [0,71,3, 4,68,5.6, 11,64,.7, 12,68,1.5],
+      [0,65,5.6, 6,69,4.6, 11,72,1.7, 13,74,2.6],
+      [0,72,6.8, 8,69,3.8, 12,64,3.4],
+      [0,65,5, 6,69,3.4, 10,72,1.1, 12,76,2.9],
+      [0,74,3.6, 4,71,3.5, 8,68,3.3, 12,71,1.4, 14,74,1.4],
+      [0,76,1.5, 2,76,.8, 3,74,.6, 4,72,2.4, 7,69,.8, 8,72,2.7, 12,69,1.4, 14,72,.8],
+      [0,71,2.5, 3,67,1.5, 6,71,1.4, 8,74,3.4, 13,71,.65, 14,69,1.2],
+      [0,72,1.4, 2,72,.7, 3,74,.6, 4,76,2.5, 8,77,1.5, 10,76,1.6, 12,72,2.8],
+      [0,71,3.4, 4,68,2.3, 7,71,.7, 8,76,3.4, 12,68,2.4]
+    ],
+    [
+      [2,72,1.3, 5,67,1.5, 10,68,3.3],
+      [2,72,1.3, 5,67,1.5, 8,68,1.4, 10,65,2.6, 15,63,.76],
+      [2,72,1.3, 5,67,1.5, 10,70,3.3],
+      [0,67,3.4, 6,65,3.1, 11,63,3.6],
+      [2,72,1.3, 5,67,1.5, 10,68,3.3, 14,75,1.2],
+      [2,72,1.3, 5,67,1.5, 8,68,1.4, 10,65,2.6, 15,63,.76],
+      [2,73,1.3, 5,68,1.5, 10,70,3.3, 14,77,1.2],
+      [0,75,5.4, 6,72,3.1, 11,70,3.6],
+      [0,65,6.3, 8,68,6.4],
+      [0,67,6.3, 8,63,6.4],
+      [0,65,4.3, 6,68,4.2, 12,70,3],
+      [0,67,3.1, 4,64,3.1, 8,67,1.5, 10,70,1.5, 12,74,2.1],
+      [2,72,1.3, 5,67,1.5, 10,68,3.3, 14,75,1.2],
+      [2,72,1.3, 5,67,1.5, 8,68,1.4, 10,65,2.6, 15,63,.76],
+      [2,73,1.3, 5,68,1.5, 10,70,3.3, 14,77,1.2],
+      [0,75,5.4, 6,72,3.1, 11,67,3.6]
     ]
   ][song];
   let seed = 89231 + song * 79;
@@ -199,6 +250,12 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
         const fizz = .97*band + .38*hiss;
         y = sine[phase&mask]*.48*Math.exp(-23*t) + fizz*(clap + Math.exp(-(jazz?10:15)*t));
         if (jazz) y += .18*band*Math.min(1,t*80)*Math.max(0,1-t*4);
+      } else if (type === 'dagga'||type === 'tilli') {
+        // The two skins have different pitches, stick noise and decay.
+        const deep=type==='dagga';
+        phase+=((deep?108:328)+(deep?79:126)*Math.exp(-55*t))*period/rate;
+        const body=.72*sine[phase&mask]+.32*sine[(phase*1.58)&mask]+.18*sine[(phase*2.19)&mask];
+        y=body*Math.exp(-(deep?11:26)*t)+(band+.35*hiss)*(deep?.63:1.17)*Math.exp(-70*t);
       } else if (type === 'tom') {
         phase += (106 + 68*Math.exp(-28*t))*period/rate;
         y = (.74*sine[phase&mask] + .15*sine[(phase*1.62)&mask])*Math.exp(-13*t);
@@ -212,6 +269,7 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
   }
   drum('kick',.48);drum('snare',.42);drum('tom',.41);
   drum('hat',.09);drum('open',.32);drum('wash',1.08);
+  if(dhol){drum('dagga',.43);drum('tilli',.21)}
   function hit(type, start, level, pan=0, speed=1) {
     const data = kit[type], wet = type==='snare'?.37:type==='kick'?.014:.13;
     let k = start;
@@ -273,9 +331,11 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
         edge = (core-other)*(pad?.37:.18);
         core = core*.59 + other*.41;
       }
-      const y = core*env;
-      L[k] += y*(1-pan) + env*edge;
-      R[k] += y*(1+pan) - env*edge;
+      // Duck synth voices under each house kick, leaving the breakdown open.
+      const duck=house&&(k<8*bar||k>=12*bar)?Math.min(1,.28+(k%(4*step))/(step*1.82)):1;
+      const y = core*env*duck;
+      L[k] += y*(1-pan) + env*edge*duck;
+      R[k] += y*(1+pan) - env*edge*duck;
       sends[k] += y*send;
       room[k] += y*roomLevel;
       body *= i<hold?decay:releaseSlope;
@@ -359,12 +419,89 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       if(!pluck&&len>=4.25)voice('pluck',at+1.86,pitch-12,1.39,.106,-.33);
     }
   }
+  function dholBar(b,chord,root,turn,sparse,voice,time){
+    const bridge=b>=8&&b<12;
+    if(b===0||b===4||b===12)hit('wash',time(0),.14,-.2,.86);
+    // Alternating deep strokes and high wooden taps with a rolling fill.
+    for(const s of bridge?[0,10]:[0,3,6,8,11,14]){
+      if(turn&&s>=11)break;
+      hit('dagga',time(s),s%8===0?.42:s%8===3?.21:.33,-.1,.98+.06*random());
+      if(s%8===0||s===6)hit('kick',time(s),.33);
+    }
+    for(const s of bridge?[4,7,12]:[1,2,4,5,7,9,10,12,13,15]){
+      if(turn&&s>=11)break;
+      const strong=s%4===0;
+      hit('tilli',time(s),strong?.25:s%2===0?.16:.077,.17,.97+.07*random());
+      if(strong)hit('snare',time(s)+206,.24,-.12,.92);
+    }
+    if(turn){
+      const roll=sparse?[11,12,12.5,13,14,14.5,15]:[11,12,13,14,15,15.5];
+      roll.forEach((s,i)=>hit(i%3===0?'dagga':'tilli',time(s),i%3===0?.34:.17,i%2?.19:-.19,.9+.03*i));
+    }
+    for(let i=0;i<16;i+=2)hit(i===14?'open':'hat',time(i),i%4?.091:.05,.32);
+    voice('bass',.15,root,5.3,.19);
+    voice('bass',6,root+7,1.6,.14);
+    voice('bass',8.1,root,turn?2.25:5.4,.18);
+    if(!turn)voice('bass',14,root+12,1.3,.128);
+    for(let v=1;v<5;v++){
+      const pan=(v-2.5)*.24;
+      voice('pad',0,chord[v],turn?10:15,bridge?.061:.043,pan);
+      for(const s of bridge?[0,8]:[2,6,10,14]){
+        if(turn&&s>=11)break;
+        voice('keys',s+.018*v,chord[v],bridge?5.3:1.15,bridge?.088:.079,pan);
+      }
+    }
+    // A short, bright string hook opens out into flute phrases in the bridge.
+    const phrase=melody[b];
+    for(let i=0;i<phrase.length;i+=3){
+      const s=phrase[i],pitch=phrase[i+1],len=phrase[i+2];
+      const playLead=()=>monsoonVoice(pitch,time(s),len,bridge?.19:.234,.04,
+        len<1?-.15:i?Math.max(-2,Math.min(1.5,phrase[i-2]-pitch)):-1,!bridge);
+      if(jobs)jobs.push(playLead);else playLead();
+      if(!bridge)voice('pluck',s+.023,pitch,Math.min(len,1.4),.081,-.22);
+      if(b>=12&&len>2)voice('lead',s+.041,pitch-12,len,.086,.25);
+    }
+  }
+  function clubBar(b,chord,root,turn,sparse,voice,time){
+    const breakbeat=b>=8&&b<12;
+    if(b===0||b===8||b===12)hit('wash',time(0),.126,.24,.84);
+    for(let s=0;s<16;s++){
+      if(sparse&&s>=12)break;
+      if(!breakbeat&&s%4===0)hit('kick',time(s),.555);
+      if((s===4||s===12)&&(!breakbeat||b>=10))hit('snare',time(s)+160,.31,-.1,1.04);
+      if(s%4===2)hit(breakbeat?'hat':'open',time(s),breakbeat?.056:.119,.2,.97);
+      if(!breakbeat&&s%2)hit('hat',time(s),s%4===3?.056:.033,-.29,.94+.08*random());
+    }
+    if(turn&&b!==15)for(let i=0;i<4;i++)hit('snare',time(12+i),.056+.035*i,-.28+.18*i,1.16);
+    if(!breakbeat){
+      for(const s of [1.45,6,9.45,14]){
+        if(sparse&&s>=12)break;
+        voice('bass',s,root+(s===14?(turn?7:12):0),s%4===2?1.28:2.15,.213);
+      }
+      voice('bass',5,root+12,.73,.122);
+    }
+    for(let v=1;v<=4;v++){
+      const pan=(v-2.5)*.21;
+      voice('pad',0,chord[v],sparse?10.6:15,breakbeat?.085:.056,pan);
+      for(const s of breakbeat?[0,8]:[1.6,7,10,14]){
+        if(sparse&&s>=12)break;
+        voice('keys',s,chord[v],breakbeat?7:s===1.6?3.1:1.15,s===7?.057:.09,-pan);
+      }
+    }
+    const phrase=melody[b];
+    for(let i=0;i<phrase.length;i+=3){
+      const s=phrase[i],pitch=phrase[i+1],len=phrase[i+2];
+      voice(breakbeat?'lead':'keys',s,pitch,len,breakbeat?.139:.196,.02);
+      if(!breakbeat)voice('pluck',s+.018,pitch+12,.61,.075,.31);
+      if((b>=4&&!breakbeat)&&len>2)voice('keys',s+1.5,pitch+12,1.4,.084,-.41);
+    }
+  }
   let rainL=0,rainR=0;
   function writeBar(b) {
     const chord=harmony[b], root=chord[0], next=harmony[(b+1)%16][0];
     const turn=b%4===3, lift=b>=8, sparse=b===7||b===15;
     function time(s) {
-      const swing = s%2===1?(jazz?.113:disco?.072:.014):0;
+      const swing = s%2===1?(jazz?.113:disco?.072:dhol?.109:house?.076:.014):0;
       return b*bar+Math.round((s+swing)*step);
     }
     function voice(kind,s,p,n,v,pan=0) {
@@ -372,6 +509,8 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       if(jobs)jobs.push(() => note(kind,p,start,n,level,pan));
       else note(kind,p,start,n,level,pan);
     }
+    if(dhol)return dholBar(b,chord,root,turn,sparse,voice,time);
+    if(house)return clubBar(b,chord,root,turn,sparse,voice,time);
     if(rain)return monsoonBar(b,chord,root,turn,sparse,voice,time);
     if (b%8===0) hit('wash',time(0),jazz?.099:.16,.2,.87);
     for(let i=0;i<16;i++){
@@ -472,6 +611,10 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
     data.set((ch?R:L).subarray(0,bar));
   }
   const origin=ac.currentTime+.012;
+  if (fadeIn > 0) {
+    gain.gain.setValueAtTime(0, ac.currentTime);
+    gain.gain.linearRampToValueAtTime(1, origin + fadeIn);
+  }
   first=play(intro,origin,0);
   nextBar=1;
   function renderMore(){
@@ -503,5 +646,5 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
     release();
   }
   timer=setTimeout(renderMore,18);
-  return {stop};
+  return {stop, startedAt:origin, duration:size/rate};
 }

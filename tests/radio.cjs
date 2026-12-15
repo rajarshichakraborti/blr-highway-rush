@@ -1,4 +1,4 @@
-// Run with node radio-test.cjs [path/to/public]. No network, no browser, no dependencies.
+// Run with node tests/radio.cjs [path/to/public]. No network, no browser, no dependencies.
 // These are the game's real synthesized PCM buffers. A virtual clock models the
 // Web Audio graph for scheduling, gain, looping, context pause and source cleanup.
 // Local files go through a test media-element adapter. No codecs are checked.
@@ -19,15 +19,15 @@ class UI{
   replaceChildren(){this.children=[]}
   setAttribute(k,v){this.attrs[k]=v}
   addEventListener(k,f){this.handlers[k]=f}
-  emit(k,t=this){assert(this.handlers[k]);this.handlers[k]({target:t,stopPropagation(){}})}
-  closest(k){return this.tag===k?this:null}
+  emit(k,t=this,extras={}){assert(this.handlers[k]);this.handlers[k]({target:t,preventDefault(){},stopPropagation(){},...extras})}
+  closest(k){return this.tag===k||(k==='[data-fm]'&&this.dataset.fm)?this:null}
 }
 class GainParam{
   constructor(){this.value=1}
   setValueAtTime(v){this.value=v}
   setTargetAtTime(v){this.value=v} // settled target, not the transient envelope
   cancelScheduledValues(){}
-  linearRampToValueAtTime(v){this.value=v}
+  linearRampToValueAtTime(v,end){this.value=v;this.rampEnd=end}
 }
 class Link{
   connect(to){this.to=to}
@@ -45,15 +45,18 @@ class Clip extends Link {
   active(t){return this.open<=t&&this.until>t}
   idx(t){return Math.round((t-this.open+this.offset)*this.buffer.sampleRate)%this.buffer.length}
 }
-function build({supported=true,wire=true,vol}={}){
- const doc=new UI,inputs=new UI,tasks=new Map,ctxs=[],elements=[],urls=new Map,nav=[new UI,new UI],store=new Map;
+function build({supported=true,wire=true,vol,store=new Map}={}){
+ const doc=new UI,tasks=new Map,ctxs=[],elements=[],urls=new Map,nav=[new UI,new UI];
  const document={getElementById:id=>doc.querySelector(id),querySelectorAll:()=>nav,createElement:tag=>new UI({tag})};
- const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)??null};
+ const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k)};
  if(vol!==undefined)localStorage.setItem('blr-fm-volume',String(vol));
  let tick=0,wall=0,counter=0,html='',deck;
  const queue=(fn,ms)=>{tasks.set(++tick,{fn,at:wall+ms});return tick};
  const cancel=id=>tasks.delete(id);
- const URL={createObjectURL(file){const url='blob:fake:'+ ++counter;urls.set(url,file);return url},revokeObjectURL(u){assert.ok(urls.delete(u))}};
+ class URL extends globalThis.URL {
+  static createObjectURL(file){const url='blob:fake:'+ ++counter;urls.set(url,file);return url}
+  static revokeObjectURL(u){assert.ok(urls.delete(u))}
+ }
  class Ctx{
   constructor(){ctxs.push(this);this.currentTime=0;this.state='suspended';this.tracks=[];this.destination={};this.media=[];if(!wire)this.createMediaElementSource=undefined}
   createBufferSource(){return new Clip(this)}
@@ -90,7 +93,7 @@ function build({supported=true,wire=true,vol}={}){
  const window=new UI({AudioContext:supported?Ctx:undefined});
  const sheet=(title,txt)=>{assert.equal(title,'Highway radio');html=txt;if(deck)deck.isConnected=false;deck=new UI;doc.elements.set('fmDeck',deck);
  for(const [,id] of txt.matchAll(/data-fm-track="(\d+)"/g))deck.append(new UI({tag:'button',dataset:{fmTrack:id}}))};
- const a=new Function('window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying}')(window,document,Player,URL,localStorage,sheet,queue,cancel);
+ const a=new Function('window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying,drive:rushRadio.drive,control:rushRadio.control}')(window,document,Player,URL,localStorage,sheet,queue,cancel);
  a.radioSheet();
  const el=k=>deck.querySelector(k);
  function advance(ms){
@@ -100,13 +103,21 @@ function build({supported=true,wire=true,vol}={}){
   inc(limit)
  }
  const click=fm=>deck.emit('click',new UI({tag:'button',dataset:{fm}}));
+ const dash=doc.querySelector('fmDash');
+ function tap(fm,pointerType='mouse',legacyClick=false){
+  const b=new UI({tag:'button',dataset:{fm}});
+  const event={pointerType,detail:1,button:0};
+  dash.emit('pointerdown',b,event);dash.emit('click',b,legacyClick?{detail:1}:event);
+ }
+ const save=url=>{el('.fm-url').value=url;el('.fm-save').emit('submit')};
+ const external=service=>deck.emit('click',new UI({tag:'a',dataset:{service}}));
  const select=i=>deck.emit('click',deck.querySelectorAll('[data-fm-track]')[i]);
  const files=(...items)=>{const input=el('input[type="file"]');input.files=items;input.emit('change')};
  const level=v=>{const input=el('input[type="range"]');input.value=String(v);input.emit('input')};
  const state=()=>el('.fm-status').textContent;
  const hide=p=>window.handlers.pagehide({persisted:p});
  const installed=()=>({ctx:ctxs[0],audio:elements[0]});
- return {...a,click,select,files,level,advance,el,state,hide,installed,doc,ctxs,elements,urls,nav,store,tasks,get deck(){return deck},get html(){return html}};
+ return {...a,click,select,dash,tap,save,external,files,level,advance,el,state,hide,installed,doc,ctxs,elements,urls,nav,store,tasks,get deck(){return deck},get html(){return html}};
 }
 function measure(buffer,name){
  assert.equal(buffer.numberOfChannels,2);assert.equal(buffer.sampleRate,rate);
@@ -124,9 +135,11 @@ function measure(buffer,name){
  return sig(a)
 }
 (async()=>{
- const app=build(),titles=['Silk Board Sunset','Ulsoor After Dark','Runway 09','ಮಳೆ ಹನಿ · Male Hani'],signatures=new Set;
+ const app=build(),titles=['Silk Board Sunset','Ulsoor After Dark','Runway 09','ಮಳೆ ಹನಿ · Male Hani','Dhol on 100 Feet','Indiranagar 2 AM'],signatures=new Set;
  assert.equal(app.state(),'Ready');assert.equal(app.nowPlaying(),'');assert.equal(app.ctxs.length,0);
- for(let i=0;i<4;i++){
+ assert.equal(app.deck.children.length,titles.length);
+ app.click('order-repeat'); // isolate the PCM and loop checks before testing automatic changes
+ for(let i=0;i<titles.length;i++){
   const title=titles[i],start=performance.now();
   if(i===0)app.select(0);else if(i===1)app.click('next');else app.radioNext();
   const initMs=performance.now()-start,ctx=app.installed().ctx;
@@ -154,9 +167,10 @@ function measure(buffer,name){
   app.radioSheet();assert.equal(app.nowPlaying(),title);assert.equal(ctx.active().length,1);
   app.select(i);assert.equal(app.state(),'Paused');const position=main.idx(ctx.currentTime);app.advance(9000);app.radioNext();assert.equal(app.nowPlaying(),title);assert.equal(main.idx(ctx.currentTime),position);
  }
- assert.equal(signatures.size,4);assert.equal(app.ctxs.length,1);
- app.click('next');assert.equal(app.nowPlaying(),titles[0]);app.click('prev');assert.equal(app.nowPlaying(),titles[3]);app.select(1);assert.equal(app.nowPlaying(),titles[1]);app.advance(4500);assert.equal(app.ctxs[0].active().length,1);
- app.deck.emit('click',new UI({tag:'a'}));assert.equal(app.state(),'Paused');app.click('play');
+ assert.equal(signatures.size,titles.length);assert.equal(app.ctxs.length,1);
+ app.click('next');assert.equal(app.nowPlaying(),titles[0]);app.click('prev');assert.equal(app.nowPlaying(),titles.at(-1));app.select(1);assert.equal(app.nowPlaying(),titles[1]);app.advance(4500);assert.equal(app.ctxs[0].active().length,1);
+ app.click('order-mix');
+ app.external('sp');assert.equal(app.state(),'Game radio paused');assert.equal(app.nowPlaying(),'');app.click('play');
  assert.equal((app.html.match(/https:\/\/open.spotify.com\/track\//g)||[]).length,9);assert.equal((app.html.match(/https:\/\/music.youtube.com\/watch/g)||[]).length,9);
  assert.ok(app.html.includes("Espresso") && app.html.includes("2qSkIjg1o9h3YT9RAgYN75") && app.html.includes("eVli-tstM5E"));
  assert.ok(app.html.includes("With You") && app.html.includes("Sleepless") && app.html.includes("0xIuPDzJSnJywALez8dwKR") && app.html.includes("sdhsp6NaB-A"));
@@ -171,6 +185,7 @@ function measure(buffer,name){
  app.click('clear');app.files({name:'refused.flac',type:'audio/flac',reject:true});await Promise.resolve();assert.equal(app.state(),'Paused');assert.match(app.el('.fm-error').textContent,/Tap Play/);app.click('clear');
  app.files({name:'refused.flac',type:'audio/flac',reject:true});app.select(0);await Promise.resolve();assert.equal(app.nowPlaying(),titles[0]);
  app.hide(true);assert.equal(ctx.state,'suspended');app.click('play');app.hide(false);assert.equal(ctx.state,'closed');assert.equal(app.urls.size,0);assert.equal(app.tasks.size,0);
+ testQueue(titles);testShortcuts();testLocalQueue();
  const fallback=build({supported:false,vol:31});fallback.click('play');assert.match(fallback.el('.fm-error').textContent,/unavailable/);fallback.files(f1);assert.equal(fallback.nowPlaying(),'Drive 1');assert.equal(fallback.elements[0].volume,.31);fallback.level(40);assert.equal(fallback.elements[0].volume,.4);fallback.hide(false);assert.equal(fallback.urls.size,0);
  const throttled=build({vol:0});throttled.select(2);
  const cc=throttled.installed().ctx,opening=cc.tracks[0];assert.equal(throttled.state(),'Muted');
@@ -180,5 +195,112 @@ function measure(buffer,name){
  assert.ok(body.open>=8.714+.08);const bars=(body.open-opening.open)/opening.buffer.duration;
  assert.ok(Math.abs(Math.round(bars)-bars)<1e-8&&bars>=4);
  assert.equal(cc.active().length,1);throttled.hide(false);
- console.log('PASS real PCM signal, loop timing and continuity, radio controls/volume, rapid station switching, local-file playlist, errors, fallback and cleanup');
+ console.log('PASS six stereo PCM tracks, seamless loops, volume, automatic rotation, pause and fade scheduling, shuffle, local files, dashboard, shortcut validation, external handoff, errors, fallback and cleanup');
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+function testQueue(titles){
+ const app=build(),dash=sel=>app.dash.querySelector(sel);
+ assert.equal(app.el('[data-fm="order-mix"]').attrs['aria-pressed'],'true');
+ assert.equal(app.nowPlaying(),'');
+ app.drive();
+ const ctx=app.installed().ctx;
+ assert.equal(app.nowPlaying(),titles[3]);
+ assert.equal(dash('.fm-caption b').textContent,titles[3]);
+ assert.equal(dash('.fm-taps [data-fm="play"]').attrs['aria-label'],'Pause music');
+ assert.equal(app.el('.fm-queue').textContent,'Up next · '+titles[4]);
+ // Pause before the auto transition. A second drive should respect this.
+ app.advance(10000);app.tap('play','touch');
+ assert.equal(ctx.state,'suspended');
+ app.drive();app.advance(80000);
+ assert.equal(app.nowPlaying(),'');assert.ok(Math.abs(ctx.currentTime-10)<1e-6);
+ assert.equal(app.tasks.size,0);
+ app.tap('play');
+ const old=ctx.active()[0];
+ const msLeft=(old.open-old.offset+old.buffer.duration-ctx.currentTime)*1000;
+ app.advance(msLeft-1100);assert.equal(app.nowPlaying(),titles[3]);
+ app.advance(800);
+ assert.equal(app.nowPlaying(),titles[4]);assert.equal(dash('.fm-caption b').textContent,titles[4]);
+ const incoming=ctx.active()[0];
+ assert.ok(incoming.open<old.until,'scheduled clips overlap during the crossfade');
+ assert.ok(Math.abs(old.to.gain.rampEnd-incoming.to.gain.rampEnd)<.03);
+ app.advance(1200);assert.ok(old.done);assert.equal(ctx.active().length,1);assert.ok(ctx.rms()>.01);
+ // One physical touch should result in one skip. Switching before the
+ // outgoing song's scheduled timer must not skip another song later.
+ app.advance(25000);app.tap('next','touch',true);assert.equal(app.nowPlaying(),titles[5]);
+ app.advance(15000);assert.equal(app.nowPlaying(),titles[5]);assert.equal(ctx.active().length,1);
+ app.tap('prev');assert.equal(app.nowPlaying(),titles[4]);
+ app.control('next');assert.equal(app.nowPlaying(),titles[5]);
+ app.control('play');assert.equal(app.nowPlaying(),'');app.control('play');
+ // The simulated audio clock can stop without a button press on mobile.
+ ctx.suspend();app.advance(45000);assert.equal(app.nowPlaying(),titles[5]);
+ ctx.resume();app.advance(32000);assert.equal(app.nowPlaying(),titles[0]);
+ // Shuffle cycles once through every track and has a reversible history.
+ app.click('order-shuffle');
+ const rotation=[app.nowPlaying()];
+ for(let i=1;i<titles.length;i++){app.control('next');rotation.push(app.nowPlaying())}
+ assert.deepEqual(new Set(rotation),new Set(titles));
+ app.control('next');assert.equal(app.nowPlaying(),rotation[0]);
+ app.control('prev');assert.equal(app.nowPlaying(),rotation.at(-1));
+ assert.equal(app.store.get('blr-fm-order'),'shuffle');
+ app.hide(false);assert.equal(app.tasks.size,0);
+ const restored=build({store:app.store});
+ assert.equal(restored.el('[data-fm="order-shuffle"]').attrs['aria-pressed'],'true');
+ restored.click('drive');restored.drive();assert.equal(restored.nowPlaying(),'');
+ restored.hide(false);
+}
+
+function testLocalQueue(){
+ const app=build();
+ app.drive();
+ const items=['A','B','C'].map(title=>({name:title+'.mp3',type:'audio/mpeg'}));
+ app.files(...items);app.advance(70000);
+ const {audio}=app.installed();
+ assert.equal(app.nowPlaying(),'A');assert.equal(app.tasks.size,0);
+ app.click('order-repeat');app.advance(5000);audio.complete();
+ assert.equal(app.nowPlaying(),'A');assert.equal(audio.currentTime,0);
+ app.click('order-shuffle');
+ const rotation=[app.nowPlaying()];audio.complete();rotation.push(app.nowPlaying());audio.complete();rotation.push(app.nowPlaying());
+ assert.deepEqual(new Set(rotation),new Set(['A','B','C']));
+ audio.complete();assert.equal(app.nowPlaying(),'A');
+ app.tap('play');audio.complete();assert.equal(app.nowPlaying(),'');
+ app.tap('play');assert.equal(app.nowPlaying(),'A');
+ app.click('order-mix');audio.complete();assert.equal(app.nowPlaying(),'B');
+ app.click('clear');assert.equal(app.urls.size,0);assert.equal(app.nowPlaying(),'');
+ app.hide(false);
+}
+
+function testShortcuts(){
+ const app=build(),store=app.store;
+ const sp='https://open.spotify.com/playlist/37i9dQZF1DWVylAeNMeLc5';
+ const yt='https://music.youtube.com/playlist?list=OLAK5uy_nJv-hcca2t0yLqm-xUmeM5BqyABkmxiLI';
+ const album='https://open.spotify.com/album/5ocQ8RmwkpQ2mUwYSgMMH9';
+ app.click('stream');assert.equal(app.el('.fm-stream').hidden,false);
+ app.save(sp.replace('/playlist/','/intl-in/playlist/')+'?si=discard#fragment');
+ app.save(yt.replace('music.youtube.com/playlist?', 'www.youtube.com/watch?v=abc&')+'&si=discard');
+ assert.equal(store.get('blr-fm-link-sp'),sp);assert.equal(store.get('blr-fm-link-yt'),yt);
+ assert.equal(app.el('.fm-link-sp').querySelector('a').href,sp);
+ assert.equal(app.el('.fm-link-yt').querySelector('a').href,yt);
+ for(const invalid of ['', 'javascript:alert(1)',sp.replace('https:', 'http:'),sp.replace('.com/', '.com.example.com/'),
+   sp.replace('open.spotify.com','user:password@open.spotify.com'),sp.replace('open.spotify.com','open.spotify.com:8765'),
+   sp.slice(0,-1),sp.replace('/playlist/', '/track/'),yt.replace('music.youtube.com','music.youtube.com.example.com'),
+   'https://music.youtube.com/playlist?list=%3Cfake%3E','https://music.youtube.com/watch?v=abc']){
+   app.save(invalid);assert.equal(app.el('.fm-url').attrs['aria-invalid'],'true',invalid);
+   assert.equal(store.get('blr-fm-link-sp'),sp);assert.equal(store.get('blr-fm-link-yt'),yt);
+ }
+ app.save(album);assert.equal(app.el('.fm-url').attrs['aria-invalid'],'false');
+ assert.equal(store.get('blr-fm-link-sp'),album);
+ const restored=build({store});
+ assert.equal(restored.el('.fm-link-sp').querySelector('a').href,album);
+ assert.equal(restored.el('.fm-link-yt').querySelector('a').href,yt);
+ restored.drive();restored.external('yt');restored.advance(65000);
+ assert.equal(restored.nowPlaying(),'');assert.equal(restored.tasks.size,0);
+ assert.equal(restored.dash.querySelector('.fm-caption b').textContent,'YouTube Music');
+ assert.equal(restored.dash.querySelector('.fm-taps').hidden,true);
+ assert.equal(restored.dash.querySelector('.fm-back').hidden,false);
+ restored.tap('play');assert.ok(restored.nowPlaying());assert.equal(restored.dash.querySelector('.fm-taps').hidden,false);
+ restored.click('forget-sp');restored.click('forget-yt');
+ assert.ok(!store.has('blr-fm-link-sp')&&!store.has('blr-fm-link-yt'));
+ restored.hide(false);
+ store.set('blr-fm-link-yt',sp);store.set('blr-fm-link-sp','javascript:alert(1)');
+ const invalid=build({store});assert.ok(invalid.el('.fm-link-sp').hidden&&invalid.el('.fm-link-yt').hidden);
+}

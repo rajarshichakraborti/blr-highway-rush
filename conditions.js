@@ -60,11 +60,6 @@ function driveConditions(g,first=false){
  g.lightAt=lighting();
  $('#roadTime').textContent=localClock()+' · '+(g.daily?(prefs.rain?'Monsoon':'Dry')+' · Set traffic':feedText(g.reading))
 }
-function musicOverlay(g){
- const name=typeof nowPlaying==='function'?nowPlaying():'';
- if(g.song!==name){g.song=name;g.songEnd=g.time+4;$('#songText').textContent=name?'♫  '+name:''}
- $('#songText').hidden=!name||g.time>=g.songEnd||g.wait>0
-}
 // Archival Bengaluru Traffic Police timing sheets via OpenCity and the 2025
 // B.PAC Inner Ring Road audit. These are compressed game phases, never a live light state.
 const signalProfiles={

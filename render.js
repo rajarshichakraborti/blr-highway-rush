@@ -44,6 +44,13 @@ function quad(x1,y1,x2,y2,x3,y3,x4,y4,col){
  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);ctx.closePath();ctx.fill()
 }
 function strip(a,b,x1,x2,c,up=0){
+ // Align every flat surface, from the verge to the centreline, with the
+ // projected lighting pass. Leave the sides' horizontal perspective intact.
+ if(up===0&&visualStyle==='cinematic'){
+  const y=Math.round(a.y),z=Math.round(b.y);
+  if(y!==z)quad(a.x+a.u*x1,y,b.x+b.u*x1,z,b.x+b.u*x2,z,a.x+a.u*x2,y,c);
+  return
+ }
  quad(a.x+a.u*x1,a.y-up*a.u+.7,b.x+b.u*x1,b.y-up*b.u,b.x+b.u*x2,b.y-up*b.u,a.x+a.u*x2,a.y-up*a.u+.7,c)
 }
 function side(a,b,x,lo,hi,color){
@@ -51,6 +58,46 @@ function side(a,b,x,lo,hi,color){
 }
 function shadow(x,y,w){
  ctx.fillStyle='#080909af';ctx.beginPath();ctx.ellipse(x,y,w*.56,w*.088,0,0,Math.PI*2);ctx.fill()
+}
+const brakeHistory=new WeakMap();
+// Normalised to sprite width. Offset, height and optional high stop lamp.
+const vehicleOptics={
+ cab:[.325,.35,.49],van:[.391,.364,1],auto:[.38,.375],truck:[.419,.278],
+ bus:[.416,.352],school:[.414,.378],thar:[.326,.395,.835],creta:[.33,.389,.744]
+};
+function trafficLamps(c,g,o,x,y,sw){
+ const pair=vehicleOptics[o.type];
+ const [offset,height,centre]=pair||[0,.36];
+ const v=o.v??o.speed,now=g.time;
+ // Hold the light through the braking pulse and through a stopped queue.
+ // Observe motion without adding state to any shared traffic objects.
+ let prev=brakeHistory.get(o);
+ if(!prev){prev={v,time:now,until:-1};brakeHistory.set(o,prev)}
+ const dt=now-prev.time;
+ if(dt>0){
+  if(dt<.34&&prev.v-v>dt*1.18)prev.until=now+.31;
+  prev.v=v;prev.time=now
+ }
+ const braking=v<.48||now<prev.until;
+ if(!braking&&!g.night)return;
+ const base=g.night?.45:0;
+ const hot=base+(braking?(g.night?.46:.76):0)*clamp((103-o.z+g.dist)/30,0,1);
+ const cy=y-height*sw,cx=x+height*sw*(o.lean||0);
+ c.save();c.globalCompositeOperation='lighter';
+ c.globalAlpha*=hot;
+ if(braking&&centre){
+   c.drawImage(exposure.red,cx-sw*.146,y-centre*sw-sw*.04,sw*.292,sw*.08)
+ }
+ const size=Math.max(5,sw*(pair?.39:.58));
+ for(let n=pair?-1:0;n<=1;n+=2){
+  const left=cx+n*offset*sw;
+  c.drawImage(glow,left-size/2,cy-size/2,size,size);
+  if(braking){
+   c.drawImage(exposure.red,left-size*.34,cy-size*.073,size*.68,size*.146);
+   if(sw>30)c.drawImage(exposure.red,left-size*.55,y-sw*.054,size*1.1,sw*.115)
+  }
+ }
+ c.restore()
 }
 // Small, reusable exposure layers. Their coordinates are tied to metres travelled,
 // so stopping the car also stops the reflections, dust and canopy shadows.
@@ -457,7 +504,7 @@ function place(g,o,p){
  if(o.signal)return signalArt(g,o.signal,p);
  if(o.gate)return drawGate(g,o,p);
  if(o.structure)return drawStructure(g,p,o.structure);
- const img=o.type?trafficArt[o.type]:o.art;
+ const img=o.type==='thar'||o.type==='creta'?roadSUV(o.type,g.night):o.type?trafficArt[o.type]:o.art;
  if(!img?.width)return;
  const sw=(o.w||widths[o.type])*p.u,sh=sw*img.height/img.width*(o.squash||1);
  let y=(o.type||o.road?p.y:p.ground)-(o.rise||0)*p.u;
@@ -470,7 +517,13 @@ function place(g,o,p){
   else if(Math.abs(o.x-g.x)<g.car.width)c.globalAlpha*=clamp(.28+gap*.13,.2,1);
   if(gap<0)c.globalAlpha*=clamp((gap+.35)/.35,0,1)
  }
- if(o.type||o.rival||o.opposing||o.w<2)shadow(x,y,sw);
+ const film=visualStyle==='cinematic'&&renderScale>.72;
+ if(film&&(o.type||o.rival||o.opposing)&&sw>10){
+   // Diffuse chassis shade with a longer, directional cast on sunlit roads.
+   const offset=g.night||prefs.rain?0:(g.route.reverse?1:-1)*.18;
+   c.drawImage(exposure.contact,x+sw*(offset-.88),y-sw*.24,sw*1.76,sw*.36);
+   c.drawImage(exposure.contact,x-sw*.65,y-sw*.105,sw*1.3,sw*.17)
+ }else if(o.type||o.rival||o.opposing||o.w<2)shadow(x,y,sw);
  else if(o.squash&&o.z<g.dist+94){
   c.drawImage(g.street.shade,x-sw*.57,p.ground-sw*.06,sw*1.14,sw*.12)
  }else if(o.w>4&&o.z<g.dist+94){
@@ -481,6 +534,7 @@ function place(g,o,p){
   c.drawImage(img,-sw/2,-sh,sw,sh);
   c.restore()
  }else c.drawImage(img,x-sw/2,y-sh,sw,sh);
+ if(o.type==='bus'&&sw>18)busLights(c,g,o,x,y,sw);
  if(g.night&&lamps.includes(img)){
    const x0=x-Math.sign(o.x)*sw*.206,y0=y-sh*.918;
    const tail=sw*(.52+g.v*.005);
@@ -488,8 +542,20 @@ function place(g,o,p){
    c.drawImage(exposure.warm,x0-tail*.5,y0-sw*.038,tail,sw*.076);
    c.restore()
  }
+ if(o.hornUntil>g.trafficFlow?.time&&o.z-g.dist>4){
+   // Localise the short horn call to its actual source even with sound off.
+   const thar=(o.calling||o.type)==='thar',r=clamp(H*.016,10,16);
+   c.save();c.translate(x,y-sh-r*1.4);c.scale(r/12,r/12);
+   c.fillStyle='#10141dec';if(c.roundRect){c.beginPath();c.roundRect(-35,-11,70,22,6);c.fill()}else c.fillRect(-35,-11,70,22);
+   c.fillStyle='#ffcf56';c.font='700 15px Cond,Arial';c.textAlign='center';c.textBaseline='middle';
+   c.fillText(thar?'THAR':'CRETA',7,1);
+   c.strokeStyle='#ffcf56';c.lineWidth=1.8;
+   for(const radius of [5,9]){c.beginPath();c.arc(-29,0,radius,-.8,.8);c.stroke()}
+   c.restore()
+ }
  if(o.rival)rivalTag(c,g,o,x,y-sh,sw);
- if((o.type||o.rival)&&g.night){
+ if(film&&o.type&&o.z-g.dist<103)trafficLamps(c,g,o,x,y,sw);
+ else if((o.type||o.rival)&&g.night){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.56;
   if(['bike','swiggy','zomato','zepto','blinkit'].includes(o.type))c.drawImage(glow,x-sw*.28,y-sh*.365-sw*.28,sw*.56,sw*.56);
   else for(const n of [-1,1])c.drawImage(glow,x+sw*n*.34-sw*.19,y-sh*.41-sw*.19,sw*.38,sw*.38);
@@ -766,7 +832,8 @@ function drawFrame(g){
  const roadColor=night?['#282e3a','#282d37']:day?['#54575b','#52555a']:['#454650','#43444e'];
  const paint=night?'#c3c8cb':'#f0eee5',railDark=night?'#202531':day?'#353639':'#292831',railGold=night?'#bf8835':day?'#efaf28':'#dc9226';
  const film=visualStyle==='cinematic';
- const cast=film&&renderScale>.72?cinema.shadows(g,items,day):[];
+ const detailed=film&&renderScale>.72;
+ const cast=detailed?cinema.shadows(g,items,day):[];
  let distant=film;
  let ix=items.length-1;
  const workZones=g.works.filter(w=>w.end>=near&&w.start<=d+far);
@@ -779,15 +846,16 @@ function drawFrame(g){
   if(b.y<h+5){
    if(land&&!cut&&a.y>b.y)strip(a,b,lake?-R-1.45:-26,26,terrain);
    if((rural||route.theme==='airport')&&land&&!cut&&a.z<d+130&&!lake){
-     const field=night?'#161c1a':(seq&4)?'#748944':'#778c46';
+     const field=night?'#161c1a':film?'#768b45':(seq&4)?'#748944':'#778c46';
      strip(a,b,-30,30,field);
-     if(seq%4===0)strip(a,b,-16,16,'#bca75922')
+     if(!film&&seq%4===0)strip(a,b,-16,16,'#bca75922')
    }
    if(land&&!street&&a.z<d+70){
     if(local)for(const n of [-1,1])strip(a,b,n*R,n*(R+3.8),night?'#584941':'#ac806c',.12);
     else if(!cut)strip(a,b,-R-1.45,R+1.45,night?'#31323a':day?'#95866e':'#73614e')
    }
    strip(a,b,-R,R,roadColor[seq>>1&1]);
+   if(detailed)cinema.pavement(c,g,a,b,w,h,camX,look,renderScale);
    if(hosur)hosurSurface(a,b,R,seq,night,street,roadColor[seq>>1&1],paint);
    else if(street)cityPavement(a,b,R,seq,night);
    const half=R-.49;
@@ -803,7 +871,7 @@ function drawFrame(g){
    }
    // Worn wheel paths and retroreflective studs taper into the distance.
    if(a.z<d+49){
-     for(let lane=0;lane<route.lanes;lane++){
+     if(!detailed)for(let lane=0;lane<route.lanes;lane++){
        const mid=(lane+.5)*3.65-half;
        for(const offset of [-.84,.84])strip(a,b,mid+offset-.24,mid+offset+.24,night?'#09122916':'#19232e12')
      }
@@ -863,12 +931,14 @@ function drawFrame(g){
    }
   }
  }
- c.save();c.beginPath();c.rect(0,hor+h*.09,w,h);c.clip();
- const pattern=c.createPattern(roadNoise,'repeat');
- if(pattern){c.translate(0,(d*23)%420);c.fillStyle=pattern;c.fillRect(0,-420,w,h+420)}
- c.restore();
+ if(!detailed){
+   c.save();c.beginPath();c.rect(0,hor+h*.09,w,h);c.clip();
+   const pattern=c.createPattern(roadNoise,'repeat');
+   if(pattern){c.translate(0,(d*23)%420);c.fillStyle=pattern;c.fillRect(0,-420,w,h+420)}
+   c.restore()
+ }
  if(renderScale>.72)surfaceLights(c,g,items,rows,project);
- if(night){
+ if(night&&!detailed){
    const u=project(d+13);
    c.save();c.translate(u.x+g.x*u.u,u.y);c.scale(1,.28);
    const pool=c.createRadialGradient(0,0,1,0,0,u.u*6.8);

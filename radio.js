@@ -6,7 +6,9 @@ const rushRadio = (() => {
     {title:'Silk Board Sunset', style:'Psychedelic disco', bpm:116},
     {title:'Ulsoor After Dark', style:'Midnight sax', bpm:82},
     {title:'Runway 09', style:'Synthwave', bpm:136},
-    {title:'ಮಳೆ ಹನಿ · Male Hani', style:'Kannada lo-fi', bpm:76}
+    {title:'ಮಳೆ ಹನಿ · Male Hani', style:'Kannada lo-fi', bpm:76},
+    {title:'Dhol on 100 Feet', style:'Punjabi pop', bpm:100},
+    {title:'Indiranagar 2 AM', style:'Deep house', bpm:124}
   ];
   const songs = [
     ['Espresso','Sabrina Carpenter','2qSkIjg1o9h3YT9RAgYN75','eVli-tstM5E'],
@@ -47,6 +49,180 @@ const rushRadio = (() => {
   const isLocal = ()=>selection>=stations.length;
   const current = ()=>isLocal()?deviceTracks[selection-stations.length]:stations[selection];
   const title = ()=>playing?current().title:'';
+  // Use the audio clock, so an interrupted AudioContext or a pause never
+  // consumes the next track. Buffer looping covers delayed JS on busy phones.
+  const fadeTime=.85;
+  let changeTimer, playOrder='mix', deckOrder=[], cursor=0, outside='';
+  const orders={mix:'Auto mix',shuffle:'Shuffle',repeat:'Repeat one'};
+  const dash=byId('fmDash');
+  try{
+    const pref=localStorage.getItem('blr-fm-order');
+    if(Object.hasOwn(orders,pref))playOrder=pref;
+  }catch{}
+  function orderReset(){
+    const base=isLocal()?stations.length:0,n=isLocal()?deviceTracks.length:stations.length;
+    deckOrder=Array.from({length:n},(_,i)=>base+i);
+    cursor=selection-base;
+    if(playOrder!=='shuffle')return;
+    deckOrder.splice(cursor,1);
+    for(let j=deckOrder.length-1;j>0;j--){
+      const k=Math.floor(Math.random()*(j+1));
+      [deckOrder[j],deckOrder[k]]=[deckOrder[k],deckOrder[j]];
+    }
+    deckOrder.unshift(selection);cursor=0;
+  }
+  function upcoming(direction=1){
+    if(!deckOrder.length || deckOrder[cursor]!==selection)orderReset();
+    return deckOrder[(cursor+direction+deckOrder.length)%deckOrder.length];
+  }
+  function planChange(){
+    clearTimeout(changeTimer);
+    if(!playing || !synth || isLocal() || playOrder==='repeat')return;
+    const live=synth, request=ticket;
+    const deadline=live.startedAt+live.duration-fadeTime;
+    function tick(){
+      if(request!==ticket||!playing||synth!==live||playOrder==='repeat')return;
+      const wait=deadline-ctx.currentTime;
+      if(wait>.01||ctx.state!=='running'){
+        changeTimer=setTimeout(tick,Math.max(180,wait*1000));
+      }else step(1,fadeTime);
+    }
+    changeTimer=setTimeout(tick,Math.max(0,(deadline-ctx.currentTime)*1000));
+  }
+  function changeOrder(order){
+    if(!Object.hasOwn(orders,order)||playOrder===order)return;
+    playOrder=order;
+    try{localStorage.setItem('blr-fm-order',order)}catch{}
+    if(synth){
+      // Repeat may have played for several cycles. Resume the queue at
+      // the next musical boundary, never halfway through a repeated verse.
+      const loops=Math.floor((ctx.currentTime-synth.startedAt)/synth.duration);
+      if(loops>0)synth.startedAt+=loops*synth.duration;
+    }
+    orderReset();planChange();sync();
+  }
+  function control(key){
+    if(key==='play'){
+      if(playing)pauseMusic(true);
+      else{if(!level)adjustVolume(lastLevel);start()}
+    }else if(key==='mute')adjustVolume(level?0:lastLevel);
+    else if(key==='next'||key==='prev')step(key==='next'?1:-1);
+  }
+  const bars='<span class="fm-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+  function setupDash(){
+    if(!dash)return;
+    dash.innerHTML='<button type="button" class="fm-dial" data-cmd="radio">'+bars+
+      '<span class="fm-caption"><small></small><b></b><span class="fm-short"></span></span></button>'+
+      '<div class="fm-taps">'+controls('prev','Previous track','previous')+controls('play','Play music','play')+
+      controls('next','Next track','next')+'</div>'+
+      '<button class="fm-back" data-fm="play" hidden>'+glyph('play')+'BLR mix</button>';
+    let tapped, tappedAt=0;
+    dash.addEventListener('pointerdown',e=>{
+      const b=e.target.closest('[data-fm]');
+      if(b&&e.pointerType==='touch'){
+        e.preventDefault();e.stopPropagation();
+        tapped=b;tappedAt=Date.now();
+        control(b.dataset.fm);
+      }
+    });
+    dash.addEventListener('click',e=>{
+      const b=e.target.closest('[data-fm]');
+      if(!b)return;
+      e.stopPropagation();
+      if(e.pointerType==='touch'||(!e.pointerType&&e.detail>0&&tapped===b&&Date.now()-tappedAt<750))return;
+      control(b.dataset.fm);
+    });
+  }
+  function syncDash(song){
+    if(!dash)return;
+    const shown=outside||song.title;
+    const subtitle=outside?'External':problem?'Tap to retry':!playing?'BLR radio':!level?'Muted':isLocal()?'My songs':orders[playOrder];
+    const dial=q(dash,'.fm-dial');
+    dial.title='Highway radio · '+shown+' (R)';
+    dial.setAttribute('aria-label',dial.title);
+    q(dash,'.fm-caption b').textContent=shown;
+    q(dash,'.fm-short').textContent=shown===stations[3].title?'Male Hani':shown;
+    q(dash,'.fm-caption small').textContent=subtitle;
+    dash.classList.toggle('fm-playing',playing&&level>0);
+    q(dash,'.fm-taps').hidden=!!outside;
+    q(dash,'.fm-back').hidden=!outside;
+    const play=q(dash,'.fm-taps [data-fm="play"]');
+    const action=playing?'Pause music':'Play music';
+    play.setAttribute('aria-label',action);
+    play.title=action+' (K)';
+    play.innerHTML=glyph(playing?'pause':'play');
+    for(const [key,letter] of [['prev','J'],['play','K'],['next','N']]){
+      const b=q(dash,'.fm-taps [data-fm="'+key+'"]');
+      b.setAttribute('aria-keyshortcuts',letter);
+    }
+    q(dash,'.fm-taps [data-fm="prev"]').title='Previous track (J)';
+    q(dash,'.fm-taps [data-fm="next"]').title='Next track (N)';
+  }
+  // Store only canonical links locally. Accounts, credentials and the
+  // external playback queue always stay with the listener's music app.
+  function playlistLink(raw){
+    try{
+      const u=new URL(raw.trim());
+      if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+      if(u.hostname==='open.spotify.com'){
+        const m=u.pathname.match(/^\/(?:intl-[a-z-]+\/)?(playlist|album)\/([a-zA-Z0-9]{22})\/?$/);
+        if(m)return {key:'sp',kind:m[1],url:'https://open.spotify.com/'+m[1]+'/'+m[2]};
+      }
+      if(['music.youtube.com','www.youtube.com','youtube.com','m.youtube.com'].includes(u.hostname)&&/^\/(?:playlist|watch)\/?$/.test(u.pathname)){
+        const id=u.searchParams.get('list');
+        if(/^[a-zA-Z0-9_-]{2,150}$/.test(id||''))return {key:'yt',kind:'playlist',url:'https://music.youtube.com/playlist?list='+id};
+      }
+    }catch{}
+    return null;
+  }
+  const services={sp:'Spotify',yt:'YouTube Music'},shortcuts={};
+  for(const key of Object.keys(services)){
+    try{
+      const link=playlistLink(localStorage.getItem('blr-fm-link-'+key)||'');
+      if(link?.key===key)shortcuts[key]=link;
+    }catch{}
+  }
+  function shortcutRows(){
+    for(const [key,name] of Object.entries(services)){
+      const row=q(view,'.fm-link-'+key),link=shortcuts[key];
+      row.hidden=!link;
+      if(!link)continue;
+      const a=q(row,'a');
+      a.href=link.url;
+      q(row,'a span').textContent='Open my '+name+' '+link.kind;
+    }
+  }
+  function storeShortcut(){
+    const input=q(view,'.fm-url'),notice=q(view,'.fm-feedback'),link=playlistLink(input.value);
+    if(!link){
+      notice.textContent='Paste a Spotify album or playlist link, or a YouTube Music playlist link.';
+      input.setAttribute('aria-invalid','true');return;
+    }
+    input.setAttribute('aria-invalid','false');
+    shortcuts[link.key]=link;
+    let saved=false;
+    try{localStorage.setItem('blr-fm-link-'+link.key,link.url);saved=true}catch{}
+    input.value='';
+    notice.textContent=services[link.key]+(saved?' shortcut saved on this device.':' shortcut available until you close this page.');
+    shortcutRows();
+  }
+  function forgetShortcut(key){
+    delete shortcuts[key];
+    try{localStorage.removeItem('blr-fm-link-'+key)}catch{}
+    q(view,'.fm-feedback').textContent=services[key]+' shortcut removed.';
+    shortcutRows();
+  }
+  function apps(){
+    return '<div class="fm-section"><strong>My streaming apps</strong>'+glyph('external')+'</div>'+
+      '<p class="fm-info">Copy a playlist link from Share in Spotify or YouTube Music. Save one per app on this device.</p>'+
+      '<form class="fm-save" novalidate><input class="fm-url" type="url" aria-label="Spotify or YouTube Music playlist link" aria-describedby="fmFeedback" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="Paste playlist link">'+
+      '<button type="submit" data-fm="save">Save</button></form><div class="fm-feedback" id="fmFeedback" role="status"></div>'+
+      Object.entries(services).map(([key,name])=>'<div class="fm-link fm-link-'+key+'" hidden><a data-service="'+key+'" target="_blank" rel="noopener noreferrer"><span></span>'+glyph('external')+'</a><button type="button" data-fm="forget-'+key+'" aria-label="Remove '+name+' shortcut">Remove</button></div>').join('')+
+      '<p class="fm-info">Open a playlist, press play in your app and return to the game. Your app handles playback and skips. YouTube Music may need Premium for background play.</p>'+
+      '<div class="fm-song fm-album"><span><b>The Brownprint</b><small>AP Dhillon · Album</small></span>'+
+      '<a data-service="sp" target="_blank" rel="noopener noreferrer" aria-label="Open The Brownprint on Spotify" href="https://open.spotify.com/album/5ocQ8RmwkpQ2mUwYSgMMH9">Spotify</a>'+
+      '<a data-service="yt" target="_blank" rel="noopener noreferrer" aria-label="Open The Brownprint on YouTube Music" href="https://music.youtube.com/playlist?list=OLAK5uy_nJv-hcca2t0yLqm-xUmeM5BqyABkmxiLI">YT Music</a></div>';
+  }
   function sync(){
     const song=current(), label=title();
     const badge=byId('onAir');
@@ -56,12 +232,17 @@ const rushRadio = (() => {
       b.title=playing?'Radio · '+label:'Radio';
       b.setAttribute('aria-label',b.title);
     }
+    syncDash(song);
     if(!view?.isConnected)return;
+    for(const key of Object.keys(orders))q(view,'[data-fm="order-'+key+'"]').setAttribute('aria-pressed',String(key===playOrder));
+    const next=isLocal()?deviceTracks[upcoming()-stations.length]:stations[upcoming()];
+    q(view,'.fm-queue').textContent=outside?'Use '+outside+' for playback. Press play here to switch back to the game.':
+      playOrder==='repeat'||next===song?'Repeating this track':'Up next · '+next.title;
     view.classList.toggle('fm-playing',playing);
     q(view,'[data-fm="drive"]').setAttribute('aria-pressed',String(playOnDrive));
     q(view,'[data-fm="drive"] b').textContent=playOnDrive?'On':'Off';
     view.dataset.art=isLocal()?'local':String(selection);
-    q(view,'.fm-status').textContent=playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
+    q(view,'.fm-status').textContent=outside?'Game radio paused':playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
     q(view,'.fm-title').textContent=song.title;
     q(view,'.fm-style').textContent=isLocal()?'On this device · '+(selection-stations.length+1)+' / '+deviceTracks.length:song.style+' · '+song.bpm+' BPM';
     const play=q(view,'[data-fm="play"]');
@@ -93,17 +274,19 @@ const rushRadio = (() => {
     sync();
   }
   function pauseMusic(manual=false){
-    if(manual){firstDrive=false;rememberDrive(false)}
+    if(manual)firstDrive=false;
+    clearTimeout(changeTimer);
     ticket++;
     playing=false;
     if(audio)audio.pause();
     if(ctx && ctx.state!=='closed')ctx.suspend().catch(()=>{});
     sync();
   }
-  function unload(){
+  function unload(fade){
+    clearTimeout(changeTimer);
     ticket++;
     playing=false;
-    if(synth){synth.stop();synth=null}
+    if(synth){synth.stop(fade);synth=null}
     if(objectUrl){
       audio.pause();
       audio.removeAttribute('src');
@@ -131,7 +314,8 @@ const rushRadio = (() => {
     }
     if(!localSource)audio.volume=level/100;
     audio.addEventListener('ended',()=>{
-      if(playing&&isLocal()&&audio.ended)step(1);
+      if(!playing||!isLocal()||!audio.ended||!objectUrl)return;
+      if(playOrder==='repeat'){audio.currentTime=0;start()}else step(1);
     });
     audio.addEventListener('error',()=>{
       if(isLocal()&&objectUrl&&audio.error)fail(ticket,'Choose another audio file. This one could not play.');
@@ -146,7 +330,8 @@ const rushRadio = (() => {
     playOnDrive=value;
     try{localStorage.setItem('blr-fm-drive',value?'on':'off')}catch{}
   }
-  function start(){
+  function start(fade=0){
+    outside='';
     firstDrive=false;
     if(!isLocal())try{localStorage.setItem('blr-fm-pick',String(selection))}catch{}
     problem='';
@@ -166,7 +351,8 @@ const rushRadio = (() => {
         audio.play()?.catch(e=>fail(request,e.name==='NotAllowedError'?'Tap Play to start your song.':'This file could not play. Try MP3, M4A or WAV.'));
       }else{
         if(!ctx)throw new Error('No Web Audio');
-        if(!synth)synth=createRushMusic(ctx,bus,selection);
+        if(!synth)synth=createRushMusic(ctx,bus,selection,fade);
+        planChange();
       }
     }catch{
       fail(request,'Audio is unavailable. Try another browser or play a song externally.');
@@ -176,18 +362,19 @@ const rushRadio = (() => {
   function select(i){
     if(i===selection && playing)return pauseMusic(true);
     if(i!==selection){unload();selection=i}
+    orderReset();
     start();
   }
-  function step(direction){
-    if(isLocal()){
-      const n=deviceTracks.length;
-      if(n===1){
-        if(audio&&audio.readyState>0)audio.currentTime=0;
-        return start();
-      }
-      return select(stations.length+((selection-stations.length+direction+n)%n));
+  function step(direction,fade=0){
+    const next=upcoming(direction);
+    if(next===selection){
+      if(audio&&audio.readyState>0)audio.currentTime=0;
+      return start();
     }
-    select((selection+direction+stations.length)%stations.length);
+    cursor=(cursor+direction+deckOrder.length)%deckOrder.length;
+    unload(fade||undefined);
+    selection=next;
+    start(fade);
   }
   function fileRows(){
     const list=q(view,'.fm-files');
@@ -213,21 +400,21 @@ const rushRadio = (() => {
     }
     fileRows();
     if(!previous || !isLocal())select(stations.length+previous);
-    else sync();
+    else{orderReset();sync()}
   }
   function clearFiles(){
     if(isLocal()){
       unload();selection=3;problem='';
       if(ctx)ctx.suspend().catch(()=>{});
     }
-    deviceTracks=[];
+    deviceTracks=[];orderReset();
     fileRows();sync();
   }
   function external(song){
     const [name,artist,sp,yt]=song;
     return '<div class="fm-song"><span><b>'+name+'</b><small>'+artist+'</small></span>'+
-      '<a target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on Spotify" href="https://open.spotify.com/track/'+sp+'">Spotify</a>'+
-      '<a target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on YouTube Music" href="https://music.youtube.com/watch?v='+yt+'">YT Music</a></div>';
+      '<a data-service="sp" target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on Spotify" href="https://open.spotify.com/track/'+sp+'">Spotify</a>'+
+      '<a data-service="yt" target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on YouTube Music" href="https://music.youtube.com/watch?v='+yt+'">YT Music</a></div>';
   }
   function show(){
     sheet('Highway radio',
@@ -238,34 +425,53 @@ const rushRadio = (() => {
       '<div class="fm-transport">'+controls('prev','Previous track','previous')+controls('play','Play music','play')+controls('next','Next track','next')+
       '<div class="fm-level">'+controls('mute','Mute music','sound')+'<input type="range" min="0" max="100" step="1" aria-label="Music volume"><output></output></div></div></div>'+
       '<p class="fm-error" role="alert" hidden></p>'+
-      '<button type="button" class="fm-auto" data-fm="drive">Play music on first drive <b></b></button>'+
-      '<div class="fm-section"><strong>Play your music</strong>'+glyph('external')+'</div>'+
-      '<p class="note">Pick a song below. Sign in to Spotify or YouTube Music if asked, press play and return to your drive. For in-game playback, tap Add songs.</p>'+
-      '<div class="fm-songs">'+songs.slice(0,3).map(external).join('')+'</div>'+
+      '<div class="fm-queue" aria-live="polite"></div>'+
+      '<div class="fm-order" role="group" aria-label="Playback order">'+Object.entries(orders).map(([k,label])=>'<button type="button" data-fm="order-'+k+'">'+label+'</button>').join('')+'</div>'+
+      '<button type="button" class="fm-auto" data-fm="drive">Play on first drive <b></b></button>'+
+      '<div class="fm-tabs" role="group" aria-label="Radio source"><button data-fm="inside" type="button">In game</button><button data-fm="stream" type="button">Spotify &amp; YouTube Music</button></div>'+
+      '<div class="fm-inside">'+
       '<div class="fm-section"><strong>BLR originals</strong></div>'+
       '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+i+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
-      '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
-      '<div class="fm-files" hidden></div>'+
+      '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Local files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
+      '<div class="fm-files" hidden></div></div>'+
+      '<div class="fm-stream" hidden>'+apps()+
       '<div class="fm-section"><strong>Streaming picks</strong>'+glyph('external')+'</div>'+
-      '<div class="fm-songs">'+songs.slice(3).map(external).join('')+'</div>'+
-      '<p class="note">Song links open Spotify or YouTube Music separately. Add audio files to hear your own songs in the game.</p>'+
+      '<div class="fm-songs">'+songs.map(external).join('')+'</div></div>'+
+
       '<button class="primary" data-cmd="close">'+(typeof mode!=='undefined'&&mode==='paused'?'Resume race':'Done')+'</button></section>');
     view=byId('fmDeck');
+    function switchTab(stream){
+      q(view,'.fm-inside').hidden=stream;
+      q(view,'.fm-stream').hidden=!stream;
+      q(view,'[data-fm="inside"]').setAttribute('aria-pressed',String(!stream));
+      q(view,'[data-fm="stream"]').setAttribute('aria-pressed',String(stream));
+    }
+    const jump=typeof location!=='undefined'?new URLSearchParams(location.search).get('fm'):'';
+    switchTab(!!outside||['songs','playlist','espresso','ap'].includes(jump));
+    shortcutRows();
+    q(view,'.fm-save').addEventListener('submit',e=>{e.preventDefault();storeShortcut()});
     const chooser=q(view,'input[type="file"]');
     chooser.addEventListener('change',()=>addFiles(chooser));
     q(view,'input[type="range"]').addEventListener('input',e=>adjustVolume(Number(e.target.value)));
     view.addEventListener('click',e=>{
-      if(e.target.closest('a')){firstDrive=false;if(playing)pauseMusic();return}
+      const link=e.target.closest('a');
+      if(link){
+        firstDrive=false;
+        outside=services[link.dataset.service]||'';
+        if(playing)pauseMusic();else sync();
+        return;
+      }
       const b=e.target.closest('button');
       if(!b||b.dataset.cmd)return;
       e.stopPropagation();
       if(b.dataset.fmTrack!==undefined)return select(Number(b.dataset.fmTrack));
-      switch(b.dataset.fm){
-        case 'play':playing?pauseMusic(true):start();break;
-        case 'drive':rememberDrive(!playOnDrive);if(!playing)firstDrive=playOnDrive;sync();break;
-        case 'next':step(1);break;
-        case 'prev':step(-1);break;
-        case 'mute':adjustVolume(level?0:lastLevel);break;
+      const action=b.dataset.fm;
+      if(action?.startsWith('order-'))return changeOrder(action.slice(6));
+      if(action?.startsWith('forget-'))return forgetShortcut(action.slice(7));
+      switch(action){
+        case 'inside':case 'stream':switchTab(action==='stream');break;
+        case 'play':case 'next':case 'prev':case 'mute':control(action);break;
+        case 'drive':rememberDrive(!playOnDrive);if(!playing&&!outside)firstDrive=playOnDrive;sync();break;
         case 'files':chooser.click();break;
         case 'clear':clearFiles();break;
       }
@@ -279,8 +485,9 @@ const rushRadio = (() => {
   function drive(){
     if(firstDrive && playOnDrive && level && !playing && (window.AudioContext||window.webkitAudioContext))start()
   }
-  function kannada(){if(!playing){unload();selection=3}show()}
-  return {show, drive, kannada, next:()=>playing?step(1):start(), title};
+  function kannada(){if(!playing){unload();selection=3;outside='';orderReset()}show()}
+  orderReset();setupDash();syncDash(current());
+  return {show, drive, kannada, control, next:()=>playing?step(1):start(), title};
 })();
 function radioSheet(){rushRadio.show()}
 function radioNext(){rushRadio.next()}

@@ -1,32 +1,86 @@
 'use strict';
-// The cabin needle, gear indicator, engine audio and load calculation use
-// the same automatic gearbox. RPM and heat are gameplay parameters.
+// The needle, engine audio and wheel force share a single drivetrain clock.
+// Torque bands are informed by road tests. Spool, shift time, ratios and heat
+// are game parameters, not measurements of the individual cars for sale.
 const powertrain=(()=>{
- const automatic=[0,.132,.243,.392,.535,.695,.847,1.08];
- const eight=[0,.112,.203,.326,.449,.585,.725,.863,1.08];
- const six=[0,.164,.302,.486,.664,.833,1.08];
+ // Fraction of reference top speed at each nominal upshift. Physical gearing
+ // stays fixed under remaps. Shorter steps near top gear drop fewer revs.
+ const seven=[0,.17,.32,.50,.675,.845,1.01,1.22];
+ const eight=[0,.145,.258,.397,.53,.66,.805,.965,1.18];
+ const six=[0,.19,.36,.55,.745,.935,1.13];
+ // idle, torque onset, upshift rpm, spool seconds, shift seconds, torque cut,
+ // off-boost response. The MultiJet pulls from low down, the 1.4 wakes later.
+ const profiles={
+  a4:           [840,1750,4350,.27,.145,.27,.72],
+  q5:           [830,1750,4370,.25,.095,.20,.72],
+  a6:           [830,1750,4320,.25,.095,.20,.72],
+  q3:           [840,1800,4450,.26,.095,.20,.70],
+  q7:           [780,1500,4250,.20,.16,.23,.79],
+  q7old:        [790,1750,4240,.30,.21,.28,.72],
+  merc:         [800,1450,4180,.23,.18,.24,.78],
+  bmw:          [780,1550,6440,.19,.115,.22,.76],
+  macan:        [810,1600,6390,.20,.082,.16,.76],
+  cayenne:      [790,1750,4220,.25,.15,.23,.76],
+  compasspetrol:[850,2100,6140,.41,.19,.33,.57],
+  compass:      [950,1750,4290,.19,.34,.77,.82]
+ };
  function setup(g,saved){
   const id=g.car.id,petrol=['bmw','macan','compasspetrol'].includes(id);
   const heat=Number.isFinite(saved?.heat)?clamp(saved.heat,0,1):0;
   const count=typeof transmission!=='undefined'?transmission[id]?.[2]:undefined;
-  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,gear:1,rpm:0,rev:0,
-    gears:count===6||id==='compass'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:automatic};
+  const [idle,onset,change,lag,duration,cut,floor]=profiles[id]||profiles.a4;
+  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,gear:1,rpm:idle,rev:0,
+    idle,onset,change,lag,duration,cut,floor,spool:0,shift:0,loaded:false,coast:0,cvt:false,
+    gears:count===6||id==='compass'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
   read(g);
  }
- function read(g){
-  const s=g.motorState,up=s.gears,ratio=g.v/g.stats.top;
-  let gear=1;
-  while(gear<up.length-1&&ratio>up[gear])gear++;
-  const low=gear===1?(s.petrol?.103:.14):.418;
-  const part=(ratio-up[gear-1])/(up[gear]-up[gear-1]);
-  s.gear=gear;
-  const sport=prefs.drive===2;
-  s.rev=clamp(low+(.763-low)*part+(g.boost?.065:0)+(sport?.047*Math.min(g.v/60,1):0),0,.98);
-  s.rpm=Math.round((s.petrol?8000:6000)*s.rev)
+ function read(g,dt=0){
+  const s=g.motorState,up=s.gears,ratio=g.v/(g.car.top||g.stats.top);
+  const sport=prefs.drive===2||g.boost,comfort=prefs.drive===0;
+  const scale=s.petrol?8000:6000;
+  let rpm;
+  const wasCVT=s.cvt;
+  s.cvt=g.car.id==='a4'&&!sport;
+  if(s.cvt){
+   // Multitronic D follows the pedal instead of pretending to change gear.
+   // Hold a power band as road speed rises, then lengthen the ratio on lift.
+   s.shift=0;s.gear=1;
+   const cruise=Math.max(s.idle,900+g.v*8.2,g.v*16.8);
+   const demand=Math.min(s.idle+g.v*146,comfort?2850+ratio*580:3700+ratio*495);
+   const target=Math.max(cruise,s.loaded?demand:0);
+   rpm=s.rpm+(target-s.rpm)*(1-Math.exp(-dt*(target>s.rpm?6:4)));
+   if(g.v<1)rpm=s.idle
+  }else{
+   // A4 S uses the simulated steps. Use different up/down thresholds so
+   // holding a gear near a crest doesn't produce repeated false shifts.
+   const point=(sport?1.065:comfort?.87:1)*(s.coast>.55?.72:1);
+   let gear=s.gear;
+   while(gear<up.length-1&&ratio>up[gear]*point)gear++;
+   while(gear>1&&ratio<up[gear-1]*point*.86)gear--;
+   if(gear!==s.gear&&!wasCVT&&s.loaded&&s.rpm>s.idle&&Math.abs(gear-s.gear)===1){
+    s.shift=1;s.from=s.rpm;
+   }else if(gear!==s.gear||wasCVT)s.shift=0;
+   s.gear=gear;
+   // Wheels and crank stay linked except for the launch clutch or a shift.
+   rpm=Math.max(s.idle,s.change*ratio/up[gear]);
+   if(gear===1&&s.loaded)rpm=Math.max(rpm,s.idle+Math.min(600,g.v*90));
+   if(s.shift)rpm+=(s.from-rpm)*s.shift*s.shift;
+   if(g.v<1){s.shift=0;rpm=s.idle}
+  }
+  s.rpm=Math.round(clamp(rpm,s.idle,scale*.93));
+  s.rev=s.rpm/scale;
  }
  function step(g,dt,pedal){
-  read(g);
   const s=g.motorState;
+  s.loaded=!!pedal&&!g.brake;
+  s.coast=s.loaded?0:s.coast+dt;
+  s.shift=Math.max(0,s.shift-dt/s.duration);
+  read(g,dt);
+  // Make a brief lift different from re-opening the throttle after braking.
+  const band=clamp((s.rpm-s.idle)/(s.onset-s.idle),0,1);
+  const pressure=s.loaded?(.28+.72*band)*(1-s.shift*s.cut):0;
+  const lag=s.lag*(prefs.drive===2?.73:1)*(g.stats.map?.stage===2?.90:1);
+  s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?lag:.34)));
   if(g.daily||g.multi||g.mission)return;
   // Heat rises under sustained throttle. Short shifts cool between gears.
   const load=pedal&&!g.brake&&s.rpm>=4000;
@@ -42,7 +96,7 @@ const powertrain=(()=>{
  }
  function hud(g){
   const s=g.motorState,el=$('#tach');
-  const text=(prefs.drive===2||g.boost?'S':'D')+s.gear+' · '+Math.round(s.rpm/50)*50+' RPM';
+  const text=(prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
   if(el.textContent!==text)el.textContent=text;
   const status=s.hot?'hot':s.heat>.51?'warm':'';
   const wrap=$('#powerInfo');
@@ -51,7 +105,21 @@ const powertrain=(()=>{
   const warning=s.hot?'Hot · Lift off':status?'Heat '+Math.round(100*s.heat)+'%':'';
   if($('#temperature').textContent!==warning)$('#temperature').textContent=warning
  }
- return {setup,step,hud,read,power:g=>g.motorState.hot?.47:1-clamp((g.motorState.heat-.55)*.5,0,.2)}
+ function power(g){
+  const s=g.motorState;
+  // Keep existing competitive event pacing and ghost times comparable.
+  if(g.daily||g.multi||g.mission)return 1;
+  if(s.hot)return .47;
+  const thermal=1-clamp((s.heat-.55)*.5,0,.2);
+  if(!s.loaded)return thermal;
+  const torque=s.floor+(1-s.floor)*s.spool;
+  const fall=1-.095*clamp((s.rpm/s.change-.83)/.23,0,1);
+  // Comfort uses road-paced acceleration. Auto and Dynamic retain sprint
+  // pacing. Speed mode overrides the comfort map while the pedal is held.
+  const road=prefs.drive===0&&!g.boost?.73:1;
+  return thermal*torque*fall*(1-s.cut*s.shift)*road
+ }
+ return {setup,step,hud,read,power}
 })();
 
 // A horn is an explicit sound request even when the continuous engine

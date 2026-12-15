@@ -32,6 +32,7 @@ const grid=(()=>{
   sheet(online?'Multiplayer':'Which direction?',
    '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
+   (typeof engineRoom==='undefined'?'':engineRoom.button())+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
    '<p class="goPlaces">'+r.stops[0]+' → '+(r.loop?'via '+r.stops[1]:r.stops.at(-1))+'</p>'+
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
