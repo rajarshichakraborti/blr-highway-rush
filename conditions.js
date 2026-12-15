@@ -1,42 +1,57 @@
 'use strict';
 function replayHour(){return Number.isInteger(prefs.hour)&&prefs.hour>=0&&prefs.hour<24?prefs.hour:null}
-function gameHour(){return replayHour()??new Date().getHours()}
+function indiaClock(){return prefs.clockZone==='IST'&&replayHour()===null}
+function gameHour(){
+ return replayHour()??(indiaClock()?roadFeed.clockParts(Date.now(),true).hour:new Date().getHours())
+}
+function clockText(time,india){
+ const t=roadFeed.clockParts(time,india);
+ return String(t.hour).padStart(2,'0')+':'+String(t.minute).padStart(2,'0')
+}
 function localClock(){
- const t=new Date();return fmt(gameHour())+':'+(replayHour()===null?fmt(t.getMinutes()):'00')
+ return replayHour()===null?clockText(Date.now(),indiaClock()):fmt(replayHour())+':00'
 }
 function lighting(){
  const h=gameHour();
  return prefs.light==='clock'?h<6||h>=19?'night':h===6||h>=17?'dusk':'day':prefs.light
 }
 function densityWord(byte){return byte>.61?'Heavy':byte>.36?'Busy':byte>.19?'Steady':'Light'}
-function sourceName(data){return data.live?'Past hour':data.typical?'7-day profile':'Estimate'}
+function sourceName(data){return data.live?'Bus · Past hour':data.typical?'7-day profile':'Estimate'}
 function feedText(data){
  if(!data)return ({empty:'Clear',normal:'Regular',light:'Light',jam:'Stop-go'})[prefs.density]+' traffic';
  return densityWord(data.congestion)+' · '+sourceName(data)
 }
 function conditionsPanel(inRun){
- const opts=[-1,...Array.from({length:24},(_,i)=>i)];
+ const opts=[-1,-2,...Array.from({length:24},(_,i)=>i)];
+ const chosen=replayHour()??(indiaClock()?-2:-1),now=Date.now();
+ const text=h=>h===-2?'India time · '+clockText(now,true):h===-1?'Device time · '+clockText(now,false):
+  fmt(h)+':00 · '+(h%12||12)+' '+(h<12?'am':'pm')+' IST';
  return (inRun?'':'<div class="region">Traffic</div>'+presets('density',missionOf(selectedRoute())?[['live','Adaptive'],['normal','Regular']]:[['live','Adaptive'],['empty','Clear'],['light','Light'],['normal','Regular'],['jam','Jam']],prefs.density))+
-  '<label class="hourSelect">Time of day<select id="timeSelect" '+(inRun?'disabled':'')+'>'+opts.map(h=>'<option value="'+h+'" '+(h===(replayHour()??-1)?'selected':'')+'>'+(h===-1?'Device time · '+fmt(new Date().getHours())+':'+fmt(new Date().getMinutes()):fmt(h)+':00 · '+(h%12||12)+' '+(h<12?'am':'pm'))+'</option>').join('')+'</select></label>'+
+  '<label class="hourSelect">Time of day<select id="timeSelect" '+(inRun?'disabled':'')+'>'+opts.map(h=>'<option value="'+h+'" '+(h===chosen?'selected':'')+'>'+text(h)+'</option>').join('')+'</select></label>'+
   '<p id="flowReport" class="note"></p>'+
   '<div class="region">Lighting</div>'+presets('light',[['clock','By time'],['route','Route'],['day','Day'],['dusk','Dusk'],['night','Night']],prefs.light)
 }
 document.addEventListener('change',e=>{
  if(e.target.id!=='timeSelect'||mode!=='home')return;
- prefs.light='clock';changePref('hour',+e.target.value)
+ const choice=+e.target.value;
+ prefs.clockZone=choice===-2?'IST':'device';prefs.light='clock';changePref('hour',Math.max(-1,choice))
 });
 function updateReport(data){
  const el=$('#flowReport');if(!el)return;
- const t=data?(data.live?'Bus speeds from the past hour · source updated '+data.age+' min ago.':data.typical?'Usual bus speeds for this hour over seven days.':'No recent sample here yet. Using an hour and weekday estimate.'):'Fixed traffic level.';
- el.innerHTML='<strong>'+localClock()+' · '+feedText(data)+'</strong><br>'+(data?.speed?data.name+' · '+data.speed.toFixed(1)+' km/h observed bus speed. ':'')+t+
-  ' Traffic lights use shorter simulated cycles based on historical junction timings.'+(data?' '+sourceLink('Reclaim City','https://api.reclaim.city/docs/#traffic'):'')+' '+sourceLink('Signal data','https://data.opencity.in/dataset/bengaluru-city-traffic-signal-data')
+ const speed=data?.speed?data.name+' · '+data.speed.toFixed(1)+' km/h by bus. ':'';
+ const summary=!data?'Fixed traffic level.':data.live?'Past hour on nearby roads, including bus stops. Updated '+data.age+' min ago.':
+   data.typical?'Seven days of nearby bus speeds for this hour, including time at stops.':
+   'No usable bus sample here. Traffic follows the hour, weekday and junction.';
+ el.innerHTML='<strong>'+localClock()+(indiaClock()||replayHour()!==null?' IST':'')+' · '+feedText(data)+'</strong><br>'+speed+summary+
+   ' Vehicles and signals are simulated.'+(data?' '+sourceLink('Reclaim City','https://api.reclaim.city/docs/#traffic'):'')+
+   ' '+sourceLink('Signal data','https://data.opencity.in/dataset/bengaluru-city-traffic-signal-data')
 }
 let garageRead=null,garageQuery=0;
 function watchGarage(r){
  const tag=++garageQuery;
  const show=()=>{
   if(tag!==garageQuery||mode!=='home')return;
-  garageRead=prefs.density==='live'?roadFeed.read(r,0,replayHour()):null;
+  garageRead=prefs.density==='live'?roadFeed.read(r,0,replayHour(),indiaClock()):null;
   $('#conditions').textContent=localClock()+'  ·  '+feedText(garageRead);
   $('#conditions').classList.toggle('measured',!!(garageRead?.live||garageRead?.typical));
   if(panel==='settings')updateReport(garageRead)
@@ -52,7 +67,7 @@ function driveConditions(g,first=false){
   if(first||g.dist-g.feedZ>220||now-g.loadAt>90000){
     g.loadAt=now;g.feedZ=g.dist;roadFeed.load(g.route,g.dist,replayHour())
   }
-  g.reading=roadFeed.read(g.route,g.dist,replayHour())
+  g.reading=roadFeed.read(g.route,g.dist,replayHour(),indiaClock())
  }else g.reading=null;
  if(!first&&prefs.light==='clock'&&g.lightAt!==lighting()){
    g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g);g.repaint=true
@@ -76,12 +91,13 @@ const signalProfiles={
 function planSignals(g){
  const h=gameHour(),bin=h<7||h>=21?4:h<8?0:h<11?1:h<16?2:3;
  const real=new Date();
- const tick=h*3600+(replayHour()===null?real.getMinutes()*60+real.getSeconds():0);
+ const city=indiaClock()?roadFeed.clockParts(real.getTime(),true):null;
+ const tick=h*3600+(replayHour()===null?(city?.minute??real.getMinutes())*60+real.getSeconds():0);
  g.lights=g.route.stops.map((name,i)=>{
    const row=signalProfiles[name];
    if(!row||!i||i===g.route.stops.length-1||g.route.points[i][3]==='flyover'||g.route.points[i][3]==='underpass')return null;
    let seconds=row[bin];
-   const sunday=(g.daily?new Date(g.daily.key).getUTCDay():real.getDay())===0;
+   const sunday=(g.daily?new Date(g.daily.key).getUTCDay():city?.day??real.getDay())===0;
    if(sunday&&name==='Ejipura')seconds=160;
    if(sunday&&name==='Madiwala')seconds=110;
    if(sunday&&name==='Kudlu Gate')seconds=[80,90,85,90,76][bin];
@@ -126,9 +142,9 @@ function signalHUD(g){
  const text=(g.lights[i].officer?'★ Cop · ':'')+s.color+' · '+Math.ceil(s.z-g.dist)+' m · '+Math.ceil(s.timeLeft)+' s';
  el.className=s.color;if(el.textContent!==text)el.textContent=text
 }
-function signalArt(g,i,p){
+function signalArt(g,i,p,c=ctx){
  const l=signalState(g,i);if(!l)return;
- const c=ctx,s=p.u,lit=l.color;
+ const s=p.u,lit=l.color;
  for(const side of [-1,1]){
   c.save();c.translate(p.x+side*(g.half+.19)*s,p.y);c.scale(s,s);
   c.fillStyle='#303137';c.fillRect(-.063,-4.12,.126,4.14);

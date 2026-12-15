@@ -64,6 +64,13 @@ const roadFeed = (() => {
     const choices=matches.filter((m,i)=>matches.findIndex(x=>x.destination===m.destination)===i);
     return {anchor,choices:choices.slice(0,5)}
   }
+  // Use only the public route catalogue for outbound forecast requests.
+  // This works with partial routes and both directions. Return a copy so the
+  // stop coordinates cannot be changed through the public API.
+  function startPoint(route){
+    const point=geo[route.id]?.[route.reverse?route.to:(route.from||0)];
+    return point?{lat:point[0],lon:point[1]}:null
+  }
   // Group adjacent anchors into small, overlapping queries, independent of
   // sprint compression and custom endpoints. No broad city downloads.
   function plan(route){
@@ -117,6 +124,7 @@ const roadFeed = (() => {
     if(json?.city!==city||json.when!==(typical?'typical':'now')||json.freshness?.ok!==true||
       !valid({updated,typical},Date.now())||!Array.isArray(json.features))return null;
     if(typical&&(json.hour!==hour||json.window_days!==7))return null;
+    if(!typical&&json.now_window_min!=null&&json.now_window_min!==60)return null;
     const lines=[];
     for(const f of json.features.slice(0,360)){
       const p=f?.properties,path=f?.geometry?.coordinates;
@@ -231,8 +239,9 @@ const roadFeed = (() => {
       speed:Math.round(10*speed/total)/10}:null;
     return s.result
   }
-  function estimate(route,z,now,name,hour){
-    const h=hour??(now.getHours()+now.getMinutes()/60),day=now.getDay(),weekend=day===0||day===6;
+  function estimate(route,z,time,name,hour,india){
+    const clock=clockParts(time,india);
+    const h=hour??(clock.hour+clock.minute/60),day=clock.day,weekend=day===0||day===6;
     const peak=(at,width)=>Math.exp(-(((h-at)/width)**2));
     const rush=weekend?.32*peak(11.8,3.2)+.38*peak(18.4,2.85):
       .46*peak(9.4,2)+.2*peak(13.5,3.8)+.55*peak(18.3,2.45);
@@ -245,7 +254,14 @@ const roadFeed = (() => {
     const congestion=unit((.09+rush+local+(busy?.07:0)+.032*Math.sin(z/280))*base);
     return {live:false,typical:false,congestion,speed:null,name,age:0}
   }
-  function read(route,z=0,hour=null){
+  // All playable cities share UTC+05:30 year round. UTC accessors avoid
+  // applying the player's device offset or a daylight saving transition.
+  function clockParts(time,india){
+    const d=new Date(time+(india?19800000:0));
+    return india?{hour:d.getUTCHours(),minute:d.getUTCMinutes(),day:d.getUTCDay()}:
+      {hour:d.getHours(),minute:d.getMinutes(),day:d.getDay()}
+  }
+  function read(route,z=0,hour=null,india=false){
     hour=selected(hour);
     const {samples,marks}=plan(route),time=Date.now();
     let i=0;
@@ -256,7 +272,7 @@ const roadFeed = (() => {
       const value=measure(s,data,hour);
       if(value)return {live:!data.typical,typical:data.typical,...value,name,age:Math.max(0,Math.floor((time-data.updated)/60000))}
     }
-    return estimate(route,z,new Date(time),name,hour)
+    return estimate(route,z,time,name,hour,india)
   }
-  return {load,read,nearest}
+  return {load,read,nearest,startPoint,clockParts}
 })();

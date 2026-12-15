@@ -123,7 +123,7 @@ var {streetTick,streetItems,roadSUV}=(()=>{
      const frame=u.type==='person'||u.type==='cycle'?Math.floor(u.elapsed*10)%8:0;
      const key=[u.type,u.side,frame,!!g.night].join('.');
      if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
-     items.push({x:u.x,z:u.z,w:u.w,art:cache.get(key),lean:u.lean,road:true,hornUntil:u.hornUntil,calling:u.type})
+     items.push({streetUser:u,x:u.x,z:u.z,w:u.w,art:cache.get(key),lean:u.lean,road:true,hornUntil:u.hornUntil,calling:u.type})
    }
  }
  // Cache eight walk/pedal poses. Rear SUV profiles and the oncoming electric

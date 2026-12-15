@@ -101,9 +101,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  // acceleration pushes the car outwards, even at full steering lock.
  const actual=.59*front+.41*back;
  const force=clamp(actual-demand,-15,15);
- const resistance=(input?1.66:4.85)*(1-.46*g.over)*(1-.26*slide);
+ const resistance=(g.assist?(input?1.85:7.3):input?1.66:4.85)*(1-.46*g.over)*(1-.26*slide);
  const slipSide=g.yaw*load*22*(1-.78*slide);
- const drift=clamp(demand,-14,14)*.105*load*(1-.47*bite);
+ const drift=clamp(demand,-14,14)*(g.assist?.037:.105)*load*(1-.47*bite);
  g.vx+=dt*((force+slipSide-drift)-resistance*g.vx);
  if(speed<4)g.vx*=Math.exp(-(4-speed)*dt*2.8);
  g.vx=clamp(g.vx,-8,8);g.x+=g.vx*dt;
@@ -129,7 +129,8 @@ function cornerAhead(g,from,v){
 function gripHUD(g){
  const el=$('#gripCue');
  let s='',kind='';
- if(g.time>0&&!g.wall&&g.v>50){
+ if(g.assistBraking&&g.v>4){s='Brake assist';kind='caution'}
+ else if(g.time>0&&!g.wall&&g.v>50){
   const next=cornerAhead(g,g.dist,g.v);
   if(g.slipUntil>g.time){
    s=g.slipType;kind='slip'
@@ -139,4 +140,32 @@ function gripHUD(g){
  }
  if(el.textContent!==s)el.textContent=s;
  el.hidden=!s;el.className=kind
+}
+
+// Speed is in km/h, positions in metres, traffic velocity in m/s. Solve
+// v² = u² + 2as for each approaching obstacle; never warp the car or give
+// it more grip. Deliberate boost and manual braking have priority.
+function assistDriver(g,accel){
+ let cap=cornerAhead(g,g.dist,g.v).best*.935;
+ const wet=prefs.rain,slowing=wet?5.5:7.6;
+ const follow=(gap,speed,clearance)=>{
+   if(gap<=0||gap>210)return;
+   const safe=Math.sqrt(speed*speed+2*slowing*Math.max(0,gap-clearance))*3.6;
+   cap=Math.min(cap,safe)
+ };
+ if(!g.jam){
+   for(const t of g.traffic){
+     if(t.passed||t.z<=g.dist||t.z-g.dist>210)continue;
+     const speed=Math.max(0,t.speed??t.v??0);
+     const project=clamp((t.z-g.dist)/Math.max(1,g.v/3.6),0,.36);
+     const lateral=Math.abs(t.x-g.x-project*g.vx);
+     if(lateral>(g.car.width+(widths[t.type]||1.8))*.47+.08)continue;
+     follow(t.z-g.dist,speed,trafficRange(t.type,!!g.mission)+1.6+speed*.43)
+   }
+ }
+ const light=typeof signalState==='function'&&signalState(g,g.checkpoint+1);
+ if(light&&light.color==='red')follow(light.z-g.dist,0,5.9);
+ const limit=clamp((cap-g.v)*5,-(wet?33:44),44);
+ g.assistBraking=limit<-2&&limit<accel;
+ return Math.min(accel,limit)
 }

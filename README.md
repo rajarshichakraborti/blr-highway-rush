@@ -1,12 +1,16 @@
 # BLR Highway Rush
 
-A browser driving game for phones and laptops. Pick a used car and a tune, choose your direction and take on Bengaluru traffic.
+A browser driving game for phones and laptops. Choose **Quick drive** to start on ORR East, or open **Garage** to pick a used car, tune and route. Hold **W** or **Accelerator** to move, steer with A/D or the joystick, and brake with S or Brake.
 
-[Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
+Easy handling helps slow the car for traffic, red lights and bends. Hold boost to override it. For full manual braking choose Standard in the start menu or Drive settings. Your car and personal settings are remembered locally.
+
+[Launch the WebGL grid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4) for a sunset drive with light traffic. Pause shows which renderer is running. WebGL 2 draws the road, vehicles, bridges and much of the city. Signs, panoramas, some street details, instruments and cockpit art use 2D layers. These are custom parametric models, not scanned replicas.
+
+[Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
 
 [Preview engines](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Daily leaderboard](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard) · [Most driven cars](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stats) · [Save playlists](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=playlist) · [Honking SUVs](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy)
 
-[Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to choose 3D, Cinematic or Standard graphics, or to change steering sensitivity.
+[Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to choose WebGL 3D, Cinematic or Standard graphics, or to change steering sensitivity.
 
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
 
@@ -95,7 +99,7 @@ The Compass models share body artwork. The front-drive petrol has seven gears an
 
 Drive from Cooke Town to Koramangala and continue along Hosur Road to Electronic City. In Missions, take the guest list to Bar Spirit Forward, deliver vinyl to The Reservoire or get the sound equipment to SOL55. Each job has its own finish requirements.
 
-The clock uses your device time unless you pick a replay hour. When available, the browser requests [Reclaim City](https://api.reclaim.city/docs/#traffic) corridor bus speeds. Recent readings and seven-day hourly profiles inform traffic density. An offline estimate uses hour, day and junction. Signal locations draw on historic Bangalore Traffic Police data from OpenCity. Signal timings and vehicle movements are simulated. Daily races use fixed conditions.
+Use my location offers a one-time local match to a public game checkpoint. The selection uses India time. Optional [Open-Meteo](https://open-meteo.com/) weather is a model snapshot for that checkpoint. Precipitation turns on the wet surface. If the request fails, the existing weather is kept. Other drives default to device time unless you select India time or a replay hour. When available, the browser requests [Reclaim City](https://api.reclaim.city/docs/#traffic) corridor bus speeds. Recent readings and seven-day hourly profiles inform traffic density. An offline estimate uses hour, day and junction. Signal locations draw on historic Bangalore Traffic Police data from OpenCity. Signal timings and vehicle movements are simulated. Daily races use fixed conditions.
 
 ## Sprint races
 
@@ -127,7 +131,8 @@ On the starting grid, choose **Engine sound** to rev each option, then **Use thi
 
 ### References
 
-- The hybrid 3D mode projects vehicles and textured buildings into the existing Canvas road scene. It keeps the original rear artwork, lights, controls and collision model. The [Hello 3D World](https://github.com/mithi/hello-3d-world) demo uses Mithi’s [BareMinimum3D](https://github.com/mithi/bare-minimum-3d/tree/f938cc6baa8ff38a7cec438c73d1f9723394dbdd). Selected projection and matrix functions are adapted in bare3d.js.
+- The WebGL 2 renderer bundles [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) under its [MIT licence](three-license.txt). The local script was bundled with esbuild from the official minified core and module exports. No remote script or CDN is required.
+- The Classic 3D fallback projects vehicles and textured buildings into the existing Canvas road scene. It keeps the original rear artwork, lights, controls and collision model. The [Hello 3D World](https://github.com/mithi/hello-3d-world) demo uses Mithi’s [BareMinimum3D](https://github.com/mithi/bare-minimum-3d/tree/f938cc6baa8ff38a7cec438c73d1f9723394dbdd). Selected projection and matrix functions are adapted in bare3d.js.
 - Steering during brake-induced slip adapts [STREET-RACER’s 60 Hz response](https://github.com/QSOLKCB/STREET-RACER/blob/03c038c401b3dada8646aa0c5791617d09683b00/shared/racer/sim-endurance.js) to the time step and two-axle model in handling.js. Both adaptations use the [Apache 2.0 license](bare3d-license.txt). [Stintegy EVO](https://github.com/MoYuSOwO/stintegy-evo) was a reference for tyre slip concepts.
 - The 3D surface uses the CC0 [Asphalt 003 colour map](https://ambientcg.com/a/Asphalt003) from [this pinned copy](https://github.com/zuujis-cc0/ambientcg-materials-asphalt/tree/0b3aaed053f6d3e0f4cdd450841546e9e6c470a7). The airport, Hebbal and Mysuru panoramas and two new car cutouts are generated illustrations.
 - [2019 Rapid Style 1.6 MPI](https://www.olx.in/item/cars-c84-used-skoda-rapid-in-muniswamy-gowda-layout-bengaluru-iid-1855937918) and [2018 City V i-VTEC](https://www.olx.in/item/cars-c84-used-honda-city-in-hsr-layout-bengaluru-iid-1863036104) are based on OLX listing snapshots. Availability can change. Game paint and tuning are illustrative.
@@ -136,7 +141,7 @@ On the starting grid, choose **Engine sound** to rev each option, then **Use thi
 - [Justin Gaudelli’s engine sound library](https://github.com/justinagaudelli-eng/supercar-engine-sound/tree/3a3875f33f4025b05472bc1312eba1b3e0debac7/public/samples) supplied the audio packs. [ELITE MOTORS](https://github.com/krrish5235/ELITE-MOTORS-) inspired the preview control. [Awesome Mobile Graphics](https://github.com/shihchinw/awesome-mobile-graphics) was a rendering reference.
 - [Traffic Data Bengaluru](https://github.com/traffic-kowshik/traffic-data-bengaluru/blob/main/data/bmtc/samples/06_route_details.json) informed the nominal bus stop spacing. Destination signs draw on archived routes in [OpenBangalore](https://github.com/openbangalore/bmtc/tree/master/data). Stops and queues are simulated. [Drives](https://github.com/venkanna37/Drives) documents historic mapping coverage and supplies no live traffic.
 
-Personal records, settings and the most recent long drive are saved in browser storage when available. Storage is local to the site on the current device. Setup links include game choices. Challenge links also include race results and replay data. Local audio stays on the device. Nearby routes can use a one-time location fix with your permission. Coordinates stay on your device.
+Personal records, settings and the most recent long drive are saved in browser storage when available. Storage is local to the site on the current device. Setup links include game choices. Challenge links also include race results and replay data. Local audio stays on the device. Nearby routes can use a one-time location fix with your permission. The GPS fix stays on your device. External weather and traffic requests use the game's public checkpoint or corridor coordinates. Weather data by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Font licenses are included in the fonts directory.
 

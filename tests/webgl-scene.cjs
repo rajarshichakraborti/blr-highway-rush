@@ -1,0 +1,87 @@
+'use strict';
+// Tests use the shipped Three scene graph; a validation sink replaces only
+// GPU presentation. Native canvas is optional for higher fidelity local QA.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const base=process.argv[2]||'.';
+const src=name=>fs.readFileSync(path.join(base,name+'.js'),'utf8');
+const T=Function(src('three-r180')+';return THREE')();
+const bindings=process.env.REALCANVAS?require('@napi-rs/canvas'):null;
+const empty=()=>{};
+function canvas(){
+ let el;
+ if(bindings){
+  el=bindings.createCanvas(16,16);
+  const raw=el.getContext.bind(el);
+  el.getContext=(t)=>t==='webgl2'?{}:raw('2d')
+ }else{
+  el={width:1,height:1};
+  const c=new Proxy({canvas:el,createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+   getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+   measureText:s=>({width:String(s).length*12}),createLinearGradient:()=>({addColorStop:empty}),
+   createRadialGradient:()=>({addColorStop:empty}),createPattern:()=>({setTransform:empty})
+  },{get:(t,p)=>t[p]??empty});
+  el.getContext=()=>c
+ }
+ return Object.assign(el,{dataset:{},style:{},addEventListener:empty})
+}
+const canvases={};
+const query=s=>canvases[s]??=canvas();
+let frame=0,calls=0,cast=0;
+class Sink{
+ constructor({canvas}){this.canvas=canvas;this.shadowMap={};this.debug={}}
+ setSize(w,h){this.canvas.width=w;this.canvas.height=h}
+ setClearColor(){}
+ render(scene,camera){
+   scene.updateMatrixWorld();camera.updateMatrixWorld();frame++;
+   assert.ok(camera.projectionMatrix.elements.every(Number.isFinite),'finite projection');
+   let count=0;
+   scene.traverseVisible(m=>{
+     assert.ok(m.matrixWorld.elements.every(Number.isFinite),m.name+' transforms');
+     if(m.isInstancedMesh){
+       assert.ok(m.count<=m.instanceMatrix.count);
+       assert.ok(m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite))
+     }
+     if(m.isMesh){count++;if(m.castShadow)cast++}
+   });
+   assert.ok(count>10,'3D scene is empty');
+   calls=Math.max(calls,count);
+   if(globalThis.inspectScene)globalThis.inspectScene(scene,camera,canvases,frame)
+ }
+}
+const doc={addEventListener:empty,createElement:canvas,querySelector:query,getElementById:id=>query('#'+id)};
+const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','a4model','cityscape','roadcars','roadmesh','webgl'];
+const run=Function('THREE','document','Path2D','Image','assert',`
+const prefs={view:'chase',light:'dusk',density:'light',drive:1,hour:-1,tuner:'catalogue',rain:0,opponent:'club',bots:3};
+const storage={get:(k,d)=>d,set:()=>{}},$=document.querySelector,window={addEventListener:()=>{},devicePixelRatio:1,location:new URL('https://game.test/')};
+const navigator={onLine:false},fetch=undefined,location=window.location;
+let visualStyle='3d',mode='drive',ci=0,ri=0,tune=0,innerWidth=1280,innerHeight=720,g;
+const art=()=>{const a=document.createElement('canvas');a.width=300;a.height=220;a.naturalWidth=300;a.naturalHeight=220;return a};
+`+scripts.map(src).join('\n;\n')+`
+cityPosts.refresh=()=>{};
+function frame(){
+ drawFrame(g);assert.equal(world.dataset.renderer,'webgl2','renderer fell back on '+g.route.id);
+}
+for(const route of routes){
+ ri=route.i;ci=ri%cars.length;
+ prefs.light=['day','dusk','night'][ri%3];prefs.rain=Number(ri%4===0);
+ const r=runRoute(ri,false,null,ri%2===1),car=cars[ci],stats=specs(car,0);
+ g={route:r,car,stats,index:ri,path:course(r),dist:0,traffic:[],time:0,x:0,vx:0,yaw:0,night:isNight(r),v:0,steer:0,brake:false,flash:0,bump:0,sprite:art('a4'),sky:art('sky0'),checkpoint:0,hits:0};
+ collisionDamage.setup(g);surfacePlan(g);planSignals(g);prepareWorld(g);
+ innerWidth=ri%2?390:1360;innerHeight=ri%2?844:768;resizeWorld();
+ prefs.view='chase';frame();
+ g.traffic=Object.keys(widths).map((type,k)=>({x:3.5*(k%3-1),z:11+12*k,type,speed:4,v:4,damage:{rear:44,total:38}}));
+ g.v=104;g.time=.17;g.steer=-.72;g.yaw=-.12;g.brake=true;g.damage.rear=52;g.damage.total=40;frame();
+ g.traffic=[];g.v=54;g.brake=false;
+ for(const z of [r.length*.27,r.length*.84,...g.path.features.slice(0,3).map(f=>Math.max(f.mid-23,0))]){
+  g.dist=z;g.time+=.25;g.checkpoint=lastPassed(r.marks,z);frame()
+ }
+ g.dist=r.length-8;g.time+=.64;frame();
+}
+const before=g.dist;visualStyle='standard';drawFrame(g);assert.equal(world.dataset.renderer,'standard');
+assert.equal(g.dist,before);roadWorld.release();
+return routes.length
+`);
+const pathClass=bindings?.Path2D||class{constructor(){return new Proxy({},{get:()=>empty})}};
+const number=run({...T,WebGLRenderer:Sink},doc,pathClass,class{},assert);
+assert.ok(cast>0);
+console.log('PASS',number,'routes,',frame,'scene frames. Peak visible meshes',calls,'(GPU presentation stubbed)');

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; form-action 'none'; connect-src 'self' https://api.reclaim.city/traffic/v1/ https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json https://ring-rush-india.raj-chakraborti.chatgpt.site/api/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; form-action 'none'; connect-src 'self' https://api.reclaim.city/traffic/v1/ https://api.open-meteo.com/v1/forecast https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json https://ring-rush-india.raj-chakraborti.chatgpt.site/api/">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0d10">
@@ -10,18 +10,21 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%230a0b0d' width='48' height='48' rx='9'/%3E%3Cpath fill='%23c6ff25' d='M5 38 17 10h27L37 26h-9l7 12H23l-7-15h13l2-5h-7l-9 20z'/%3E%3C/svg%3E">
 <link rel="preload" href="art/blr.webp" as="image">
 <link rel="preload" href="art/a4.webp" as="image">
+<link rel="preload" href="fonts/BarlowCondensed_700Bold_Italic.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/Inter_700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css?v=322428e1a4">
-<link rel="stylesheet" href="race.css?v=a3bf49a082">
+<link rel="stylesheet" href="race.css?v=791b9cf594">
 <link rel="stylesheet" href="drive.css?v=f3c52f2d7b">
 <link rel="stylesheet" href="radio.css?v=66161ce4cb">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css?v=aff53930c5">
 <link rel="stylesheet" href="city.css?v=773846a0b3">
-<link rel="stylesheet" href="nearby.css?v=24dfbff04b">
+<link rel="stylesheet" href="nearby.css?v=c555836585">
 <link rel="stylesheet" href="grid.css?v=d4a1706065">
 <link rel="stylesheet" href="fuel.css?v=fce67136df">
 <link rel="stylesheet" href="food.css?v=39e715521a">
 <link rel="stylesheet" href="banter.css?v=9b6f8830cf">
+<link rel="stylesheet" href="welcome.css?v=c25c1b64e2">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Can you cross Silk Board in under a minute?">
 <meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
@@ -101,6 +104,8 @@
   </div>
 </main>
 <main id="race" hidden>
+  <canvas id="horizon3d" hidden aria-hidden="true"></canvas>
+  <canvas id="track3d" hidden aria-hidden="true"></canvas>
   <canvas id="world" aria-label="Highway racing game"></canvas>
   <div id="hud">
     <div id="location"><div id="trackName"></div><div id="nextStop"></div><div id="roadTime"></div></div>
@@ -155,10 +160,10 @@
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
 <script src="silk-board.js"></script>
 <script src="data.js?v=8c6f565941"></script>
-<script src="damage.js?v=1cf7a5e642"></script>
+<script src="damage.js?v=c61bddf10b"></script>
 <script src="routes.js?v=7a415b9382"></script>
 <script src="traffic.js?v=99c08cd26e"></script>
-<script src="trafficflow.js?v=ea875714c0"></script>
+<script src="trafficflow.js?v=9b09377e1c"></script>
 <script src="streetscape.js?v=c0472862c6"></script>
 <script src="music.js?v=8a73aac25c"></script>
 <script src="maps.js?v=90c348c1df"></script>
@@ -170,36 +175,43 @@
 <script src="coachwork.js?v=a2058c3c48"></script>
 <script src="facades.js?v=3e717c92f7"></script>
 <script src="street3d.js?v=21e5affe25"></script>
-<script src="render.js?v=cc60e276f5"></script>
+<script src="render.js?v=847f87f2f5"></script>
 <script src="radio.js?v=2910ddf821"></script>
-<script src="drive.js?v=924b8e268b"></script>
-<script src="rival.js?v=5cede58205"></script>
+<script src="drive.js?v=662bbdc67c"></script>
+<script src="rival.js?v=54fbb64b74"></script>
 <script src="motorbank.js?v=dd773bba32"></script>
 <script src="engine.js?v=52599aea05"></script>
 <script src="monsoon.js?v=a1677f32c2"></script>
 <script src="challenge.js?v=c314410688"></script>
 <script src="counter.js?v=8bacfa3421"></script>
 <script src="tuning.js?v=503165c729"></script>
-<script src="handling.js?v=109d5eb59f"></script>
-<script src="adaptive.js?v=3cd6acbe12"></script>
-<script src="conditions.js?v=10ee4c70fa"></script>
+<script src="handling.js?v=30376e3a21"></script>
+<script src="adaptive.js?v=5829943c1b"></script>
+<script src="conditions.js?v=b62382bf0e"></script>
 <script src="missions.js?v=43ee5f03ce"></script>
 <script src="cityart.js?v=0401fa8474"></script>
-<script src="hazards.js?v=a5ee8fae8f"></script>
+<script src="hazards.js?v=898392ea1d"></script>
 <script src="works.js?v=1013ab8a18"></script>
 <script src="ghost.js?v=edfe94453d"></script>
 <script src="leaderboard.js?v=e05f50e367"></script>
 <script src="daily.js?v=836312586f"></script>
-<script src="nearby.js?v=1d5481e1d1"></script>
+<script src="nearby.js?v=e640b637a6"></script>
 <script src="grid.js?v=bd1b78e043"></script>
 <script src="duel.js?v=5c42881181"></script>
-<script src="jam.js?v=a8070c401d"></script>
-<script src="crossings.js?v=5a6692e28a"></script>
+<script src="jam.js?v=d3f1095491"></script>
+<script src="crossings.js?v=dfd6a0ca36"></script>
 <script src="boards.js?v=3e0375e906"></script>
 <script src="food.js?v=f3020d0198"></script>
 <script src="instruments.js?v=4bef65638f"></script>
 <script src="fuel.js?v=767d08afd1"></script>
 <script src="pursuit.js?v=9c308382f4"></script>
 <script src="banter.js?v=33087cf8d7"></script>
-<script src="game.js?v=5391541883"></script>
+<script src="three-r180.js?v=c8236eeb10"></script>
+<script src="a4model.js?v=0d46901e18"></script>
+<script src="cityscape.js?v=44e85a644e"></script>
+<script src="roadcars.js?v=b14e3056cf"></script>
+<script src="roadmesh.js?v=04e2d37307"></script>
+<script src="webgl.js?v=8805c46409"></script>
+<script src="welcome.js?v=611daa8c9f"></script>
+<script src="game.js?v=56c79fc4ef"></script>
 </body></html>

@@ -25,15 +25,20 @@ function steeringSettings(){
 }
 function graphicsSettings(){
  return '<div class="region">Graphics</div>'+
-   presets('visualStyle',[['3d','3D'],['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
-   '<p class="note">3D adds depth to cars, buses and tech parks. Cinematic keeps the lighting and reflections. Choose Standard for a lighter load.</p>'
+   presets('visualStyle',[['3d','WebGL 3D'],['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
+   '<p class="note">'+(typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'WebGL 3D renders cars and roads in real time. Cinematic and Standard use less power.')+'</p>'
+}
+function handlingOptions(inRun){
+ if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
+ return '<div class="region">Handling</div>'+presets('assist',[['easy','Easy'],['normal','Standard']],(inRun?g.assist:selectedAssist())?'easy':'normal')+
+  '<p class="note">Easy helps you brake for bends, red lights and slower traffic. Hold boost to override it. Daily and online races use Standard.</p>'
 }
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
- sheet('Drive settings','<div class="region">Drive mode</div>'+
+ sheet('Drive settings',handlingOptions(inRun)+'<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
   presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
@@ -49,6 +54,13 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='assist'&&typeof setAssist==='function'){
+   if(g?.daily||g?.multi||g?.tharRun)return;
+   setAssist(value==='easy');
+   if(g)g.assist=selectedAssist();
+   if(panel==='settings')settingsSheet();
+   return
+ }
  if(name==='banter'&&typeof driverTalk!=='undefined'){
    driverTalk.set(value);
    if(panel==='banter')driverTalk.open();

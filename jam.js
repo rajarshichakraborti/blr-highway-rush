@@ -32,8 +32,9 @@ var {prepareJam,jamTick,jamHUD}=(()=>{
    // a shrinking gap, steer out at crawling speed, or take the open lane.
    for(const t of j.view){
      if(!(t.queue||t.row)||t.passed||t.z<prev||Math.abs(g.x-t.x)>(g.car.width+widths[t.type])*.47)continue;
-     const gap=t.z-prev,room=Math.max(0,gap-6);
-     if(gap<5)continue;
+     const gap=t.z-prev,range=trafficRange(t.type);
+     const room=Math.max(0,gap-Math.max(6,range+1.4));
+     if(gap<range+.15)continue;
      const limit=t.speed+Math.min(Math.sqrt(22*room),room*1.8);
      if(g.v>limit*3.6){
        g.v=limit<.12?0:limit*3.6;g.dist=prev+g.v*dt/3.6;g.brake=true;g.boost=false;
@@ -70,8 +71,18 @@ var {prepareJam,jamTick,jamHUD}=(()=>{
          const p=q.green-(v.row-1)*.34,drift=ease(p/1.55);
          const z=t.z-v.row*20+10*drift*Number(v.opens);
          v.speed=dt&&v.z!=null?Math.max(0,(z-v.z)/dt):t.speed;
+         v.prevZ=v.z;v.prevX=v.x;
          v.z=z;v.x=v.home-(v.opens?q.side*3.65*ease((p-1.15)/1.1):0);
-         if(!v.passed&&v.z<g.dist-2){v.passed=true;g.passes++}
+         v.deflect=(v.deflect||0)*Math.exp(-dt*2.2);
+         v.x+=v.deflect;
+         // Steering can still bring a bumper or door across a queue after
+         // brake assist has run. Keep the scripted car solid until clear.
+         const gap=v.z-g.dist,dx=Math.abs(v.x-g.x),range=trafficRange(v.type);
+         const width=g.car.width+widths[v.type];
+         if(Math.abs(gap)>range+.16||dx>width*.46+.12)v.contact=null;
+         if(Math.abs(gap)<range&&dx<width*.46)
+           resolveTrafficContact(g,v,dt,prev,gap,dx,width,range);
+         if(!v.passed&&v.z<g.dist-2){v.passed=true;if(!v.hit)g.passes++}
          view.push(v)
        }
        if(!j.focus&&t.z>=g.dist&&t.z-40-g.dist<=162)j.focus=t;

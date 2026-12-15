@@ -1,6 +1,6 @@
 'use strict';
 // Perspective road surface, sampled in world space. Scenery is prerendered once.
-const world=document.querySelector('#world'),ctx=world.getContext('2d',{alpha:false,desynchronized:true});
+const world=document.querySelector('#world'),ctx=world.getContext('2d',{alpha:true});
 let W,H,raster,renderScale=1,trafficArt,lamps,glow,shade,roadNoise,signs,scenery,palette;
 function resizeWorld(){
  raster=Math.min(window.devicePixelRatio||1,1.55,1520/innerWidth,Math.sqrt(1370000/innerWidth/innerHeight))*renderScale;
@@ -440,7 +440,7 @@ function makeBlock(g,k){
  }
  return items
 }
-function visibleItems(g,near,far){
+function visibleItems(g,near,far,depth=false){
  let items=[];
  for(const k of g.blocks.keys())if(k<Math.floor(near/120)||k>Math.floor(far/120))g.blocks.delete(k);
  for(let k=Math.max(0,Math.floor(near/120));k<=Math.floor(far/120);k++){
@@ -467,10 +467,10 @@ function visibleItems(g,near,far){
  if(typeof streetItems==='function')streetItems(g,near,far,items);
  for(let i=Math.max(0,g.hpIndex-1);i<g.holes.length&&g.holes[i].z<far;i++)if(g.holes[i].z>near)items.push(g.holes[i]);
  if(far>g.street?.hosur)hosurTraffic(g,near,far,items);
- for(const t of g.traffic)if(!t.passed&&t.z<far&&t.z>g.dist-.4)items.push(t);
+ for(const t of g.traffic)if(t.z<far&&(depth?t.z>near:!t.passed&&t.z>g.dist-.4))items.push(t);
  if(g.pursuit)pursuit.items(g,near,far,items);
- if(g.rival&&!g.rival.hidden&&g.rival.z<far&&g.rival.z>=g.dist-.35&&!g.rival.finishTime)items.push(g.rival);
- for(const o of g.extraRivals||[])if(!o.hidden&&!o.finishTime&&o.z<far&&o.z>=g.dist-.35)items.push(o);
+ if(g.rival&&!g.rival.hidden&&g.rival.z<far&&g.rival.z>=(depth?near:g.dist-.35)&&!g.rival.finishTime)items.push(g.rival);
+ for(const o of g.extraRivals||[])if(!o.hidden&&!o.finishTime&&o.z<far&&o.z>=(depth?near:g.dist-.35))items.push(o);
  return items.sort((a,b)=>a.z-b.z)
 }
 function drawGate(g,o,p){
@@ -488,8 +488,8 @@ function drawGate(g,o,p){
  }
  c.drawImage(tile,x-bw/2,p.y-height-bh,bw,bh)
 }
-function drawStructure(g,p,f){
- const c=ctx,s=p.u,x=p.x,R=g.half;
+function drawStructure(g,p,f,c=ctx){
+ const s=p.u,x=p.x,R=g.half;
  c.save();c.translate(x,p.y);c.scale(s,s);
  if(f.kind==='toll'){
   const roof=R+1.7;
@@ -580,6 +580,15 @@ function place(g,o,p){
   c.drawImage(img,-sw/2,-sh,sw,sh);
   c.restore()
  }else c.drawImage(img,x-sw/2,y-sh,sw,sh);
+ if(o.damage?.total>0){
+   const strike=o.damage, left=strike.left>strike.right;
+   c.save();c.translate(x,y);c.scale(left?-sw:sw,sw);
+   c.globalAlpha=Math.min(.92,.45+strike.total/130);c.strokeStyle='#192030';c.lineWidth=.015;
+   for(let i=0;i<Math.min(8,2+strike.total/9);i++){
+     c.beginPath();c.moveTo(.4,-.15-i*.021);c.lineTo(.34,-.135-i*.023);c.lineTo(.27,-.16-i*.019);c.stroke()
+   }
+   c.restore()
+ }
  if(o.type==='bus'&&sw>18)busLights(c,g,o,x,y,sw);
  if(g.night&&lamps.includes(img)){
    const x0=x-Math.sign(o.x)*sw*.206,y0=y-sh*.918;
@@ -588,7 +597,17 @@ function place(g,o,p){
    c.drawImage(exposure.warm,x0-tail*.5,y0-sw*.038,tail,sw*.076);
    c.restore()
  }
- const chasing=o===g.pursuit;
+ vehicleTag(c,g,o,x,y-sh,sw);
+ if(film&&o.type&&o.z-g.dist<103)trafficLamps(c,g,o,x,y,sw);
+ else if((o.type||o.rival)&&g.night){
+  c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.56;
+  if(['bike','swiggy','zomato','zepto','blinkit'].includes(o.type))c.drawImage(glow,x-sw*.28,y-sw*.365-sw*.28,sw*.56,sw*.56);
+  else for(const n of [-1,1])c.drawImage(glow,x+sw*n*.34-sw*.19,y-sw*.41-sw*.19,sw*.38,sw*.38);
+  c.restore()
+ }
+}
+function vehicleTag(c,g,o,x,y,sw){
+ const sh=0,chasing=o===g.pursuit;
  if((chasing||o.hornUntil>g.trafficFlow?.time)&&o.z-g.dist>4){
    // Localise the short horn call to its actual source even with sound off.
    const thar=(o.calling||o.type)==='thar',r=clamp(H*.016,10,16);
@@ -606,13 +625,6 @@ function place(g,o,p){
    c.restore()
  }
  if(o.rival)rivalTag(c,g,o,x,y-sh,sw);
- if(film&&o.type&&o.z-g.dist<103)trafficLamps(c,g,o,x,y,sw);
- else if((o.type||o.rival)&&g.night){
-  c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.56;
-  if(['bike','swiggy','zomato','zepto','blinkit'].includes(o.type))c.drawImage(glow,x-sw*.28,y-sh*.365-sw*.28,sw*.56,sw*.56);
-  else for(const n of [-1,1])c.drawImage(glow,x+sw*n*.34-sw*.19,y-sh*.41-sw*.19,sw*.38,sw*.38);
-  c.restore()
- }
 }
 function deck(a,b,R,seq,night,covered){
  const c=ctx,top=covered?7.2:8.1;
@@ -849,6 +861,10 @@ function drawHorizon(c,g,w,h,base,angle,day){
  }
 }
 function drawFrame(g){
+ if(typeof roadWorld!=='undefined'&&roadWorld.draw(g))return;
+ drawClassic(g)
+}
+function drawClassic(g){
  const c=ctx,w=W,h=H,d=g.dist,idx=Math.floor(d),path=g.path,route=g.route,R=g.half;
  const aspect=w/h,portrait=aspect<1,rural=route.theme==='country',local=route.theme==='local',urban=route.urban,night=g.night;
  const light=lighting(),day=!night&&(light==='day'||light==='route'&&(rural||route.art==='sky1'||route.art==='sky2'));

@@ -1,5 +1,16 @@
 # BLR Highway Rush · 15 December 2026
 
+## 16 · Drive Bengaluru in WebGL
+
+[Choose how to play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [ORR East, sunset](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4)
+
+- Quick Drive starts on ORR East with your selected car. The first drive uses Easy handling, light traffic and sunset. Pick another combination or open Missions, Garage or Use my location.
+- WebGL 2 renders the world in 3D across 21 routes. The 15 cars use custom sedan and SUV models with variant-specific dimensions, trim, colours, animated wheels, brake lamps, body roll and impact deformation. Pause to see the active renderer. Classic 3D takes over if WebGL 2 is unavailable.
+- Road surfaces, flyovers, bridge stays, offices, streetlights and trees now have depth. Signs, shopfronts, horizons and the cockpit retain illustrated layers. Rain changes the road material, reflections and braking distance.
+- Easy helps with braking for bends, red lights and slower vehicles. Holding boost overrides it. Standard retains the unassisted physics. Online, daily and pursuit challenges keep fixed handling rules.
+- Ordinary AI cars can hit each other and traffic, with damage that stays on that vehicle. Resolved overlap in queues and multi-car impacts. Online opponents and saved replays remain non-contact.
+- Optional nearby mode matches a public checkpoint on the device. It can request weather for that checkpoint and estimate congestion from recent corridor bus speeds. When data is unavailable the game labels the fallback. All individual vehicles and signals are simulated.
+
 [Drive in an ORR traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Race friends](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Listen to Male Hani](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=kannada)
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)

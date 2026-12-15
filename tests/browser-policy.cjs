@@ -13,7 +13,7 @@ for (const file of entries) {
  assert.deepEqual(directives.get('script-src'),["'self'"]);
  assert.deepEqual(directives.get('media-src'),["'self'",'blob:']);
  const requests=directives.get('connect-src');
- assert.deepEqual(requests,["'self'","https://api.reclaim.city/traffic/v1/","https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json","https://ring-rush-india.raj-chakraborti.chatgpt.site/api/"]);
+ assert.deepEqual(requests,["'self'","https://api.reclaim.city/traffic/v1/","https://api.open-meteo.com/v1/forecast","https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json","https://ring-rush-india.raj-chakraborti.chatgpt.site/api/"]);
  assert.match(s,/<meta name="referrer" content="no-referrer">/);
  let n=0;
  for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)){

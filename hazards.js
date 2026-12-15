@@ -73,8 +73,7 @@ function speedCheckItems(g,near,far,items){
  const check=g.speedChecks?.[g.checkIndex];
  if(check&&check.z>near&&check.z<far)items.push(check)
 }
-function speedCheckArt(g,check,p){
- const c=ctx;
+function speedCheckArt(g,check,p,c=ctx){
  for(const side of [-1,1]){
    c.save();c.translate(p.x+side*(g.half+.68)*p.u,p.y);c.scale(p.u/100,p.u/100);
    c.fillStyle='#626b74';c.fillRect(-5.5,-298,11,298);

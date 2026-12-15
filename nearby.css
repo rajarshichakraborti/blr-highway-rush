@@ -8,3 +8,16 @@
 .nearOption .nearFlow{margin-top:4px;color:#ffcb84;font-weight:700}
 .nearOption .nearFlow.measured{color:var(--lime)}
 .nearOption:focus-visible,.nearOption:hover{border-color:var(--lime);background:#ffffff13}
+.nearToggle,.nearWeather{border:1px solid #ffffff26;border-radius:10px;background:#0a111bbb;padding:12px 14px}
+.nearToggle{display:flex;gap:12px;align-items:center;cursor:pointer}
+.nearToggle input{width:21px;height:21px;flex:none;accent-color:var(--lime)}
+.nearToggle small,.nearWeather small{display:block;font:400 14px/1.4 Body;color:#ced7e4}
+.nearToggle strong{display:block;color:var(--paper);font-weight:700}
+.nearWeather{margin:8px 0 14px;border-left:3px solid #61ddec}
+.nearWeather strong{display:block;font:700 16px/1.4 Body;color:#ecf9ff;margin-top:3px}
+#nearSkip{padding:8px 0 0;color:var(--lime);font:700 14px Body;text-decoration:underline;text-underline-offset:4px}
+#modal[data-panel=nearby] .secondary{padding:8px 12px;min-height:46px}
+#modal[data-panel=nearby] .nearOption:disabled{cursor:progress}
+#modal[data-panel=nearby] .nearOption span{min-width:0;overflow-wrap:anywhere}
+#modal[data-panel=nearby] .note{margin-bottom:0}
+@media(max-width:410px){#modal[data-panel=nearby] .primary{font-size:21px}#modal[data-panel=nearby] .secondary{font-size:14px}}

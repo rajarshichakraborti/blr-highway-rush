@@ -187,6 +187,15 @@ function prepareTraffic(g,density='normal'){
   moveTraffic(g,0);
 }
 
+// Centre-to-centre bumper distances in metres. A racer is 4.6 m long.
+// Daily tapes, missions and network races keep their original grid rules.
+const trafficRanges={bus:7.4,school:6.5,truck:5.9,auto:3.625,creta:4.4,cab:4.35,van:4.35,thar:4.35};
+const trafficMass={thar:1850,creta:1375,auto:510,cab:1280,van:1610,bike:245,zomato:250,swiggy:250,zepto:245,blinkit:245,school:7300,bus:9800,truck:12600};
+function trafficRange(type,original=false){
+  if(original)return widths[type]<1?2.95:type==='auto'?3.45:4.25;
+  return trafficRanges[type]??(widths[type]<1?3.225:4.6)
+}
+
 function moveTraffic(g,dt){
   const f=g.trafficFlow;
   if(!f)return;
@@ -203,7 +212,8 @@ function moveTraffic(g,dt){
   if(!g.traffic.length)f.speed=desired;
   else f.speed+=clamp(desired-f.speed,-2.2*dt,1.6*dt);
   f.time+=dt;
-  const list=g.traffic,road=f.road;
+  const list=g.traffic,road=f.road,prev=Math.max(0,g.dist-g.v*dt/3.6);
+  const original=g.daily||g.mission||g.multi;
   const q=road.coordinate(g.dist);
   f.pressure=clamp(f.load+road.heat(q),0,1);
   // Add and remove whole packs beyond the 265 m view and the 90 m mirror.
@@ -238,17 +248,31 @@ function moveTraffic(g,dt){
   }
   for(let i=list.length-1;i>=0;i--){
     const t=list[i],lead=list[i+1];
+    t.prevX=t.x;t.prevZ=t.z;
     if(t.deflect){
       t.deflect*=Math.exp(-dt*2.2);
       t.x=t.trackX+t.deflect;
     }
     const wave=t.phase+f.time*t.omega;
     let desired=f.speed+(f.light?9:2)*t.omega*Math.cos(wave);
+    if(!original&&t.damage)desired*=1-t.damage.total*.0014;
     let limit=Infinity;
     let brakes=0;
     if(lead){
       limit=lead.q-(lead.packet===t.packet?13:85);
       brakes=lead.v;
+    }
+    // A slower driver in the mirror is a leader for this lane. Brake while
+    // there is still room, instead of changing lane or vehicle on re-entry.
+    if(!original&&t.z<prev&&prev-t.z<95&&Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46+.03){
+      const range=trafficRange(t.type);
+      if(prev-t.z>=range-1e-6){
+        const tail=road.coordinate(g.dist-range-.09);
+        if(tail<limit){
+          limit=tail;
+          brakes=g.v/3.6/road.scale(t.q)
+        }
+      }
     }
     for(const light of lights){
       if(light.z<=t.z)continue;
@@ -287,37 +311,36 @@ function moveTraffic(g,dt){
     if(t.rowdy)rowdyStep(g,t,dt,lights);
     if(t.yielding)moveAside(g,t,dt,lights);
   }
-  const prev=Math.max(0,g.dist-g.v*dt/3.6);
   for(const t of list){
     const gap=t.z-g.dist;
+    if(t.ghost||t.hidden)continue;
     if(typeof driverTalk!=='undefined'&&Math.abs(gap)<=8)driverTalk.observe(g,t,gap);
     if(t.passed===undefined) {
       t.passed=gap<9;
       t.armed=!t.passed;
     }
     if(t.passed) {
-      if(gap<-.5) continue;
+      if(gap<-.5&&original)continue;
       // Re-enter view alongside, never on top of a slow or stationary player.
       // When stopped astride a two-lane centre line only a narrow car fits.
-      if(Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46+.08) {
+      if(original&&Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46+.08) {
         t.x=(g.x>0?-1:1)*(g.route.lanes-1)*3.65*.5;
         // A previous impact must not pull the returning car back on top
         // of the player when its rebound decays on the next frame.
         t.deflect=0;
         if(Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46) t.type='van';
       }
-      t.passed=false;
-      t.armed=false;
+      if(gap>=-.5){t.passed=false;t.armed=false}
     }
     if(gap>=9) t.armed=true;
     const dx=Math.abs(t.x-g.x), width=g.car.width+widths[t.type];
-    const range=['bike','swiggy','zomato','zepto','blinkit'].includes(t.type)?2.95:t.type==='auto'?3.45:4.25;
-    if(t.contact&&(gap>range+.16||gap<-2||dx>width*.46+.12))t.contact=null;
+    const range=trafficRange(t.type,original);
+    if(t.contact&&(gap>range+.16||gap<-(original?2:range+.16)||dx>width*.46+.12))t.contact=null;
     // A car returning from behind is visible before it earns overtake points.
     // Resolve the contact even while another impact's effects are playing.
-    if(gap<range&&gap>=(t.contact?-2:-.4)&&dx<width*.46)
+    if(gap<range&&gap>=(original?(t.contact?-2:-.4):-range)&&dx<width*.46)
       resolveTrafficContact(g,t,dt,prev,gap,dx,width,range);
-    if(gap<-2) {
+    if(!t.passed&&gap<-2) {
       t.passed=true;
       if(t.armed && !t.hit && !t.scored) {
         t.scored=true;
@@ -340,14 +363,20 @@ function moveTraffic(g,dt){
 function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
  const wall=g.route.lanes*1.825+.175-g.car.width/2,clearance=width*.46;
  const dir=Math.sign(g.x-t.x)||-Math.sign(t.x)||1;
- const fresh=!t.contact;
+ const fresh=!t.contact,original=g.daily||g.mission||g.multi;
+ const returning=!original&&g.v<1&&Math.abs(g.vx)<.25&&(gap<0||t.contact==='left'||t.contact==='right');
+ const startGap=original?t.z-t.speed*dt-prev:(t.prevZ??t.z)-prev;
  if(fresh){
-   const startGap=t.z-t.speed*dt-prev;
-   const front=startGap>=range-.01||(gap>range*.72&&dx<clearance*.85);
+   const front=startGap>=range-.01||(original?gap>range*.72:startGap>range*.52)&&dx<clearance*.85;
    t.contact=front?'front':dir>0?'left':'right';
    // A stationary queue may already be touching at the start of a tick.
-   if(g.v-t.speed*3.6>1||-dir*g.vx>.25)
-     trafficImpact(g,t,gap,dx,width,range);
+   const drift=original||!dt||t.prevX==null?0:clamp((t.x-t.prevX)/dt,-6,6);
+   if(!returning&&(g.v-t.speed*3.6>1||dir*(drift-g.vx)>.25))
+     trafficImpact(g,t,gap,dx,width,range,drift);
+ }else if(!original&&t.contact==='front'&&startGap<range-1e-5&&dx>=clearance*.8){
+   // The driver slipped around the corner. A rebounding panel can make
+   // contact again before the impact latch resets, this time on the side.
+   t.contact=dir>0?'left':'right';
  }
  if(t.contact==='front'){
    // Clip just the current substep. Preserve the mass-dependent initial
@@ -359,12 +388,14 @@ function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
  }else{
    const normal=t.contact==='left'?1:-1;
    if(normal*(g.x-t.x)<clearance){
-     g.x=clamp(t.x+normal*clearance,-wall,wall);
+     if(!returning)g.x=clamp(t.x+normal*clearance,-wall,wall);
      if(normal*g.vx<0)g.vx=0;
      // If pinned against the divider, move the other car the remainder.
      if(normal*(g.x-t.x)<clearance-1e-6){
        t.trackX=t.x-(t.deflect||0);
-       t.x=g.x-normal*clearance;
+       const edge=g.route.lanes*1.825+.175-widths[t.type]/2;
+       t.x=clamp(g.x-normal*clearance,-edge,edge);
+       g.x=t.x+normal*clearance;
        t.deflect=t.x-t.trackX;
      }
    }
@@ -382,8 +413,9 @@ function rowdyToot(g,t,type,pulse){
  sound.tick(pitch,len,'triangle',.32*near,pitch*.987);
  sound.tick(pitch*1.245,len*.96,'sawtooth',.105*near,pitch*1.222)
 }
-function rowdyCanMove(g,t,dest,lights){
+function rowdyCanMove(g,t,dest,lights,recovering=false){
  const block=o=>o&&o!==t&&!o.finishTime&&Math.abs(o.z-t.z)<9&&
+   !(recovering&&o.rival&&t.z-o.z>=trafficRange(t.type)-1e-6&&o.v/3.6<=t.speed+.4)&&
    Math.abs(o.x-clamp(o.x,Math.min(t.x,dest),Math.max(t.x,dest)))<2.52;
  return !lights.some(l=>l.z>t.z-2&&l.z<t.z+52)&&
    !g.works?.some(w=>w.start<t.z+42&&w.end>t.z-7)&&
@@ -491,9 +523,9 @@ function finishInterruptedMerge(g,t,lights){
  if(g.daily||g.multi||g.mission||g.jam||g.route.lanes!==3||
     (!t.rowdy&&t.returnLane!==0)||!t.hit||t.speed<2.5||Math.abs(t.deflect||0)>.01)return;
  const ahead=t.z-g.dist,side=Math.sign(t.x),dest=side*3.65;
- if(ahead<=2||ahead>4.75||Math.abs(t.x)<=1.825||
+ if(ahead<=2||ahead>trafficRange(t.type)+.5||Math.abs(t.x)<=1.825||
     side*(t.x-g.x)<=.5||side*(t.x-g.x)>=(g.car.width+widths[t.type])*.41)return;
- if(rowdyCanMove(g,t,dest,lights))t.returnLane=dest;
+ if(rowdyCanMove(g,t,dest,lights,true))t.returnLane=dest;
 }
 
 // A passing car may interrupt the move. Resume only when the bus can
@@ -568,13 +600,14 @@ function wallImpact(g){
 
 // Resolve contact along the road and across it independently. A glancing touch
 // transfers lateral momentum, a square hit closes the speed gap with the lead car.
-function trafficImpact(g,t,gap,dx,width,range){
+function trafficImpact(g,t,gap,dx,width,range,drift=0){
  const closing=Math.max(0,g.v-t.speed*3.6),side=clamp(dx/(width*.46),0,1);
- const other=({thar:1850,creta:1375,auto:510,cab:1280,van:1610,bike:245,zomato:250,swiggy:250,zepto:245,blinkit:245,school:7300,bus:9800,truck:12600})[t.type]||1450;
- const mass=other/(other+g.car.weight),angle=gap<range*.62?1:side*side;
+ const other=trafficMass[t.type]||1450;
+ const mass=other/(other+g.car.weight);
+ const angle=gap<range*.62&&(t.contact!=='front'||g.daily||g.multi||g.mission)?1:side*side;
  const dir=Math.sign(g.x-t.x)||-Math.sign(t.x)||1;
  const bike=other<300,bus=other>6000,original=g.daily||g.mission;
- const vx=g.vx,lateral=Math.abs(vx);
+ const vx=g.vx,lateral=Math.abs(vx-drift);
  // A bike triggers a braking and avoidance input. A heavy vehicle
  // absorbs most closing speed and produces a much stronger lateral kick.
  const avoid=bike?Math.min(2.65,closing*.032)*(1-angle):0;
@@ -589,10 +622,12 @@ function trafficImpact(g,t,gap,dx,width,range){
  const drain=original?Math.min(.42,.04+loss/340):Math.min(.57,.02+loss/310+mass*.12);
  g.charge=Math.max(0,g.charge-drain);
  g.vx=dir*kick;
- if(typeof collisionDamage!=='undefined')collisionDamage.add(g,{
-   zone:t.contact||(gap>=range*.62?'front':dir>0?'left':'right'),
-   loss,side:Math.abs(g.vx-vx),mass:other,kind:'traffic'
- });
+ if(typeof collisionDamage!=='undefined'){
+   const zone=t.contact||(gap>=range*.62?'front':dir>0?'left':'right');
+   const lateralChange=Math.abs(g.vx-vx);
+   collisionDamage.add(g,{zone,loss,side:lateralChange,mass:other,kind:'traffic'});
+   collisionDamage.vehicle?.(t,zone,closing*(1-mass)*(1-angle*.86),lateralChange*(1-mass),g.car.weight,true)
+ }
  g.yaw=dir*kick*.043;
  g.transfer=Math.min(1,kick*.17);
  g.flash=clamp(.05+loss/300+kick/65,.07,.41);
@@ -611,8 +646,10 @@ function trafficImpact(g,t,gap,dx,width,range){
  t.x=clamp(t.x-dir*Math.min(.61,kick*.19*(1-mass)),-edge,edge);
  t.deflect=t.x-t.trackX;
  // The queue solver still caps the other vehicle's motion at the next stop.
- t.v+=Math.min(6,closing/3.6*(1-mass)*.67*(1-angle));
- if(!original)t.speed=t.v*g.trafficFlow.road.scale(t.q);
+ if(!t.row){
+   t.v+=Math.min(6,closing/3.6*(1-mass)*.67*(1-angle));
+   if(!original)t.speed=t.v*g.trafficFlow.road.scale(t.q);
+ }
  if(!g.daily&&!g.mission&&!g.multi&&typeof streetReaction==='function'){
    const kind=({bus:'bus',school:'bus',van:'suv',thar:'suv',creta:'suv',auto:'auto',bike:'bike',swiggy:'bike',zomato:'bike',zepto:'bike',blinkit:'bike'})[t.type]||'car';
    streetReaction(kind)
