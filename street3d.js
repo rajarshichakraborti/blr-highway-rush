@@ -31,12 +31,14 @@ const street3D=(()=>{
  // A vertical face has a straight vertical axis even after a yaw rotation.
  // Inverse-depth interpolation along its screen width keeps window spacing,
  // tyres and door pillars correct. Only near faces need more than a few strips.
- function wall(c,tex,a,b,h1,h2,offset,hard){
+ function wall(c,tex,a,b,h1,h2,offset,hard,taper=0){
    if(b.x-a.x<.55||a.x+offset>=frame.w||b.x+offset<=0)return;
    const width=b.x-a.x;
    const left=Math.max(0,-(a.x+offset)/width),right=Math.min(1,(frame.w-offset-a.x)/width);
    const span=width*(right-left),delta=Math.abs(h2-h1)*(right-left);
-   const n=Math.max(1,Math.min(frame.scale<.72?10:26,Math.ceil(span/(hard?21:9)),Math.ceil(delta/(hard?12:3.4))));
+   const close=!hard&&Math.max(h1,h2)>115;
+   const n=Math.max(1,Math.min(frame.scale<.72?10:close?36:26,
+     Math.ceil(span/(hard?21:close?2.2:9)),Math.ceil(delta/(hard?12:close?1.5:3.4))));
    const texX=t=>tex.width*t*a.z/(b.z+(a.z-b.z)*t);
    const dy=b.y-a.y,slope=(dy-(h2-h1)*.5)/width;
    c.save();
@@ -49,7 +51,18 @@ const street3D=(()=>{
      const u=texX(t),du=texX(s)-u;
      if(!(du>0&&H>0))continue;
      c.save();c.transform(1,slope,0,1,a.x+width*t,base);
-     c.drawImage(tex,u,0,du,tex.height,0,-H,width*(s-t)+.56,H);
+     const strip=width*(s-t)+.56;
+     if(taper){
+       // Above the beltline the greenhouse narrows towards the roof.
+       // Follow the projected pillar instead of standing the windows upright.
+       const belt=.39;
+       c.drawImage(tex,u,belt*tex.height,du,(1-belt)*tex.height,0,(belt-1)*H,strip,(1-belt)*H);
+       c.restore();c.save();
+       const sillSlope=clamp((dy-(h2-h1)*(1-belt*.5))/width,-1.3,1.3);
+       c.transform(1,sillSlope,-taper/belt,1,a.x+width*t+taper*(belt-1)*H/belt,
+         a.y+t*dy+(s-t)*(h2-h1)*(1-belt*.5)*.5);
+       c.drawImage(tex,u,0,du,belt*tex.height,0,-H,strip,belt*H+.35)
+     }else c.drawImage(tex,u,0,du,tex.height,0,-H,strip,H);
      c.restore()
    }
    c.restore()
@@ -134,27 +147,33 @@ const street3D=(()=>{
      const u1=windshield(-1),u2=windshield(1);
      if(u1.y<s.y||u2.y<t.y)polygon(c,'#213342',s,t,u2,u1);
      for(const n of [-1,1]){
+       if(car&&side!==n)continue;
        const near=n<0?l:r,far=n<0?s:t;
        const edge=point(n*S*.92,height*.62,L*.63);
        const pillar=point(n*lip,height*.953,0);
        polygon(c,'#1b2836',pillar,near,far,windshield(n),edge);
        const foot=point(n*width*.25,height*.79,0);
-       polygon(c,paint,pillar,near,point(n*K*.94,height*.96,L),edge,foot);
-       if(car&&side===n){
+       if(car){
+         // A full pillar, seen in perspective. The legacy near-edge strip
+         // folded over the side glass at large yaw and flashed solid white.
          const tint=c.createLinearGradient(near.x,near.y,edge.x,edge.y);
-         tint.addColorStop(0,'#7291ae');tint.addColorStop(.21,'#283949');tint.addColorStop(1,'#0c1724');
-         polygon(c,tint,point(n*lip,height*.90,.25*L),point(n*K*.97,height*.966,L),far,edge)
-       }
+         tint.addColorStop(0,g.night?'#304260':'#63839b');
+         tint.addColorStop(.42,g.night?'#101829':'#263748');tint.addColorStop(1,'#0c1420');
+         polygon(c,tint,pillar,near,far,windshield(n),edge,foot);
+         const sill=point(n*S,height*.591,L*.36);
+         polygon(c,paint,pillar,near,sill,foot);
+         polygon(c,g.night?'#08142bcc':'#18263e66',pillar,near,sill,foot)
+       }else polygon(c,paint,pillar,near,point(n*K*.94,height*.96,L),edge,foot)
      }
    }
    if(side&&show>.75){
      const tex=car?carProfile.side(id,g.night,side>0):coachwork.side(id,g.night,g.route.city==='Delhi',side>0);
      const A=side<0?d:b,B=side<0?a:e;
-     wall(c,tex,A,B,height*frame.focal/A.z,height*frame.focal/B.z,x,false);
+     wall(c,tex,A,B,height*frame.focal/A.z,height*frame.focal/B.z,x,false,car?-side*(S-K)/height:0);
    }
    // The rear photo already contains the backlight. Bridge its crown to
    // the roof, then place the glass insert on the sloping roof plane.
-   const lb=point(-lip,height*.953,0),rb=point(lip,height*.953,0);
+   const lb=point(-lip,height*.953,car?L*.76:0),rb=point(lip,height*.953,car?L*.76:0);
    const back=c.createLinearGradient(lb.x,lb.y,r.x,r.y);
    for(const [q,col] of [[0,'#445469'],[.06,paint],[.35,paint],[.84,paint],[.97,paint],[1,'#657789']])back.addColorStop(q,col);
    polygon(c,back,lb,rb,r,l);
@@ -215,7 +234,12 @@ const street3D=(()=>{
      c.restore()
    }
    // Rear bumper is the anchor for damage, lamp flares and tyre spray.
-   c.transform(Math.cos(angle),Math.sin(angle)*Math.min(y-frame.horizon,h*.934+.25*u)/frame.focal,0,1,0,0)
+   c.transform(Math.cos(angle),Math.sin(angle)*Math.min(y-frame.horizon,h*.934+.25*u)/frame.focal,0,1,0,0);
+   // Project the centre of the roof's trailing edge separately from the
+   // tailgate. A sloping rear window moves much further than a vertical one.
+   const depth=spec[0]*spec[1]*u;
+   return clamp(depth*(Math.sin(angle)-(x-frame.w/2)/frame.focal)/
+     (1+depth*Math.cos(angle)/frame.focal),-.153*w,.153*w)
  }
  return {begin,office,vehicle,chase}
 })();

@@ -3,7 +3,7 @@
 const world=document.querySelector('#world'),ctx=world.getContext('2d',{alpha:true});
 let W,H,raster,renderScale=1,trafficArt,lamps,glow,shade,roadNoise,signs,scenery,palette;
 function resizeWorld(){
- raster=Math.min(window.devicePixelRatio||1,1.55,1520/innerWidth,Math.sqrt(1370000/innerWidth/innerHeight))*renderScale;
+ raster=Math.min(window.devicePixelRatio||1,2,1920/innerWidth,Math.sqrt(1650000/innerWidth/innerHeight))*renderScale;
  W=world.width=Math.round(innerWidth*raster);H=world.height=Math.round(innerHeight*raster);
  ctx.imageSmoothingEnabled=true;
  shade=ctx.createRadialGradient(W*.51,H*.44,H*.23,W*.5,H*.43,Math.hypot(W*.57,H*.68));
@@ -873,10 +873,10 @@ function drawClassic(g){
  const blend=1-Math.exp(-11*Math.max(0,g.time-(g.lensTime??0)));
  g.lensTime=g.time;
  const surge=g.surge=(g.surge||0)+(Number(!!g.boost)*clamp(g.v/100,0,1)-(g.surge||0))*blend;
- const F=Math.min(w*(cabin?.87:1.03),h*(cabin?1.04:1.16))*(1-.105*speed-surge*.065-pitch*.016);
- const foot=h*((portrait?.737:.81)+pitch*.011),hor=h*pitch*.017+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
+ const F=h*(cabin?Math.min(aspect*.87,1.04):clamp(.84*aspect+.355,.705,1.235))*(1-.105*speed-surge*.065-pitch*.016);
+ const foot=h*((portrait?.742:.828)+pitch*.011),hor=h*pitch*.017+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
  const seat=g.car.id.startsWith('compass')?1.66:g.car.id==='macan'?1.68:g.car.id==='cayenne'?1.82:g.car.id.startsWith('q')?1.8:1.48;
- const camera=cabin?seat:portrait?clamp(2.12/aspect,3.6,5.9):3.43;
+ const camera=cabin?seat:clamp(1.48/aspect,2.24+(seat-1.48)*.37,4.48);
  const yaw=g.yaw||0,look=yaw*(cabin?.58:.14);
  const back=cabin?1.45:F*camera/(foot-hor),camX=(cabin?g.x+.2:g.x*(portrait?.88:.68)-yaw*.85)-g.vx*.028,dir=path.heading[idx];
  const baseX=path.x[idx]+(d-idx)*dir,baseY=path.y[idx]+(d-idx)*(path.y[idx+1]-path.y[idx]);
@@ -1054,28 +1054,21 @@ function drawClassic(g){
  if(!cabin&&car.naturalWidth){
    const carX=p.x+g.x*p.u,carY=foot+Math.sin(d*.54)*speed*.0012*h+shake*.38;
    c.save();c.translate(carX,carY);
-   c.save();c.scale(1,.22);const halo=c.createRadialGradient(0,-cw*.14,cw*.15,0,-cw*.14,cw*.68);
-   halo.addColorStop(0,'#06070af2');halo.addColorStop(.57,'#060709cd');halo.addColorStop(1,'#00000000');
-   c.fillStyle=halo;c.fillRect(-cw,-cw,cw*2,cw*2);c.restore();
    c.rotate(g.steer*.023+g.vx*.0025);
-   if(visualStyle==='3d')street3D.chase(c,g,carX,carY,cw,ch,p.u);
+   let roofOffset=0;
+   if(visualStyle==='3d')roofOffset=street3D.chase(c,g,carX,carY,cw,ch,p.u)||0;
    else c.transform(1,0,-g.steer*.055-yaw*.85,1,0,0);
    const anchors=rearLamps[g.car.sprite||g.car.id]||rearLamps.a4;
-   contactLight(c,g,cw,ch,anchors[0]);
-   tyreWake(c,g,cw,ch,speed);
-   if(g.damage?.total>0)damageArt.steam(c,g,cw,ch);
-   if(renderScale>.72)bodyLight(c,g,car,cw,ch);
-   else c.drawImage(car,-cw/2,-ch,cw,ch);
-   if(g.damage?.total>0)damageArt.body(c,g,cw,ch,anchors);
-   if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors);
-   if(g.boost){c.globalAlpha=1;
-     c.globalCompositeOperation='lighter';
-     for(const n of [-1,1]){
-       const fx=n*cw*.325,fy=-ch*.135;
-       const length=ch*(.32+.07*Math.sin(g.time*40+n));
-       c.fillStyle=ramp(c,fx,fy,fx,length,['#fffffffa','#4ee9ffaa','#196bff00']);
-       c.beginPath();c.moveTo(fx-.04*cw,fy);c.lineTo(fx+.04*cw,fy);c.lineTo(fx+cw*(n*.12+.06),length);c.lineTo(fx+cw*(n*.12-.06),length);c.fill();
-     }
+   if(typeof carProfile!=='undefined'&&carProfile.rear){
+     carProfile.rear(c,g,car,cw,ch,day,speed,anchors,renderScale>.72,roofOffset)
+   }else{
+     // Cached clients can finish a run with the previous car renderer.
+     contactLight(c,g,cw,ch,anchors[0]);
+     tyreWake(c,g,cw,ch,speed);
+     if(g.damage?.total>0)damageArt.steam(c,g,cw,ch);
+     bodyLight(c,g,car,cw,ch);
+     if(g.damage?.total>0)damageArt.body(c,g,cw,ch,anchors);
+     if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors)
    }
    c.restore()
  }

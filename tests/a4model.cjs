@@ -19,13 +19,15 @@ const {build} = Function('document',read('a4model')+'\n;return rushCar;')(docume
 assert.ok(cars.length >= 15,'Garage lost a car');
 let maxTriangles=0,maxCalls=0;
 for(const car of cars){
-  const {root,update} = build(THREE,car);
+  const {root,update,length,height} = build(THREE,car);
   assert.ok(root.isGroup,car.id);
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
   assert.ok(Math.abs(bounds.min.y)<.003,car.id+' wheels must meet the road');
   assert.ok(size.x>1.65 && size.x<2.4 && size.y>1.25 && size.y<1.9,car.id+' size');
   assert.ok(size.z>4.2 && size.z<5.25,car.id+' length');
+  assert.ok(Math.abs(length-size.z)<.18,car.id+' chase distance must fit the body');
+  assert.ok(Math.abs(height-size.y)<.14,car.id+' chase height must fit the roof');
   const rest = new Map();
   let calls=0,triangles=0;
   root.traverse(node=>{

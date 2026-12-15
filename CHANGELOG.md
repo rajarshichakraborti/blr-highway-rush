@@ -1,5 +1,20 @@
 # BLR Highway Rush · 15 December 2026
 
+## 19 · Car models and chase camera
+
+- All 15 garage choices now use revised 3D bodywork with model-specific rooflines, lights and trim. The two Compass engines share a body style. Side glass, seat silhouettes, number plates, wheel wells and exhausts have more detail. The bodies are built in code, with simulated cabin depth.
+- A lower chase camera frames the car using its length and roof height. A longer portrait lens keeps the roof and tail in proportion. The game can recover sharpness after a sustained stretch of smooth frames.
+- Tyre shadows follow steering, paint and glass reflect the surroundings, and braking no longer leaves two bright circles on dry roads in daylight. The asphalt and flyover barriers have more surface detail.
+- Traffic cabs, vans, SUVs and buses have revised bodywork, wheel openings and glass. Classic mode gets new mirrors, turn geometry, brake lights and tyre shadows. It still uses the existing rear artwork.
+- No changes to steering, acceleration, collision rules or scoring.
+
+| A4 on ORR East | Previous version | Version 19 |
+| --- | --- | --- |
+| Chase camera | ![Previous chase view](release/orr-before.jpg) | ![New chase view](release/orr-after.jpg) |
+| Photo mode | ![Previous rear quarter](release/a4-before.jpg) | ![New rear quarter](release/a4-photo.jpg) |
+
+Both pairs show the same car at 350 m in daylight, at the same resolution. These are offscreen renders from the game with scripted traffic and the HUD hidden. The comparison uses Mesa software rendering. [View the Q7 at dusk](release/q7.jpg).
+
 ## 18 · Instant replay
 
 - Pause a local drive and open **Photo mode**. Press **Replay** to review up to 80 recent moments, about eight seconds of movement. Drag the timeline to pick an exact frame. Long waits at a signal are skipped.

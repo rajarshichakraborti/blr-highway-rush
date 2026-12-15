@@ -487,7 +487,14 @@ function loop(t){
  let dt=clamp((t-previous)/1000,0,.6);previous=t;
  if(mode==='drive'&&!g.awaitThrottle&&typeof renderScale!=='undefined'){
    g.slowFrames=dt>.047&&dt<.45?(g.slowFrames||0)+1:Math.max(0,(g.slowFrames||0)-1);
-   if(g.slowFrames>9&&renderScale>.66){renderScale*=.82;resizeWorld();g.slowFrames=0}
+   // A slow tunnel or a busy junction shouldn't leave the next kilometre
+   // permanently blurry. Recover only after sustained headroom, one step at a time.
+   g.fastSeconds=dt>0&&dt<.025?(g.fastSeconds||0)+dt:dt>.035?0:(g.fastSeconds||0);
+   if(g.slowFrames>9&&renderScale>.66){
+     renderScale*=.82;resizeWorld();g.slowFrames=0;g.fastSeconds=0
+   }else if(renderScale<.999&&g.fastSeconds>5){
+     renderScale=Math.min(1,renderScale/.82);resizeWorld();g.slowFrames=0;g.fastSeconds=0
+   }
  }
  if(!['count','drive'].includes(mode))return;
  let done=false;

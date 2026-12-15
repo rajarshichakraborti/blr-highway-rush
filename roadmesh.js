@@ -23,17 +23,25 @@ const rushRoad=(()=>{
   function paint(img){
    const c=tile.getContext('2d'),rnd=generator(8294),scale=w/(2*g.half);
    if(img){
-    c.fillStyle='#646771';c.fillRect(0,0,w,w);
-    c.globalAlpha=.67;c.drawImage(img,0,0,w,w);c.globalAlpha=1
+    c.fillStyle='#656462';c.fillRect(0,0,w,w);
+    c.globalAlpha=.81;c.drawImage(img,0,0,w,w);c.globalAlpha=1
    }
    const lane=(j)=>w/2+3.65*scale*(j-n/2);
    for(let j=0;j<n;j++)for(const s of [-1,1]){
     const x=lane(j+.5)+s*.83*scale;
-    c.fillStyle=ramp(c,x-.71*scale,0,x+.71*scale,0,['#11192100','#11192731','#0d172100']);
+    c.fillStyle=ramp(c,x-.71*scale,0,x+.71*scale,0,['#0e101500','#100f1650','#14161b00']);
     c.fillRect(x-.72*scale,0,1.45*scale,w)
    }
    for(let i=0;i<3200;i++){
     c.fillStyle=i%2?'#14152313':'#c6bec40c';c.fillRect(rnd()*w,rnd()*w,rnd()*1.8,3+rnd()*43)
+   }
+   // Rubber scuffs follow the direction of travel, subtly breaking up the
+   // broad flat area seen in the chase camera. Tile at a full lane-dash period.
+   for(let i=0;i<n*6;i++){
+     const x=lane(Math.floor(rnd()*n)+.5)+(rnd()-.5)*2.4*scale;
+     const y=rnd()*w,k=(rnd()-.5)*.34*scale;
+     c.strokeStyle=i%2?'#1e191a11':'#17161809';c.lineWidth=(.015+rnd()*.082)*scale;
+     c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+k*.68,y+30,x+k,y+60+rnd()*140);c.stroke()
    }
    for(let j=0;j<=n;j++){
     const edge=j===0||j===n;
@@ -53,7 +61,7 @@ const rushRoad=(()=>{
   }
   paint(null);
   const img=new Image();img.onload=()=>{paint(img);g.repaint=true};img.src='art/asphalt.jpg';
-  return new T.MeshStandardMaterial({map:tex,color:wet?0xaebaca:0xfefeff,
+  return new T.MeshStandardMaterial({map:tex,color:wet?0xaebaca:0xffefdc,
     roughness:wet?.29:.91,metalness:wet?.24:.015,envMapIntensity:wet?.9:.18})
  }
  function build(T,g,scene){
@@ -112,7 +120,7 @@ const rushRoad=(()=>{
      const cut=a.elev<-.05,hosur=typeof onHosur==='function'&&onHosur(g,z);
      const zone=themeAt(g,Math.max(0,z));
      const groundA={x:a.x,y:a.y-a.elev,z:a.z},groundB={x:b.x,y:b.y-b.elev,z:b.z};
-     const barrier=seq&1?0x292d36:hosur||street?0xd3cbc2:0xf3b73d;
+     const barrier=seq&1?0x3a3938:hosur||street?0xd3cbc2:0xe1aa47;
      for(const side of [-1,1]){
        const water=zone==='lake'&&side<0;
        // Split terrain around a sunken carriageway, leaving the cut open.
@@ -139,9 +147,15 @@ const rushRoad=(()=>{
          if(!(seq%2))block(roadEdge,a,side*(R+.29),.31,0,.12,.68,.17,0x71777e)
        }else{
          const h=low?.72:.93;
+         const concrete=seq%3?0xaea696:0xb0a99f;
          beam(roadEdge,a,b,side*(R+.156),[.34,h+.12],h*.5-.085,barrier);
-         beam(roadEdge,a,b,side*(R+.15),[.38,.08],h,0xcdc4ae);
-         if(seq%4===0)block(roadEdge,a,side*(R-.06),h-.13,0,.11,.12,.12,0xffedb0)
+         beam(roadEdge,a,b,side*(R+.15),[.38,.076],h,concrete);
+         if(Math.abs(z-g.dist)<80){
+           beam(roadEdge,a,b,side*(R+.145),[.38,.123],.049,0x756e63);
+           beam(roadEdge,a,b,side*(R+.15),[.37,.04],h-.06,0x685f52);
+           block(roadEdge,a,side*(R-.018),h*.53,0,.014,h-.12,.018,0x565148)
+         }
+         if(seq%4===0)block(roadEdge,a,side*(R-.06),h-.13,0,.095,.098,.124,0xffe8ab)
        }
      }
      if(!low){

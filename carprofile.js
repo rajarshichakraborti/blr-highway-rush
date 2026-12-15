@@ -192,5 +192,187 @@ const carProfile=(()=>{
    panels.set(key,cv);
    return cv
  }
- return {side}
+ // The rear art is a different exposure for each vehicle. Keep its badges,
+ // panel creases, dark tyres and headrests visible in the moving reflections.
+ const pillarCut={
+   a6:[46,47,33,75],bmw:[38,70,29,94],q3:[49,47,38,73],q5:[45,49,36,77],
+   merc:[40,70,31,94],octavia:[36,66,26,94],city:[33,73,23,98],rapid:[39,66,31,88]
+ };
+ function coat(c,g,car,w,h,day,detail,anchors,offset,belt){
+   const b=exposure.paint,night=g.night,wet=prefs.rain;
+   const width=detail?car.naturalWidth:300,height=detail?car.naturalHeight:Math.round(300*h/w);
+   if(b.canvas.width!==width||b.canvas.height!==height){
+     b.canvas.width=width;b.canvas.height=height;
+     b.setTransform(width/300,0,0,height/300,0,0)
+   }
+   b.clearRect(0,0,300,300);
+   b.drawImage(car,0,0,300,300);
+   b.save();b.globalCompositeOperation='source-atop';
+   if(detail){
+     const shape=rearGlass[g.car.sprite||g.car.id];
+     if(shape){
+       glassReflection(b,g);
+       const [top,sill,inset,base]=shape;
+       b.save();b.beginPath();b.moveTo(inset,top+4);
+       b.quadraticCurveTo(150,top-3,300-inset,top+4);
+       b.quadraticCurveTo(307-inset,top+9,300-base,sill);
+       b.quadraticCurveTo(150,sill-4,base,sill);
+       b.quadraticCurveTo(inset-7,top+9,inset,top+4);b.clip();
+       // Restore some transmitted light from inside the cabin over the
+       // reflected skyline. The windscreen never behaves as a solid mirror.
+       b.globalAlpha=night?.46:day?.53:.62;
+       b.drawImage(car,0,0,300,300);b.globalAlpha=1;
+       b.fillStyle=ramp(b,0,top,0,sill,['#102a4830','#0a142219','#040c1b88']);
+       b.fillRect(0,top,300,sill-top);b.restore()
+     }
+   }
+   const phase=g.dist/38+.02*g.x;
+   const pool=Math.pow(.5+.5*Math.cos(phase*2*Math.PI),3);
+   // Key light strikes the shoulder, while the vertical boot face and
+   // underside see less sky. Shade the base first, then add rim light.
+   b.fillStyle=night?'#02092a91':wet?'#0c203847':day?'#1124420b':'#140d2931';
+   b.fillRect(0,0,300,300);
+   b.fillStyle=ramp(b,0,0,0,294,[night?'#6083d341':day?'#b1dfff1a':'#ffb97c2e',
+     '#10182604','#07132226','#10182808','#00041099']);
+   b.fillRect(0,0,300,300);
+   const edge=b.createLinearGradient(0,0,300,0);
+   edge.addColorStop(0,night?'#5d9bff84':'#6490bd51');edge.addColorStop(.075,'#1b2d433e');
+   edge.addColorStop(.2,'#10192700');edge.addColorStop(.78,'#39253e00');
+   edge.addColorStop(.936,'#2b162632');edge.addColorStop(1,day?'#f8f6e745':'#ff9d5458');
+   b.fillStyle=edge;b.fillRect(0,0,300,242);
+   if(detail){
+     b.globalAlpha=night?.065+.28*pool:.028+.054*pool;
+     const x=(phase-Math.floor(phase))*630-107+(g.yaw||0)*90;
+     b.fillStyle=ramp(b,x-70,0,x+38,67,['#feffff00',night?'#ffd39a':'#f4fbff','#ffffff00']);
+     b.fillRect(0,0,300,210)
+   }
+   b.restore();
+   if(g.damage?.total>0){
+     b.save();b.translate(150,300);damageArt.body(b,g,300,300,anchors);b.restore()
+   }
+   // When the flank rolls into view, its own mirror replaces the near
+   // one in the rear projection. Clip the latter against the C-pillar.
+   const cut=pillarCut[g.car.sprite||g.car.id];
+   if(cut&&Math.abs(offset)>w*.012){
+     const [topX,top,bottomX,bottom]=cut;
+     b.save();b.translate(offset>0?300:0,0);b.scale(offset>0?-1:1,300/284);
+     b.globalAlpha=clamp((Math.abs(offset)/w-.012)*52,0,1);
+     b.globalCompositeOperation='destination-out';b.fillStyle='#000';
+     b.beginPath();b.moveTo(0,top);b.lineTo(topX,top);b.lineTo(bottomX,bottom);
+     b.lineTo(0,bottom);b.fill();b.restore()
+   }
+   if(Math.abs(offset)<.6){
+     c.drawImage(b.canvas,-w/2,-h,w,h)
+   }else{
+     const y=height*belt,base=h*(belt-1);
+     c.drawImage(b.canvas,0,y,width,height-y,-w/2,base,w,-base);
+     c.save();c.translate(0,base);c.transform(1,0,-offset/(h*belt),1,0,0);
+     c.drawImage(b.canvas,0,0,width,y,-w/2,-h*belt,w,h*belt+.35);
+     c.restore()
+   }
+ }
+ // Extra mirrors only where the original rear view lacks visible housings.
+ const mirrorY={a4:66,macan:70,cayenne:65,q7:74,q7old:76,compass:71};
+ function mirrors(c,g,id,w,h){
+   if(!mirrorY[id])return;
+   const [, , , , ,coat]=styles[id];
+   for(const n of [-1,1]){
+     // The flank drawn by street3D already includes the near mirror.
+     const turn=(g.yaw||0)*.8+g.vx*.022+g.steer*.098*clamp(g.v/50,0,1);
+     const reveal=visualStyle==='3d'?clamp(1.38-Math.abs(turn)*12,0,1):1;
+     c.save();c.scale(-n*w/300,h/284);c.translate(-151,mirrorY[id]-284);
+     c.translate(n*turn*44,0);c.globalAlpha*=reveal;
+     c.fillStyle='#0a0d14';c.beginPath();c.moveTo(36,20);c.lineTo(15,17);
+     c.quadraticCurveTo(1,16,1,8);c.quadraticCurveTo(1,-3,19,0);
+     c.lineTo(29,4);c.lineTo(31,13);c.lineTo(39,13);c.fill();
+     c.fillStyle=ramp(c,0,1,0,16,[g.night?'#5e7294':coat,'#222933','#0f161c']);
+     c.beginPath();c.moveTo(27,5);c.quadraticCurveTo(0,-4,3,10);
+     c.quadraticCurveTo(3,15,24,14);c.fill();c.restore()
+   }
+ }
+ function contact(c,g,w,h,day,spacing,braking){
+   c.save();
+   // Project a soft cast shadow away from the sun plus a much narrower,
+   // darker contact patch directly under each tyre, even at full steering.
+   const sun=g.night||prefs.rain?0:day?.15:.24;
+   c.globalAlpha=.59;
+   c.drawImage(exposure.contact,-w*(.86+sun),-w*.34,w*1.72,w*.5);
+   c.globalAlpha=1;
+   c.drawImage(exposure.contact,-w*.73,-w*.21,w*1.46,w*.296);
+   c.drawImage(exposure.contact,-w*.63,-w*.088,w*1.26,w*.12);
+   for(const n of [-1,1]){
+     const x=n*w*.417;
+     c.drawImage(exposure.contact,x-w*.172,-w*.043,w*.344,w*.079);
+     c.drawImage(exposure.contact,x-w*.116,-w*.016,w*.232,w*.034);
+     if(!braking&&!g.night)continue;
+     c.save();c.globalCompositeOperation='lighter';
+     c.globalAlpha=(braking?g.night?.41:.16:.095)*(g.damage?.total?damageArt.lamp(g.damage,n):1);
+     c.translate(n*spacing*w,0);c.transform(1,0,.13*n-.04*g.vx,1,0,0);
+     c.drawImage(exposure.red,-w*.26,-h*.14,w*.52,h*.282);
+     if(prefs.rain){
+       c.drawImage(exposure.red,-w*.109,-h*.16,w*.218,h*.95);
+       c.drawImage(exposure.red,-w*.034,-h*.12,w*.068,h*1.21)
+     }
+     c.restore()
+   }
+   c.restore()
+ }
+ // Left-hand lamp centre lines traced over each silhouette, in a 300x284
+ // reference rectangle. Mirror them about the plate for the right-hand side.
+ const signatures={
+   a4:'M16 111 L17 118 Q21 121 30 120 L57 120 L83 115',
+   a6:'M24 123 L25 137 L89 137 L94 130 M25 146 L26 141 L89 141',
+   bmw:'M23 118 L24 130 Q24 133 33 134 L92 138',
+   merc:'M24 106 Q45 109 50 117 L22 113 M21 120 L52 125 L57 134 L24 129',
+   q3:'M22 116 L22 130 L85 130 M22 131 L22 137 L41 137',
+   q5:'M23 139 L31 132 L89 132 L82 122',
+   q7:'M24 106 L24 116 L79 116 M22 123 L25 120 L77 120 M48 106 L49 116',
+   q7old:'M24 108 L25 122 Q26 128 37 128 L56 127 L68 118 L82 118',
+   compass:'M17 109 L17 123 Q20 130 42 123 M48 121 L69 121 L76 111',
+   octavia:'M45 112 L18 113 L18 132 L46 136',
+   rapid:'M43 121 L22 122 Q18 123 18 130 L18 148 Q19 152 50 152',
+   city:'M14 112 L72 118 M14 117 L14 130 L44 132',
+   cayenne:'M19 107 L39 107 M46 108 L68 108',
+   macan:'M15 109 L70 109 M15 117 L74 117'
+ };
+ const lenses=new Map();
+ function lamps(c,g,id,w,h,anchors,braking,offset,belt){
+   const [spacing,level,stop]=anchors;
+   if(!lenses.has(id))lenses.set(id,new Path2D(signatures[id]||signatures.a4));
+   c.save();c.globalCompositeOperation='lighter';
+   if(braking){
+     const y=-h*stop,x=offset*Math.max(0,1-(1-stop)/belt);
+     c.globalAlpha=.68;
+     c.drawImage(exposure.red,x-w*.17,y-w*.029,w*.34,w*.058);
+     c.fillStyle='#ff4420';c.fillRect(x-w*.081,y-w*.004,w*.162,Math.max(1,w*.008))
+   }
+   for(const n of [-1,1]){
+     c.save();
+     const brightness=g.damage?.total?damageArt.lamp(g.damage,n):1;
+     c.globalAlpha=brightness*(braking?.64:g.night?.24:.13);
+     c.drawImage(exposure.red,n*spacing*w-w*.194,-h*level-w*.084,w*.388,w*.168);
+     c.scale(-n*w/300,h/284);c.translate(-150,-284);
+     c.lineJoin='round';c.lineCap='round';
+     c.strokeStyle='#ff1808';c.lineWidth=9;c.globalAlpha*=.59;c.stroke(lenses.get(id));
+     c.lineWidth=braking?3.75:2.2;
+     c.globalAlpha=brightness*(braking?.98:g.night?.72:.43);
+     c.strokeStyle=braking?'#ff8062':'#ff250d';c.stroke(lenses.get(id));
+     c.restore()
+   }
+   c.restore()
+ }
+ function rear(c,g,car,w,h,day,speed,anchors,detail,offset=0){
+   const id=g.car.sprite||g.car.id,brake=!!(g.brake||g.assistBraking);
+   const belt=((rearGlass[id]||rearGlass.a4)[1]+3)/300;
+   contact(c,g,w,h,day,anchors[0],brake);
+   // Boost is conveyed by the chase camera. Retain spray, dirt and sparks
+   // while avoiding synthetic jet trails under the rear wheels.
+   tyreWake(c,g.boost?{rough:g.rough,wall:g.wall,flash:g.flash,v:g.v,x:g.x,time:g.time,
+     drift:g.drift,brake:g.brake,vx:g.vx,dist:g.dist}:g,w,h,speed);
+   if(g.damage?.total>0)damageArt.steam(c,g,w,h);
+   mirrors(c,g,id,w,h);
+   coat(c,g,car,w,h,day,detail,anchors,offset,belt);
+   if(brake||!day||prefs.rain)lamps(c,g,id,w,h,anchors,brake,offset,belt)
+ }
+ return {side,rear}
 })();

@@ -26,7 +26,7 @@ function canvas(){
 }
 const canvases={};
 const query=s=>canvases[s]??=canvas();
-let frame=0,calls=0,cast=0,verges=0,orbits=0;const scenes=new Set();
+let framed=0,frame=0,calls=0,cast=0,verges=0,orbits=0;const scenes=new Set();
 class Sink{
  constructor({canvas}){this.canvas=canvas;this.shadowMap={};this.debug={}}
  setSize(w,h){this.canvas.width=w;this.canvas.height=h}
@@ -36,6 +36,20 @@ class Sink{
    scene.updateMatrixWorld();camera.updateMatrixWorld();frame++;scenes.add(scene.uuid);
    assert.ok(camera.projectionMatrix.elements.every(Number.isFinite),'finite projection');
    let count=0;
+   // Project the body, including the real tail overhang. Avoid a tiny model
+   // in the distance, cropped tail lamps or a roof that hides the road.
+   const car=scene.children.find(m=>m.name.startsWith('Rush • '));
+   if(car?.visible&&camera.view?.enabled){
+     const bounds=new T.Box3().setFromObject(car,true);
+     const low=new T.Vector3(bounds.min.x,bounds.min.y,bounds.max.z).project(camera);
+     const high=new T.Vector3(bounds.max.x,bounds.max.y,bounds.max.z).project(camera);
+     const fraction=(high.x-low.x)/2;
+     assert.ok(fraction>(camera.aspect<1?.38:.19)&&fraction<.83,car.name+' framing '+fraction);
+     assert.ok(low.y>-.89&&low.y<-.33&&high.y<.3,car.name+' vertical framing');
+     assert.ok(bounds.min.y>-.08&&bounds.min.y<.06,car.name+' at road height '+bounds.min.y);
+     assert.ok(Number.isFinite(scene.environmentRotation.y));
+     framed++
+   }
    if(camera.view&&!camera.view.enabled){
      orbits++;assert.ok(Math.abs(camera.position.length()-6.4)<1,'orbit radius')
    }
@@ -113,5 +127,5 @@ return routes.length
 `);
 const pathClass=bindings?.Path2D||class{constructor(){return new Proxy({},{get:()=>empty})}};
 const number=run({...T,WebGLRenderer:Sink},doc,pathClass,class{},assert);
-assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*4);assert.equal(scenes.size,number+1);
+assert.ok(framed>=number*4);assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*4);assert.equal(scenes.size,number+1);
 console.log('PASS',number,'routes,',frame,'scene frames. Peak visible meshes',calls,'(GPU presentation stubbed)');
