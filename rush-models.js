@@ -2448,9 +2448,12 @@ const rushCar = (() => {
       phase.pitch=mix(phase.pitch,max(-.031,min(.031,(g.longG||0)*.028)),weight);
       phase.roll=mix(phase.roll,(suv?.034:.023)*steer*sat(v/71),weight);
       // Timeline previews sample suspension at the selected instant.
-      body.rotation.x=g.photo?max(-.031,min(.031,(g.longG||0)*.028)):phase.pitch;
-      body.rotation.z=g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
-      body.position.y=g.rough?.005*sin(phase.rot*1.8):0;
+      // The A4's ride state is solved by the fixed-step driving model; the
+      // remaining cars retain their previous presentation and replay poses.
+      const ride=a4&&g.a4Sim&&!g.photo?g.a4Ride:null;
+      body.rotation.x=ride?ride.pitch:g.photo?max(-.031,min(.031,(g.longG||0)*.028)):phase.pitch;
+      body.rotation.z=ride?ride.roll:g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
+      body.position.y=ride?ride.heave:g.rough?.005*sin(phase.rot*1.8):0;
       phase.rot=(phase.rot-v*delta/(3.6*tire*sy))%tau;
       for(const {s,e,knuckle,spin} of wheels){
         knuckle.rotation.y=(s===1?0:pi)-(e===-1?steer*.435/(1+v*.022):0);
