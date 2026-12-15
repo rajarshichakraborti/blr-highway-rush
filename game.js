@@ -5,6 +5,8 @@ const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))
 // Keep personal controls independent of shared setups and race restores.
 let visualStyle=storage.get('visualStyle','cinematic');
 if(!['3d','standard','cinematic'].includes(visualStyle))visualStyle='cinematic';
+let hudStyle=storage.get('hudStyle','full');
+if(!['full','immersive'].includes(hudStyle))hudStyle='full';
 let steeringFeel=storage.get('steeringFeel','responsive');
 if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
 const storedPrefs=storage.get('prefs',{});
@@ -229,7 +231,7 @@ let stickId=null,stickAxis=0,stickCentre=0,stickRadius=1;
 // Gyro is opt-in per browser session. Never request sensor permission on
 // page load. The keyboard and joystick always override a tilt input.
 const gyroSteering=(()=>{
- let enabled=false,neutral=null,axis=0,last=0,angle=null,status='';
+ let enabled=false,listening=false,neutral=null,axis=0,last=0,angle=null,status='';
  let sensitivity=Number(storage.get('gyroSensitivity',1));
  if(![.7,1,1.4].includes(sensitivity))sensitivity=1;
  const orientation=()=>((Number(window.screen?.orientation?.angle??window.orientation??0)%360)+360)%360;
@@ -247,7 +249,6 @@ const gyroSteering=(()=>{
    axis+=(next-axis)*(1-Math.exp(-Math.max(.008,interval)*16));
    last=clock();
  }
- window.addEventListener('deviceorientation',sample);
  function redraw(){
    if(typeof settingsSheet==='function'&&panel==='settings'){
      const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll
@@ -260,12 +261,13 @@ const gyroSteering=(()=>{
      if(typeof sensor.requestPermission==='function'&&await sensor.requestPermission()!=='granted'){
        status='Motion permission denied. Use the joystick or allow motion access in your browser.';redraw();return false
      }
+     if(!listening){window.addEventListener('deviceorientation',sample);listening=true}
      reset();enabled=true;status='Hold your phone comfortably to centre the wheel.';redraw();return true
    }catch{status='Motion permission unavailable. The joystick is still active.';redraw();return false}
  }
  function value(){return enabled&&last&&clock()-last<750&&['count','drive'].includes(mode)?axis:0}
  return {enable,sample,value,reset,
-   disable(){enabled=false;status='';reset();redraw()},
+   disable(){enabled=false;status='';reset();if(listening&&typeof window.removeEventListener==='function'){window.removeEventListener('deviceorientation',sample);listening=false}redraw()},
    calibrate(){reset();status='Hold your phone steady to set straight ahead.';redraw()},
    setSensitivity(v){const n=Number(v);if([.7,1,1.4].includes(n)){sensitivity=n;storage.set('gyroSensitivity',n)}redraw()},
    settings(){return '<div class="region">Tilt steering</div>'+
@@ -632,7 +634,8 @@ if(typeof commute!=='undefined'){
      if(cars[ci]?.id==='a4'){
        if(!launch.has('look'))prefs.carLook='detail';
        tune=1;showCar(ci);
-       prefs.view=launch.get('view')==='chase'?'chase':'cockpit'
+       prefs.view=launch.get('view')==='chase'?'chase':'cockpit';
+       hudStyle=launch.get('hud')==='full'?'full':storage.get('hudStyle','immersive')==='full'?'full':'immersive';syncTools()
      }
    }
    showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
