@@ -4,6 +4,14 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Browser and multiplayer safeguards
+
+- Both game links now load scripts from their own host. The game limits background connections to its own services, the billboard feed and the traffic provider. Links to Sahil’s blog still open in a new tab.
+- The hosted game restricts embedding, disables camera, microphone, USB and payment access, and keeps location permission optional. The GitHub Pages version shares the browser content policy but does not set those additional hosting headers.
+- The game service checks browser origins, limits room and score request sizes, and applies separate burst limits to room creation, joins, racing, ranking lookups and play events. These limits apply per worker instance.
+- Newly created multiplayer rooms expire after 15 minutes of inactivity or two hours in total. Published counts cover only visits, plays, finishes and the 12 known car models.
+- Daily times and activity totals still rely on game clients. Treat them as game stats, not verified identities or cheat-proof results.
+
 ## Sahil’s food picks and Bengaluru street photos
 
 [Open the food guide](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=food) · [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/?play=food)
