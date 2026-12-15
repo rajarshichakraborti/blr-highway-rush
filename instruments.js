@@ -5,6 +5,10 @@
 const powertrain=(()=>{
  // Fraction of reference top speed at each nominal upshift. Physical gearing
  // stays fixed under remaps. Shorter steps near top gear drop fewer revs.
+ const manualFive={
+  rapid:[0,.26,.47,.71,.90,1.12],
+  city: [0,.28,.51,.73,.95,1.17]
+ };
  const seven=[0,.17,.32,.50,.675,.845,1.01,1.22];
  const eight=[0,.145,.258,.397,.53,.66,.805,.965,1.18];
  const six=[0,.19,.36,.55,.745,.935,1.13];
@@ -22,17 +26,19 @@ const powertrain=(()=>{
   macan:        [810,1600,6390,.20,.082,.16,.76],
   cayenne:      [790,1750,4220,.25,.15,.23,.76],
   compasspetrol:[850,2100,6140,.41,.19,.33,.57],
+  rapid:        [820,3750,5800,0,.27,.62,.85],
+  city:         [800,4600,6650,0,.27,.62,.79],
   octavia:      [830,1750,4230,.24,.092,.20,.74],
   compass:      [950,1750,4290,.19,.34,.77,.82]
  };
  function setup(g,saved){
-  const id=g.car.id,petrol=['bmw','macan','compasspetrol'].includes(id);
+  const id=g.car.id,na=!!g.car.na,petrol=na||['bmw','macan','compasspetrol'].includes(id);
   const heat=Number.isFinite(saved?.heat)?clamp(saved.heat,0,1):0;
   const count=typeof transmission!=='undefined'?transmission[id]?.[2]:undefined;
   const [idle,onset,change,lag,duration,cut,floor]=profiles[id]||profiles.a4;
-  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,gear:1,rpm:idle,rev:0,
-    idle,onset,change,lag,duration,cut,floor,spool:0,shift:0,loaded:false,coast:0,cvt:false,
-    gears:count===6||id==='compass'||id==='octavia'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
+  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,na,gear:1,rpm:idle,rev:0,
+    idle,onset,change,lag,duration,cut,floor,fill:0,spool:0,shift:0,loaded:false,coast:0,cvt:false,
+    gears:na?manualFive[id]:count===6||id==='compass'||id==='octavia'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
   read(g);
  }
  function read(g,dt=0){
@@ -79,13 +85,18 @@ const powertrain=(()=>{
   read(g,dt);
   // Make a brief lift different from re-opening the throttle after braking.
   const band=clamp((s.rpm-s.idle)/(s.onset-s.idle),0,1);
-  const pressure=s.loaded?(.28+.72*band)*(1-s.shift*s.cut):0;
-  const lag=s.lag*(prefs.drive===2?.73:1)*(g.stats.map?.stage===2?.90:1);
-  s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?lag:.34)));
+  // The MPI and i-VTEC engines fill directly with rpm, without turbo lag.
+  if(s.na)s.fill=band*(2-band);
+  else{
+   const pressure=s.loaded?(.28+.72*band)*(1-s.shift*s.cut):0;
+   const lag=s.lag*(prefs.drive===2?.73:1)*(g.stats.map?.stage===2?.90:1);
+   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?lag:.34)));
+  }
   if(g.daily||g.multi||g.mission)return;
   // Heat rises under sustained throttle. Short shifts cool between gears.
-  const load=pedal&&!g.brake&&s.rpm>=4000;
-  const severity=clamp((s.rpm-4000)/1000,0,1);
+  const heatPoint=s.na?s.change*.8:4000;
+  const load=pedal&&!g.brake&&s.rpm>=heatPoint;
+  const severity=clamp((s.rpm-heatPoint)/1000,0,1);
   const rise=(.067+.135*severity)*(s.petrol?.66:1)*(g.boost?1.46:1);
   const cool=pedal&&!g.brake?.105:.21;
   s.heat=clamp(s.heat+dt*(load?rise:-cool),0,1);
@@ -97,7 +108,7 @@ const powertrain=(()=>{
  }
  function hud(g){
   const s=g.motorState,el=$('#tach');
-  const text=(prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
+  const text=(s.na?'M':prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
   if(el.textContent!==text)el.textContent=text;
   const status=s.hot?'hot':s.heat>.51?'warm':'';
   const wrap=$('#powerInfo');
@@ -113,12 +124,14 @@ const powertrain=(()=>{
   if(s.hot)return .47;
   const thermal=1-clamp((s.heat-.55)*.5,0,.2);
   if(!s.loaded)return thermal;
-  const torque=s.floor+(1-s.floor)*s.spool;
+  const torque=s.floor+(1-s.floor)*(s.na?s.fill:s.spool);
   const fall=1-.095*clamp((s.rpm/s.change-.83)/.23,0,1);
   // Comfort uses road-paced acceleration. Auto and Dynamic retain sprint
   // pacing. Speed mode overrides the comfort map while the pedal is held.
   const road=prefs.drive===0&&!g.boost?.73:1;
-  return thermal*torque*fall*(1-s.cut*s.shift)*road
+  // Short first and second gears help the small petrol saloons off the line.
+  const leverage=s.na&&s.gear<3?1.06:1;
+  return thermal*torque*leverage*fall*(1-s.cut*s.shift)*road
  }
  return {setup,step,hud,read,power}
 })();

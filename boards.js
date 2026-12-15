@@ -116,6 +116,10 @@ const cityPosts=(()=>{
   for(let base=63;base<route.length;base+=step){
    for(const delta of [0,38,-34,71,-50,96]){
     const z=base+delta;
+    // Preserve the open approach to the airport canopy and Hebbal Lake.
+    if(route.id==='airport'&&typeof terminalDistance==='function'&&
+       (terminalDistance(route,z)<680||route.stops?.[0]==='Hebbal'&&z<330||
+       route.stops?.at(-1)==='Hebbal'&&route.length-z<330))continue;
     if(z<48||z>route.length-14||z-(p.spots.at(-1)?.z??-200)<100||
        g.works?.some(w=>z>=w.start-18&&z<=w.end+18)||
        g.fuel?.stations?.some(s=>Math.abs(z-s)<55)||
@@ -147,7 +151,7 @@ const cityPosts=(()=>{
     if(lamp||canopy||(!sprite.road&&sprite.z>=z-46))block.splice(j,1)
    }
    if(z<start||z>=start+120)continue;
-   block.push({art:building(index,g.night,p.rows[index]),z,x:side*(g.half+10.5),w:18,road:true})
+   block.push({art:building(index,g.night,p.rows[index]),banner:true,z,x:side*(g.half+10.5),w:18,road:true})
   }
   return block
  }

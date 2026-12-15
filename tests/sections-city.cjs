@@ -8,7 +8,7 @@ let prefs={drive:1,density:'live',light:'clock',hour:-1,view:'chase',tuner:'cata
 const fetch=undefined,navigator={onLine:false};
 eval(source+`
 roadFeed.load=async()=>{};
-assert.equal(routes.length,20);assert.equal(cars.length,13);
+assert.equal(routes.length,21);assert.equal(cars.length,15);
 let choices=0,paths=0,signalCount=0;
 function roundTrip(r,map,car,hour,traffic='live',job=null){
   ci=car;ri=r.i;const build=cars[car].builds[map];tune=build.stage;dealerPref=map===2;
@@ -62,7 +62,7 @@ for (const r of routes) {
 panel='result';
 let jobs=0;
 for(const m of errands)for(let c=0;c<cars.length;c++)for(let map=0;map<8;map++){
-  const r=runRoute(routes.find(r=>r.id===m.id).i,false);
+  const r=runRoute(routes.find(r=>r.id===(m.route||m.id)).i,false,null,!!m.reverse);
   Object.assign(prefs,{section:null,longDrive:false});roundTrip(r,map,c,[10,22,-1][jobs%3],'live',m.id);jobs++;
 }
 console.log(choices+' start/end links, '+paths+' detailed subroutes, '+signalCount+' valid signal placements and '+jobs+' mission links passed');

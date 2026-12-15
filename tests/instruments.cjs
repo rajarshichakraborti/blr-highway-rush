@@ -63,10 +63,10 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' differs from '+b);
  for(const c of api.cars)for(const tune of [0,3]){
   env.prefs.drive=c.id==='a4'?2:1; // only S has steps on the Multitronic
   const g=car(c.id,null,tune),s=g.motorState;
-  assert.equal(s.petrol,['bmw','macan','compasspetrol'].includes(c.id));
+  assert.equal(s.petrol,['bmw','macan','compasspetrol','rapid','city'].includes(c.id));
   assert.equal(s.gear,1);assert.ok(s.rpm>=750&&s.rpm<=950);if(c.id==='compass')assert.equal(s.rpm,950);
   assert.equal(s.gears.length-1,api.transmission[c.id][2],c.id+' gearbox differs from garage');
-  near(s.gears[1],({6:.19,7:.17,8:.145})[api.transmission[c.id][2]]);
+  near(s.gears[1],({5:c.id==='rapid'?.26:.28,6:.19,7:.17,8:.145})[api.transmission[c.id][2]]);
   for(let i=1;i<s.gears.length-1;i++){
    const at=c.top*s.gears[i]*(env.prefs.drive===2?1.065:1);
    g.v=at-.01;p.read(g);const before=s.rpm;assert.equal(s.gear,i);

@@ -15,6 +15,12 @@ const roadFeed = (() => {
   const cooke=[[13.001,77.620],[12.997,77.613],[12.984,77.620],[12.972,77.620],[12.964,77.619],[12.948,77.628],[12.9382,77.6282],[12.934,77.617]];
   const geo={
     north,east,south,west,airport,cooke,
+    // Bengaluru to Mysuru via NH 275. Anchors beyond the bus feed's service
+    // area still support on-device route selection and simulated traffic.
+    sapa:[south.at(-1),[12.914,77.478],[12.878,77.448],[12.865,77.425],
+      [12.8,77.38],[12.739,77.288],[12.666,77.202],[12.6,77.052],
+      [12.544,76.897],[12.467,76.76],[12.422,76.685],[12.354,76.666],
+      [12.337,76.638],[12.3281,76.6316]],
     hosur:[...cooke,[12.942,77.611],[12.925,77.616],south[0],[12.905,77.630],[12.888,77.640],[12.871,77.651],[12.846,77.665]],
     full:[...north,...east.slice(1),...south.slice(1),...west.slice(1)],
     hebbal:airport.slice(0,7),double:[[12.917,77.590],south[2],south[1],south[0]],
@@ -142,7 +148,7 @@ const roadFeed = (() => {
     const daytime=hour!==null&&hour>=7&&hour<=20;
     const refill=daytime&&old?.thinNight;
     if(old&&old.retry>now&&!refill)return;
-    // STRR often leaves the provider's coverage. No live claim outside it.
+    // STRR and the Mysuru run leave the provider's Bengaluru coverage.
     if(city==='bengaluru'&&(s.lat>13.30||s.lon<77.30||s.lon>77.90))return;
     // Prevent rapid cycling through route previews from hammering the feed.
     while(recent.length&&recent[0]<now-60000)recent.shift();
@@ -232,7 +238,10 @@ const roadFeed = (() => {
       .46*peak(9.4,2)+.2*peak(13.5,3.8)+.55*peak(18.3,2.45);
     const local=(route.group===3&&[5,6].includes(day))?.23*peak(21.6,2.6):0;
     const busy=/Silk Board|Hebbal|Marathahalli|KR Puram|Sony World|Jayadeva|Ashram/.test(name);
-    const base=route.theme==='country'?.58:route.theme==='airport'?.80:1;
+    // On the Mysuru run, allow the approaches to both cities to get busier
+    // than the open highway, even with no traffic feed available.
+    const builtUp=route.id==='sapa'&&['Nayandahalli','Kengeri','Mysuru','Gokulam','SAPA'].includes(name);
+    const base=builtUp?1:route.theme==='country'?.58:route.theme==='airport'?.80:1;
     const congestion=unit((.09+rush+local+(busy?.07:0)+.032*Math.sin(z/280))*base);
     return {live:false,typical:false,congestion,speed:null,name,age:0}
   }

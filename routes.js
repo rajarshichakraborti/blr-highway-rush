@@ -79,6 +79,21 @@ defineRoute('hosur','Hosur Road via Koramangala',3,[
  ['Adugodi',1.82,6.04],['Madiwala',2.24,7.64],['Silk Board',2.8,9.2,'interchange'],
  ['Bommanahalli',3.35,10.2],['Kudlu Gate',4.2,12.2],['Hosa Road',5.9,14.9],['Electronic City',7.5,17.4,'','tech']
 ],9.8,26.6,'NH 44','sky2','city','From Cooke Town through Koramangala to Hosur Road. Follow the tree-lined divider past Madiwala, Silk Board and Kudlu Gate to Electronic City.',{urban:true,lanes:2,traffic:103,turns:1.14});
+// Bypass signs mark the towns along NH 275, not a detour through their centres.
+// Keep the same diagram coordinates where this drive crosses other routes.
+defineRoute('sapa','Bengaluru to SAPA, Mysuru',2,[
+ ['Nayandahalli',-8.7,6.1,'flyover','city'],['Kengeri',-14.3,9.2,'interchange','city'],
+ ['Kumbalgodu',-18.2,12.4,'flyover'],['Kaniminike Toll',-20.6,14.6,'toll'],
+ ['Bidadi',-24.4,19.7,'interchange'],['Ramanagara',-31,26,'interchange'],
+ ['Channapatna',-40.3,32.7,'flyover'],['Maddur',-57.1,40.9,'interchange'],
+ ['Mandya',-71,47.7,'flyover'],['Gananguru Toll',-82.9,53.8,'toll'],
+ ['Srirangapatna',-90.7,58.6,'flyover','lake'],['Mysuru',-93.4,64.7,'interchange','city'],
+ ['Gokulam',-97.1,67,'','local'],['SAPA',-98.8,68.7,'','local']
+],9.6,140,'NH 275','sky2','country','Take the Mysuru Expressway past Ramanagara and Mandya. Cross the Kaveri at Srirangapatna and finish at SAPA Sourdough & Pastry in Gokulam.',{
+ traffic:155,turns:.72,
+ // Approximate game kilometres, with room for a final approach to the bakery.
+ at:[0,6,11,15,23,40,53,71,90,107,117,131,135.5,140].map(km=>km/140)
+});
 function runRoute(index,longDrive,section=null,reverse=false){
  const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
  const last=route.points.length-1;
@@ -97,13 +112,17 @@ function runRoute(index,longDrive,section=null,reverse=false){
    seg.stops=seg.stops.slice().reverse();
    seg.marks=marks.slice().reverse().map(m=>length-m);
    seg.at=seg.marks.map(m=>m/length);
-   if(!custom&&['cooke','bsf','sol55'].includes(seg.id))seg.name=route.name.split(' to ').reverse().join(' to ');
+   if(!custom&&['cooke','bsf','sol55','sapa'].includes(seg.id))seg.name=route.name.split(' to ').reverse().join(' to ');
    seg.about=(seg.loop?'Anticlockwise from '+seg.stops[0]+' via '+seg.stops[1]:seg.stops[0]+' → '+seg.stops.at(-1))+
     (route.concept||route.id==='square'?' · Fictional route':'');
  }
  return seg
 }
 const kannada={
+ 'Kengeri':'ಕೆಂಗೇರಿ','Kumbalgodu':'ಕುಂಬಳಗೋಡು','Kaniminike Toll':'ಕಣಿಮಿಣಿಕೆ ಟೋಲ್',
+ 'Bidadi':'ಬಿಡದಿ','Ramanagara':'ರಾಮನಗರ','Channapatna':'ಚನ್ನಪಟ್ಟಣ','Maddur':'ಮದ್ದೂರು',
+ 'Mandya':'ಮಂಡ್ಯ','Gananguru Toll':'ಗಣಂಗೂರು ಟೋಲ್','Srirangapatna':'ಶ್ರೀರಂಗಪಟ್ಟಣ',
+ 'Mysuru':'ಮೈಸೂರು','Gokulam':'ಗೋಕುಲಂ','SAPA':'ಸಾಪಾ',
  'Adugodi':'ಆಡುಗೋಡಿ','Madiwala':'ಮಡಿವಾಳ','Kudlu Gate':'ಕೂಡ್ಲು ಗೇಟ್',
  'Cooke Town':'ಕುಕ್ ಟೌನ್','Frazer Town':'ಫ್ರೇಜರ್ ಟೌನ್','Ulsoor Lake':'ಹಲಸೂರು ಕೆರೆ','Trinity Circle':'ಟ್ರಿನಿಟಿ ವೃತ್ತ','Victoria Layout':'ವಿಕ್ಟೋರಿಯಾ ಲೇಔಟ್','Ejipura':'ಈಜಿಪುರ','Sony World':'ಸೋನಿ ವರ್ಲ್ಡ್','Koramangala 5th Block':'ಕೋರಮಂಗಲ ೫ನೇ ಬ್ಲಾಕ್','Shivajinagar':'ಶಿವಾಜಿನಗರ','Cubbon Road':'ಕಬ್ಬನ್ ರಸ್ತೆ','Lavelle Road':'ಲ್ಯಾವೆಲ್ಲೆ ರಸ್ತೆ','Indiranagar':'ಇಂದಿರಾನಗರ','Domlur Flyover':'ದೊಮ್ಮಲೂರು ಮೇಲ್ಸೇತುವೆ',
  'Hebbal':'ಹೆಬ್ಬಾಳ','Kempapura':'ಕೆಂಪಾಪುರ','Veerannapalya':'ವೀರಣ್ಣನಪಾಳ್ಯ','Manyata Tech Park':'ಮಾನ್ಯತಾ ಟೆಕ್ ಪಾರ್ಕ್','Nagawara':'ನಾಗವಾರ','HBR Layout':'ಎಚ್ ಬಿ ಆರ್ ಲೇಔಟ್','Hennur':'ಹೆಣ್ಣೂರು','Kalyan Nagar':'ಕಲ್ಯಾಣ ನಗರ','Banaswadi':'ಬಾಣಸವಾಡಿ','Horamavu':'ಹೊರಮಾವು','Ramamurthy Nagar':'ರಾಮಮೂರ್ತಿ ನಗರ','Kasturi Nagar':'ಕಸ್ತೂರಿ ನಗರ','Tin Factory':'ಟಿನ್ ಫ್ಯಾಕ್ಟರಿ','KR Puram':'ಕೆ ಆರ್ ಪುರಂ','Mahadevapura':'ಮಹದೇವಪುರ','Doddanekundi':'ದೊಡ್ಡನೆಕ್ಕುಂದಿ','Marathahalli':'ಮಾರತಹಳ್ಳಿ','Bellandur':'ಬೆಳ್ಳಂದೂರು','Iblur':'ಇಬ್ಬಲೂರು','Agara Lake':'ಅಗರ ಕೆರೆ','HSR Layout':'ಎಚ್ ಎಸ್ ಆರ್ ಲೇಔಟ್','Silk Board':'ಸಿಲ್ಕ್ ಬೋರ್ಡ್','BTM Layout':'ಬಿ ಟಿ ಎಂ ಲೇಔಟ್','Jayadeva':'ಜಯದೇವ','JP Nagar':'ಜೆ ಪಿ ನಗರ','Nayandahalli':'ನಾಯಂಡಹಳ್ಳಿ','Hebbal Lake':'ಹೆಬ್ಬಾಳ ಕೆರೆ','Yelahanka':'ಯಲಹಂಕ','Jakkur Cross':'ಜಕ್ಕೂರು ಕ್ರಾಸ್','Kodigehalli':'ಕೊಡಿಗೇಹಳ್ಳಿ','Hoskote':'ಹೊಸಕೋಟೆ','Devanahalli':'ದೇವನಹಳ್ಳಿ','Doddaballapur':'ದೊಡ್ಡಬಳ್ಳಾಪುರ','KIA Terminal 2':'ವಿಮಾನ ನಿಲ್ದಾಣ','Electronic City':'ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ','KR Puram Bridge':'ಕೆ ಆರ್ ಪುರಂ ಸೇತುವೆ','Bommanahalli':'ಬೊಮ್ಮನಹಳ್ಳಿ','Hosur Road':'ಹೊಸೂರು ರಸ್ತೆ','Mysuru Road':'ಮೈಸೂರು ರಸ್ತೆ'

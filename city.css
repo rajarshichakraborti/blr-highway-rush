@@ -194,3 +194,12 @@ header nav button.how{gap:.45em;padding:0 .9em}
 #controls button[data-control=boost].waiting{color:#ffdc82;background:#17140ef2;border-color:#ffcb6d99}
 #controls button[data-control=boost].waiting span{white-space:pre-line;font:700 clamp(12px,1.05vw,17px)/1.05 Cond}
 @media(max-width:620px){#controls button[data-control=boost].waiting svg{display:none}}
+.venueCard.departures{--view:url(art/departures.webp)}
+.venueCard.arrivals{--view:url(art/arrivals.webp)}
+.venueCard.mysuru{--view:url(art/mysuru.webp)}
+.venueCard.photoCard{
+ background:linear-gradient(0deg,#0c121cf7 0%,#0c121cce 43%,#0c121c29 92%),linear-gradient(90deg,#090e18ee,#090e185c 69%,#090e1824),var(--view) center 44%/cover;
+ text-shadow:0 1px 4px #000;
+}
+.venueCard.photoCard .venueLine em{padding:.18em .4em;background:#0c121ce6;border-radius:5px}
+.venueCard.photoCard small{color:#ebeff5}

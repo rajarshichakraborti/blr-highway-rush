@@ -148,6 +148,8 @@
     }
     const important={full:['KR Puram','Silk Board','Nayandahalli','Marathahalli','Sumanahalli','Nagawara','JP Nagar','BEL Circle','Bellandur','Hennur','BTM Layout'],
       concept:['Hoskote','Hosur','Ramanagara','Devanahalli','Malur','Kunigal Road','Anekal','Magadi Road'],
+      sapa:['Mandya','Ramanagara','Mysuru','Maddur','Channapatna','Srirangapatna'],
+      airport:['Yelahanka','Sadahalli Toll','Bagalur Cross','Kogilu Cross'],
       north:['Manyata Tech Park','Hennur','Horamavu','Nagawara'],east:['Marathahalli','Bellandur','Agara Lake','Doddanekundi'],
       satellite:['Devanahalli','Doddaballapur','Nalluru Toll','Hulikunte Toll'],
       airport:['Yelahanka','Trumpet Interchange','Sadahalli Toll','Jakkur Cross','Bagalur Cross'],
@@ -171,6 +173,9 @@
       const tw=Math.ceil(c.measureText(name).width),bw=tw+10,bh=Math.ceil(fs+7);
       const gap=style==='focus'?12:primary?10:6;
       const ds=center?[[0,0]]:[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]];
+      // Give an endpoint jammed between the flag and screen edge a second
+      // row of candidate positions, without changing the map's zoom.
+      if(style==='terminal')ds.push([1.4,0],[-1.4,0],[1.4,1],[-1.4,1],[0,-1.6],[1.4,-1.6],[-1.4,-1.6]);
       let best=Infinity,choice;
       for(let j=0;j<ds.length;j++){
         const [dx,dy]=ds[j], ox=x+dx*(gap+bw/2),oy=y+dy*(gap+bh/2);
@@ -196,7 +201,7 @@
       }
       if(['full','concept'].includes(route.id))place('BENGALURU',...xy(0,1.5),'#758fa9','area',false,true);
     }
-    if(!mini&&typeof foodTrail!=='undefined')foodTrail.pins(c,route,line);
+    if(!mini&&typeof foodTrail!=='undefined')foodTrail.pins(c,route,line,{boxes,w,h});
     let prev;
     knots.forEach(([x,y],i)=>{
       if(mini||i===0||i===last||i===focus||prev&&!show.has(i)&&Math.hypot(prev[0]-x,prev[1]-y)<6)return;

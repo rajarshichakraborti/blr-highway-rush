@@ -4,6 +4,16 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## 3D streets, brake drifting and Mysuru
+
+[3D drive](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=3d&car=city) · [Drift practice](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drift) · [Challenges](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=missions) · [Coffee stops](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=coffee)
+
+- Added perspective to vehicle sides, roofs, tech parks and buildings with posts. The road now uses textured asphalt. KIA, Hebbal and Mysuru each have distinct artwork. Choose 3D, Cinematic or Standard under Drive settings.
+- Brake while steering to slide the rear, then release and countersteer. Added tyre noise, skid marks, smoke and a drift angle readout. Drive mode, speed, drivetrain and road grip affect the result.
+- Added a 2019 Škoda Rapid and 2018 Honda City with petrol engines, five-speed auto-shifted manual gearboxes and model-specific cockpits. Both work in online rooms and activity tracking. The garage now has 15 cars and 120 car and tune combinations.
+- Added Airport Drop, Airport Pickup and SAPA Run, with six timed missions in total. Shared links restore direction and mission. The Mysuru route brings the total to 21 routes.
+- Added four Bengaluru coffee stops, directions and map markers, plus the Mysuru bakery. Preserved all 17 of Sahil’s picks.
+
 ## Car damage and Slang reset
 
 - The chase Thar stays solid during approach, cut-in and recovery. A door scrape costs less speed than a direct hit. Once the cars separate, another hit counts again.

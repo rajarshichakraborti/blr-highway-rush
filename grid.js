@@ -30,7 +30,7 @@ const grid=(()=>{
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
   sheet(online?'Multiplayer':'Which direction?',
-   '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
+   '<div class="gridline"><b>'+r.name+(typeof visualStyle!=='undefined'&&visualStyle==='3d'?' · 3D':'')+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
    (typeof engineRoom==='undefined'?'':engineRoom.button())+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
@@ -41,6 +41,7 @@ const grid=(()=>{
      '<p class="note">Teams alternate by join order. Lowest combined time wins. Each hit adds 3s and each red adds 5s. Every 100 points cuts 1s, up to 15s. A clean pass earns 10 points.</p>'+
      btn('practice','Practise with AI'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
+     (density==='empty'&&!bots?'<p class="matchTip">Practise a drift. Build speed, steer and tap Brake. Release it and steer the other way to catch the slide.</p>':'')+
      btn('gridGo',icon('flag')+(density==='jam'?'Drive in traffic':prefs.longDrive?'Start drive':'Start race'),true)+
      '<div class="teamModes">'+btn('online','Multiplayer')+btn('nearby',icon('pin')+'Use my location')+'</div>'+btn('jam',density==='jam'?'Switch to adaptive traffic':'Try a traffic jam'))+
    (online||typeof foodTrail==='undefined'?'':foodTrail.button(r))+

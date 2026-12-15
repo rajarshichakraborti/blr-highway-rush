@@ -6,11 +6,27 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Preview engines](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Daily leaderboard](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard) · [Most driven cars](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stats) · [Save playlists](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=playlist) · [Honking SUVs](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy)
 
-[Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to switch between Cinematic and Standard graphics, or to change steering sensitivity.
+[Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to choose 3D, Cinematic or Standard graphics, or to change steering sensitivity.
 
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
+
+## New drives
+
+[See ORR East in 3D](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=3d&car=city) · [Try the Škoda Rapid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=3d&car=rapid) · [Practise drifting](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drift) · [All missions](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=missions)
+
+In the practice run you start with a BMW 330i in Dynamic mode, on an empty ORR East. Build speed, turn and briefly brake. Release the brake and countersteer to catch the slide. Watch the slip angle, tyre marks and speed. Use W/A/S/D, the arrow keys or the on-screen joystick and pedals.
+
+| Challenge | Route | Finish condition |
+| --- | --- | --- |
+| [Airport Drop](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drop) | Hebbal → KIA Terminal 2 | 3 min 35 s, finish at 50 km/h or below |
+| [Airport Pickup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=pickup) | KIA Terminal 2 → Hebbal | 4 min 30 s, retain at least 75% comfort |
+| [SAPA Run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sapa) | Nayandahalli → Gokulam, Mysuru | 5 min 10 s and eight clean passes |
+
+Contacts cost three seconds. Reds cost five. On pickup, braking hard, skidding and hitting traffic reduce comfort. After two steady seconds, recover one point per 300 metres of smooth driving. The [SAPA](https://www.sapabakery.com/) route is a 9.6 km arcade sprint. Maps also offers a 140 km long drive with refuelling and saves. All routes and road conditions are game interpretations.
+
+[Coffee stops](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=coffee) shows Still Coffee, Lucid Dreams Coffee, Calm Coffee and Juno Coffee Club. A mint cup marks each stop or turn-off. The pink loaf marks SAPA. These are separate from Sahil’s recommendations. Game positions are illustrative, with links to the street addresses.
 
 ## Slang and the Thar challenge
 
@@ -42,8 +58,8 @@ After finishing, tap **Challenge a friend**. The link includes your time and, fo
 
 Open index.html from the extracted folder in a modern browser, or serve the folder with a static web server. The project has no build step, API key or runtime package dependency. It can run under a GitHub Pages project subdirectory.
 
-- Select one of 13 cars, including the Octavia, Macan, Cayenne and both the 1.4 petrol and 2.0 diesel Jeep Compass. Tap the price to see the original listing, or tap the sliders to change the engine tune.
-- Open Maps to browse 20 routes, choose a start and finish, and switch between a sprint and a long drive. Copy link shares a setup when the game is hosted online.
+- Select one of 15 cars, including the City, Rapid, Octavia, Macan, Cayenne and both the 1.4 petrol and 2.0 diesel Jeep Compass. Tap the price to see the original listing, or tap the sliders to change the engine tune.
+- Open Maps to browse 21 routes, choose a start and finish, and switch between a sprint and a long drive. Copy link shares a setup when the game is hosted online.
 - Tap the dial for Comfort, Auto or Dynamic, chase or cockpit view, lighting, weather, sprint difficulty, traffic and automatic acceleration. Select Monsoon for road reflections, rain and working cockpit wipers.
 - Start the drive and hold the accelerator after the countdown. Brake into turns. Clean overtakes recharge Speed Mode.
 - Press the map during a drive to pause and inspect upcoming checkpoints. The blue line shows completed distance.
@@ -110,6 +126,11 @@ The six in-game tracks use original Web Audio compositions. Select Auto mix for 
 On the starting grid, choose **Engine sound** to rev each option, then **Use this sound** to save the selection. Factory is a simulation for the selected car. The other three choices are real, adapted exhaust recordings that follow the tachometer and accelerator. Their labels identify the recorded engines. They do not represent recordings of the classified cars. Serve over HTTP or HTTPS to load WAV files. If a bank is unavailable the simulated engine keeps running. [Recording credits and CC BY 3.0 attribution](audio/CREDITS.txt)
 
 ### References
+
+- The hybrid 3D mode projects vehicles and textured buildings into the existing Canvas road scene. It keeps the original rear artwork, lights, controls and collision model. The [Hello 3D World](https://github.com/mithi/hello-3d-world) demo uses Mithi’s [BareMinimum3D](https://github.com/mithi/bare-minimum-3d/tree/f938cc6baa8ff38a7cec438c73d1f9723394dbdd). Selected projection and matrix functions are adapted in bare3d.js.
+- Steering during brake-induced slip adapts [STREET-RACER’s 60 Hz response](https://github.com/QSOLKCB/STREET-RACER/blob/03c038c401b3dada8646aa0c5791617d09683b00/shared/racer/sim-endurance.js) to the time step and two-axle model in handling.js. Both adaptations use the [Apache 2.0 license](bare3d-license.txt). [Stintegy EVO](https://github.com/MoYuSOwO/stintegy-evo) was a reference for tyre slip concepts.
+- The 3D surface uses the CC0 [Asphalt 003 colour map](https://ambientcg.com/a/Asphalt003) from [this pinned copy](https://github.com/zuujis-cc0/ambientcg-materials-asphalt/tree/0b3aaed053f6d3e0f4cdd450841546e9e6c470a7). The airport, Hebbal and Mysuru panoramas and two new car cutouts are generated illustrations.
+- [2019 Rapid Style 1.6 MPI](https://www.olx.in/item/cars-c84-used-skoda-rapid-in-muniswamy-gowda-layout-bengaluru-iid-1855937918) and [2018 City V i-VTEC](https://www.olx.in/item/cars-c84-used-honda-city-in-hsr-layout-bengaluru-iid-1863036104) are based on OLX listing snapshots. Availability can change. Game paint and tuning are illustrative.
 
 - The [MY14 Audi specification sheet](https://www.team-bhp.com/forum/attachments/long-term-ownership-reviews/1195219d1390424041-my-white-knight-14-audi-a4-tdi-177-bhp-drive-select-audi-product-reckoner-my14_ver-2.0.pdf#page=4), [Team-BHP A4 guide](https://www.team-bhp.com/forum/luxury-imports-niche/282603-used-buying-guide-audi-a4-b8-b8-5-2008-2016-a.html) and [Compass review](https://www.team-bhp.com/forum/official-new-car-reviews/189786-jeep-compass-official-review.html) informed the model. Other references included descriptions of [Multitronic driving](https://www.youtube.com/watch?v=ybdppq22Mlo) and [valved exhaust audio](https://www.youtube.com/watch?v=Ps09mRiHNEs). Tuning and shift behaviour are approximations.
 - [Justin Gaudelli’s engine sound library](https://github.com/justinagaudelli-eng/supercar-engine-sound/tree/3a3875f33f4025b05472bc1312eba1b3e0debac7/public/samples) supplied the audio packs. [ELITE MOTORS](https://github.com/krrish5235/ELITE-MOTORS-) inspired the preview control. [Awesome Mobile Graphics](https://github.com/shihchinw/awesome-mobile-graphics) was a rendering reference.

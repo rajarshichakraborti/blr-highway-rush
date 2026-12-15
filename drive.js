@@ -6,7 +6,7 @@ const driveModes=[
  {name:'Dynamic', response:1.25, steering:1.16, engine:1.19, top:1, note:'S mode · Faster launch, higher revs and sharper turn-in. Watch the heat.'}
 ];
 let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null,mapReverse=false;
-const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,!prefs.job&&prefs.reverse);
+const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,(prefs.job?prefs.job==='pickup':prefs.reverse));
 const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection,mapReverse);
 function directionLabel(r,reverse){
  if(r.loop)return reverse?'Anticlockwise':'Clockwise';
@@ -25,8 +25,8 @@ function steeringSettings(){
 }
 function graphicsSettings(){
  return '<div class="region">Graphics</div>'+
-   presets('visualStyle',[['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
-   '<p class="note">Cinematic adds light bloom, reflections and deeper shadows. Choose Standard for a lighter load.</p>'
+   presets('visualStyle',[['3d','3D'],['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
+   '<p class="note">3D adds depth to cars, buses and tech parks. Cinematic keeps the lighting and reflections. Choose Standard for a lighter load.</p>'
 }
 function settingsSheet(){
  const inRun=mode==='paused';
@@ -62,7 +62,7 @@ function changePref(name,value){
    if(!['classic','responsive','quick'].includes(value))return;
    steeringFeel=value
   }else{
-   if(!['cinematic','standard'].includes(value))return;
+   if(!['3d','cinematic','standard'].includes(value))return;
    visualStyle=value;
    if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
   }
@@ -92,7 +92,7 @@ function syncTools(){
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }
 function routePicker(){
- pickRoute(ri,prefs.section,!prefs.job&&prefs.reverse)
+ pickRoute(ri,prefs.section,(prefs.job?prefs.job==='pickup':prefs.reverse))
 }
 function pickRoute(i,section=null,reverse=section?.reverse??false,long=prefs.longDrive){
  panel='routes';mapRoute=i;mapLong=long;mapSection=section;mapFocus=-1;mapReverse=!!reverse;
@@ -220,8 +220,9 @@ function openChallenge(){
    tune=m.stage;if(n&&m.stage){prefs.tuner=m.kind;dealerPref=n===2;storage.set('dealerPref',dealerPref)}
  }
  if(q.has('hour')){const h=Number(q.get('hour'));prefs.hour=Number.isInteger(h)&&h>=0&&h<24?h:-1}
- prefs.job=q.get('job')===routes[i].id&&errands.some(m=>m.id===routes[i].id)?routes[i].id:null;
- prefs.reverse=!prefs.job&&q.get('reverse')==='1';
+ const task=jobForRoute(q.get('job'),routes[i].id);
+ prefs.job=task?.id||null;
+ prefs.reverse=task?!!task.reverse:q.get('reverse')==='1';
  prefs.longDrive=q.get('km')==='long';
  prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));

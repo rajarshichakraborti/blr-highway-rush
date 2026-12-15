@@ -21,7 +21,7 @@ const env=new Function('document','prefs','glass','town',src+`
  }
  exposure={paint:ctx,red:{},contact:{}};glow={};
  return {cars,rearLamps,bodyLight,contactLight,rearLight,style(s){visualStyle=s}}`)({querySelector:()=>canvas},prefs,glass,town);
-assert.equal(env.cars.length,13);
+assert.equal(env.cars.length,15);
 for(const [i,car] of env.cars.entries()){
  const lamps=env.rearLamps[car.sprite||car.id];
  assert.ok(lamps&&lamps[0]<.45&&lamps[0]>.25&&lamps[1]<lamps[2]&&lamps[2]<1,car.id);
@@ -46,4 +46,4 @@ for(const [i,car] of env.cars.entries()){
  }
 }
 assert.ok(draws>96);
-console.log('13 cars × 2 visual styles × 3 lighting presets × braking/coasting × wet/dry, buffer reuse, lamp placement and moving reflections passed.');
+console.log('15 cars × 2 visual styles × 3 lighting presets × braking/coasting × wet/dry, buffer reuse, lamp placement and moving reflections passed.');

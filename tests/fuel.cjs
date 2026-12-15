@@ -12,7 +12,7 @@ const b=createBrowser(),a=b.a,{fuel}=a;
 const route=id=>a.routes.find(r=>r.id===id).i,car=id=>a.cars.findIndex(c=>c.id===id);
 let selections=0;
 for(let ci=0;ci<a.cars.length;ci++){
- const c=a.cars[ci],kind=['bmw','macan','compasspetrol'].includes(c.id)?'Petrol':'Diesel';
+ const c=a.cars[ci],kind=['bmw','macan','compasspetrol','rapid','city'].includes(c.id)?'Petrol':'Diesel';
  for(const r of a.routes)for(const reverse of [true,false]){
    const g={car:c,route:a.runRoute(r.i,true,null,reverse),dist:0,v:100,stats:a.specs(c,0)};
    fuel.setup(g);

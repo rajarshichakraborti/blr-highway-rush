@@ -3,7 +3,7 @@
 // Run: node qa-city.cjs [public directory]; EXTRA=1 adds all drive profiles.
 // To cover all sprint and density combinations and probe resuming and keys,
 // use EXTRA=1 EDGE=1 ALL_TRAFFIC=1 node qa-city.cjs
-// SWEEP=0 LONG=0 runs focused checks. SWEEP=all runs 1,920 sprints. Default sweep covers all 20 routes with a tuned Audi A4.
+// SWEEP=0 LONG=0 runs focused checks. SWEEP=all runs 2,520 sprints. Default sweep covers all 21 routes with a tuned Audi A4.
 // Files in the checkout are read only. Audio, drawing, map canvas, and radio
 // presentation are out of scope. No browser, network, or filesystem storage.
 'use strict';
@@ -75,7 +75,7 @@ const wall=g=>g.route.lanes*1.825+.175-g.car.width/2;
 const one=createBrowser().a;
 const maps=one.cars.flatMap((c,i)=>c.hp.map((_,j)=>[i,j]));
 const routes=one.routes;
-assert.equal(routes.length,20);assert.equal(one.cars.length,13);assert.equal(maps.length,104);
+assert.equal(routes.length,21);assert.equal(one.cars.length,15);assert.equal(maps.length,120);
 const indexOfRoute=id=>routes.find(r=>r.id===id).i;
 function run(browser,limit=1600,assist=false,checkAll=true) {
  const {a,key}=browser,g=a.state;
@@ -198,20 +198,22 @@ test('AI queues upstream on red and accelerates on green without overlap',()=>{
  }
  assert.ok(stopped&&released)
 });
-test('all three missions score a win, a missed goal and late delivery',()=>{
+test('all six missions score a win, a missed goal and late delivery',()=>{
  for(const m of one.errands)for(const outcome of ['win','goal','late']){
   const b=createBrowser(),{a}=b;
   a.changePref('density','empty');b.select({job:m.id});assert.equal(a.prefs.job,m.id);
   a.command('settings');assert.doesNotMatch(b.el('#modalInner').innerHTML,/data-pref="density" data-value="(?:empty|light)"/);a.command('close');
   assert.equal(a.prefs.density,'live');a.command('start');b.startLine();
   const g=a.state;assert.equal(g.mission.id,m.id);assert.ok(!g.rival);
-  g.dist=g.route.length-.06;g.v=m.id==='bsf'&&outcome==='goal'?70:50;
-  g.hits=m.id==='cooke'&&outcome==='goal'?3:1;g.passes=m.id==='sol55'&&outcome==='goal'?4:5;
+  g.dist=g.route.length-.06;g.v=m.limit&&outcome==='goal'?70:42;
+  if(m.comfort)g.ride={value:outcome==='goal'?74:75,hits:1,rough:0,stable:0,latched:false,recovery:0};
+  assert.equal(!!g.route.reverse,!!m.reverse);assert.equal(g.route.id,m.route||m.id);
+  g.hits=m.id==='cooke'&&outcome==='goal'?3:1;g.passes=m.passes&&outcome==='goal'?m.passes-1:m.passes||5;
   g.reds=1;g.time=m.seconds-(outcome==='late'?6:19);
   near(a.jobClock(),g.time+5+3*g.hits);b.key('KeyW');b.tick(20);
   assert.equal(a.mode,'done');const html=b.el('#modalInner').innerHTML;
   const times=a.storage.get('missionTimes',{});
-  if(outcome==='win'){assert.match(html,/Delivered!/);near(times[m.id],a.jobClock())}
+  if(outcome==='win'){assert.ok(html.includes(m.win||'Delivered!'));near(times[m.id],a.jobClock())}
   else {assert.match(html,/Try again/);assert.ok(!times[m.id]);if(outcome==='late')assert.match(html,/Over time/)}
  }
 });
@@ -315,37 +317,44 @@ test('hard turns at 120 km/h produce understeer or oversteer by axle; steering h
 // frames as a player. Looks at the nearest traffic and advisory corner speed.
 function pilot(id,h,car,profile,tune,k,speed){
  const b=createBrowser(new Map(),h),{a,key}=b;
- b.select({job:id});a.setup(car,indexOfRoute(id),tune,profile);b.startLine();
- const g=a.state;key('KeyW');
- 
- for(let j=0;j<7500;j++){
+ b.select({job:id});a.setup(car,a.route,tune,profile);b.startLine();
+ const g=a.state;key('KeyW');let aim=0,last=0;
+ for(let j=0;j<11500;j++){
     const t=g.traffic.find(v=>v.z>g.dist-.8);
     const delta=t?t.z-g.dist:1e4, lane=t?-Math.sign(t.x):0;
-    const target=lane*1.5, center=target-g.x;
+    if(g.route.lanes===3&&t&&delta<115&&Math.abs(aim-t.x)<2.25){
+      aim=Math.abs(t.x)>1.8?0:t.x>0?-3.16:3.16;
+    }
+    const target=g.route.lanes===3?aim:lane*1.5, center=target-g.x;
     const steer=center-g.vx*.265-g.steer*.28;
     key('KeyD',steer>.08);key('KeyA',steer<-.08);
     const bend=a.cornerAhead(g,g.dist,g.v);
     let v=Math.min(speed,bend.best*k);
-    if(id==='bsf')v=Math.min(v,Math.sqrt(49*49+2*11*(g.route.length-g.dist)*12.96));
-    if(t&&center*lane>1.25&&delta<82)v=Math.min(v,Math.max(50,3.6*(t.speed+(delta-6)/(.6+center*lane*.32))));
+    if(g.mission.limit)v=Math.min(v,Math.sqrt((g.mission.limit-11)**2+2*11*(g.route.length-g.dist)*12.96));
+    if(g.route.lanes===3&&t&&delta<83&&Math.abs(g.x-t.x)<2.15)v=Math.min(v,Math.max(24,3.6*(t.speed+(delta-6)/1.28)));
+    else if(g.route.lanes===2&&t&&center*lane>1.25&&delta<82)v=Math.min(v,Math.max(50,3.6*(t.speed+(delta-6)/(.6+center*lane*.32))));
     const l=a.signalState(g,g.checkpoint+1);
     if(l&&l.color==='red'&&l.timeLeft>1){
       const z=l.z-g.dist;const threshold=g.v*g.v/12.96/2/11;
       if(z>threshold&&z<135&&z<g.v/3.6*l.timeLeft)v=Math.min(v,Math.max(6,(z-8)/l.timeLeft*3.6));
     }
-    key('KeyS',g.v>v+3);key('Space',!g.empty&&g.charge>.025&&g.v<v-16);
+    key('KeyS',g.v>v+3);key('Space',id!=='pickup'&&!g.empty&&g.charge>.025&&g.v<v-16);
     b.tick(40);
+    if(g.checkpoint!==last){
+      assert.equal(g.checkpoint,last+1);last=g.checkpoint
+    }
     if(a.mode==='done'){
-      const info=[id,h,g.time.toFixed(1),g.hits,g.reds,Math.round(g.v),a.jobClock().toFixed(1)].join(' ');
-      assert.ok(b.el('#modalInner').innerHTML.includes('Delivered'),info);console.log('Drive',info);return
+      assert.equal(last,g.route.stops.length-2);
+      const info=[id,h,g.time.toFixed(1),g.hits,g.reds,Math.round(g.v),a.jobClock().toFixed(1),g.passes,g.ride?.value].join(' ');
+      assert.ok(b.el('#modalInner').innerHTML.includes(g.mission.win||'Delivered!'),info);console.log('Drive',info);return
     }
  }
- throw Error('Mission pilot timed out '+id)
+ throw Error('Mission pilot timed out '+id+' '+[g.time,g.dist,g.hits,g.passes,g.v,g.ride?.value,a.mode])
 }
 
-if(process.env.PILOT!=='0')test('all three missions are winnable in actual drives at 10 am and 10 pm',()=>{
- console.log('Drive columns: mission, hour, elapsed seconds, hits, reds, arrival km/h, final score');
- for(const h of [10,22])for(const {id} of one.errands)pilot(id,h,7,2,7,.98,170)
+if(process.env.PILOT!=='0')test('all six missions are winnable in actual drives at 10 am and 10 pm',()=>{
+ console.log('Drive columns: mission, hour, elapsed seconds, hits, reds, arrival km/h, final score, passes, comfort');
+ for(const h of [10,22])for(const {id} of one.errands)if(id==='pickup')pilot(id,h,7,0,0,.97,95);else pilot(id,h,7,2,7,.98,170)
 });
 if(process.env.SWEEP!=='0'){
  const results=sweep();
@@ -559,6 +568,9 @@ if(process.env.ALL_TRAFFIC) {
 }
 test('route and saved setup labels, length and checkpoint consistency for every route',()=>{
  const b=createBrowser(),{a,select,el}=b;
+ // Here we jump instantly to 2 cm before each checkpoint. Isolate label
+ // changes from collisions with cars occupying the teleport destination.
+ a.changePref('density','empty');
  assert.equal(new Set(routes.map(r=>r.id)).size,routes.length);
  for (const route of routes)for (const long of [true,false]) {
    a.command('routes');select({group:String(route.group)});select({choose:String(route.i)});select({long:long?'1':'0'});a.command('useRoute');a.command('start');
@@ -570,7 +582,7 @@ test('route and saved setup labels, length and checkpoint consistency for every 
    b.startLine();b.key('ArrowUp');
    for(let j=1;j<r.marks.length-1;j++){
      g.dist=r.marks[j]-.02;g.v=60;assert.equal(a.simulate(.01),false);
-     a.updateHUD();assert.equal(g.checkpoint,j);assert.ok(el('#nextStop').textContent.includes(r.stops[j+1]));
+     a.updateHUD();assert.equal(g.checkpoint,j,JSON.stringify([r.id,r.longDrive,g.dist,g.v,g.x,g.hits,g.checkpoint,r.marks[j],j]));assert.ok(el('#nextStop').textContent.includes(r.stops[j+1]));
    }
    a.command('pause');a.command('quit')
  }

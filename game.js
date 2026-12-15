@@ -3,7 +3,8 @@ const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
 // Keep personal controls independent of shared setups and race restores.
-let visualStyle=storage.get('visualStyle','cinematic')==='standard'?'standard':'cinematic';
+let visualStyle=storage.get('visualStyle','3d');
+if(!['3d','standard','cinematic'].includes(visualStyle))visualStyle='3d';
 let steeringFeel=storage.get('steeringFeel','responsive');
 if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
 const storedPrefs=storage.get('prefs',{});
@@ -51,7 +52,7 @@ function buildCars(){
 }
 function showCar(i,animate=false){
  ci=(i+cars.length)%cars.length;const c=cars[ci],perf=specs(c,tune?mapIndex():0);
- $('#variant').textContent=c.year+' / '+c.engine+(tune?' / '+(perf.map.kind==='wolf'?'Wolf':perf.map.brand==='BR-Performance'?'BR':perf.map.brand==='Motortech'?'MT':perf.map.brand)+(['wolf','code6'].includes(perf.map.kind)?' sim':''):'');
+ $('#variant').textContent=c.year+' / '+c.engine+(tune?' / '+(perf.map.kind==='wolf'?'Wolf':perf.map.brand==='BR-Performance'?'BR':perf.map.brand==='Motortech'?'MT':perf.map.brand)+(['wolf','code6'].includes(perf.map.kind)||perf.map.kind==='catalogue'&&c.na?' sim':''):'');
  $('#name').textContent=c.name;$('#name').classList.toggle('long',c.name.length>8);
  $('#price').textContent='₹'+c.price+' L';$('#km').textContent=c.km.toLocaleString('en-IN')+' km';
  const car=$('#heroCar');car.src='art/'+(c.sprite||c.id)+'.webp';car.classList.toggle('tall',c.id==='cayenne'||c.id==='macan'||c.id.startsWith('compass'));car.alt=c.year+' '+c.name+(c.tile?' '+c.engine:'');art((c.sprite||c.id)+'-r');
@@ -69,8 +70,15 @@ function revealCar(smooth=false){
  if(left<rail.scrollLeft-2||right>rail.scrollLeft+rail.clientWidth+2)
  rail.scrollTo({left:clamp(ci-Math.floor((count-1)/2),0,cars.length-count)*stride,behavior:smooth?'smooth':'instant'});
 }
+function routePhoto(r){
+ if(r.id==='sapa')return 'mysuru';
+ if(r.id==='airport')return r.reverse?'arrivals':'departures';
+ if(r.id==='hebbal')return 'arrivals';
+ return ''
+}
 function scene(i){
- const r=routes[i];
+ const r=routes[i],image=routePhoto(r);
+ if(image)return '<div class="scene" style="background-image:url(art/'+image+'.webp)"></div>';
  if(r.urban){
   const wet=prefs.rain||isNight(r);
   return '<div class="scene" style="background-image:url(art/'+(wet?'monsoon':'canopy')+'.webp);background-position:center '+(wet?44:56)+'%"></div>'
@@ -78,7 +86,9 @@ function scene(i){
  return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
 function showRoute(i){
  ri=i;const r=selectedRoute(i);art(skyName(r));$('#setting').classList.toggle('delhi',r.group===4);$('#setting').classList.toggle('moon',isNight(r));
- $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(prefs.density==='jam'?'Traffic jam':r.reverse?directionLabel(r,true):r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':prefs.bots>1?prefs.bots+' AI rivals':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
+ const backdrop=routePhoto(r);
+ $('#setting').style.backgroundImage=backdrop?'url(art/'+backdrop+'.webp)':'';
+ $('#route').innerHTML=(backdrop?'<div class="scene" style="background-image:url(art/'+backdrop+'.webp)"></div>':scene(i))+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(prefs.density==='jam'?'Traffic jam':r.reverse?directionLabel(r,true):r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':prefs.bots>1?prefs.bots+' AI rivals':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
  $('#route').setAttribute('aria-label','Route maps, '+r.name+', '+r.city);storage.set('route',i);syncTools();
  $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':prefs.opponent==='solo'?'Solo sprint':'Start race');
  annotateJobRoute(r);watchGarage(r);
@@ -110,7 +120,7 @@ function openPage(p){
   sheet('How to play','<p>Beat the blue-marked rival or choose Solo in Drive settings. Your rival is a ghost car. Traffic and barriers can slow you down. Contact costs speed.</p>'+
   '<p><b>Hold W, ↑ or Accelerator to drive.</b> Hold Space, Shift or Speed Mode for a short boost. When the bolt runs out, release boost and drive above 22 km/h to recharge. Clean passes help. If the engine gets hot, ease off both controls until it cools.</p>'+
   [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Horn','H'],['Slang','B'],['Refuel on long drives','F'],['Drive mode / Camera','M','C'],['Highway radio','R'],['Previous / Play or pause / Next','J','K','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
-  '<p>Hold Accelerator with your right thumb. Drag the round joystick left or right with your left thumb. Release to centre. Adjust steering sensitivity in Drive settings. Tap Horn to ask for space. Riding the horn gets a reaction. Tap Slang or press B to talk back. Fill four bars on any route and a Thar tries to ram you for up to 22 seconds. Change lanes or brake to dodge it. Choose a language or turn banter off in Drive settings. On long drives, tap the pump prompt or press F to refuel. Ease off if high RPM makes the engine hot. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+  '<p>Hold Accelerator with your right thumb. Drag the round joystick left or right with your left thumb. Release to centre. Adjust steering sensitivity in Drive settings. Tap Horn to ask for space. Riding the horn gets a reaction. Tap Slang or press B to talk back. Fill four bars on any route and a Thar tries to ram you for up to 22 seconds. Change lanes or brake to dodge it. Choose a language or turn banter off in Drive settings. On long drives, tap the pump prompt or press F to refuel. Ease off if high RPM makes the engine hot. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Use the dial in the garage to change drive settings.</p><p class="note">To drift, steer and tap Brake at speed. Release Brake and steer into the slide to catch it. Rear-wheel drive in Dynamic mode slides most. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('leaderboard','Daily leaderboard')+btn('close','Back to garage',true))
@@ -388,7 +398,7 @@ function simulate(dt){
  const wall=g.route.lanes*1.825+.175-g.car.width/2;
  if(Math.abs(g.x)>wall){
   if(!g.wall&&g.v>30){if(typeof wallImpact==='function')wallImpact(g);else impact(.72)}
-  g.wall=true;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
+  g.wall=true;g.drift=0;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
  }else if(Math.abs(g.x)<wall-.09)g.wall=false;
  if(!g.counted&&g.v>0){g.counted=true;activity.send('plays',g.car.id)}
  const prev=g.dist;g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
@@ -396,12 +406,21 @@ function simulate(dt){
  if(g.pursuit)pursuit.tick(g,dt);
  if(g.tharRun&&!g.pursuit)return true;
  if(g.fuel)fuel.step(g,dt);
+ // Sample the tyre paths by distance so marks cannot grow while stopped.
+ if(Math.abs(g.drift)>.16&&g.dist-prev>0){
+   const marks=g.skids??=[],last=marks.at(-1);
+   if(!last||g.dist-last.z>.31){
+     marks.push({z:g.dist,x:g.x-.66*g.yaw,strength:Math.abs(g.drift)});
+     if(marks.length>28)marks.shift()
+   }
+ }else if(g.skids&&g.dist-g.skids.at(-1).z>7)g.skids=null;
  if(g.motorState)powertrain.read(g);
  if(g.route.longDrive&&g.dist-g.lastSave>=220){saveTrip();g.lastSave=g.dist}
  // Change in actual road speed, including brake, slope and contact.
  const force=clamp((g.v-entrySpeed)/(dt*3.6),-16,10);
  g.longG=(g.longG||0)+(force/9.81-(g.longG||0))*(1-Math.exp(-dt*13));
  if(g.v<.01)g.longG=0;
+ if(g.mission?.comfort)monitorRide(g,dt,g.dist-prev);
  const cp=lastPassed(g.route.marks,g.dist);
  if(cp!==g.checkpoint&&cp<g.route.stops.length-1){
    g.checkpoint=cp;if(!g.lights[cp]||g.message<=0){message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)}
@@ -489,12 +508,16 @@ openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.laun
 if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.hidden&&mode==='home')watchGarage(selectedRoute())},60000);
 if(typeof commute!=='undefined'){
  const launch=new URL(window.location.href).searchParams;
- if(!fromSetup&&!launch.has('room')&&(launch.get('play')==='octavia'||launch.get('play')==='banter'&&launch.get('car')==='octavia')){
-   const index=cars.findIndex(c=>c.id==='octavia');
+ const requested=['3d','banter'].includes(launch.get('play'))?launch.get('car'):launch.get('play');
+ if(!fromSetup&&!launch.has('room')&&['octavia','rapid','city'].includes(requested)){
+   const index=cars.findIndex(c=>c.id===requested);
    if(index>=0){tune=0;showCar(index)}
  }
  if(launch.has('room')&&typeof duel!=='undefined')duel.boot(launch.get('room'));
  else if(['banter','thar'].includes(launch.get('play'))&&typeof driverTalk!=='undefined')driverTalk.open();
+ else if(!fromSetup&&['drop','pickup','sapa'].includes(launch.get('play')))setJob(launch.get('play'));
+ else if(launch.get('play')==='missions')openPage('jobs');
+ else if(launch.get('play')==='coffee'&&typeof foodTrail!=='undefined')foodTrail.openCoffee();
  else if(launch.get('play')==='food'&&typeof foodTrail!=='undefined')foodTrail.open();
  else if(launch.get('play')==='stats')openPage('activity');
  else if(launch.get('play')==='sound')engineRoom.open();
@@ -503,6 +526,16 @@ if(typeof commute!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',density:'normal',light:'dusk',rain:0});
    if(storage.get('sound',null)===null){sound.enabled=true;sound.sync()}
    showRoute(routes.findIndex(r=>r.id==='airport'));grid.show()
+ }
+ else if(launch.get('play')==='drift'&&typeof grid!=='undefined'){
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk',drive:2,density:'empty',opponent:'solo',autoGas:0});
+   visualStyle='3d';tune=0;showCar(cars.findIndex(c=>c.id==='bmw'));
+   showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
+ }
+ else if(launch.get('play')==='3d'&&typeof grid!=='undefined'){
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk',density:'normal',opponent:'club',bots:2});
+   visualStyle='3d';
+   showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
  }
  else if(launch.get('play')==='sunset'&&typeof grid!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk'});

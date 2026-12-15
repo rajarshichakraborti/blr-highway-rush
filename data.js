@@ -13,7 +13,9 @@ const cars = [
   {id:'cayenne',name:'Porsche Cayenne',year:2014,engine:'3.0 Diesel',km:82616,price:'29.80',place:'MG Road, Bengaluru',ad:'porsche-cayenne-in-mg-road-bengaluru-iid-1854162930',hp:[245,300],nm:[550,630],top:220,weight:2080,grip:.935,width:1.94},
   {id:'compasspetrol',name:'Jeep Compass',tile:'Compass 1.4',sprite:'compass',year:2018,engine:'1.4 Petrol',km:50815,price:'9.51',place:'Koramangala, Bengaluru',ad:'jeep-compass-in-koramangala-bengaluru-iid-1857198949',hp:[163,186],nm:[250,290],top:192,weight:1537,grip:.91,width:1.82},
   {id:'compass',name:'Jeep Compass',tile:'Compass 2.0',year:2018,engine:'2.0 Diesel',km:60109,price:'9.90',place:'Savaripalya, Shivamogga',ad:'jeep-compass-in-savaripalya-shivamogga-iid-1845346595',hp:[173,197],nm:[350,403],top:196,weight:1641,grip:.95,width:1.82},
-  {id:'octavia',name:'Škoda Octavia',tile:'Octavia',year:2019,engine:'2.0 TDI L&K',km:50000,price:'22.75',place:'KR Puram, Bengaluru',ad:'skoda-octavia-in-kr-puram-bengaluru-iid-1861134538',hp:[143,178],nm:[320,385],top:210,weight:1395,grip:.965,width:1.814}
+  {id:'octavia',name:'Škoda Octavia',tile:'Octavia',year:2019,engine:'2.0 TDI L&K',km:50000,price:'22.75',place:'KR Puram, Bengaluru',ad:'skoda-octavia-in-kr-puram-bengaluru-iid-1861134538',hp:[143,178],nm:[320,385],top:210,weight:1395,grip:.965,width:1.814},
+  {id:'rapid',name:'Škoda Rapid',tile:'Rapid',year:2019,engine:'1.6 MPI Style',fuel:'Petrol',na:true,km:50000,price:'7.25',place:'Muniswamy Gowda Layout, Bengaluru',ad:'skoda-rapid-in-muniswamy-gowda-layout-bengaluru-iid-1855937918',hp:[105,109],nm:[153,157],top:185,weight:1137,grip:.925,width:1.699},
+  {id:'city',name:'Honda City',tile:'City',year:2018,engine:'1.5 V i-VTEC',fuel:'Petrol',na:true,km:32500,price:'7.45',place:'HSR Layout, Bengaluru',ad:'honda-city-in-hsr-layout-bengaluru-iid-1863036104',hp:[119,123],nm:[145,149],top:190,weight:1061,grip:.915,width:1.695}
 ];
 const widths={thar:2.09,creta:2.04,swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55,cab:1.94,van:1.76,auto:1.33,bus:2.55};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));

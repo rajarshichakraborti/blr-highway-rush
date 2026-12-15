@@ -2,10 +2,29 @@
 // A Canvas 2D lighting pass for the highway. It runs on the world layer only,
 // so the cockpit, map, controls and speedometer keep their original contrast.
 const cinema=(()=>{
- let glow,spread,lit,paving,beams;
+ let glow,spread,lit,paving,beams,surface,aggregate;
+ // CC0 texture by ambientCG, https://ambientcg.com/a/Asphalt003
+ // Keep the road playable immediately. Decode the texture and extract its
+ // contrast once per page, leaving lane wear and road lighting dynamic.
+ function loadSurface(){
+  if(surface||typeof Image==='undefined'||typeof location==='undefined'||location.protocol==='file:')return;
+  surface=new Image();
+  surface.decoding='async';
+  surface.onload=()=>{
+    try{
+      makeTile(512,512,c=>{
+        c.drawImage(surface,0,0,512,256);c.drawImage(surface,0,256,512,256);
+        const source=c.getImageData(0,0,512,512).data,grain=new Int8Array(512*512);
+        for(let i=0;i<grain.length;i++)grain[i]=clamp(source[4*i+1]-92,-18,18);
+        aggregate=grain
+      })
+    }catch{/* An opaque canvas keeps the procedural texture. */}
+  };
+  surface.src='art/asphalt.jpg'
+ }
  // Reuse one small, road-width texture. It stores an overlay rather than an
  // opaque road so the deck colours, shadows and weather can still vary.
- function asphalt(lanes){
+ function asphalt(lanes,grain){
   const rnd=generator(19742+lanes),w=512,h=512,span=3.65*lanes+.98;
   return makeTile(w,h,c=>{
    const image=c.createImageData(w,h),pixels=image.data;
@@ -19,7 +38,8 @@ const cinema=(()=>{
     let streak=0;
     for(let y=0;y<h;y++){
      streak=.904*streak+.096*(rnd()-.5);
-     const level=(rnd()-.5)*.28+streak*.54+line-wear*.148-verge*.26;
+     const scatter=grain?grain[y*w+x]*.029+(rnd()-.5)*.095:(rnd()-.5)*.28;
+     const level=scatter+streak*.54+line-wear*.148-verge*.26;
      const i=(y*w+x)*4;
      pixels[i]=level>0?163:7;pixels[i+1]=level>0?168:13;
      pixels[i+2]=level>0?172:25;pixels[i+3]=Math.abs(level)*255
@@ -70,7 +90,10 @@ const cinema=(()=>{
   // here would composite the translucent low beams twice at every join.
   const top=Math.round(b.y),bottom=Math.round(a.y),dh=bottom-top,m=b.z-g.dist;
   if(dh<1||top>=h||m>48)return;
-  if(paving?.lanes!==g.route.lanes)paving={lanes:g.route.lanes,tile:asphalt(g.route.lanes)};
+  const high=typeof visualStyle!=='undefined'&&visualStyle==='3d';
+  if(high&&!surface)loadSurface();
+  const grain=high?aggregate:null;
+  if(paving?.lanes!==g.route.lanes||paving.grain!==grain)paving={lanes:g.route.lanes,grain,tile:asphalt(g.route.lanes,grain)};
   if(g.night&&!beams)beams=lowBeams();
   const visible=Math.min(dh,h-top),length=b.z-a.z;
   const count=Math.ceil(visible/(scale>.86?7:12)),step=visible/count;
@@ -159,16 +182,17 @@ const cinema=(()=>{
  }
  function shadowBand(g,a,b,list,day){
   if(!list.length||Math.abs(a.elev)>.62||a.z>g.dist+94||b.y>=a.y)return;
-  let wide=0,n=1;
+  let wide=0,n=1,shade=0;
   for(const t of list){
    if(a.z<t.start||a.z>t.end)continue;
    const edge=Math.min(1,(a.z-t.start)/3,(t.end-a.z)/3);
-   wide=Math.max(wide,t.reach*(.85+.15*edge));n=t.dir
+   wide=Math.max(wide,t.reach*(.85+.15*edge));shade=Math.max(shade,edge);n=t.dir
   }
   if(wide<.1)return;
   const far=n*(g.half-wide);
-  strip(a,b,n*g.half,far,day?'#07193436':'#19193559');
-  strip(a,b,far,far-n*.22,day?'#0b1a3019':'#14132b29')
+  const density=Math.round((day?40:51)*shade).toString(16).padStart(2,'0');
+  strip(a,b,n*g.half,far,(day?'#071934':'#191935')+density);
+  if(wide<2*g.half-.22)strip(a,b,far,far-n*.22,day?'#0b1a3012':'#14132b18')
  }
  function buffer(w,h){
    const tile=document.createElement('canvas');tile.width=w;tile.height=h;

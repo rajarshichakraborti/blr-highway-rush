@@ -154,7 +154,7 @@ function createDriveAudio(ctx, master) {
     if(!g||ctx.state==='closed')return;
     const t=ctx.currentTime, id=g.car?.id;
     const multiAir=id==='compasspetrol', multiJet=id==='compass';
-    const type=multiAir||multiJet||id==='macan'||id==='cayenne'?id:id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
+    const type=multiAir||multiJet||id==='macan'||id==='cayenne'?id:g.car?.na||id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
     if(scene&&(scene.type!==type||scene.pack!==pack))stop();
     if(!scene)scene=begin(type,rain,pack);
     const s=scene;
@@ -182,13 +182,13 @@ function createDriveAudio(ctx, master) {
     const rev=g.motorState?.rev??unit(low+(.763-low)*(ratio-gears[gear-1])/(gears[gear]-gears[gear-1])+.065*boost);
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
     const rpm=g.motorState?.rpm||((type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle));
-    const spool=unit(g.motorState?.spool??gas*rev),muffle=cabin?.68:1;
+    const spool=g.car?.na?0:unit(g.motorState?.spool??gas*rev),muffle=cabin?.68:1;
     const load=gas*shift, hard=g.brake?1:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
     const spray=rain?1:0;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
-    target(s.motor.hz,muffle*(260+rev*380+drive*(load*(multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
+    target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
     const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
     target(s.motor.level,amount*(s.samples?.09:1),after<.11?.019:.052);
     // Spool rises with manifold pressure, then hisses briefly on lift.
@@ -198,9 +198,10 @@ function createDriveAudio(ctx, master) {
     target(s.air.hz,300+660*road+620*boost,.12);
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,roll*(.038+.31*road**1.6+.096*boost),.12);
-    target(s.tires.hz,440+310*road+430*slip+hard*283+spray*730,.07);
+    const slide=Math.abs(g.drift||0);
+    target(s.tires.hz,440+310*road+430*slip+hard*283+spray*730+slide*460,.07);
     target(s.tires.rate,.54+.73*road,.076);
-    target(s.tires.level,roll*(.071+.108*road+.12*slip+.145*hard+.078*spray+(g.wall?.12:0)),.054);
+    target(s.tires.level,roll*(.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0)),.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }

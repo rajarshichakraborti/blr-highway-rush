@@ -85,7 +85,7 @@ for(const route of a.routes)for(const reverse of [false,true])for(const long of 
  assert.ok(run.pursuit.left<22&&run.pursuit.left>20);
  a.command('pause');a.command('quit')
 }
-console.log('PASS Slang keyboard and touch on all 20 routes, both directions, long drives and sprints');
+console.log('PASS Slang keyboard and touch on all 21 routes, both directions, long drives and sprints');
 for(const density of ['jam','normal']){
  a.prefs.job=density==='normal'?'cooke':null;
  a.setup(index,a.routes.find(r=>r.id==='cooke').i,0,1,density);

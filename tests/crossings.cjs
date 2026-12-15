@@ -45,4 +45,4 @@ for(const type of types){
  for(let i=0;i<680;i++)api.streetTick(b,.01);
  assert.equal(b.hits,0,type);assert.equal(b.streetUsers.length,0,type)
 }
-console.log('PASS: city crossings, all 20 routes, 6 kinds, queue suppression, contacts, yielding, no pass rewards');
+console.log('PASS: city crossings, all 21 routes, 6 kinds, queue suppression, contacts, yielding, no pass rewards');
