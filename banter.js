@@ -91,6 +91,14 @@ const driverTalk=(()=>{
  }
  // Only intentional button presses fill the meter. Automatic lines never
  // penalise clean overtakes or consume any gameplay RNG.
+ function clearMeter(game){
+  states.delete(game)
+ }
+ function reset(game){
+  clearMeter(game);
+  if(!game.tharRun)game.pursuit=null;
+  hud(game)
+ }
  function trigger(game){
   if(!game||game.wait>0||language()==='off'||game.pursuit)return;
   const s=state(game),now=game.time;
@@ -133,7 +141,7 @@ const driverTalk=(()=>{
  }
  function settings(preview=false){
   return (preview?'':'<div class="region">Driver banter</div>')+'<div class="talkModes">'+presets('banter',modes,language())+'</div>'+
-    '<p class="note">Overtake a driver to trade quips. Only you see them. On any route, tap Slang or press B four times before the meter cools. A Thar will chase you for 22 seconds or until the finish. Brake or change lanes to dodge it. Only your car is at risk in multiplayer.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
+    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
  }
  function sample(){
   const text=language()==='off'?null:dialogue({route:{city:'Bengaluru'}},{type:'thar'},false);
@@ -157,6 +165,13 @@ const driverTalk=(()=>{
   const key=[status,enabled,s.meter,p?Math.ceil(p.left):0,game.wait>0].join('/');
   if(s.draw!==key){
    s.draw=key;
+   const resetButton=$('#resetSlang');
+   if(resetButton){
+    resetButton.hidden=!p&&!(s.meter&&enabled);
+    resetButton.textContent=game.tharRun?'Exit':'Reset';
+    resetButton.setAttribute('aria-label',game.tharRun?'Exit Thar challenge':'Reset Slang');
+    resetButton.title=game.tharRun?'Exit Thar challenge (X)':p?'End Thar chase (X)':'Reset Slang (X)'
+   }
    button.hidden=!enabled&&!p;button.disabled=!!p||game.wait>0;
    button.dataset.phase=status;button.dataset.level=String(p?4:s.meter);
    $('#slangWord').textContent=p?'Thar '+Math.ceil(p.left)+'s':'Slang';
@@ -177,5 +192,5 @@ const driverTalk=(()=>{
    box.classList.toggle('otherFirst',msg.otherFirst)
   }
  }
- return {set,pass,observe,step,trigger,settings,hud,open,state}
+ return {reset,clearMeter,set,pass,observe,step,trigger,settings,hud,open,state}
 })();

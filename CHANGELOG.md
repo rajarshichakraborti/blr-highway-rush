@@ -4,6 +4,13 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Car damage and Slang reset
+
+- The chase Thar stays solid during approach, cut-in and recovery. A door scrape costs less speed than a direct hit. Once the cars separate, another hit counts again.
+- Club and Pro AI cars make contact. A heavy bus, a light bike and a barrier have different effects. Replay ghosts and online opponents still pass through.
+- All 13 cars show direction-specific damage. Watch for scuffed panels, cracked lamps or steam. Open Pause to see the effect on acceleration and top speed. Resuming a long drive keeps the damage. Starting fresh repairs the car.
+- Tap **Reset** above Slang, press **X** or use Pause to cancel an ordinary chase without losing your drive. Damage and hit counts stay. Taking damage clears partial bars. Exiting the timed Thar challenge returns to the garage without a score.
+
 ## The Škoda Octavia and the Thar chase
 
 - [Drive the 2019 Škoda Octavia 2.0 TDI L&K](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=octavia). Tap the price to open its KR Puram OLX details. Car 13 brings its own exterior, cockpit, diesel power curve, six-speed DSG and eight setups. You can select it in private races and see its play count.

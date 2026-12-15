@@ -20,7 +20,7 @@ const pursuit=(()=>{
      const z=g.dist+gap;
      if(z>=g.route.length-2||blocked(g,z,x)||blocked(g,z+10,x))continue;
      const speed=g.v/3.6;
-     Object.assign(p,{phase:'approach',x,z,home:x,speed:Math.max(0,speed-Math.min(15,speed*.55))});
+     Object.assign(p,{phase:'approach',x,z,home:x,lastGap:gap,lastLat:x-g.x,speed:Math.max(0,speed-Math.min(15,speed*.55))});
      return true
    }
    return false
@@ -41,6 +41,65 @@ const pursuit=(()=>{
  function recover(g,p){
    p.phase='recover';p.cooldown=2.25;
    p.home=flank(g,p);
+ }
+ // Resolve the first face crossed in road space. Contact is continuous even
+ // when the controller changes state or the damage latch is still active.
+ function contact(g,p,dt,dx){
+   const gap=p.z-g.dist,lat=p.x-g.x;
+   const length=4.35,width=(g.car.width+widths[p.type])*.48;
+   const pace=g.v/3.6,vx=g.vx||0;
+   const oldGap=p.lastGap??gap-(p.speed-pace)*dt;
+   const oldLat=p.lastLat??lat-dx+vx*dt;
+   if(Math.abs(gap)>=length||Math.abs(lat)>=width){
+     if(Math.abs(gap)>length+.35||Math.abs(lat)>width+.22)p.touch=null;
+     return
+   }
+   // Use time of entry at a corner, not the centre of the overlap.
+   const zEntry=(Math.abs(oldGap)-length)/Math.max(1e-6,Math.abs(oldGap)-Math.abs(gap));
+   const xEntry=(Math.abs(oldLat)-width)/Math.max(1e-6,Math.abs(oldLat)-Math.abs(lat));
+   const along=Math.max(zEntry,xEntry)>=0?zEntry>=xEntry:
+     p.touch?p.touch==='front'||p.touch==='rear':length-Math.abs(gap)<width-Math.abs(lat);
+   const end=Math.sign(oldGap)||Math.sign(gap)||1,side=Math.sign(oldLat)||Math.sign(lat)||p.side||1;
+   const zone=along?(end>0?'front':'rear'):(side>0?'right':'left');
+   const mass=1850,share=mass/(mass+(g.car.weight||1650));
+   const closing=along?(pace-p.speed)*end:(vx-dx/dt)*side;
+   const fresh=!p.touch;
+   p.touch=zone;
+   const impulse=Math.max(0,closing)*(fresh?1.12:1);
+   let kick=0,change=0;
+   if(along){
+     // Preserve the player's travelled distance and separate the bumpers.
+     p.z=g.dist+end*length;
+     change=-end*impulse*share;
+     p.speed=Math.max(0,p.speed+end*impulse*(1-share));
+     kick=-clamp(lat/width,-1,1)*Math.min(3.8,Math.abs(change)*.56);
+   }else{
+     const wall=g.route.lanes*1.825+.175-g.car.width/2;
+     g.x=clamp(p.x-side*width,-wall,wall);
+     p.x=g.x+side*width;
+     kick=-side*impulse*share;
+     // Scrubbing doors costs much less forward speed than a bumper hit.
+     change=-Math.min(pace,impulse*share*.39+Math.abs(pace-p.speed)*.065);
+   }
+   const next=Math.max(0,pace+change)*3.6;
+   g.vx=clamp(vx+kick,-7,7);
+   if(fresh&&closing>.28&&!g.fuel?.duration){
+     impact(Math.min(1,next/Math.max(.01,g.v)),true);
+     p.hits++;
+     const force=clamp(Math.hypot(change,kick)/11,.08,1);
+     g.bump=Math.max(g.bump||0,force*.73);
+     g.flash=force*.38;
+     g.transfer=Math.max(g.transfer||0,force*.85);
+     g.yaw=clamp((g.yaw||0)+kick*.045*(gap>=0?1:-1),-.31,.31);
+     g.charge=Math.max(0,(g.charge??1)-force*.36);
+     if(typeof collisionDamage!=='undefined')collisionDamage.add(g,{
+       zone,loss:Math.abs(change)*3.6,side:Math.abs(kick),mass,kind:'thar'
+     });
+     if(typeof sound!=='undefined'&&sound.enabled)sound.tick(along?126:290,.14+.28*force,'sawtooth',.15+force*.42,along?29:65);
+     cue((along?end>0?'Thar · Front impact':'Thar · Rear impact':'Thar · Sideswipe')+(g.multi||g.mission||g.daily?'  +3 s':''))
+   }
+   g.v=next;
+   if(p.phase!=='recover')recover(g,p)
  }
  function tick(g,dt){
    const p=g.pursuit;
@@ -67,7 +126,10 @@ const pursuit=(()=>{
      warn(g,p)
    }
    if(p.phase==='approach'&&gap<near)recover(g,p);
-   if(p.phase==='cut'&&(yielding||blocked(g,p.z,p.x,p.target)))recover(g,p);
+   // Once braking has opened a safe gap, clear the lane promptly.
+   // Slower SUVs otherwise re-accelerate into a Thar still crawling ahead.
+   if(p.phase==='cut'&&(yielding||g.inv||blocked(g,p.z,p.x,p.target)||
+      (p.elapsed>1.15&&g.brake&&closing<3.5&&gap>7)))recover(g,p);
    let desired=Math.max(0,pace-clamp(gap*.42,6,15)),lane=p.home;
    if(p.phase==='cut'){
      p.elapsed+=dt;
@@ -108,17 +170,9 @@ const pursuit=(()=>{
    p.speed+=clamp(desired-p.speed,-13*dt,11*dt);
    if((!tail||gap+p.speed*dt>=-8)&&blocked(g,p.z+p.speed*dt,p.x))p.speed=0;
    p.z+=p.speed*dt;
-   if(p.phase!=='cut')return;
-   const distance=p.z-g.dist,sep=Math.abs(g.x-p.x);
-   if(distance<=4.35&&distance>=-1&&sep<(g.car.width+widths[p.type])*.46){
-     if(!g.inv&&p.elapsed>.48&&g.v>18){
-       impact(.68);
-       p.hits++;g.bump=Math.max(g.bump||0,.42);
-       g.vx=clamp((g.vx||0)+(Math.sign(g.x-p.x)||-Math.sign(p.from))*1.35,-5,5);
-       cue('Thar sideswipe · Change lanes')
-     }
-     recover(g,p)
-   }else if(distance<-.5||p.elapsed>2.65||distance>37)recover(g,p)
+   contact(g,p,dt,dx);
+   p.lastGap=p.z-g.dist;p.lastLat=p.x-g.x;
+   if(p.phase==='cut'&&(p.lastGap<-.5||p.elapsed>2.65||p.lastGap>37))recover(g,p)
  }
  function items(g,near,far,list){
    const p=g.pursuit;
@@ -147,7 +201,7 @@ const pursuit=(()=>{
    const hint=won?'You made it through 22 seconds without a Thar hit.':hits?'Brake or change lanes when the Thar cuts in.':'Cover 400 metres before time runs out.';
    sheet(title,'<div class="region">Airport Road · '+game.car.name+'</div><div class="bigtime">'+Math.floor(game.dist)+' m</div>'+
     '<p>'+hint+'</p><div class="resultRow"><span>Cut-ins<strong>'+attempts+'</strong></span><span>Thar hits<strong>'+hits+'</strong></span><span>Peak speed<strong>'+Math.round(game.peak)+' km/h</strong></span></div>'+
-    btn('tharRun','Try again',true)+btn('quit','Back to garage'),false)
+    (typeof collisionDamage==='undefined'?'':collisionDamage.summary(game))+btn('tharRun','Try again',true)+btn('quit','Back to garage'),false)
  }
  return {start:spawnChase,tick,items,challenge,restore,results}
 })();

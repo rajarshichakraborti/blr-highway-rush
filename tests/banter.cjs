@@ -93,11 +93,11 @@ console.log('PASS both pass directions, language settings, reload, cooldown and 
 // Both scripts share the same scope in the game. Exercise the real trigger,
 // spawn and timer together rather than replacing pursuit.start with a spy.
 const chaseSource = fs.readFileSync(path.join(process.argv[2] || '.', 'pursuit.js'), 'utf8');
-const loadChase = Function('storage', '$', 'clamp',
+const loadChase = Function('storage', '$', 'clamp', 'widths',
   chaseSource + '\n;\n' + source + '\n;return {driverTalk, pursuit}');
 function freeDrive(lang = 'kn', overrides = {}) {
   const {driverTalk: talk, pursuit} = loadChase(settings(), () => null,
-    (x, lo, hi) => Math.max(lo, Math.min(hi, x)));
+    (x, lo, hi) => Math.max(lo, Math.min(hi, x)),{thar:2.09});
   const g = drive().g;
   Object.assign(g.route, {lanes: 3, i: 0});
   Object.assign(g, {traffic: [], ...overrides});

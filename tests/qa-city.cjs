@@ -9,7 +9,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const base=process.argv[2]||path.resolve('.');
-const required=['data','routes','trafficflow','drive','rival','challenge','counter','tuning','handling','adaptive','conditions','hazards','missions','game'].map(x=>x+'.js');
+const required=['data','damage','routes','trafficflow','drive','rival','challenge','counter','tuning','handling','adaptive','conditions','hazards','missions','game'].map(x=>x+'.js');
 const html=['game.html','../game.html','index.html'].map(name=>path.join(base,name)).find(f=>fs.existsSync(f));
 const files=html?[...fs.readFileSync(html,'utf8').matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1].replace(/^\.?\//,'')).filter(f=>required.includes(f)):required;
 assert.deepEqual([...files].sort(),[...required].sort(),'missing script in game entrypoint');

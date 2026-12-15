@@ -147,6 +147,7 @@ function contactLight(c,g,cw,ch,spacing){
    if(!g.brake&&!g.night)continue;
    c.save();c.globalCompositeOperation='lighter';
    c.globalAlpha=g.brake?(g.night?.38:.18):.095;
+   if(g.damage?.total>0)c.globalAlpha*=damageArt.lamp(g.damage,n);
    c.translate(cw*n*spacing,-ch*.026);
    c.transform(1,0,n*.29-g.vx*.038,1,0,0);
    c.drawImage(exposure.red,-cw*.31,-ch*.185,cw*.62,ch*.465);
@@ -257,8 +258,8 @@ function rearLight(c,g,cw,ch,speed,anchors){
    c.drawImage(exposure.red,-cw*.162,y-cw*.026,cw*.324,cw*.052);
    c.fillStyle='#ff4826';c.fillRect(-cw*.083,y-cw*.003,cw*.166,Math.max(1,cw*.007))
  }
- c.globalAlpha=g.brake?.72:.31;
  for(const n of [-1,1]){
+   c.globalAlpha=(g.brake?.72:.31)*(g.damage?.total>0?damageArt.lamp(g.damage,n):1);
    const lampX=cw*n*spacing,lampY=-ch*level;
    c.drawImage(glow,lampX-cw*.18,lampY-cw*.15,cw*.36,cw*.30);
    c.drawImage(exposure.red,lampX-cw*.146,lampY-cw*.032,cw*.292,cw*.064);
@@ -516,7 +517,7 @@ function place(g,o,p){
  let y=(o.type||o.road?p.y:p.ground)-(o.rise||0)*p.u;
  const extent=sw*.5+sh*Math.abs(o.lean||0);
  if(x+extent<0||x-extent>W||y-sh>H||y<0)return;
- if(o.rival){
+ if(o.rival&&(o.ghost||g.multi)){
   if(o.ghost)c.globalAlpha*=.55;
   const gap=o.z-g.dist;
   if(prefs.view==='cockpit')c.globalAlpha*=clamp((gap-1)/3,0,1);
@@ -983,8 +984,10 @@ function drawFrame(g){
    const anchors=rearLamps[g.car.sprite||g.car.id]||rearLamps.a4;
    contactLight(c,g,cw,ch,anchors[0]);
    tyreWake(c,g,cw,ch,speed);
+   if(g.damage?.total>0)damageArt.steam(c,g,cw,ch);
    if(renderScale>.72)bodyLight(c,g,car,cw,ch);
    else c.drawImage(car,-cw/2,-ch,cw,ch);
+   if(g.damage?.total>0)damageArt.body(c,g,cw,ch,anchors);
    if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors);
    if(g.boost){c.globalAlpha=1;
      c.globalCompositeOperation='lighter';
@@ -999,6 +1002,7 @@ function drawFrame(g){
  }
  if(film)cinema.finish(c,g,w,h,day,renderScale);
  if(prefs.rain)drawMonsoon(c,w,h,g,hor,cabin);
+ if(cabin&&g.damage?.total>0)damageArt.windscreen(c,g,w,h);
  if(cabin)drawCockpit(c,w,h,g);
  if(g.flash>0){c.fillStyle='rgba(255,71,35,'+g.flash*.64+')';c.fillRect(0,0,w,h)}
  c.restore()

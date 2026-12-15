@@ -99,3 +99,30 @@ for(const density of ['jam','normal']){
  a.command('pause');a.command('quit')
 }
 console.log('PASS full Thar encounters during a jam and timed mission');
+
+// Slang can be reset mid-drive or while paused. It never repairs the car,
+// awards a clean finish, or wipes the recorded contacts on a long trip.
+a.prefs.job=null;a.prefs.opponent='solo';a.prefs.reverse=false;
+a.setup(index,a.routes.find(r=>r.id==='airport').i,0,1,'empty',true);
+b.startLine();g=a.state;
+const talk=n=>{for(let i=0;i<n;i++)b.select({cmd:'slang'})};
+talk(3);assert.equal(el('#resetSlang').hidden,false);
+key('KeyX');key('KeyX',false);assert.equal(el('#slang').dataset.level,'0');
+assert.equal(el('#resetSlang').hidden,true);
+talk(4);key('KeyW');b.wait(6500);key('KeyW',false);
+assert.ok(g.pursuit&&g.hits>0&&g.damage.total>0);
+assert.equal(el('#damage').hidden,false);
+const before=JSON.stringify(g.damage),count=g.hits;
+b.select({cmd:'resetSlang'});assert.equal(g.pursuit,null);
+assert.equal(el('#slang').dataset.level,'0');
+assert.equal(g.hits,count);assert.equal(JSON.stringify(g.damage),before);
+talk(4);assert.ok(g.pursuit);a.command('pause');
+assert.match(el('#modalInner').innerHTML,/Reset Slang/);
+assert.match(el('#modalInner').innerHTML,/Damage/);
+a.command('resetSlang');assert.equal(a.mode,'drive');assert.equal(g.pursuit,null);
+a.command('pause');a.command('quit');a.loadTrip();b.startLine();
+assert.deepEqual(a.state.damage,g.damage);assert.equal(a.state.hits,count);
+a.command('pause');a.command('quit');
+g=begin();assert.equal(g.damage.total,0);assert.equal(el('#damage').hidden,true);
+a.command('resetSlang');assert.equal(a.mode,'home');assert.equal(JSON.stringify(a.records),records);
+console.log('PASS Slang reset via X, in-drive tap and pause, long trip reload, fresh garage and timed challenge exit');

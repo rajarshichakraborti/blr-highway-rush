@@ -18,6 +18,12 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 On any route, tap **Slang** above the horn or press **B** four times. A warning appears on tap three. Ten seconds without a tap costs one bar, then another every four seconds. Only manual taps fill the meter. The Thar looks for an opening in traffic and makes repeated attempts for up to 22 seconds or until you finish. In a multiplayer race, it targets only your own car.
 
+Tap **Reset** above Slang, press **X**, or choose **Reset Slang** from Pause. This clears the meter and ends a regular chase. In the timed challenge, **Exit** or **X** returns to the garage without a result. Taking damage clears partial Slang bars. An active chase continues until you reset it, finish or run out the timer.
+
+## Car damage
+
+Contact can dent either side, damage the front or crack a rear lamp. The dashboard shows cumulative damage. Check Pause for how much acceleration and top speed you have lost. Damage carries over when you resume a long drive. Start a new drive to repair the car.
+
 **Drive settings → Driver banter** offers Kannada, Hinglish, English, Tamil, Mix and Off. The captions are scripted locally. The game never sends a message to another driver. Kannada and Tamil use Roman script.
 
 ## Bengaluru food stops
@@ -51,6 +57,7 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 | Speed Mode | Space or Shift |
 | Horn | H |
 | Slang | B |
+| Reset Slang or exit timed Thar challenge | X |
 | Request fuel on a long drive | F |
 | Change drive mode | M |
 | Change camera | C |
@@ -76,7 +83,7 @@ The clock uses your device time unless you pick a replay hour. When available, t
 
 ## Sprint races
 
-Choose Solo or up to three AI opponents. Rivals have markers and can pass through your car. Traffic and barriers still cost speed. The gap display tracks the distance between you on the road. Long drives are always solo. The same route, weather, difficulty and car can be shared using Copy link. Race wins and personal bests stay on your device.
+Choose Solo or up to three AI opponents. Marked AI cars can now bump, sideswipe or block you. Shared replay ghosts and live online opponents remain non-contact. The gap display tracks the distance between you on the road. Long drives are always solo. The same route, weather, difficulty and car can be shared using Copy link. Race wins and personal bests stay on your device.
 
 ## Live multiplayer
 

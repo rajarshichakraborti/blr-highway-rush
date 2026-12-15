@@ -39,7 +39,7 @@ function settingsSheet(){
   presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
-   '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
+   '<p class="note">Beat the marked car to the finish. Avoid contact. A hit costs speed and can damage your car. Missions and long drives are solo.</p>')+
   (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
   '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold accelerator'],[1,'Auto accelerate']],prefs.autoGas)+
   '<p class="note">Auto accelerate takes over after your first press of the accelerator. Hold the brake to slow down.</p>'+
@@ -192,7 +192,7 @@ function syncMap(force=false){
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);

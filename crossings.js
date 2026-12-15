@@ -95,6 +95,11 @@ var {streetTick,streetItems,roadSUV}=(()=>{
        if(g.v>4&&!g.inv){
          g.hits++;g.inv=.62;g.flash=.24;g.charge=Math.max(0,g.charge-.23);
          streetReaction(u.kind);
+         if(u.kind!=='person'&&typeof collisionDamage!=='undefined'){
+           collisionDamage.add(g,{zone:suv&&dx<width*.64?'front':u.x<g.x?'left':'right',
+             loss:suv?Math.max(0,g.v-u.speed*3.6*.88):Math.min(45,g.v),
+             side:Math.abs(g.vx),mass:suv?(u.type==='thar'?1850:1375):245,kind:'traffic'})
+         }
          if(suv){
            const kick=(Math.sign(g.x-u.x)||-u.side)*Math.min(4,Math.max(.35,(g.v-u.speed*3.6)*.042));
            g.vx=kick;g.yaw=.045*kick;g.transfer=Math.abs(kick)*.14

@@ -287,6 +287,7 @@ function moveTraffic(g,dt){
     if(t.rowdy)rowdyStep(g,t,dt,lights);
     if(t.yielding)moveAside(g,t,dt,lights);
   }
+  const prev=Math.max(0,g.dist-g.v*dt/3.6);
   for(const t of list){
     const gap=t.z-g.dist;
     if(typeof driverTalk!=='undefined'&&Math.abs(gap)<=8)driverTalk.observe(g,t,gap);
@@ -300,6 +301,9 @@ function moveTraffic(g,dt){
       // When stopped astride a two-lane centre line only a narrow car fits.
       if(Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46+.08) {
         t.x=(g.x>0?-1:1)*(g.route.lanes-1)*3.65*.5;
+        // A previous impact must not pull the returning car back on top
+        // of the player when its rebound decays on the next frame.
+        t.deflect=0;
         if(Math.abs(t.x-g.x)<(g.car.width+widths[t.type])*.46) t.type='van';
       }
       t.passed=false;
@@ -308,21 +312,11 @@ function moveTraffic(g,dt){
     if(gap>=9) t.armed=true;
     const dx=Math.abs(t.x-g.x), width=g.car.width+widths[t.type];
     const range=['bike','swiggy','zomato','zepto','blinkit'].includes(t.type)?2.95:t.type==='auto'?3.45:4.25;
-    if(t.armed && gap<range && gap>-.6 && dx<width*.46){
-      if(!t.hit&&!g.inv)trafficImpact(g,t,gap,dx,width,range);
-      // Once a car has been caught, keep it in front until the player changes lanes.
-      if(t.hit&&gap>range*.58&&dx<width*.41){
-        g.dist=Math.max(g.dist-g.v*dt/3.6,Math.min(g.dist,t.z-range*.68));
-        // Only constrain the remaining space between bumpers. The original
-        // queue cap erased the size of the first impulse even at full range.
-        const squeeze=gap-range*.68;
-        g.v=Math.min(g.v,Math.max(0,t.speed*3.6+(g.daily||g.mission?squeeze*11:Math.max(0,squeeze)*52)));
-        if(g.v<21&&Math.abs(g.steer)>.15){
-          const wall=g.route.lanes*1.825+.175-g.car.width/2;
-          g.x=clamp(g.x+g.steer*1.8*dt,-wall,wall)
-        }
-      }
-    }
+    if(t.contact&&(gap>range+.16||gap<-2||dx>width*.46+.12))t.contact=null;
+    // A car returning from behind is visible before it earns overtake points.
+    // Resolve the contact even while another impact's effects are playing.
+    if(gap<range&&gap>=(t.contact?-2:-.4)&&dx<width*.46)
+      resolveTrafficContact(g,t,dt,prev,gap,dx,width,range);
     if(gap<-2) {
       t.passed=true;
       if(t.armed && !t.hit && !t.scored) {
@@ -339,6 +333,42 @@ function moveTraffic(g,dt){
       }
     }
   }
+}
+
+// Latch the contact normal until the two cars have actually separated. The
+// longer-lived hit flag suppresses overtake bonuses and further cut-ins.
+function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
+ const wall=g.route.lanes*1.825+.175-g.car.width/2,clearance=width*.46;
+ const dir=Math.sign(g.x-t.x)||-Math.sign(t.x)||1;
+ const fresh=!t.contact;
+ if(fresh){
+   const startGap=t.z-t.speed*dt-prev;
+   const front=startGap>=range-.01||(gap>range*.72&&dx<clearance*.85);
+   t.contact=front?'front':dir>0?'left':'right';
+   // A stationary queue may already be touching at the start of a tick.
+   if(g.v-t.speed*3.6>1||-dir*g.vx>.25)
+     trafficImpact(g,t,gap,dx,width,range);
+ }
+ if(t.contact==='front'){
+   // Clip just the current substep. Preserve the mass-dependent initial
+   // impulse, then match the leader while the bumpers remain in contact.
+   g.dist=Math.max(prev,Math.min(g.dist,t.z-range));
+   if(!fresh)g.v=Math.min(g.v,t.speed*3.6);
+   if(g.v<21&&Math.abs(g.steer)>.15)
+     g.x=clamp(g.x+g.steer*1.8*dt,-wall,wall);
+ }else{
+   const normal=t.contact==='left'?1:-1;
+   if(normal*(g.x-t.x)<clearance){
+     g.x=clamp(t.x+normal*clearance,-wall,wall);
+     if(normal*g.vx<0)g.vx=0;
+     // If pinned against the divider, move the other car the remainder.
+     if(normal*(g.x-t.x)<clearance-1e-6){
+       t.trackX=t.x-(t.deflect||0);
+       t.x=g.x-normal*clearance;
+       t.deflect=t.x-t.trackX;
+     }
+   }
+ }
 }
 
 // Rowdy SUVs use the same longitudinal queue as other traffic. Their horns
@@ -514,14 +544,18 @@ function mergeFromKerb(g,t,dt){
 // The wheel hits a low kerb on the left in town. A concrete divider
 // resists more of the sideways momentum and scrubs speed off the car.
 function wallImpact(g){
- if(g.daily||g.mission){impact(.72);return}
  const dir=Math.sign(g.x),speed=g.v/3.6;
  const kerb=g.route.theme==='local'||(g.route.urban&&dir<0&&!featureAt(g.path,g.dist)?.high);
+ const original=g.daily||g.mission;
  const normal=Math.max(0,dir*g.vx)+Math.max(0,dir*g.yaw)*speed*.6;
  const angle=Math.atan2(normal,speed),severity=clamp(.08+normal/12+angle*.78,0,1);
  const heavy=clamp(g.car.weight/1700,.85,1.4);
  const loss=clamp((kerb?.025:.04)+(kerb?.19:.39)*severity/Math.sqrt(heavy),.025,.5);
- impact(1-loss,true);
+ if(original)impact(.72);else impact(1-loss,true);
+ if(typeof collisionDamage!=='undefined')collisionDamage.add(g,{
+   zone:dir<0?'left':'right',loss:Math.max(0,speed*3.6-g.v),side:Math.abs(g.vx),mass:kerb?2400:18000,kind:kerb?'kerb':'barrier'
+ });
+ if(original)return;
  g.yaw=-dir*severity*(kerb?.065:.14);
  g.transfer=severity*(kerb?.47:.89);
  g.bump=(kerb?.93:.33)*severity;
@@ -540,7 +574,7 @@ function trafficImpact(g,t,gap,dx,width,range){
  const mass=other/(other+g.car.weight),angle=gap<range*.62?1:side*side;
  const dir=Math.sign(g.x-t.x)||-Math.sign(t.x)||1;
  const bike=other<300,bus=other>6000,original=g.daily||g.mission;
- const lateral=Math.abs(g.vx);
+ const vx=g.vx,lateral=Math.abs(vx);
  // A bike triggers a braking and avoidance input. A heavy vehicle
  // absorbs most closing speed and produces a much stronger lateral kick.
  const avoid=bike?Math.min(2.65,closing*.032)*(1-angle):0;
@@ -555,6 +589,10 @@ function trafficImpact(g,t,gap,dx,width,range){
  const drain=original?Math.min(.42,.04+loss/340):Math.min(.57,.02+loss/310+mass*.12);
  g.charge=Math.max(0,g.charge-drain);
  g.vx=dir*kick;
+ if(typeof collisionDamage!=='undefined')collisionDamage.add(g,{
+   zone:t.contact||(gap>=range*.62?'front':dir>0?'left':'right'),
+   loss,side:Math.abs(g.vx-vx),mass:other,kind:'traffic'
+ });
  g.yaw=dir*kick*.043;
  g.transfer=Math.min(1,kick*.17);
  g.flash=clamp(.05+loss/300+kick/65,.07,.41);
@@ -568,9 +606,10 @@ function trafficImpact(g,t,gap,dx,width,range){
    else if(bike)sound.tick(610,.29,'triangle',.09+force*.23,260);
    else sound.tick(t.type==='auto'?228:153,.23,'sawtooth',.12+force*.29,48)
  }
- t.trackX=t.x;
- t.deflect=-dir*Math.min(.61,kick*.19*(1-mass));
- t.x+=t.deflect;
+ const edge=g.route.lanes*1.825+.175-widths[t.type]/2;
+ t.trackX=t.x-(t.deflect||0);
+ t.x=clamp(t.x-dir*Math.min(.61,kick*.19*(1-mass)),-edge,edge);
+ t.deflect=t.x-t.trackX;
  // The queue solver still caps the other vehicle's motion at the next stop.
  t.v+=Math.min(6,closing/3.6*(1-mass)*.67*(1-angle));
  if(!original)t.speed=t.v*g.trafficFlow.road.scale(t.q);
