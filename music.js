@@ -190,7 +190,7 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
     const data = kit[type], wet = type==='snare'?.37:type==='kick'?.014:.13;
     let k = start;
     for (let i=0; i<data.length; i+=speed) {
-      if (k===size) k=0;
+      if (k===size) break;
       const y = level * data[i|0];
       L[k] += y*(1-pan);
       R[k] += y*(1+pan);

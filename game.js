@@ -2,8 +2,15 @@
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
-const prefs={drive:1,view:'chase',light:'route',density:'normal',autoGas:0,rain:0,opponent:'club',longDrive:false,...storage.get('prefs',{})};
-let ci=clamp(storage.get('car',0),0,cars.length-1),ri=clamp(storage.get('route',0),0,routes.length-1),tune=storage.get('stage',1)?1:0;
+const storedPrefs=storage.get('prefs',{});
+const prefs={drive:1,view:'chase',light:'clock',density:'live',autoGas:0,rain:0,opponent:'club',longDrive:false,hour:-1,job:null,tuner:'catalogue',...storedPrefs};
+if(!('hour' in storedPrefs)){
+ if(prefs.light==='route')prefs.light='clock';
+ if(prefs.density==='normal')prefs.density='live';
+ if(storage.get('dealerPref',true)===false)prefs.tuner='sport';
+ storage.set('prefs',prefs)
+}
+let ci=clamp(storage.get('car',0),0,cars.length-1),ri=clamp(storage.get('route',16),0,routes.length-1),tune=clamp(Number(storage.get('stage',1))||0,0,2);
 let dealerPref=storage.get('dealerPref',false);
 const records=storage.get('records',{}),modal=$('#modal');
 let mode='home',panel='',g=null,frame=0,previous=0;
@@ -36,17 +43,17 @@ const sound={
 const images={};
 function art(k){if(!images[k]){const im=new Image();im.onload=()=>{if(g)g.repaint=true};im.src='art/'+k+'.webp';images[k]=im}return images[k]}
 function buildCars(){
- $('#cars').innerHTML=cars.map((c,i)=>'<button class="car" data-car="'+i+'" aria-label="'+c.year+' '+c.name+'"><img src="art/'+c.id+'.webp" draggable="false" alt=""><span>'+c.name+'<small'+(c.name==='Audi Q7'?' class=showyear':'')+'>'+c.year+'</small></span><div class="tick">'+icon('check')+'</div></button>').join('');
+ $('#cars').innerHTML=cars.map((c,i)=>'<button class="car" data-car="'+i+'" aria-label="'+c.year+' '+c.name+(c.tile?' '+c.engine:'')+'"><img src="art/'+(c.sprite||c.id)+'.webp" draggable="false" alt=""><span>'+(c.tile||c.name)+'<small'+(c.name==='Audi Q7'?' class=showyear':'')+'>'+c.year+'</small></span><div class="tick">'+icon('check')+'</div></button>').join('');
 }
 function showCar(i,animate=false){
  ci=(i+cars.length)%cars.length;const c=cars[ci],perf=specs(c,tune?mapIndex():0);
- $('#variant').textContent=c.year+'  /  '+c.engine+(tune&&mapIndex()===2?'  /  TVS':'');
+ $('#variant').textContent=c.year+' / '+c.engine+(tune?' / '+(perf.map.kind==='wolf'?'Wolf':perf.map.brand==='BR-Performance'?'BR':perf.map.brand==='Motortech'?'MT':perf.map.brand)+(['wolf','code6'].includes(perf.map.kind)?' sim':''):'');
  $('#name').textContent=c.name;$('#name').classList.toggle('long',c.name.length>8);
  $('#price').textContent='₹'+c.price+' L';$('#km').textContent=c.km.toLocaleString('en-IN')+' km';
- const car=$('#heroCar');car.src='art/'+c.id+'.webp';car.alt=c.year+' '+c.name;art(c.id+'-r');
+ const car=$('#heroCar');car.src='art/'+(c.sprite||c.id)+'.webp';car.classList.toggle('tall',c.id==='cayenne'||c.id==='macan'||c.id.startsWith('compass'));car.alt=c.year+' '+c.name+(c.tile?' '+c.engine:'');art((c.sprite||c.id)+'-r');
  if(animate){car.classList.remove('swap');void car.offsetWidth;car.classList.add('swap')}
  $('#index').innerHTML='<b>'+fmt(ci+1)+'</b> / '+fmt(cars.length);
- $('#performance').innerHTML=[['Top speed',perf.top,290,'km/h'],['Power',perf.hp,330,'hp'],['Torque',perf.nm,740,'Nm']].map(([n,v,max,u])=>'<div class="stat"><span>'+n+'</span><div class="meter"><i style="width:'+Math.min(100,100*v/max)+'%"></i></div><b>'+v+' '+u+'</b></div>').join('');
+ $('#performance').innerHTML=[['Top speed',perf.top,290,'km/h'],['Power',perf.hp,341,perf.map.unit],['Torque',perf.nm,740,'Nm']].map(([n,v,max,u])=>'<div class="stat"><span>'+n+'</span><div class="meter"><i style="width:'+Math.min(100,100*v/max)+'%"></i></div><b>'+v+' '+u+'</b></div>').join('');
  for(let el of $$('[data-tune]'))el.setAttribute('aria-pressed',+el.dataset.tune===tune);
  for(let el of $$('.car'))el.setAttribute('aria-pressed',+el.dataset.car===ci);
  revealCar(animate);storage.set('car',ci);storage.set('stage',tune)
@@ -64,6 +71,7 @@ function showRoute(i){
  $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
  $('#route').setAttribute('aria-label','Route maps, '+r.name+', '+r.city);storage.set('route',i);syncTools();
  $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':prefs.opponent==='solo'?'Solo sprint':'Start race');
+ annotateJobRoute(r);watchGarage(r);
  const old=$('#continueTrip');if(old)old.remove();
  const saved=savedTrip();
  if(saved){
@@ -79,6 +87,8 @@ function sheet(title,html,close=true){
 }
 function openPage(p){
  panel=p;
+ if(p==='daily')return commute.open();
+ if(p==='jobs')return openJobs();
  if(p==='activity')return activity.open();
  if(p==='tuning')return tuningSheet();
  if(p==='routes')return routePicker();
@@ -88,28 +98,19 @@ function openPage(p){
  if(p==='help'){
   sheet('How to play','<p>Beat the blue-marked rival or choose Solo in Drive settings. Your rival is a ghost car. Traffic and barriers can slow you down. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
   [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Drive mode / Camera','M','C'],['Radio / Next song','R','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
-  '<p>Hold a pedal and a steering button together on your phone. Tap the map to check the next stop. Use the dial in the garage to change drive settings.</p><p class="note">Choose Stock or Stage 1 in the garage. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+  '<p>Hold a pedal and a steering button together on your phone. Tap the map to check the next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. Points are separate from the race time. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
  }else if(p==='records'){
-  sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
+  sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
  }else if(p==='detail'){
-  const c=cars[ci],a=specs(c,0),b=specs(c,mapIndex()),tv='https://tvsengineering.com/nl/tvs/dealers/';
-  sheet(c.year+' '+(c.id==='merc'?'Mercedes C 220d':c.name)+' · '+c.engine,
-   '<div class="region">Used car · OLX India</div><p>'+c.place+'<br>₹'+c.price+' lakh &nbsp;·&nbsp; '+c.km.toLocaleString('en-IN')+' km &nbsp;·&nbsp; Automatic</p>'+
-   '<p class="note">Listing snapshot, 15 Dec 2026. Paint and wheels are game artwork. Price and availability may change.</p>'+
-   '<a target="_blank" rel="noopener noreferrer" href="https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad+'">View OLX listing</a>'+
-   '<div class="region">Performance in BLR Highway Rush</div>'+
-   '<div class="lineItem">Setup<b>Stock</b><strong>Stage 1</strong></div>'+
-   [['Power','hp','hp'],['Torque','nm','Nm'],['Top speed','top','km/h']].map(r=>'<div class="lineItem">'+r[0]+'<b>'+a[r[1]]+' '+r[2]+'</b><strong>'+b[r[1]]+' '+r[2]+'</strong></div>').join('')+
-   '<p class="note">The game simulates a remap using power, torque and weight. The seller has not confirmed this upgrade. Figures are estimates for play.</p>'+
-   '<p class="note">Tuning references include <a target="_blank" rel="noopener noreferrer" href="https://www.quantumtuning.in/">Quantum Tuning India</a> and TVS Engineering, whose <a target="_blank" rel="noopener noreferrer" href="'+tv+'">dealer directory</a> lists Racetech Motorsports in Bengaluru and Autopsyche in Delhi. No affiliation or dealer test is implied.</p>'+btn('close','Back to garage',true))
+  return usedDetails()
  }else if(p==='pause'){
-  sheet('Drive paused','<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+btn('resume','Resume',true)+
+  sheet('Drive paused',(g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+btn('resume','Resume',true)+
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine':'Enable engine')+'</div>'+
    btn('start','Restart')+btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage'),false)
  }else if(p==='result'){
   sheet(g.rival?(g.victory?'You won!':'Second place'):g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
-  rivalResult()+'<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
+  rivalResult()+surfaceResult()+(g.reds?'<p class="note">Red lights · '+g.reds+' (+'+g.reds*5+' s included)</p>':'')+'<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   btn('start',g.rival?'Rematch':'Drive again',true)+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
  }
 }
@@ -119,6 +120,7 @@ modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')dismiss()});
 function command(action){
  if(action!=='audio'){sound.init();sound.tick(640,.09,'sine',.19,910)}
+ if(typeof commute!=='undefined'&&commute.action(action))return;
  switch(action){
  case 'settings':case 'map':case 'radio':case 'stops':
   if(['drive','count'].includes(mode))pause(action);else openPage(action);break;
@@ -130,7 +132,9 @@ function command(action){
  case 'continue':loadTrip();break;
  case 'prev':showCar(ci-1,true);break;
  case 'next':showCar(ci+1,true);break;
- case 'activity':case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
+ case 'free':clearJob();break;
+ case 'otherJobs':quit();openPage('jobs');break;
+ case 'jobs':case 'activity':case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
  case 'close':back();break;
  case 'audio':sound.toggle();if(panel==='pause'||panel==='settings')openPage(panel);break;
  case 'full':if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});break;
@@ -144,16 +148,14 @@ function command(action){
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
+ if(d.job)return setJob(d.job);
  if(d.cmd)return command(d.cmd);
  if(d.control||d.fm!==undefined||b.closest?.('#fmDeck')?.id==='fmDeck'||driveActions(d))return;
  sound.init();sound.tick(530,.1,'sine',.24,940);
- if(d.map!==undefined){
-    if(+d.map){dealerPref=+d.map===2;storage.set('dealerPref',dealerPref)}
-    tune=+d.map?1:0;showCar(ci);dismiss()
- }
+ if(d.map!==undefined){selectMap(+d.map);tuningSheet();return}
  if(d.car!==undefined)showCar(+d.car,true);
  if(d.track!==undefined){showRoute(+d.track);dismiss()}
- if(d.tune!==undefined){tune=+d.tune;showCar(ci);sound.tick(125,.32,'triangle',.24,tune?390:75)}
+ if(d.tune!==undefined){tune=+d.tune;if(tune===2&&prefs.tuner==='sport'){prefs.tuner='catalogue';storage.set('prefs',prefs)}showCar(ci);sound.tick(125,.32,'triangle',.24,tune?390:75)}
 });
 document.addEventListener('fullscreenchange',()=>{$('[data-cmd=full]').innerHTML=icon(document.fullscreenElement?'shrink':'expand')});
 if(!document.fullscreenEnabled)$('[data-cmd=full]').hidden=true;
@@ -166,6 +168,7 @@ window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  const key=e.code;
  if(modal.open){
+   if(panel==='daily'&&key==='Enter'&&!e.repeat&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();command('goDaily');return}
    if(key==='KeyR'&&panel==='radio'&&!e.repeat){e.preventDefault();back();return}
    if(key==='KeyN'&&panel==='radio'&&!e.repeat){radioNext();return}
    if(key==='KeyP'&&mode==='paused'&&!e.repeat)resume();return}
@@ -196,9 +199,12 @@ window.addEventListener('resize',()=>{if(mode==='home')revealCar();else if(g){re
 function start(saved=null){
  dismiss();document.activeElement?.blur();release();stopLoop();
  const route=selectedRoute(),car=cars[ci],stats=specs(car,tune?mapIndex():0);
- g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art(car.id+'-r'),message:0,checkpoint:0};
+ g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art((car.sprite||car.id)+'-r'),message:0,checkpoint:0};
  if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
  g.lastSave=g.dist;
+ Object.assign(g,{mission:missionOf(route),yaw:0,under:0,over:0,slip:0,reds:saved?.reds||0});
+ if(typeof commute!=='undefined')commute.bind(g);
+ surfacePlan(g,saved);planSignals(g);driveConditions(g,true);
  prepareTraffic(g,prefs.density);prepareRival(g);g.counted=!!saved;
  $('#home').hidden=true;$('#race').hidden=false;$('#trackName').textContent=route.name;
  $('#nextStop').textContent=route.stops[g.checkpoint]+'  ·  '+route.city;
@@ -224,9 +230,12 @@ function pause(next='pause'){
  stopLoop();saveTrip();mode='paused';sound.drive();openPage(next)
 }
 function resume(){dismiss();document.activeElement?.blur();mode=g.wait>0?'count':'drive';requestLoop()}
-function quit(){if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
+function quit(){if(g?.daily)commute.restore();if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
 function finish(){
- mode='done';activity.send('finishes');const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
+ mode='done';activity.send('finishes');
+ if(g.daily){release();sound.drive();sound.tick(524,.22);panel='result';commute.finish(g);return}
+ if(g.mission){release();sound.drive();sound.tick(524,.22);panel='result';finishMission();return}
+ g.time+=g.reds*5;const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
  if(g.route.longDrive&&savedTrip()?.id===g.route.id)storage.set('trip',null);
  if(g.record){records[key]={time:g.time,car:g.car.year+' '+g.car.name,tune:tuneName()};storage.set('records',records)}
  release();sound.drive();sound.tick(524,.22);setTimeout(()=>sound.tick(657,.2),120);setTimeout(()=>sound.tick(785,.45),240);openPage('result')
@@ -236,7 +245,7 @@ function message(s,style='',duration=1.05){
 }
 function impact(f){
  g.flash=.34;g.inv=1;g.hits++;g.v=Math.max(5,g.v*f);g.boost=false;
- sound.tick(110,.34,'sawtooth',.5,22);message('Contact','hit',.68)
+ sound.tick(110,.34,'sawtooth',.5,22);message(g.mission||g.daily?'Contact  +3 s':'Contact','hit',.68)
 }
 function simulate(dt){
  const p=g.stats;
@@ -256,38 +265,38 @@ function simulate(dt){
  if(!held('boost')&&g.charge>.13)g.empty=false;
  const profile=driveModes[prefs.drive],target=boost?p.top+51:p.top*profile.top,ratio=g.v/p.top;
  let accel=0;
- if(g.brake)accel=-77*g.car.grip;
+ if(g.brake)accel=-52*g.car.grip*(prefs.rain?.78:1);
  else if(g.v>target)accel=-29;
- else if(held('gas')||boost||prefs.autoGas)accel=p.accel*profile.response*(1-.75*Math.pow(Math.min(1,ratio),1.65))+(boost?28:0);
+ else if(held('gas')||boost||prefs.autoGas)accel=p.accel*tunedForce(g,ratio)*profile.response*(1-.75*Math.pow(Math.min(1,ratio),1.65))+(boost?28:0);
  else accel=-6.1-g.v*.022;
  const grade=g.path.y[Math.floor(g.dist)+1]-g.path.y[Math.floor(g.dist)];
  if(!g.brake&&g.v>5)accel-=grade*26;
  g.v=clamp(g.v+accel*dt,0,Math.max(g.v>target?g.v:target,0));
- const force=g.path.curve[Math.floor(g.dist)],rate=Math.min(1,g.v/47);
- let steer=Number(held('right'))-Number(held('left'));
- g.steer+=(steer-g.steer)*(1-Math.exp(-16*dt));
- const lateral=rate*(g.steer*profile.steering*(6.3+ratio*2.7)*g.car.grip-clamp(force*178*ratio*ratio/g.car.grip,-3.6,3.6));
- g.vx+=(lateral-g.vx)*(1-Math.exp(-(steer?12:16)*dt));g.x+=g.vx*dt;
+ handleCar(g,dt,profile,ratio,Number(held('right'))-Number(held('left')),!!(held('gas')||boost||prefs.autoGas));
  const wall=g.route.lanes*1.825+.175-g.car.width/2;
  if(Math.abs(g.x)>wall){
   if(!g.wall&&g.v>30&&!g.inv)impact(.72);
   g.wall=true;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
  }else if(Math.abs(g.x)<wall-.09)g.wall=false;
  if(!g.counted&&g.v>0){g.counted=true;activity.send('plays')}
- g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
- moveTraffic(g,dt);moveRival(g,dt);
+ const prev=g.dist;g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
+ moveTraffic(g,dt);surfaceTick(g,prev,dt);moveRival(g,dt);checkLight(g,prev);
  if(g.route.longDrive&&g.dist-g.lastSave>=220){saveTrip();g.lastSave=g.dist}
  const cp=lastPassed(g.route.marks,g.dist);
  if(cp!==g.checkpoint&&cp<g.route.stops.length-1){
-   g.checkpoint=cp;message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)
+   g.checkpoint=cp;if(!g.lights[cp]||g.message<=0){message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)}
  }
- if(g.dist>=g.route.length){finishRival(g,dt);g.dist=g.route.length;return true}
+ if(g.dist>=g.route.length){
+   if(!g.daily)finishRival(g,dt);
+   g.dist=g.route.length;if(g.daily)ghostTape.record(g);return true
+ }
+ if(g.daily)ghostTape.record(g);
  return false
 }
 function updateHUD(){
- rivalHUD(g);
+ driveConditions(g);if(g.daily)commute.hud(g);else rivalHUD(g);missionHUD();signalHUD(g);gripHUD(g);surfaceHUD(g);musicOverlay(g);
  $('#speed').textContent=Math.round(g.v);
- $('#clock').textContent=raceTime(g.time);
+ $('#clock').textContent=raceTime(g.mission||g.daily?jobClock():g.time+g.reds*5);
  const dist=g.route.length-g.dist;$('#left').textContent=dist>=1000?(dist/1000).toFixed(2)+' km':Math.ceil(dist)+' m';
  $('#travel').style.width=100*g.dist/g.route.length+'%';$('#charge').style.width=g.charge*100+'%';
  $('#race').classList.toggle('boosting',g.boost);
@@ -326,16 +335,9 @@ window.addEventListener('pagehide',()=>{if(g)saveTrip()});
 document.fonts?.load('700 32px Kannada','ಬೆಂಗಳೂರು').catch(()=>{});
 if(!Number.isInteger(ci))ci=0;if(!Number.isInteger(ri))ri=0;
 if(![0,1,2].includes(prefs.drive))prefs.drive=1;
-if(!['empty','light','normal'].includes(prefs.density))prefs.density='normal';
+if(!['empty','light','normal','live'].includes(prefs.density))prefs.density='live';
 if(window.location?.hostname?.endsWith('.chatgpt.site'))document.documentElement.classList.add('hosted');
+const fromSetup=!!window.location?.hash?.includes('route=');
 openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.launch();
-function tuneName(){return tune?(mapIndex()===2?'Stage 1 · TVS':'Stage 1 · Sport'):'Stock'}
-function mapIndex(){return dealerTunes[cars[ci].id]&&dealerPref?2:1}
-function tuningSheet(){
- const c=cars[ci],ref=dealerTunes[c.id];
- const choice=(i,name)=>'<button class="option '+(tune&&i===mapIndex()||!tune&&!i?'selected':'')+'" data-map="'+i+'"><span class="routeText"><strong>'+name+'</strong><small>'+c.hp[i]+' hp · '+c.nm[i]+' Nm · '+specs(c,i).top+' km/h</small></span>'+((!tune&&!i||tune&&mapIndex()===i)?icon('check'):'')+'</button>';
- sheet('Tune setup','<div class="region">'+c.year+' '+c.name+' · '+c.engine+'</div>'+choice(0,'Stock')+choice(1,'Stage 1 · Sport')+(ref?choice(2,'Stage 1 · TVS'):'')+
-  '<p>Sport is the game’s performance tune. More torque improves launch, and extra power increases top speed.</p>'+
-  (ref?'<p class="note">The TVS option uses the <a href="https://tvsengineering.com/tuning/'+ref[2]+'/" target="_blank" rel="noopener noreferrer">published Stage 1 figures</a> for this engine family. <a href="https://tvsengineering.com/nl/tvs/dealers/" target="_blank" rel="noopener noreferrer">Local TVS dealers</a> include Racetech Motorsports in Bengaluru and Autopsyche in Delhi. These are simulated upgrades. No dealer has tested this listing for the game.</p>':'<p class="note">This car has a simulated Sport tune only. A TVS preset is available on the A4, A6, Q3, Q5 and 2012 Q7.</p>')+
-  btn('detail','See used car details'))
-}
+if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.hidden&&mode==='home')watchGarage(selectedRoute())},60000);
+if(typeof commute!=='undefined'){commute.boot(fromSetup);window.addEventListener('hashchange',()=>{if(mode==='home'&&window.location.hash.includes('ghost='))commute.boot(false)})}

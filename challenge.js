@@ -15,9 +15,10 @@ function finishRival(g,dt){
  const rival=g.rival;
  if(!rival)return;
  const playerTime=g.time-Math.max(0,g.dist-g.route.length)*3.6/Math.max(1,g.v);
- const gap=rival.finishTime?playerTime-rival.finishTime:-(g.route.length-rival.z)*3.6/Math.max(1,rival.v)-(g.time-playerTime);
+ const rawGap=rival.finishTime?playerTime-rival.finishTime:-(g.route.length-rival.z)*3.6/Math.max(1,rival.v)-(g.time-playerTime);
+ const gap=rawGap+(g.reds||0)*5;
  g.victory=gap<0;
- g.margin=g.victory?formatDistance(Math.max(1,Math.round((g.route.length-rival.z)+Math.min(dt,g.time-playerTime)*rival.v/3.6))):Math.abs(gap).toFixed(2)+' s';
+ g.margin=g.victory&&!g.reds?formatDistance(Math.max(1,Math.round((g.route.length-rival.z)+Math.min(dt,g.time-playerTime)*rival.v/3.6))):Math.abs(gap).toFixed(2)+' s';
  if(g.victory){
    const k=recordKey(g.route),won=storage.get('wins',{});
    if(!won[k]||rival.pro){won[k]=rival.pro?'Pro':'Club';storage.set('wins',won)}
@@ -38,7 +39,7 @@ function rivalTag(c,g,o,x,y,sw){
  c.beginPath();c.moveTo(-size*.51,-size*.67);c.lineTo(0,0);c.lineTo(size*.51,-size*.67);c.closePath();c.stroke();c.fill();
  if(gap<46 && sw>size*1.5){
    c.font='700 '+size+'px Body, sans-serif';c.textAlign='center';
-   const text='RIVAL',width=c.measureText(text).width+size*1.1;
+   const text=o.ghost?'GHOST':'RIVAL',width=c.measureText(text).width+size*1.1;
    c.beginPath();c.roundRect(-width/2,-size*2.55,width,size*1.62,size*.3);
    c.fill();c.fillStyle='#031725';c.fillText(text,0,-size*1.38)
  }

@@ -60,6 +60,25 @@ defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sw
 defineRoute('square','Chico Square',3,sectors.square,1.4,2.7,'BLR','nightsky','local','A fictional neighborhood lap with shaded lanes, parked scooters and two dogs on the pavement.',{loop:true,lanes:2,traffic:174,turns:1.1});
 defineRoute('ring-del','Ring Road',4,sectors.delhi,3.9,17,'RR','delsky','city','The southern arc via AIIMS, Moolchand and Ashram.',{traffic:105,turns:1.17});
 defineRoute('outer-del','Outer Ring Road',4,sectors.delhiOuter,4.4,14,'ORR','delsky','city','A run across South Delhi from Munirka to Modi Mill.',{traffic:115,turns:1.04});
+// City routes use the same north-up illustration scale as the inner ring.
+defineRoute('cooke','Cooke Town to Koramangala',3,[
+ ['Cooke Town',2.65,-2.04],['Frazer Town',1.82,-1.34],['Ulsoor Lake',2.51,-.48,'','lake'],
+ ['Trinity Circle',2.54,.86],['Victoria Layout',2.69,1.92],['Ejipura',3.79,4.62],
+ ['Sony World',3.81,5.54],['Koramangala 5th Block',2.75,6.18]
+],4.2,11.4,'BLR','sky0','city','From the leafy streets of Cooke Town past Ulsoor Lake and Trinity Circle to the 5th Block in Koramangala.',{urban:true,lanes:2,traffic:105,turns:1.28});
+defineRoute('bsf','Cooke Town to Lavelle Road',3,[
+ ['Cooke Town',2.65,-2.04],['Frazer Town',1.82,-1.34],['Shivajinagar',.52,-.27],
+ ['Cubbon Road',.3,.38],['Lavelle Road',-.41,1],['Bar Spirit Forward',-.51,1.45]
+],2.7,6.4,'BLR','sky0','city','Cut through Shivajinagar and Cubbon Road to the doors of Bar Spirit Forward on Lavelle Road.',{urban:true,lanes:2,traffic:100,turns:1.34});
+defineRoute('sol55','Indiranagar to Koramangala',3,[
+ ['Indiranagar',5.44,.35],['Domlur Flyover',5.19,2.02,'flyover'],['Embassy GolfLinks',5.23,3.13,'','tech'],
+ ['Ejipura',3.79,4.62],['Sony World',3.81,5.54],['SOL55',4.31,6.43]
+],3.4,7.6,'BLR','sky0','city','Climb the Domlur Flyover, pass the offices on the Inner Ring Road and reach SOL55 in 4th Block.',{urban:true,lanes:2,traffic:107,turns:1.23});
+defineRoute('hosur','Hosur Road via Koramangala',3,[
+ ...routes.find(r=>r.id==='cooke').points,
+ ['Adugodi',1.82,6.04],['Madiwala',2.24,7.64],['Silk Board',2.8,9.2,'interchange'],
+ ['Bommanahalli',3.35,10.2],['Kudlu Gate',4.2,12.2],['Hosa Road',5.9,14.9],['Electronic City',7.5,17.4,'','tech']
+],9.8,26.6,'NH 44','sky2','city','From Cooke Town through Koramangala to Hosur Road. Follow the tree-lined divider past Madiwala, Silk Board and Kudlu Gate to Electronic City.',{urban:true,lanes:2,traffic:103,turns:1.14});
 function runRoute(index,longDrive,section=null){
  const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
  const last=route.points.length-1;
@@ -74,6 +93,8 @@ function runRoute(index,longDrive,section=null){
  return seg
 }
 const kannada={
+ 'Adugodi':'ಆಡುಗೋಡಿ','Madiwala':'ಮಡಿವಾಳ','Kudlu Gate':'ಕೂಡ್ಲು ಗೇಟ್',
+ 'Cooke Town':'ಕುಕ್ ಟೌನ್','Frazer Town':'ಫ್ರೇಜರ್ ಟೌನ್','Ulsoor Lake':'ಹಲಸೂರು ಕೆರೆ','Trinity Circle':'ಟ್ರಿನಿಟಿ ವೃತ್ತ','Victoria Layout':'ವಿಕ್ಟೋರಿಯಾ ಲೇಔಟ್','Ejipura':'ಈಜಿಪುರ','Sony World':'ಸೋನಿ ವರ್ಲ್ಡ್','Koramangala 5th Block':'ಕೋರಮಂಗಲ ೫ನೇ ಬ್ಲಾಕ್','Shivajinagar':'ಶಿವಾಜಿನಗರ','Cubbon Road':'ಕಬ್ಬನ್ ರಸ್ತೆ','Lavelle Road':'ಲ್ಯಾವೆಲ್ಲೆ ರಸ್ತೆ','Indiranagar':'ಇಂದಿರಾನಗರ','Domlur Flyover':'ದೊಮ್ಮಲೂರು ಮೇಲ್ಸೇತುವೆ',
  'Hebbal':'ಹೆಬ್ಬಾಳ','Kempapura':'ಕೆಂಪಾಪುರ','Veerannapalya':'ವೀರಣ್ಣನಪಾಳ್ಯ','Manyata Tech Park':'ಮಾನ್ಯತಾ ಟೆಕ್ ಪಾರ್ಕ್','Nagawara':'ನಾಗವಾರ','HBR Layout':'ಎಚ್ ಬಿ ಆರ್ ಲೇಔಟ್','Hennur':'ಹೆಣ್ಣೂರು','Kalyan Nagar':'ಕಲ್ಯಾಣ ನಗರ','Banaswadi':'ಬಾಣಸವಾಡಿ','Horamavu':'ಹೊರಮಾವು','Ramamurthy Nagar':'ರಾಮಮೂರ್ತಿ ನಗರ','Kasturi Nagar':'ಕಸ್ತೂರಿ ನಗರ','Tin Factory':'ಟಿನ್ ಫ್ಯಾಕ್ಟರಿ','KR Puram':'ಕೆ ಆರ್ ಪುರಂ','Mahadevapura':'ಮಹದೇವಪುರ','Doddanekundi':'ದೊಡ್ಡನೆಕ್ಕುಂದಿ','Marathahalli':'ಮಾರತಹಳ್ಳಿ','Bellandur':'ಬೆಳ್ಳಂದೂರು','Iblur':'ಇಬ್ಬಲೂರು','Agara Lake':'ಅಗರ ಕೆರೆ','HSR Layout':'ಎಚ್ ಎಸ್ ಆರ್ ಲೇಔಟ್','Silk Board':'ಸಿಲ್ಕ್ ಬೋರ್ಡ್','BTM Layout':'ಬಿ ಟಿ ಎಂ ಲೇಔಟ್','Jayadeva':'ಜಯದೇವ','JP Nagar':'ಜೆ ಪಿ ನಗರ','Nayandahalli':'ನಾಯಂಡಹಳ್ಳಿ','Hebbal Lake':'ಹೆಬ್ಬಾಳ ಕೆರೆ','Yelahanka':'ಯಲಹಂಕ','Jakkur Cross':'ಜಕ್ಕೂರು ಕ್ರಾಸ್','Kodigehalli':'ಕೊಡಿಗೇಹಳ್ಳಿ','Hoskote':'ಹೊಸಕೋಟೆ','Devanahalli':'ದೇವನಹಳ್ಳಿ','Doddaballapur':'ದೊಡ್ಡಬಳ್ಳಾಪುರ','KIA Terminal 2':'ವಿಮಾನ ನಿಲ್ದಾಣ','Electronic City':'ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ','KR Puram Bridge':'ಕೆ ಆರ್ ಪುರಂ ಸೇತುವೆ','Bommanahalli':'ಬೊಮ್ಮನಹಳ್ಳಿ','Hosur Road':'ಹೊಸೂರು ರಸ್ತೆ','Mysuru Road':'ಮೈಸೂರು ರಸ್ತೆ'
 };
 // Continuous profiles for ramps, underpasses and long expressway decks.
@@ -115,6 +136,13 @@ function course(route){
  for(let z=0;z<n;z++){
    const a=z*f;
    heading[z]=(.38*Math.sin(a/115+phase)+.208*Math.sin(a/65+.5*phase)+.09*Math.sin(a/37+1.1+phase))*Math.min(1,z/130);
+   if(route.urban){
+     // Tighter street-corner profiles with a finite approach and exit.
+     for(let j=1;j<marks.length-1;j++){
+       const t=(z-marks[j])/37;
+       if(Math.abs(t)<2)heading[z]+=(j%2===0?1:-1)*.34*Math.sin(t*Math.PI/2)*Math.cos(t*Math.PI/4)**2
+     }
+   }
    x[z]=z?x[z-1]+heading[z]:0;
    curve[z]=z?heading[z]-heading[z-1]:0;
    y[z]=elev[z]+1.1*Math.sin(z/188+phase)+.71*Math.sin(z/73)+.35*Math.sin(z/48+phase)

@@ -1,0 +1,196 @@
+/* Garage */
+#jobs{color:var(--lime);white-space:nowrap}
+#jobs span{display:inline}
+#jobs.how{padding:0 1em;width:auto;gap:.5em}
+#conditions,#jobStart{
+ position:absolute;z-index:2;top:calc(var(--top) + clamp(42px,3.4vw,59px) + 7px);
+ left:var(--side);color:#eef1fa;font:700 clamp(11px,.92vw,15px) Body;
+ background:#060c13ba;box-shadow:inset 0 0 0 1px #ffffff26;padding:.56em .9em;border-radius:6px;gap:.6em
+}
+#conditions:before{content:"";width:.56em;height:.56em;background:#ffba64;border-radius:50%}
+#conditions.measured:before{background:var(--lime)}
+#conditions:after{content:"›";font-size:1.1em;color:var(--lime)}
+#jobStart{left:auto;right:var(--side);max-width:53%;background:#09101fe6;color:var(--lime);line-height:1.4}
+.onJob #onAir,.onJob #continueTrip{display:none}
+#heroCar.tall{width:93%;margin:auto}
+#name.long{font-size:min(4.88vw,8.35dvh)}
+#variant{white-space:nowrap;letter-spacing:.085em}
+#tune button[data-tune]{padding:0 .94em;white-space:nowrap}
+#tune button[data-cmd=tuning]{padding:0 .78em}
+#tune button[data-tune="1"] svg{display:none}
+#route .routeText strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#route .routeText small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.hourSelect,.venueLine,.progressText{display:flex;align-items:center;justify-content:space-between}
+.hourSelect{font:bold 14px Body;gap:6px;margin:16px 0 5px}
+.hourSelect select{height:42px;border:1px solid #ffffff36;border-radius:5px;background:#0e151e;color:var(--paper);padding:0 10px;font:700 14px Body}
+#flowReport strong,.buildNote>b,.progressText strong,.missionBest{color:var(--lime)}
+.buildTable{margin:16px 0 18px;display:grid;gap:5px}
+.buildRow{display:grid;grid-template-columns:1.08fr 1fr 1fr 1.18fr;border:1px solid #ffffff26;border-radius:6px;min-height:46px;font:400 14px Body;color:#d4d9e1;padding:0 11px;text-align:right}
+.buildRow span:first-child{text-align:left}
+.buildRow[aria-pressed=true]{color:#0b1419;background:var(--lime);font-weight:700}
+.buildNote{padding-left:14px;border-left:2px solid var(--lime)}
+#modal .buildNote p{font-size:14px;margin:8px 0;color:#d2dbe4}
+#modal[data-panel=jobs]{width:555px}
+.progressText{font:700 13px Body;margin:8px 0 15px}
+.venueCard{display:grid;text-align:left;width:100%;justify-content:stretch;gap:4px;background:linear-gradient(110deg,#171e27 54%,#373669);border-radius:9px;border:1px solid #ffffff2e;margin-top:10px;padding:16px 18px}
+.venueCard.v1{background:linear-gradient(110deg,#171e27 54%,#164553)}
+.venueCard.v2{background:linear-gradient(110deg,#171e27 54%,#5f303a)}
+.venueCard strong{font:700 24px Cond}
+.venueCard span,.venueCard small,.missionBest{font-size:13px;line-height:1.4}
+.venueCard small{color:#d2d8e2;margin-top:4px}
+.venueLine{font-weight:700;letter-spacing:.06em;color:var(--lime);text-transform:uppercase}
+.venueLine em{font:700 20px Race;letter-spacing:.02em}
+@media(hover:hover){.buildRow:hover,.venueCard:hover,#conditions:hover{border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}}
+/* Driving display */
+#roadTime{font-weight:700;font-size:clamp(11px,.86vw,16px);color:#eef6ff;margin-top:4px;white-space:nowrap;text-shadow:0 1px 5px black}
+#mini{margin-top:21px}
+#warnings,#songText{pointer-events:none;position:absolute;font:700 clamp(13px,1.14vw,21px)/1.25 Cond}
+#warnings{top:calc(max(3.5dvh,env(safe-area-inset-top)) + clamp(79px,6.45vw,111px));left:50%;transform:translateX(-50%);display:flex;justify-content:center;white-space:nowrap;gap:.4em}
+#warnings span,#songText{border-radius:5px;background:#07101ee6;padding:.4em .85em;text-transform:uppercase;letter-spacing:.05em}
+#warnings .green{color:#6effa5}#warnings .red,#gripCue.slip{color:#ff927d}#warnings .amber,#gripCue.caution{color:#ffe548}
+#songText{top:calc(max(3.5dvh,env(safe-area-inset-top)) + clamp(48px,4.45vw,77px));right:var(--side);max-width:24%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#callout:not(.count){top:28%;font-size:clamp(20px,min(4.4dvh,6vw),60px)}
+#trackName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1130px){
+ #tune button[data-tune]{padding:0 .57em}
+ #tune button[data-cmd=tuning]{padding:0 .54em}
+ #variant{font-size:11px}
+ #trackName{font-size:min(2.06vw,23px)}
+}
+@media(max-width:840px){
+ #tune button[data-tune]{font-size:11px;padding:0 .47em}
+ .brand{font-size:2.65vw}
+}
+@media(max-aspect-ratio:1/1){
+ #hud #trackName{font-size:clamp(15px,4.4vw,23px)}
+ #roadTime{font-size:clamp(9px,2.52vw,14px);margin-top:2px}
+ #mini{margin:0}
+ #warnings{top:calc(max(3dvh,env(safe-area-inset-top)) + 18dvh + 46px);font-size:13px}
+ #callout:not(.count){top:34%;font-size:clamp(19px,5.65vw,40px)}
+ #songText{top:auto;right:auto;bottom:5.5%;left:50%;transform:translateX(-50%);max-width:68%}
+ #position b{font-size:clamp(10px,2.7vw,14px)}
+ #position{left:2.8vw}
+}
+@media(max-aspect-ratio:4/5),(max-width:680px) and (max-aspect-ratio:6/5){
+ header nav [data-cmd=help]{display:none}
+ .brand{font-size:clamp(13px,4.06vw,26px)}
+ #jobs.how{padding:0 .6em;font-size:clamp(11px,2.85vw,16px)}
+ #jobs.how svg{display:none}
+ #conditions{top:calc(var(--top) + clamp(32px,8.6vw,44px) + 1px);background:none;box-shadow:none;font-size:clamp(9px,2.51vw,14px);padding:3px 0;gap:.4em;text-shadow:0 1px 3px black}
+ #name.long{font-size:min(8.42vw,5.27dvh);margin-top:.16em;margin-bottom:.18em}
+ #tune button[data-tune]{font-size:clamp(11px,2.87vw,16px)}
+ #tune button[data-cmd=tuning]{grid-row:1 / span 3;padding:0}
+ #spec{top:calc(var(--top) + max(7.5dvh,55px));height:calc(60dvh - var(--top) - max(7.5dvh,55px))}
+ #variant{font-size:clamp(9px,2.48vw,15px);letter-spacing:.045em}
+ .eyebrow{gap:.5em}
+ #jobStart{left:5%;right:auto;top:auto;bottom:38.4dvh;max-width:90%;font-size:clamp(9px,2.4vw,15px);padding:.4em .65em;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+ .onJob #performance{bottom:2.1dvh}
+ #heroCar.tall{width:91%}
+ .buildRow{padding:0 7px;font-size:clamp(11px,3.2vw,14px)}
+ .venueCard{padding:12px}
+ .hourSelect select{font-size:13px;padding:0 4px}
+ #modal .presets button{font-size:12px}
+}
+@media(max-width:370px) and (orientation:portrait){
+ #jobs.how{padding:0 .42em}
+ #hud #roadTime{font-size:8.5px}
+ #tune{grid-template-columns:1fr 27px}
+}
+@media(max-height:550px) and (min-aspect-ratio:6/5){
+ #conditions{top:var(--top);height:32px;left:30vw;font-size:10px;padding:0 .55em}
+ #jobStart{top:calc(var(--top) + 35px);font-size:10px;max-width:60%;padding:.24em .65em}
+ #name.long{font-size:min(4.8vw,8.9dvh)}
+ #jobs.how{padding:0 .65em;font-size:12px}
+ #jobs.how svg{display:none}
+ #tune button[data-tune]{padding:0 .43em;font-size:10px}
+ #variant{font-size:10px}
+ #roadTime{font-size:10px}
+ #mini{margin-top:14px}
+ #warnings{top:calc(4dvh + 63px);font-size:11px}
+ #callout:not(.count){top:34%;font-size:19px}
+ #songText{font-size:11px;top:calc(4dvh + 35px)}
+}
+@media(max-height:550px) and (min-aspect-ratio:6/5) and (max-width:733px){
+ header nav [data-cmd=help]{display:none}
+ #conditions{font-size:9px;left:30vw}
+}
+#daily{color:#0b131a;background:var(--lime);white-space:nowrap;gap:.36em;aspect-ratio:auto;width:auto;padding:0 .9em}
+#daily>span{display:inline}
+header nav button.how{gap:.45em;padding:0 .9em}
+@media(min-width:1131px) and (max-width:1380px){header nav [data-cmd=help]{display:none}}
+@media(max-width:1130px){header nav button.how:not(#daily,#jobs){padding:0}#daily .wide{display:none}}
+@media(max-aspect-ratio:4/5),(max-width:730px) and (max-aspect-ratio:6/5){
+ .brand{font-size:3.7vw}
+ .brand svg{margin-right:.08em}
+ #daily,#jobs.how{padding:0 .62em;font-size:clamp(10px,2.8vw,15px)}
+ #daily svg,#jobs svg,header nav [data-cmd=audio],header nav [data-cmd=help]{display:none}
+ #spec .eyebrow{max-width:55vw;letter-spacing:0}
+ #variant{font-size:2.36vw;letter-spacing:0}
+ .car[data-car="8"] span,.car[data-car="9"] span{font-size:min(2.75vw,15px)}
+ #jobStart{bottom:38.75dvh}
+ .onJob #performance{bottom:2.4dvh}
+ #hud nav #driveMode{padding:0 .55em}
+}
+@media(max-width:355px) and (orientation:portrait){
+ #daily,#jobs.how{padding:0 .4em}
+ .brand{font-size:3.6vw}
+ #hud nav button:not(#driveMode){width:30px;height:30px}
+ #hud #driveMode{height:30px}
+ #warnings{top:calc(max(3dvh,env(safe-area-inset-top)) + 18dvh + 52px)}
+ #callout:not(.count){top:37%}
+}
+@media(max-height:550px) and (min-aspect-ratio:6/5){
+ #daily{font-size:11px;padding:0 .65em}
+ #daily svg,#daily .wide,header nav [data-cmd=help],header nav [data-cmd=records]{display:none}
+ #conditions{left:35vw;padding:0 .36em;font-size:9px}
+ .brand{font-size:2.52vw}
+ #spec{width:31vw}
+ #variant{font-size:1.35vw}
+ .car[data-car="8"] span,.car[data-car="9"] span{font-size:1.5vw}
+}
+@media(max-height:550px) and (min-aspect-ratio:6/5) and (max-width:700px){
+ header nav [data-cmd=audio],header nav [data-cmd=full]{display:none}
+ #conditions{font-size:8px}
+}
+#modal[data-panel=daily]{width:490px;overflow-x:hidden}
+#modal[data-panel=daily] h3{font-size:clamp(38px,6.4dvh,56px);color:var(--lime)}
+#modal[data-panel=daily] .sheet-head{margin-bottom:8px}
+.dailyMeta,.dailyExtras{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.dailyMeta{font:700 14px Body;color:#e2edff}
+.dailyMeta b{font:700 12px Body;color:#bdc4d0}
+.dailyPhoto{position:relative;border-radius:9px;margin:14px 0;overflow:hidden;height:clamp(110px,20dvh,179px);background-size:cover;background-position:50% 65%;box-shadow:inset 0 -28px 45px #030b15ae}
+.dailyPhoto img{display:block;margin:auto;height:100%;width:94%;object-fit:contain;padding:5px;filter:drop-shadow(0 5px 6px #000a)}
+.commuteRoute{font:700 clamp(23px,3.7dvh,32px)/1.11 Cond}
+.dailySub{font:700 13px/1.55 Body;color:#c1cbd9;margin-top:5px}
+#modal .intro,#modal .howDaily{font-size:14px;line-height:1.5;margin:12px 0}
+.intro b{color:#ffce8d}
+#modal .howDaily{color:white;margin-bottom:0}
+.dailyExtras .secondary{font-size:13px;min-height:44px}
+@media(max-height:690px){
+ #modal[data-panel=daily]{max-height:94dvh}
+ .dailyPhoto{height:15dvh;margin:8px 0}
+ .dailySub{font-size:12px}
+ #modal .intro,#modal .howDaily{font-size:13px;margin-top:7px}
+ #modal .dailyExtras .secondary{font-size:12px;min-height:39px;margin-top:8px}
+ #modal[data-panel=daily] .primary{min-height:44px;margin-top:9px}
+}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+ #modal[data-panel=daily]{width:730px}
+ #modal[data-panel=daily] #modalInner{display:grid;grid-template-columns:40% 1fr;gap:5px 14px;align-items:center}
+ #modal[data-panel=daily] .sheet-head{grid-column:1/-1;margin-bottom:0}
+ #modal[data-panel=daily] .dailyMeta{grid-column:1;grid-row:2;font-size:12px}
+ .dailyPhoto{grid-column:1;grid-row:3/span 4;height:36dvh;margin:0}
+ #modal .commuteRoute{font-size:21px}
+ #modal .howDaily,#modal .intro{font-size:12px;margin:0}
+ .dailySub{margin:0;font-size:11px}
+ #modal[data-panel=daily] .primary{grid-column:1;grid-row:7;margin-top:0}
+ #modal[data-panel=daily] .dailyExtras{grid-column:2;grid-row:7}
+}
+#modal .commuteRoute{text-wrap:balance;font-size:clamp(22px,3.22dvh,28px)}
+@media(max-height:540px) and (min-aspect-ratio:6/5){#modal .commuteRoute{font-size:20px}}
+@media(max-width:355px) and (orientation:portrait){header .brand{font-size:3.4vw}}
+@media(max-width:375px) and (orientation:portrait){#position b{font-size:9.5px}}
+#damageCue,.roadResult b{color:#ffdd76}
+#potholePoints{font:700 clamp(14px,1.3vw,19px) Cond;color:var(--lime);margin-bottom:.3em;position:absolute;right:0;bottom:-1.7em;text-shadow:0 1px 4px #060c11}
+#race.cockpit #potholePoints{bottom:-1.8em}
+@media(max-width:370px){#potholePoints{font-size:12px}}

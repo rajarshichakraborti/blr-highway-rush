@@ -14,9 +14,10 @@
 <link rel="stylesheet" href="radio.css?v=551b900881">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css?v=a916ff12d5">
+<link rel="stylesheet" href="city.css?v=d4cfa93760">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Can you cross Silk Board in under a minute?">
-<meta property="og:description" content="Take a Stage 1 Audi A4 from Ragigudda to Silk Board in BLR Highway Rush. Play on your phone or laptop.">
+<meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
 <meta property="og:image" content="https://rajarshichakraborti.github.io/blr-highway-rush/art/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -56,6 +57,8 @@
   <header>
     <div class="brand" aria-label="BLR Highway Rush"><svg viewBox="0 0 64 42"><path d="M0 38 17 4h7L7 38zm12 0L29 4h8L20 38zm14 0 17-34h18L44 38z" fill="currentColor"/></svg><span>BLR HIGHWAY</span>RUSH</div>
     <nav>
+      <button id="daily" data-cmd="daily" class="how" aria-label="Daily challenge"><svg><use href="#timer"/></svg><span>Daily<span class="wide"> challenge</span></span></button>
+      <button id="jobs" data-cmd="jobs" class="how" aria-label="City missions"><svg><use href="#pin"/></svg><span>Missions</span></button>
       <button data-cmd="settings" class="how driveSet" title="Drive settings" aria-label="Drive settings"><svg><use href="#dial"/></svg><span id="driveLabel">Drive mode</span></button>
       <button data-cmd="radio" class="how" title="Radio" aria-label="Radio"><svg><use href="#radioIcon"/></svg><span>Radio</span></button>
       <button data-cmd="help" class="how" aria-label="How to play"><svg><use href="#gamepad"/></svg><span>How to play</span></button>
@@ -64,6 +67,8 @@
       <button data-cmd="full" title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
     </nav>
   </header>
+  <button id="conditions" data-cmd="settings" title="Time of day and traffic"></button>
+  <button id="jobStart" data-cmd="jobs" hidden></button>
   <button data-cmd="radio" id="onAir"></button>
   <div id="hero"><div class="car-shadow"></div><img id="heroCar" src="art/a4.webp" draggable="false" alt="White Audi A4"></div>
   <section id="spec" aria-label="Selected car">
@@ -71,7 +76,7 @@
     <h1 id="name">Audi A4</h1>
     <button class="meta" data-cmd="detail" title="View listing and tune details"><strong id="price"></strong><i></i><span id="km"></span><svg><use href="#info"/></svg></button>
     <div id="performance"></div>
-    <div id="tune" role="group" aria-label="Engine tune"><button data-tune="0">Stock</button><button data-tune="1"><svg><use href="#bolt"/></svg>Stage 1</button><button data-cmd="tuning" aria-label="Tune setup" title="Tune setup"><svg><use href="#tuneIcon"/></svg></button></div>
+    <div id="tune" role="group" aria-label="Engine tune"><button data-tune="0">Stock</button><button data-tune="1"><svg><use href="#bolt"/></svg>Stage 1</button><button data-tune="2">Stage 2</button><button data-cmd="tuning" aria-label="Tune setup" title="Tune setup"><svg><use href="#tuneIcon"/></svg></button></div>
   </section>
   <div id="dock">
     <div id="garage">
@@ -91,7 +96,7 @@
 <main id="race" hidden>
   <canvas id="world" aria-label="Highway racing game"></canvas>
   <div id="hud">
-    <div id="location"><div id="trackName"></div><div id="nextStop"></div></div>
+    <div id="location"><div id="trackName"></div><div id="nextStop"></div><div id="roadTime"></div></div>
     <div id="progress"><div><span id="clock"></span><span id="left"></span></div><div id="line"><div id="travel"></div><i id="rivalMark" hidden></i></div><div id="position" hidden><strong></strong><span></span><b></b></div></div>
     <nav>
       <button id="driveMode" aria-label="Switch drive mode" data-cmd="driveMode" title="Switch drive mode (M)">Auto</button>
@@ -102,7 +107,9 @@
     </nav>
   </div>
   <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
-  <div id="rush"><span id="speed">0</span> <small>km/h</small><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
+  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
+  <div id="warnings"><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span></div>
+  <div id="songText" hidden></div>
   <div id="callout" role="status"></div>
   <div id="controls">
     <div class="pair">
@@ -122,21 +129,31 @@ if(location.protocol==='https:'&&location.hostname==='rajarshichakraborti.github
  history.replaceState(null,'','./'+(location.hash||'#route=double&car=a4&tune=1&drive=2&view=chase&light=route&traffic=normal&opponent=club&rain=0'));
 }
 </script>
-<script src="data.js?v=3fdbf83171"></script>
-<script src="routes.js?v=dd2ba8b4bb"></script>
-<script src="traffic.js?v=acc7c40587"></script>
-<script src="trafficflow.js?v=fe1d21936d"></script>
+<script src="data.js?v=5ad54e9835"></script>
+<script src="routes.js?v=fb62a13eb4"></script>
+<script src="traffic.js?v=46674a495c"></script>
+<script src="trafficflow.js?v=98288bb554"></script>
 <script src="streetscape.js?v=5b3a048d60"></script>
-<script src="music.js?v=e0700ef3fc"></script>
+<script src="music.js?v=a6410eef41"></script>
 <script src="maps.js?v=db6ebdeb8d"></script>
-<script src="cockpit.js?v=9a52e63e9d"></script>
-<script src="render.js?v=34f079e916"></script>
+<script src="cockpit.js?v=15e16db7d1"></script>
+<script src="render.js?v=d106465e0b"></script>
 <script src="radio.js?v=907173d829"></script>
-<script src="drive.js?v=fcaf795208"></script>
-<script src="rival.js?v=52a8582c0a"></script>
-<script src="engine.js?v=da536fa152"></script>
-<script src="monsoon.js?v=240ee5cfc1"></script>
-<script src="challenge.js?v=da4a2a5b54"></script>
+<script src="drive.js?v=cc57491ac1"></script>
+<script src="rival.js?v=b1953b6891"></script>
+<script src="engine.js?v=a884019041"></script>
+<script src="monsoon.js?v=f0a1c0a16e"></script>
+<script src="challenge.js?v=1f9d0a5184"></script>
 <script src="counter.js?v=2b735414b0"></script>
-<script src="game.js?v=e75d61859a"></script>
+<script src="tuning.js?v=b164b1782f"></script>
+<script src="handling.js?v=47f4aba2ce"></script>
+<script src="adaptive.js?v=7366788898"></script>
+<script src="conditions.js?v=6184acd154"></script>
+<script src="missions.js?v=afa4db9b67"></script>
+<script src="cityart.js?v=c7fff9f4e4"></script>
+<script src="hazards.js?v=c50f6cf13b"></script>
+<script src="works.js?v=1013ab8a18"></script>
+<script src="ghost.js?v=edfe94453d"></script>
+<script src="daily.js?v=ab98c39e5f"></script>
+<script src="game.js?v=7157431bc6"></script>
 </body></html>

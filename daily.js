@@ -1,0 +1,153 @@
+'use strict';
+// One fixed grid per Bengaluru calendar day. Old links keep the original grid.
+// The ghost is a position trace in the fragment, so no replay server is needed.
+const commute=(()=>{
+ // A controller ran the public car through both junctions without a penalty.
+ const paceCar='G1AOPkAAAAACkAAykHCKwODjIUFD0bGckiIU4vLU89OM5LQ85XTU5gTs9dS9BbTFFcT1NhUtRkVFVlVNVmVVRlU9NkUdNhUFJfTFJTPc9CNcVANzdEPbJQRzFZRjBPOq8-M649Mi48MS47Mq49My4-NC4_NK9ANjRCOD5FOslIPk5OPk9KPtFJOtFCNVE7NNFCO09NQs5QQU9NQNBOQUxOQUBPQ7NUTDBhVjBtX7B4ZjF8aLJ-aTJ_aTp-Zsh3YM5xWs9qVU9jT09bSdBURNFRQ1JRRNNVSFVYTFZbS1RaS0paS7pcTbNbSbFWRrBTRq9WSC5YSy1cTiteTytfT6xeSqxXRS1OPyxHOSxDNS0-NqxENas6LCwuIS0jF60WDS0JBC0FAy0FA60EAy0EAy0EAy0DAy0DCC0RFK0fH60tLC07N61KQy1WRi5RQbpNQMlQRE9USFJbUNRlWNRvYNN4ZdN8aNN-adJ_aVJ_ZlBmVUZlU7tjUrRlWTFwYbF4ZjF8aLF-abB-aLF7YzxzXctsV09kUc9fS89XRc5QQU5MPk5JPk5LPsxNQr5TR7JYRq9TQS9MPi9MQ7FUQzFNNbFNJu0M';
+ const week=[
+  ['hosur',7,10,0,4,10,0,61],['airport',9,14,7,6,6,0,67],
+  ['double',0,3,1,2,18,1,60],['satellite',3,6,9,7,15,0,66],
+  ['cooke',0,3,6,0,20,0,55],['east',3,9,8,5,17,1,61],['fly',3,6,2,3,23,0,64]
+ ];
+ let briefing=null,active=null,original=null,result=null;
+ const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+ const calendar=key=>{
+   if(!/^20\d\d-\d\d-\d\d$/.test(key)||!Number.isFinite(Date.parse(key))||new Date(key).toISOString().slice(0,10)!==key)key=today();
+   const n=Math.round((Date.parse(key)-Date.UTC(2026,11,15))/86400000);
+   const [id,from,to,car,map,hour,rain,goal]=week[(n%7+7)%7];
+   const i=routes.findIndex(r=>r.id===id);
+   const section={route:i,from,to},route=runRoute(i,false,section);
+   return {key,i,section,route,car,map,hour,rain,goal}
+ };
+ const title=d=>d.route.stops[0]+' → '+d.route.stops.at(-1);
+ const bestKey=d=>'daily-'+d.key;
+ const time=t=>raceTime(Math.round(t*100)/100+.00001);
+ const previous=d=>storage.get(bestKey(d),null);
+ const score=t=>Math.round(t*100)/100;
+ function open(key,code='',fallback=0,link=false,pace=false){
+   if(mode!=='home')return;
+   const d=calendar(key||today()),saved=previous(d),friend=ghostTape.decode(code,d.route.length);
+   const self=!link&&saved&&ghostTape.decode(saved.code,d.route.length);
+   const validTime=Number.isFinite(fallback)&&fallback>=d.route.length/106&&fallback<=2400;
+   d.tape=friend||self||null;
+   const demo=friend&&pace;d.demo=!!demo;
+   d.friend=!!friend&&!demo;d.sharedCode=friend?code:self?saved.code:'';
+   d.target=score(d.tape?.total||(validTime?fallback:d.goal));
+   d.label=demo?'Pace car':friend?'Friend’s ghost':self?'Personal best':validTime?'Friend’s time':'Daily target';
+   briefing=d;panel='daily';
+   const car=cars[d.car],build=car.builds[d.map],tuned=build.stage?'Stage '+build.stage+' · '+build.brand+(['code6','wolf'].includes(build.kind)?' sim':''):'Stock';
+   const heading=demo?'Silk Board challenge':friend?'A friend challenged you':self?'Race your best run':validTime?'Beat your friend’s time':'Daily challenge';
+   const context=demo?'Beat the ghost car to Silk Board. You can drive through the ghost.':friend?'Beat your friend’s time. Their ghost car can’t hit you.':self?'Race the ghost of your best run. Can you shave off a second?':link&&(code||validTime)?'The replay is missing. You can still race the clock.':'Set a time, then send your run to a friend to race.';
+   const controls=typeof matchMedia!=='undefined'&&(matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:600px)').matches)?
+     'Hold Gas. Steer with ◀ ▶ and brake before turns. Tap Speed Mode to boost.':'Hold ↑ or W for gas. Steer with ← →, brake with ↓ and boost with Space.';
+   const stamp=demo?'Ghost race':d.key===today()?'Today':d.key;
+   sheet('Beat '+time(d.target),
+     '<div class="dailyMeta"><span>'+heading+'</span><b>'+stamp+'</b></div>'+
+     '<div class="dailyPhoto" style="background-image:linear-gradient(90deg,#06101bad,#06101b25),url(art/'+(d.hour>=19?'night':'sky0')+'.webp)"><img src="art/'+(car.sprite||car.id)+'.webp" alt="'+car.name+'"></div>'+
+     '<div class="commuteRoute">'+title(d)+'</div>'+
+     '<div class="dailySub">'+kmLabel(d.route.length/1000)+' · '+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+car.year+' '+car.name+' · '+tuned+'</div>'+
+     '<p class="intro">'+context+' <b>Each hit adds 3s. Running a red adds 5s.</b> Dodge potholes for 25 bonus points.</p>'+
+     '<p class="howDaily">'+controls+'</p>'+
+     btn('goDaily',icon('flag')+(demo?'Race the ghost':friend?'Race your friend':self?'Race your ghost':'Race now'),true)+
+     '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('close','Choose car & route')+'</div>')
+ }
+ function boot(fromSetup){
+   if(!window.location?.href)return;
+   const u=new URL(window.location.href),params=u.searchParams,hash=new URLSearchParams(u.hash.slice(1));
+   if(params.get('race')==='silk-board'){open('2026-12-15',paceCar,58.34,true,true);return}
+   if(params.has('daily')||hash.has('daily')||hash.has('ghost')){
+     const code=hash.get('ghost')||'',key=params.get('daily')||hash.get('daily');
+     open(key,code,Number(params.get('beat'))/100,!!(code||params.has('beat')));
+     return
+   }
+   if(!fromSetup&&!storage.get('welcomed',false)){
+     storage.set('welcomed',true);open()
+   }
+ }
+ function go(){
+   if(!briefing||mode!=='home')return;
+   original={ci,ri,tune,prefs:{...prefs},dealerPref};active=briefing;
+   const d=active;
+   ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
+   Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
+     longDrive:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+   start()
+ }
+ function bind(g){
+   $('#driveMode').hidden=!!active;
+   if(!active)return;
+   g.daily=active;g.tape=active.tape;ghostTape.record(g)
+ }
+ function restore(){
+   if(!original)return;
+   ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
+   delete prefs.section;Object.assign(prefs,original.prefs);
+   original=active=result=null;$('#driveMode').hidden=false;
+   storage.set('welcomed',true);
+   try{history.replaceState(null,'',window.location.pathname)}catch{}
+ }
+ function hud(g){
+   const d=g.daily,tag=$('#position'),marker=$('#rivalMark'),delta=d.target-jobClock();
+   tag.hidden=false;marker.hidden=!g.rival;
+   tag.classList.toggle('leading',delta>0);
+   $('#position strong').textContent=time(d.target);
+   $('#position span').textContent=g.rival?d.label:'Daily';
+   const gap=g.rival?g.dist-g.rival.z:0;
+   $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
+   if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
+   $('#trackName').textContent='Daily challenge'
+ }
+ function finish(g){
+   const d=g.daily,code=ghostTape.encode(g),record=ghostTape.decode(code,g.route.length);
+   const total=score(record?.total??jobClock()),diff=score(total-d.target);
+   const saved=previous(d),best=!saved||total<saved.total;
+   result={code:record?code:'',total};
+   if(best)storage.set(bestKey(d),result);
+   const verdict=diff===0?'Dead heat':diff<0?'You beat '+(d.demo?'the ghost':d.friend?'your friend':d.tape?'your ghost':'the target')+' by '+Math.abs(diff).toFixed(2)+'s':'Missed by '+diff.toFixed(2)+'s';
+   sheet(diff<0?'You did it!':diff===0?'Photo finish':'Go again?',
+     '<div class="region">'+title(d)+'</div><div class="bigtime">'+time(total)+'</div>'+
+     '<p class="outcome">'+verdict+'</p>'+
+     '<div class="resultRow"><span>Drive<strong>'+time(g.time)+'</strong></span><span>'+g.hits+' hit'+(g.hits===1?'':'s')+'<strong>+'+3*g.hits+'s</strong></span><span>'+g.reds+' red light'+(g.reds===1?'':'s')+'<strong>+'+5*g.reds+'s</strong></span></div>'+
+     surfaceResult()+'<p class="note">'+(best?'New personal best':'Best '+time(saved.total))+' · '+d.label+' '+time(d.target)+'<br>'+(record?'Share your ghost. Friends get your car, route, traffic and weather.':'Share your time. This run has no replay.')+'</p>'+
+     btn('dailySend',icon('linkIcon')+'Challenge a friend',true)+
+     '<div class="dailyExtras">'+btn('start','Retry')+btn('dailyCopy','Copy link')+'</div>'+btn('quit','Back to garage'),false)
+ }
+ function invite(){
+   const d=active||briefing,u=new URL(window.location.href);
+   u.search='';u.hash='';u.searchParams.set('daily',d.key);
+   const sent=active?result:null;
+   if(!sent&&d.demo){u.search='?race=silk-board';return u.href}
+   if(sent||d.tape||d.label==='Friend’s time'){
+     u.searchParams.set('beat',Math.round((sent?sent.total:d.target)*100));
+     const code=sent?sent.code:d.sharedCode;
+     if(code)u.hash='ghost='+code
+   }
+   return u.href
+ }
+ async function share(native){
+   const d=active||briefing,url=invite(),b=$('[data-cmd='+(native?'dailySend':'dailyCopy')+']');
+   if(native&&typeof navigator.share==='function'){
+    try{await navigator.share({title:'BLR Highway Rush',text:'Can you beat my '+time(result.total)+' from '+title(d)+'? Race my run in your browser.',url});return}
+    catch(e){if(e.name==='AbortError')return}
+   }
+   try{await navigator.clipboard.writeText(url);b.textContent=native?'Link copied · send it to a friend':'Link copied!'}
+   catch{
+     let field=$('#manualCopy');
+     if(!field){field=document.createElement('input');field.id='manualCopy';field.readOnly=true;field.setAttribute('aria-label','Copy challenge link');b.parentNode.after(field)}
+     field.value=url;field.focus();field.select();b.textContent='Copy the selected link'
+   }
+ }
+ function action(cmd){
+   if(cmd==='daily')open();
+   else if(cmd==='close'&&panel==='daily'){
+     try{history.replaceState(null,'',window.location.pathname)}catch{}
+     storage.set('welcomed',true);dismiss()
+   }
+   else if(cmd==='goDaily')go();
+   else if(cmd==='dailyCopy'||cmd==='dailySend')share(cmd==='dailySend');
+   else if(cmd==='driveMode'&&g?.daily)message('Auto · fixed for this race','bonus',.9);
+   else return false;
+   return true
+ }
+ return {open,boot,action,bind,hud,finish,restore,calendar,invite}
+})();

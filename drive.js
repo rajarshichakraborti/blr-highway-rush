@@ -8,30 +8,36 @@ const driveModes=[
 let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null;
 const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section);
 const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection);
-function isNight(route){return prefs.light==='night'||(prefs.light==='route'&&route.theme==='local')}
-function skyName(route){return isNight(route)?'nightsky':prefs.light==='day'||route.theme==='local'?(route.theme==='country'?'sky2':route.theme==='airport'?'sky1':'sky2'):route.art}
-function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+route.to:''),route.longDrive?'long':'short',prefs.density].join('-')}
+function isNight(route){return lighting()==='night'||(prefs.light==='route'&&route.theme==='local')}
+function skyName(route){return isNight(route)?'nightsky':lighting()==='dusk'?'sky0':lighting()==='day'||route.theme==='local'?(route.theme==='country'?'sky2':route.theme==='airport'?'sky1':'sky2'):route.art}
+function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+route.to:''),route.longDrive?'long':'short',prefs.density+(prefs.density==='live'&&replayHour()!==null?'@'+replayHour():'')].join('-')}
 function presets(name,choices,active){
  return '<div class="presets">'+choices.map(([v,t])=>'<button data-pref="'+name+'" data-value="'+v+'" aria-pressed="'+(String(active)===String(v))+'">'+t+'</button>').join('')+'</div>'
 }
 function settingsSheet(){
  const inRun=mode==='paused';
+ if(inRun&&g.daily)return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
+ btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings','<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p><div class="region">Camera</div>'+
   presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
-  (inRun?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
-   '<p class="note">Beat the marked car to the finish. You can pass through it. Long drives are always solo.</p>')+
-  '<div class="region">Lighting</div>'+presets('light',[['route','Route default'],['day','Daylight'],['night','Night']],prefs.light)+
-  (inRun?'':'<div class="region">Traffic</div>'+presets('density',[['empty','Clear'],['light','Light'],['normal','Regular']],prefs.density))+
+  (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
+   '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
+  conditionsPanel(inRun)+
   '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold gas'],[1,'Auto accelerate']],prefs.autoGas)+
   '<p class="note">Auto accelerate takes over after your first press of the gas pedal. Hold the brake to slow down.</p>'+
   '<div class="aux">'+btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
+  (inRun?'':btn('help','How to play'))+
   btn('close',inRun?'Resume drive':'Done',true))
+ updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
- prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;storage.set('prefs',prefs);
+ if(g?.daily&&name!=='view')return;
+
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily)storage.set('prefs',prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
@@ -128,7 +134,7 @@ function restorePicker(){
  openPage('routes');mapRoute=i;mapSection=sec;mapLong=long;selectGroup(routes[i].group,i)
 }
 function setRoute(){
- prefs.section=previewRoute().custom?mapSection:null;prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
+ prefs.job=null;prefs.section=previewRoute().custom?mapSection:null;prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
 }
 function syncMap(force=false){
  const now=performance.now();
@@ -136,7 +142,7 @@ function syncMap(force=false){
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);
@@ -144,13 +150,13 @@ function savedTrip(){
 }
 function loadTrip(){
  const t=savedTrip();if(!t)return;
- Object.assign(prefs,t.prefs,{longDrive:true});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
+ Object.assign(prefs,t.prefs,{longDrive:true,job:null});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
  showCar(t.ci);showRoute(routes.findIndex(r=>r.id===t.id));start(t)
 }
 // A portable challenge contains only playable options. Music files, records and saved trips never leave this browser.
 function setupUrl(){
  const r=panel==='routes'?previewRoute():selectedRoute(),url=new URL(window.location.href);
- url.search='';url.hash=new URLSearchParams({route:r.id,from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,opponent:prefs.opponent}).toString();
+ url.search='';url.hash=new URLSearchParams({route:r.id,hour:prefs.hour,job:panel==='routes'?'':missionOf(r)?.id||'',from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,opponent:prefs.opponent}).toString();
  return url.toString()
 }
 function openChallenge(){
@@ -158,15 +164,21 @@ function openChallenge(){
  const q=new URLSearchParams(window.location.hash.slice(1)),i=routes.findIndex(r=>r.id===q.get('route'));if(i<0)return;
  const car=cars.findIndex(c=>c.id===q.get('car'));
  if(car>=0)ci=car;ri=i;
- if(q.has('tune')){tune=Number(q.get('tune'))>0?1:0;dealerPref=q.get('tune')==='2';storage.set('dealerPref',dealerPref)}
+ if(q.has('tune')){
+   const n=Number(q.get('tune')),m=cars[ci].builds[n]||cars[ci].builds[0];
+   tune=m.stage;if(n&&m.stage){prefs.tuner=m.kind;dealerPref=n===2;storage.set('dealerPref',dealerPref)}
+ }
+ if(q.has('hour')){const h=Number(q.get('hour'));prefs.hour=Number.isInteger(h)&&h>=0&&h<24?h:-1}
+ prefs.job=q.get('job')===routes[i].id&&errands.some(m=>m.id===routes[i].id)?routes[i].id:null;
  prefs.longDrive=q.get('km')==='long';
  prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
- if(['route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
+ if(['clock','route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
  if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
  if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
- if(['normal','light','empty'].includes(q.get('traffic')))prefs.density=q.get('traffic');
+ if(['live','normal','light','empty'].includes(q.get('traffic')))prefs.density=q.get('traffic');
+ if(prefs.job){prefs.longDrive=false;prefs.section=null;if(['empty','light'].includes(prefs.density))prefs.density='live'}
  storage.set('prefs',prefs);
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
 }

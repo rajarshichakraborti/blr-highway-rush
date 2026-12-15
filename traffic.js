@@ -132,7 +132,7 @@ function makeTraffic() {
   path('M2 275Q73 334 228 299T398 281V433H2Z',v(276,150,'#1674ce','#1c65b5','#143985'));
   box(2,248,396,176,0,contour());
   box(64,318,272,93,4,'#1b63ac','#132d54',2);
-  word('B M T C',200,348,26,white,140);
+  word('B M T C',200,350,35,white,180);
   for(let y=359;y<397;y+=7)box(79,y,242,4,1,'#0c315e','#4d90d4',.8);
   box(2,410,396,35,10,v(410,35,'#5e96bd','#20385c','#122242','#0f1625'),black,2);
   plate(147,414,106,'KA 57 F 1046');
@@ -143,6 +143,55 @@ function makeTraffic() {
     box(23,419,95,10,2,'#dd3236',black,2);
     dot(75,328,3,metal());
   });
+
+  // Local school coach with a split rear door, warning lamps and safety grille.
+  start('school',508);
+  base(40,428,55,79);
+  const enamel=v(0,461,'#fff193',[.1,'#ffbd14'],[.35,'#ffdc28'],[.73,'#ffca07'],'#d57800');
+  box(2,3,396,460,32,enamel,'#392913',4);
+  box(3,6,394,452,31,contour());
+  line('M34 11Q202 5 366 11','#fff9cd',5);
+  box(71,20,258,53,6,'#ffe055','#372713',3);
+  word('SCHOOL BUS',200,59,36,black,242);
+  box(3,88,394,162,0,'#171e29');
+  box(2,268,396,14,1,black);
+  box(2,379,396,15,1,black);
+  box(86,78,228,340,8,enamel,'#503713',3);
+  pair(()=>{
+    box(11,26,53,35,11,'#18171a','#775337',2);
+    dot(26,43,11,'#ff322b','#470d14',3);
+    dot(49,43,10,'#ff9c00','#713c13',2);
+    line('M21 40L28 37M45 40L51 38','#fff4c6',3);
+    glass('M14 105Q14 97 24 97H77V241H14Z',97,144);
+    glass('M95 96Q95 89 104 89H196V241H95Z',89,152);
+    box(18,184,52,47,8,'#101f32aa');
+    box(102,177,72,48,10,'#101f32aa');
+    for(let y=129;y<=222;y+=29){
+      box(12,y,68,5,1,'#080e16');
+      box(94,y,102,5,1,'#080e16');
+      line('M96 '+y+'h98M14 '+y+'h62','#8d98a2',1);
+    }
+    for(let y=136;y<391;y+=200)box(76,y,19,32,3,steel,black,2);
+    box(16,303,36,116,10,steel,black,3);
+    lamp(21,310,26,25,'#ff901a');lamp(21,340,26,34);
+    box(21,379,26,11,3,white);
+    lamp(21,395,26,17);
+    box(54,292,9,120,1,'#c62e1c');
+  });
+  box(109,250,182,23,1,'#932014');
+  word('EMERGENCY EXIT',200,268,17,white,169);
+  path('M155 280L213 374H98Z','#fff5d4','#be1d19',7);
+  // School crossing pictogram.
+  dot(150,313,7,black);dot(171,328,6,black);
+  line('M149 325L143 343L130 358M143 343L154 348L156 363M135 332L149 325L163 341M171 338L168 349L163 362M168 349L180 362M161 341L172 338L181 345',black,6);
+  box(231,292,62,18,6,'#362d22',black,2);
+  box(237,295,51,6,2,metal());
+  word('STOP',260,343,22,'#962012',82);
+  word('FOR CHILDREN',261,362,13,black,87);
+  box(96,389,208,11,2,'#d32c14');
+  box(3,425,394,36,11,v(425,36,'#5a5b61','#1c232c','#11151e'),black,3);
+  pair(()=>box(21,435,92,9,2,'#f3422a',black,2));
+  plate(141,429,118,'KA 01 S 0261');
 
   // Decorated goods carrier
   start('truck',550);
@@ -260,5 +309,177 @@ function makeTraffic() {
   word('EECO',89,256,9,steel,33);
   box(24,349,352,39,10,v(349,39,'#495766','#303a46','#17222c','#0f1519'),black,2);
   pair(()=>lamp(43,359,42,12));
+
+  // A city scooter, seen over the rear wheel. With the mirrors included,
+  // 400 by 840 drawing units project to 0.86 by 1.81 metres on the road.
+  for (const kind of ['bike','swiggy','zomato']) {
+  start(kind,840);
+  const delivery=kind!=='bike', orange=kind==='swiggy';
+  const [dark,baseCoat,light,trim]=orange
+    ? ['#9a2e03','#ff6109','#ff9940','#ffca87']
+    : ['#821223','#e91939','#ff4255','#ffa79f'];
+  const rubber='#080c12', denim='#172439', shell='#13202e';
+  const alloy=(x,w)=>u(x,w,'#38404a','#99a5ae','#ebebdf','#4a5359','#23282e');
+  // Mirror stalks and grips sit in front of the rider, partly behind the arms.
+  pair(()=>{
+    line('M82 313L66 253L42 227',rubber,10);
+    line('M80 307L64 254L43 228','#8e9398',3);
+    path('M8 196Q4 199 4 217Q5 239 32 242L60 237Q73 227 65 210Q43 194 8 196Z',rubber,steel,3);
+    path('M11 200Q8 224 19 233Q38 240 60 231Q66 219 59 211Q38 201 11 200Z',
+      v(199,38,'#e8ebdc','#718496','#34495e','#172536'));
+    line('M14 204Q29 204 42 209','#ecfbff',3);
+    box(18,295,85,19,8,v(295,19,'#394354',rubber,'#343946'),rubber,3);
+    box(18,295,9,19,4,alloy(17,11),rubber,2);
+    path('M32 287Q44 276 61 285L82 299L81 331L60 328L37 310L31 304Z',v(282,42,'#55535b','#202631','#0b1016'),rubber,2);
+  });
+  // Tread, brake housing, transmission case and high-mounted silencer.
+  tire(166,634,68,204);
+  path('M163 656L128 615L99 632L111 730L153 767L179 754Z',
+    u(108,67,'#515866','#222a36','#111620'),rubber,5);
+  box(117,669,37,67,9,v(670,68,'#58616e','#181f2a','#0c141f'),'#0d1520',4);
+  for(let i=0;i<6;i++)line('M120 '+(679+8*i)+'l30 6','#111824',4);
+  dot(152,750,10,alloy(142,20),rubber,3);
+  dot(152,750,4,rubber);
+  line('M257 643L251 736L225 748','#101720',17);
+  path('M246 645Q283 620 303 654L298 725Q295 749 261 749Q238 738 240 709Z',
+    alloy(240,62),rubber,5);
+  box(249,657,45,72,18,u(249,43,'#141a21','#4a4d52','#242c37','#0b0f18'),rubber,3);
+  dot(271,693,16,'#0e121a','#989896',4);dot(271,693,12,'#04060b');
+  line('M255 649L293 647','#faf7e0',3);
+  pair(()=>{
+    line('M154 598L147 712',rubber,15);
+    for(let i=0;i<8;i++)line('M136 '+(620+i*9)+'l24 4','#85888a',4);
+    line('M149 609L139 680','#c6cfcd90',2);
+    box(56,624,100,18,7,v(625,17,'#646b70','#151c26','#080c13'),rubber,3);
+  });
+  // Folded jeans, cuffs and two shoes on the footboard.
+  pair(()=>{
+    path('M128 382Q74 382 61 434Q49 484 68 564L69 597L119 602L134 526Q151 457 194 450L200 404Z',
+      u(55,91,'#141e31','#43536a','#27374d','#112037','#090f1b'),rubber,4);
+    line('M71 422Q57 461 71 502L80 573','#88a1b3',2.5);
+    line('M76 449L111 462 M65 493L102 478 M73 534L102 522 M70 549L103 555','#0e1623aa',6);
+    line('M70 496L96 484 M73 537L92 531 M74 554L99 559','#708698aa',3);
+    path('M70 576L118 568L116 598L67 602Z',denim,rubber,3);
+    path('M70 585L110 582L120 609L114 631L50 629Q43 617 57 605Z',
+      v(579,50,'#131825','#313746','#10151c'),rubber,4);
+    line('M50 622Q82 628 113 624','#dddfd5',7);
+    line('M69 603L83 600L99 608','#adb5b9',4);
+  });
+  // Ocean blue side covers, seat, the rear grab rail and a black mudguard.
+  path('M137 539Q158 624 158 706L184 739H216L242 706Q242 624 263 539Z',
+    u(142,116,'#1b2533','#444c54','#161c25','#2c3037','#0f1217'),rubber,4);
+  path('M111 453Q75 508 113 605Q121 640 159 655H241Q279 640 287 605Q325 508 289 453Z',
+    u(95,210,'#091828','#2b6e97','#407fac','#143653','#132538','#1d577c','#569ac3','#151f35'),rubber,5);
+  pair(()=>{
+    line('M101 520Q96 584 137 632','#72bad7',4);
+    path('M107 566Q104 583 118 603L148 620L151 587Z','#09141f');
+    path('M135 577L171 595L161 652Q143 625 135 577Z','#0d212d');
+  });
+  path('M107 427Q108 386 201 388Q292 386 293 427L289 466Q270 492 200 490Q130 492 111 466Z',
+    v(396,85,'#444852','#12171d','#292e37','#10131a'),rubber,5);
+  line('M111 446Q192 467 289 446','#65727b',3);
+  line('M103 484L126 459Q200 473 274 459L297 484',rubber,20);
+  line('M103 480L126 456Q200 470 274 456L297 480',metal(),12);
+  line('M116 465L127 453Q207 467 274 454','#f3f1df',3);
+  box(157,682,86,27,8,black,'#626b79',2);
+  lamp(165,687,70,17);
+  // White private registration and a single swept LED tail lamp.
+  box(135,579,130,91,7,rubber,'#616975',3);
+  box(140,585,120,78,4,v(585,78,'#ced3d7','#fffff9','#eaeee8'));
+  box(141,585,10,78,2,'#153b80');
+  word('KA 03',206,617,31,black,94);
+  word(delivery?(orange?'FD 82':'FD 47'):'BLR 7',206,653,32,black,96);
+  pair(()=>dot(157,624,2.5,'#565356'));
+  const lens='M108 501Q200 484 292 501L278 545L246 566H154L122 545Z';
+  path(lens,v(488,79,'#790b22','#e60621','#ff1434','#70071a'),'#260915',7);
+  pair(()=>{
+    path('M108 502L137 501L153 552L124 538Z',v(501,50,'#ffc87f','#ff840e','#d02b06'),rubber,2);
+    line('M114 509L132 510L141 532','#ffe4b6',4);
+  });
+  line('M146 510Q200 502 254 510L242 546H158Z','#ff5931',12);
+  line('M146 508Q200 500 254 508L242 544H158Z','#ffedbe',5);
+  for(let i=0;i<7;i++)dot(164+i*12,526,5,'#ff9774');
+  line('M147 569H253','#aeb6b8',5);
+  // Riding jacket. The forearms bend in towards the grips.
+  pair(()=>{
+    path('M126 162Q86 162 71 193L42 278Q41 308 60 334L76 352Q92 360 105 344L132 285L146 198Z',
+      delivery?u(41,103,dark,baseCoat,light,baseCoat,dark):u(41,103,'#332016','#af7046','#c29062','#5f3b27','#271815'),rubber,4);
+    path('M46 276L65 235L103 249L93 282Z',v(237,46,'#34291e','#53321f','#281d19'));
+    line('M61 244L76 252L98 256','#f2ead1',7);
+    line('M54 266L81 272 M51 296L85 283 M51 308L71 316','#412b20aa',6);
+    line('M80 190Q71 216 67 231 M57 313L71 322','#f1cb96',3);
+  });
+  path('M151 135Q200 122 249 135L298 167Q312 193 296 245L280 322L293 386Q288 422 259 433Q200 451 141 433Q112 422 107 386L120 322L104 245Q88 193 102 167Z',
+    delivery?u(95,210,dark,light,baseCoat,light,dark):u(95,210,'#5a3526','#c69061','#a7724d','#926142','#633b28','#b88557','#77472d'),rubber,4);
+  line('M103 213Q197 239 297 213','#432d20',15);
+  line('M104 210Q196 236 296 210','#eedbc0',6);
+  line('M117 330L202 347L275 325M112 367L189 386L285 365M113 390L218 410L284 387','#533222b0',7);
+  line('M120 335L179 346M119 371L165 382M253 402L283 391','#e1ad7d',3);
+  path('M112 395Q195 427 288 396L277 428Q193 451 123 428Z',v(395,43,'#281919','#584537','#241d19'),rubber,3);
+  if(delivery){
+    // Insulated carrier: rolled fabric edges, foil reflectors and two zippers.
+    pair(()=>{
+      line('M115 163L129 189L130 226',black,21);
+      line('M115 163L129 189L130 226','#495261',9);
+    });
+    box(76,191,248,245,17,u(76,248,dark,baseCoat,light,baseCoat,dark),black,6);
+    box(89,208,222,207,12,v(208,207,dark,light,baseCoat,baseCoat,dark),dark,4);
+    box(71,185,258,48,13,v(185,48,trim,light,baseCoat,dark),black,5);
+    line('M79 221H321',dark,6);
+    line('M82 226H318','#292329',4);
+    line('M262 219L263 246M269 219L278 242',steel,7);
+    line('M262 220L263 241M269 220L277 238',white,2);
+    pair(()=>{
+      line('M87 240V408',dark,7);
+      line('M92 240V404',trim,2);
+      box(82,376,48,14,1,'#e8eadd',dark,2);
+      box(80,410,50,13,3,steel,black,3);
+    });
+    box(138,376,124,14,1,'#e8eadd',dark,2);
+    if(orange){
+      word('SWIGGY',200,325,51,white,202);
+      line('M126 343H274',trim,3);
+    }else{
+      g.font='italic 900 62px Arial, sans-serif';g.textAlign='center';
+      g.fillStyle=white;g.fillText('zomato',200,327,201);
+      line('M121 343H279',trim,3);
+    }
+  }else{
+  // Small charcoal backpack, piping, shoulder straps, reflective pull tabs.
+  pair(()=>{
+    line('M113 159Q137 173 145 230M139 346L112 361',black,21);
+    line('M113 159Q137 173 145 230M139 346L112 361','#445466',9);
+  });
+  path('M133 201Q146 178 200 179Q254 178 267 201L277 326Q277 369 252 376Q200 389 148 376Q123 369 123 326Z',
+    u(122,155,'#111722','#526073','#283447','#172338','#08101b'),rubber,4);
+  line('M132 274L141 214Q149 189 200 190Q253 189 259 215L268 274','#8896a1',3);
+  box(141,261,118,100,18,v(262,97,'#47586b','#203041','#141f2f'),rubber,4);
+  line('M149 285L253 285','#101720',7);
+  line('M151 280L250 280','#cdd8d9',3);
+  line('M233 285L236 307','#f9ad42',6);
+  path('M181 231L200 212L219 231L200 249Z','#8796a4','#132334',3);
+  line('M193 228L193 235M207 228L207 235','#17202a',4);
+  }
+  // The bright, vented full-face shell remains legible at distance.
+  box(134,118,132,57,21,v(117,58,'#494951','#151a21','#2a2627'),rubber,4);
+  const helmet='M129 78Q126 8 200 4Q274 8 271 78L263 124Q251 154 200 155Q149 154 137 124Z';
+  path(helmet,delivery?u(128,144,dark,light,trim,baseCoat,dark):u(128,144,'#30421d','#9dc722','#e4fc51','#b8e625','#657d15'),black,5);
+  clip(helmet,()=>{
+    pair(()=>{
+      path('M138 20L163 11L184 69L157 55L139 71L123 60Z',shell);
+      path('M124 70L159 66L200 97L155 84L134 108Z','#0c1822');
+      path('M124 94L162 105L200 123V160H137Z',v(94,62,'#4b5968','#0e1521','#151c22'));
+      line('M136 90L170 95L190 108','#fafcef',6);
+      line('M147 115L181 127',delivery?light:'#9fc838',5);
+      line('M147 29Q154 14 173 11','#fff9d9b0',6);
+    });
+    line('M132 135Q200 158 268 135','#000a12',6);
+    line('M147 47Q185 16 250 33','#ffffff60',9);
+    box(174,63,52,18,7,'#151924',delivery?trim:'#c4d642',2);
+    line('M181 70H219','#657278',4);
+    box(180,116,40,12,3,'#d2d6da','#050712',2);
+    line('M187 122H213','#536775',3);
+  });
+  }
   return cars;
 }

@@ -4,6 +4,8 @@ function createDriveAudio(ctx, master) {
   'use strict';
   const sampleRate = 24000, tau = Math.PI * 2;
   const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
+  const eight = [0,.112,.203,.326,.449,.585,.725,.863,1.08];
+  const manual = [0,.164,.302,.486,.664,.833,1.08]; // Compass MultiJet, auto-shifted
   const cache = new Map();
   let seed = 1733, scene = null, side = 1;
   const unit = v => Math.max(0, Math.min(1, v));
@@ -15,7 +17,8 @@ function createDriveAudio(ctx, master) {
   // Separate cylinder pulses give the six and four different firing orders.
   function exhaust(type) {
     if (cache.has(type)) return cache.get(type);
-    const petrol = type === 'petrol', six = type === 'v6';
+    const multiAir=type==='compasspetrol', multiJet=type==='compass';
+    const petrol = type === 'petrol'||type==='macan'||multiAir, six = type === 'v6'||type==='cayenne';
     const cycle = 960, span = cycle / (six ? 6 : 4);
     const buffer = ctx.createBuffer(1, cycle * 47, sampleRate);
     const out = buffer.getChannelData(0);
@@ -24,14 +27,19 @@ function createDriveAudio(ctx, master) {
     for (let j=0; j<span; j++) {
       const fraction = j/span, p = tau*fraction;
       const body = .38*Math.sin(p) + .23*Math.sin(2*p) + .14*Math.sin(3*p);
-      const pop = .12*Math.sin(4*p) + .076*Math.sin(5*p) + .05*Math.sin(7*p);
-      impulse[j] = body + pop * (petrol ? .65 : 1);
-      breath[j] = Math.exp(-fraction*6.8);
+      const pop = .12*Math.sin(4*p) + .076*Math.sin(5*p) + .05*Math.sin(7*p)
+        + (type==='macan'?.15*Math.sin(6*p)+.07*Math.sin(8*p):type==='cayenne'?.08*Math.sin(p)-.06*Math.sin(4*p):0);
+      // A light, higher intake rasp on the petrol and a harder, low double
+      // pulse with a short metallic clatter on the common-rail diesel.
+      const note=multiAir ? -.102*Math.sin(p)+.09*Math.sin(3*p)+.045*Math.sin(6*p) :
+        multiJet ? .12*Math.sin(p)+.083*Math.sin(2*p+.43)+.045*Math.sin(8*p) : 0;
+      impulse[j] = body + pop * (petrol ? .65 : 1) + note;
+      breath[j] = Math.exp(-fraction*(multiJet?10:6.8));
     }
     const crank = new Float32Array(cycle);
     for(let i=0;i<cycle;i++){
       const p=tau*i/cycle;
-      crank[i]=.12*Math.sin(2*p) + .055*Math.sin(3*p) + .065*Math.sin(5*p);
+      crank[i]=(type==='cayenne'?.235:multiJet?.2:multiAir?.07:.12)*Math.sin(2*p) + .055*Math.sin(3*p) + .065*Math.sin(5*p);
     }
     let air = 0, low = 0;
     for (let k=0; k<out.length; k+=span) {
@@ -42,7 +50,7 @@ function createDriveAudio(ctx, master) {
         const n = random()*2-1;
         air += .39*(n-air);
         low += .052*(air-low);
-        const valve = (petrol?.32:.66)*breath[f]*(air-low);
+        const valve = (multiJet?1.12:petrol?.32:.66)*breath[f]*(air-low);
         out[i] = pressure*(impulse[f]+valve) + crank[i%cycle] + .53*low;
       }
     }
@@ -137,7 +145,8 @@ function createDriveAudio(ctx, master) {
   function update(g,throttle,rain,profile){
     if(!g||ctx.state==='closed')return;
     const t=ctx.currentTime, id=g.car?.id;
-    const type=id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
+    const multiAir=id==='compasspetrol', multiJet=id==='compass';
+    const type=multiAir||multiJet||id==='macan'||id==='cayenne'?id:id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
     if(scene&&scene.type!==type)stop();
     if(!scene)scene=begin(type,rain);
     const s=scene;
@@ -149,23 +158,27 @@ function createDriveAudio(ctx, master) {
     const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake?1:0;
     const drive=profile?.engine||1;
     s.ratio=ratio;
+    const gears=multiJet?manual:type==='cayenne'?eight:up;
     let gear=1;
-    while(gear<7 && ratio>up[gear])gear++;
+    while(gear<gears.length-1 && ratio>gears[gear])gear++;
     if(s.gear && gear>s.gear && gas)s.cut=t;
     s.gear=gear;
     const after=t-s.cut;
-    const shift=after<.07?.45:after<.19?.45+.55*(after-.07)/.12:1;
-    const low=gear===1?.14:.418;
-    const rev=unit(low+(.763-low)*(ratio-up[gear-1])/(up[gear]-up[gear-1])+.065*boost);
+    // The dry dual-clutch recovers quickly. The six-speed has a longer lift.
+    const shiftTime=multiJet?.31:multiAir?.115:.19;
+    const shiftFloor=multiJet?.3:multiAir?.68:.45;
+    const shift=shiftFloor+(1-shiftFloor)*unit((after/shiftTime-.37)/.63);
+    const low=gear===1?(multiAir?.103:.14):.418;
+    const rev=unit(low+(.763-low)*(ratio-gears[gear-1])/(gears[gear]-gears[gear-1])+.065*boost);
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
-    const rpm=(type==='petrol'?8000:6000)*(rev+idle);
+    const rpm=(type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle);
     const speedScale=1+(drive-1)*.13;
     const load=gas*shift, hard=g.brake?1:0;
-    const slip=unit(Math.abs(g.steer||0)*road*.68+Math.abs(g.vx||0)*.038);
+    const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
     const spray=rain?1:0;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     target(s.motor.rate, rpm/3000*speedScale,after<.14?.043:.079);
-    target(s.motor.hz,260+rev*380+drive*(load*660+boost*460),.06);
+    target(s.motor.hz,260+rev*380+drive*(load*(multiAir?920:multiJet?530:660)+boost*460),.06);
     target(s.motor.level,(.128+.174*rev+.207*load+.061*boost)*drive*shift,after<.11?.019:.058);
     target(s.air.hz,300+660*road+620*boost,.12);
     target(s.air.rate,.65+.49*road+.16*boost,.14);

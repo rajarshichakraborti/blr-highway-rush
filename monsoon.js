@@ -7,7 +7,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
   const field = Array.from({length: 240}, () => ({
     x:rand(), y:rand(), start:rand(), size:rand(), speed:.68 + .66*rand()
   }));
-  const trafficWidth = {truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
+  const trafficWidth = {swiggy:.86,zomato:.86,school:2.45,bike:.86,truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
   let images, glass;
   function surface(w,h) {
     const a = document.createElement('canvas');
@@ -95,6 +95,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     for(const t of g.traffic){
       if(t.passed||t.z<d-.4||t.z>d+75)continue;
       const p=project(t.z);
+      if(['bike','swiggy','zomato'].includes(t.type)){c.globalAlpha=(night?.87:.48)*unit((75-t.z+d)/30);c.drawImage(a.red,p.x+(t.x-.26)*p.u,p.y,.52*p.u,1.1*p.u);continue}
       tail(p,p.x+t.x*p.u,p.u*(trafficWidth[t.type]||1.9),(night?.87:.48)*unit((75-t.z+d)/30));
     }
     if(g.rival&&!g.rival.finishTime&&g.rival.z>=d&&g.rival.z<d+75){
