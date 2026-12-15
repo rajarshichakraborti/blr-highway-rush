@@ -839,7 +839,7 @@ function pickRoute(i,section=null,reverse=section?.reverse??false,long=prefs.lon
  selectGroup(routes[i].group,i)
 }
 function selectGroup(group,selection){
- for(const b of $('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
+ for(const b of $$('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
  const subset=routes.filter(r=>r.group===group);
  $('#choices').innerHTML=subset.map(r=>'<button data-choose="'+r.i+'">'+scene(r.i)+'<span><strong>'+r.name+'</strong><small>'+r.stops[0]+(r.loop?' · Loop':' → '+r.stops.at(-1))+'</small></span>'+icon('check')+'</button>').join('');
  showPreview(selection??subset[0].i)
@@ -848,7 +848,7 @@ function showPreview(i){
  if(mapRoute!==i){mapSection=null;mapReverse=false}
  mapRoute=i;mapFocus=-1;
  const r=previewRoute(),box=$('#preview');
- for(const b of $('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
+ for(const b of $$('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
  const chosen=$('[data-choose][aria-pressed=true]'),list=$('#choices');
  if(chosen.offsetLeft<list.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>list.scrollLeft+list.offsetWidth)list.scrollLeft=chosen.offsetLeft-8;
  if(chosen.offsetTop<list.scrollTop||chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chosen.offsetTop-5;
@@ -907,13 +907,13 @@ function driveActions(d){
  if(d.pref!==undefined){changePref(d.pref,d.value);return true}
  if(d.choose!==undefined){showPreview(+d.choose);return true}
  if(d.group!==undefined){selectGroup(+d.group);return true}
- if(d.long!==undefined){mapLong=!!+d.long;for(const b of $('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
+ if(d.long!==undefined){mapLong=!!+d.long;for(const b of $$('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
  if(d.stop!==undefined){
    mapFocus=+d.stop;
    const live=mode==='paused',r=live?g.route:previewRoute();
    const metres=r.marks[mapFocus]-(live?g.dist:0);
    $('#mapNote').textContent=r.stops[mapFocus]+' · '+(metres<0?'Passed':formatDistance(metres)+(live?' ahead':' from start'));
-   for(const b of $('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
+   for(const b of $$('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
    paintAtlas();return true
  }
  return false
