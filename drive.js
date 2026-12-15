@@ -108,4 +108,106 @@ function paintAtlas(){
  const canvas=$('#atlas');if(!canvas||!modal.open)return;
  const live=mode==='paused';
  canvas.dataset.live=String(live);
- drawRouteMap(canvas,live?g.route:previewRoute(),li                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+ drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus);if(live)window.drawTraffic?.($('#flowAtlas'),g)
+}
+function stopSheet(){
+ const live=mode==='paused',r=live?g.route:previewRoute();
+ mapFocus=live?g.checkpoint+1:-1;
+ const title=live?'Route map':'Checkpoints';
+ sheet(title,'<div id="routeDetails"><div><div class="mapBox'+(live?' trafficSplit':'')+'">'+(live?'<canvas id="flowAtlas" aria-label="Traffic for the next 150 metres"></canvas>':'')+'<canvas id="atlas" aria-label="Route map"></canvas></div>'+
+ '<div class="mapWords"><h4>'+r.name+'</h4><b>'+kmLabel(r.length/1000)+'</b></div>'+
+ '<p id="mapNote">'+(live?'Next · '+r.stops[mapFocus]+' in '+formatDistance(r.marks[mapFocus]-g.dist):r.custom?r.stops[0]+' → '+r.stops.at(-1):r.about)+'</p>'+(live?'<div class="flowLegend">150 m ahead · White arrow = you · <strong>Rivals</strong> · <b>Moving</b> · <i>Slow or crossing</i><br>Dots are riders. Diamonds are potholes.</div>':'')+'</div>'+
+ '<div class="stopList">'+r.points.map(([name,,,type],i)=>'<button data-stop="'+i+'" class="'+(live&&i<=g.checkpoint?'past':'')+'" aria-pressed="'+(mapFocus===i)+'"><b>'+fmt(i+1)+'</b><span>'+name+(type?'<small>'+featureNames[type]+'</small>':'')+'</span><small>'+kmLabel(r.marks[i]/1000)+'</small></button>').join('')+'</div></div>'+
+ btn(live?'resume':'backToMap',live?'Resume drive':'Back to routes',true));
+ const list=$('.stopList'),active=$('[data-stop][aria-pressed=true]');
+ if(active)list.scrollTop=active.offsetTop-list.clientHeight*.36;
+ paintAtlas()
+}
+function driveActions(d){
+ if(d.direction!==undefined){
+   mapReverse=d.direction==='1';showPreview(mapRoute);
+   $('[data-direction="'+d.direction+'"]').focus({preventScroll:true});return true
+ }
+ if(d.pref!==undefined){changePref(d.pref,d.value);return true}
+ if(d.choose!==undefined){showPreview(+d.choose);return true}
+ if(d.group!==undefined){selectGroup(+d.group);return true}
+ if(d.long!==undefined){mapLong=!!+d.long;for(const b of $$('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
+ if(d.stop!==undefined){
+   mapFocus=+d.stop;
+   const live=mode==='paused',r=live?g.route:previewRoute();
+   const metres=r.marks[mapFocus]-(live?g.dist:0);
+   $('#mapNote').textContent=r.stops[mapFocus]+' · '+(metres<0?'Passed':formatDistance(metres)+(live?' ahead':' from start'));
+   for(const b of $$('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
+   paintAtlas();return true
+ }
+ return false
+}
+function restorePicker(){
+ pickRoute(mapRoute,mapSection,mapReverse,mapLong)
+}
+function setRoute(){
+ const r=previewRoute();
+ prefs.job=null;prefs.section=r.custom?{route:r.i,from:r.from,to:r.to}:null;prefs.reverse=mapReverse;
+ prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
+}
+function syncMap(force=false){
+ const now=performance.now();
+ if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
+}
+function saveTrip(){
+ if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
+ storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+}
+function savedTrip(){
+ const trip=storage.get('trip',null);
+ return trip&&routes.some(r=>r.id===trip.id)&&cars[trip.ci]?trip:null
+}
+function loadTrip(){
+ const t=savedTrip();if(!t)return;
+ Object.assign(prefs,{reverse:false},t.prefs,{longDrive:true,job:null});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
+ showCar(t.ci);showRoute(routes.findIndex(r=>r.id===t.id));start(t)
+}
+// A portable challenge contains only playable options. Music files, records and saved trips never leave this browser.
+function setupUrl(){
+ const r=panel==='routes'?previewRoute():selectedRoute(),url=new URL(window.location.href);
+ url.search='';url.hash=new URLSearchParams({route:r.id,hour:prefs.hour,job:panel==='routes'?'':missionOf(r)?.id||'',from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,bots:prefs.bots||1,opponent:prefs.opponent}).toString();
+ if(r.reverse)url.hash+='&reverse=1';
+ return url.toString()
+}
+function openChallenge(){
+ if(!window.location?.hash)return;
+ const q=new URLSearchParams(window.location.hash.slice(1)),i=routes.findIndex(r=>r.id===q.get('route'));if(i<0)return;
+ const car=cars.findIndex(c=>c.id===q.get('car'));
+ if(car>=0)ci=car;ri=i;
+ if(q.has('tune')){
+   const n=Number(q.get('tune')),m=cars[ci].builds[n]||cars[ci].builds[0];
+   tune=m.stage;if(n&&m.stage){prefs.tuner=m.kind;dealerPref=n===2;storage.set('dealerPref',dealerPref)}
+ }
+ if(q.has('hour')){const h=Number(q.get('hour'));prefs.hour=Number.isInteger(h)&&h>=0&&h<24?h:-1}
+ prefs.job=q.get('job')===routes[i].id&&errands.some(m=>m.id===routes[i].id)?routes[i].id:null;
+ prefs.reverse=!prefs.job&&q.get('reverse')==='1';
+ prefs.longDrive=q.get('km')==='long';
+ prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
+ if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
+ if(['clock','route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
+ if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
+ if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
+ prefs.bots=clamp(Math.floor(+q.get('bots'))||1,1,3);
+ if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
+ if(['live','normal','light','empty','jam'].includes(q.get('traffic')))prefs.density=q.get('traffic');
+ if(prefs.job){prefs.longDrive=false;prefs.section=null;if(['empty','light','jam'].includes(prefs.density))prefs.density='live'}
+ storage.set('prefs',prefs);
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+}
+async function copySetup(){
+ const b=$('#modal [data-cmd=share]'),url=setupUrl();if(!b)return;
+ const prev=b.innerHTML;
+ try{
+   await navigator.clipboard.writeText(url);
+   b.innerHTML=icon('check')+'Copied';b.title='Setup link copied';setTimeout(()=>{b.innerHTML=prev;b.title='Copy setup link'},2000)
+ }catch{
+   let field=$('#manualCopy');
+   if(!field){field=document.createElement('input');field.id='manualCopy';field.readOnly=true;field.setAttribute('aria-label','Copy this setup link');b.parentNode.after(field)}
+   field.value=url;field.focus();field.select();field.setSelectionRange(0,url.length)
+ }
+}
