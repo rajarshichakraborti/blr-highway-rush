@@ -21,7 +21,8 @@ function presets(name,choices,active){
 function steeringSettings(){
  return '<div class="region">Steering sensitivity</div>'+
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
-   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'
+   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'+
+   (typeof gyroSteering==='undefined'?'':gyroSteering.settings())
 }
 function usesCarMesh(){
  return visualStyle==='3d'&&typeof roadWorld!=='undefined'&&!roadWorld.unavailable()
@@ -68,6 +69,7 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
  if(name==='assist'&&typeof setAssist==='function'){
    if(g?.daily||g?.multi||g?.tharRun)return;
    setAssist(value==='easy');
