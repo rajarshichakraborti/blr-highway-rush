@@ -2,11 +2,11 @@
 // Pause controls and JPEG compositing without granting filesystem or network access.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const harness=fs.readFileSync(__dirname+'/qa-city.cjs','utf8').split('const problems=[]')[0]
- .replace("'missions','game'","'missions','photo','game'")
+ .replace("'missions','game'","'missions','rewind','photo','game'")
  .replace('get state(){return g}', 'drivePhoto,get state(){return g}')
  .replace('function drawFrame(){}',`
  const world=document.querySelector('#world'),W=920,H=760,innerWidth=W,innerHeight=H;
- function drawFrame(){document.redraws++}
+ function drawFrame(g){document.redraws++;document.pose=g.dist}
  const ramp=()=>null;
  function makeTile(w,h,paint){
    const frames=[];
@@ -25,7 +25,7 @@ for(const enhanced of [false,true]){
  const baseline=state();
  a.command('photo');assert.ok(!a.drivePhoto.active());
  a.command('pause');assert.match(el('#modalInner').innerHTML,/Photo mode/);a.command('photo');
- const d=el('#photoStudio');
+ const d=el('#photoStudio');assert.ok(a.state.photo.frames>18);
  assert.ok(d.open&&a.drivePhoto.active());assert.equal(a.state.photo.gl,enhanced);
  b.key('KeyP');b.key('KeyW');b.wait(2000);assert.equal(a.mode,'paused');
  const click=data=>d.emit('click',{stopPropagation(){},target:{closest:()=>({dataset:data,hasAttribute:k=>k==='data-angle'?!!data.angle:!!data.seat})}});
@@ -38,6 +38,12 @@ for(const enhanced of [false,true]){
    click({seat:'inside'});assert.ok(a.state.photo.cockpit)
  }
  d.emit('input',{target:{value:'140'}});b.wait(60);assert.equal(a.state.photo.zoom,1.4);
+ d.emit('input',{target:{id:'reviewLens',value:'0'}});b.wait(50);
+ assert.ok(document.pose<baseline[2]);assert.ok(el('#momentText').textContent.includes('−'));
+ click({photo:'save'});assert.ok(document.name.endsWith('-'+Math.round(document.pose)+'m.jpg'));
+ click({photo:'replay'});b.wait(520);assert.ok(document.pose<baseline[2]);
+ click({photo:'replay'});const frozen=document.pose;b.wait(520);assert.equal(document.pose,frozen);
+ click({photo:'replay'});b.wait(6000);assert.equal(document.pose,baseline[2]);assert.equal(el('#momentText').textContent,'Now');
  click({photo:'save'});assert.match(document.name,/^BLR-Rush-.*\.jpg$/);
  assert.equal(document.type,'image/jpeg');assert.equal(document.frames.length,enhanced?3:1);
  assert.equal(document.frames.at(-1),world);

@@ -26,14 +26,14 @@ function canvas(){
 }
 const canvases={};
 const query=s=>canvases[s]??=canvas();
-let frame=0,calls=0,cast=0,verges=0,orbits=0;
+let frame=0,calls=0,cast=0,verges=0,orbits=0;const scenes=new Set();
 class Sink{
  constructor({canvas}){this.canvas=canvas;this.shadowMap={};this.debug={}}
  setSize(w,h){this.canvas.width=w;this.canvas.height=h}
  setClearColor(){}
  dispose(){}
  render(scene,camera){
-   scene.updateMatrixWorld();camera.updateMatrixWorld();frame++;
+   scene.updateMatrixWorld();camera.updateMatrixWorld();frame++;scenes.add(scene.uuid);
    assert.ok(camera.projectionMatrix.elements.every(Number.isFinite),'finite projection');
    let count=0;
    if(camera.view&&!camera.view.enabled){
@@ -63,7 +63,7 @@ class Sink{
  }
 }
 const doc={addEventListener:empty,createElement:canvas,querySelector:query,getElementById:id=>query('#'+id)};
-const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','a4model','cityscape','roadcars','roadmesh','webgl'];
+const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','a4model','cityscape','roadcars','roadmesh','webgl','rewind'];
 const run=Function('THREE','document','Path2D','Image','assert',`
 const prefs={view:'chase',light:'dusk',density:'light',drive:1,hour:-1,tuner:'catalogue',rain:0,opponent:'club',bots:3};
 const storage={get:(k,d)=>d,set:()=>{}},$=document.querySelector,window={addEventListener:()=>{},devicePixelRatio:1,location:new URL('https://game.test/')};
@@ -84,7 +84,7 @@ for(const route of routes){
  innerWidth=ri%2?390:1360;innerHeight=ri%2?844:768;resizeWorld();
  prefs.view='chase';frame();
  g.traffic=Object.keys(widths).map((type,k)=>({x:3.5*(k%3-1),z:11+12*k,type,speed:4,v:4,damage:{rear:44,total:38}}));
- g.v=104;g.time=.17;g.steer=-.72;g.yaw=-.12;g.brake=true;g.damage.rear=52;g.damage.total=40;frame();
+ g.v=104;g.time=.17;g.steer=-.72;g.yaw=-.12;g.brake=true;g.damage.rear=52;g.damage.total=40;frame();driveMemory.step(g);
  g.traffic=[];g.v=54;g.brake=false;
  for(const z of [r.length*.27,r.length*.84,...g.path.features.slice(0,3).map(f=>Math.max(f.mid-23,0))]){
   g.dist=z;g.time+=.25;g.checkpoint=lastPassed(r.marks,z);frame()
@@ -93,6 +93,9 @@ for(const route of routes){
  for(const yaw of [325,90,145]){
   g.photo={gl:true,yaw,elevation:yaw===90?.45:.19,zoom:yaw===145?1.8:1};frame()
  }
+ const snapshot=driveMemory.at(g,1);
+ assert.ok(snapshot.dist<g.dist);assert.equal(snapshot.blocks,g.blocks);
+ drawFrame(snapshot);assert.equal(world.dataset.renderer,'webgl2');
  delete g.photo;
  g.dist=r.length-8;g.time+=.64;frame();
 }
@@ -110,5 +113,5 @@ return routes.length
 `);
 const pathClass=bindings?.Path2D||class{constructor(){return new Proxy({},{get:()=>empty})}};
 const number=run({...T,WebGLRenderer:Sink},doc,pathClass,class{},assert);
-assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*3);
+assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*4);assert.equal(scenes.size,number+1);
 console.log('PASS',number,'routes,',frame,'scene frames. Peak visible meshes',calls,'(GPU presentation stubbed)');

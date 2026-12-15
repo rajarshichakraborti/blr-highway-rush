@@ -4,7 +4,7 @@ A browser driving game for phones and laptops. Choose **Quick drive** to start o
 
 Easy handling helps slow the car for traffic, red lights and bends. Hold boost to override it. For full manual braking choose Standard in the start menu or Drive settings. Your car and personal settings are remembered locally.
 
-**Solo challenge** · Clear 100 m, 250 m, then 500 m without hitting traffic, barriers, potholes or running a red. Your next target appears in the HUD. Under **Pause → Photo mode** you can frame the drive and save a JPEG to your device.
+**Solo challenge** · Clear 100 m, 250 m, then 500 m without hitting traffic, barriers, potholes or running a red. Your next target appears in the HUD. Under **Pause → Photo mode** you can replay your last few seconds of driving, drag the timeline and save a JPEG to your device. This viewer cannot change the result of your run.
 
 [Launch the WebGL grid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4) for a sunset drive with light traffic. Pause shows which renderer is running. WebGL 2 draws the road, vehicles, bridges and much of the city. Signs, panoramas, some street details, instruments and cockpit art use 2D layers. These are custom parametric models, not scanned replicas.
 

@@ -1,6 +1,6 @@
 #race.framing>:not(canvas),#race.framing:before{visibility:hidden!important}
 #photoStudio{position:fixed;inset:0;margin:0;background:none;color:white;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;overflow:hidden;touch-action:none}
-#photoStudio::backdrop{background:transparent}
+#photoStudio::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 #photoStudio .lensFrame{position:absolute;inset:0;cursor:grab;touch-action:none}
 #photoStudio .lensFrame:active{cursor:grabbing}
 #photoStudio button{font:700 14px Body,Arial,sans-serif;min-height:42px;padding:.5em 1em;color:white;border:1px solid #ffffff49;border-radius:7px;background:#111827bd}
@@ -35,4 +35,28 @@
  .lensTools small,.lensTools label span{display:none}
  .lensTools input{width:20vw;height:30px}
  #photoStudio [role=status]{bottom:calc(max(3.6dvh,env(safe-area-inset-bottom)) + 56px)}
+}
+#photoStudio .memoryBar{
+ display:flex;align-items:center;gap:10px;position:absolute;top:max(4dvh,env(safe-area-inset-top));right:calc(var(--side) + 152px);
+ width:clamp(235px,35vw,480px);height:44px;padding:4px 11px 4px 5px;background:#060b13e6;
+ border:1px solid #ffffff47;border-radius:10px;font:700 13px Body,Arial,sans-serif;font-variant-numeric:tabular-nums
+}
+#photoStudio .memoryBar button{color:var(--lime);padding:4px 8px;min-height:34px;min-width:72px}
+#photoStudio .memoryBar span{min-width:52px;text-align:right}
+#reviewLens{flex:1;width:100%;min-width:40px;height:34px;accent-color:var(--lime);touch-action:none}
+@media(max-width:990px),(max-height:505px){
+ #photoStudio .memoryBar{right:calc(var(--side) + 133px);width:33vw;gap:5px;font-size:11px;padding-right:7px;height:39px}
+ #photoStudio .memoryBar button{font-size:12px;min-width:55px;min-height:30px}
+ #photoStudio .memoryBar span{min-width:42px}
+ #photoStudio .imageStamp{max-width:calc(58vw - 150px)}
+}
+@media(max-width:700px) and (min-height:506px){
+ #photoStudio .memoryBar{width:auto;top:calc(max(4dvh,env(safe-area-inset-top)) + 82px);right:var(--side);left:var(--side);height:44px;gap:10px;font-size:13px}
+ #photoStudio .imageStamp{max-width:calc(92% - 120px)}
+}
+@media(max-height:505px){
+ #photoStudio .memoryBar{right:calc(var(--side) + 107px);min-width:182px;width:35vw;height:36px}
+ #photoStudio .imageStamp{max-width:calc(57vw - 112px)}
+ #photoStudio .imageStamp b{font-size:18px}
+ #photoStudio .imageStamp span{font-size:10px}
 }

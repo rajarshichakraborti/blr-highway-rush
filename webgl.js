@@ -79,7 +79,7 @@ const roadWorld=(()=>{
  }
  function init(T,g,day,quality){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,W/H,.14,355);
-  active={scene,g,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
+  active={scene,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
   const night=g.night,wet=prefs.rain;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.65:wet?.62:.79;
   scene.fog=new T.FogExp2(night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898,night?.0108:wet?.012:.0089);
@@ -215,8 +215,10 @@ const roadWorld=(()=>{
   }
   const lightPool=new T.MeshBasicMaterial({map:picture(exposure.warm).map,color:0xffd999,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.32});
   const rear=new T.MeshBasicMaterial({map:picture(exposure.red).map,color:0xff6655,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
-  function draw(){
-    const dt=clamp(g.time-active.t,0,.2);active.t=g.time;
+  function draw(view){
+    // Scrubbing swaps only the render pose. Keep one GPU scene per race.
+    g=view;
+    const dt=g.photo?0:clamp(g.time-active.t,0,.2);if(!g.photo)active.t=g.time;
     tick++;for(const b of banks.values())b.used=0;
     tags.length=0;
     const w=W,h=H,portrait=w<h,aspect=w/h,photo=g.photo?.gl?g.photo:null,cabin=!photo&&prefs.view==='cockpit';
@@ -284,7 +286,7 @@ const roadWorld=(()=>{
     c.clearRect(0,0,w,h);c.save();
     try{
       c.fillStyle=shade;c.globalAlpha=.56;c.fillRect(0,0,w,h);c.globalAlpha=1;
-      if(photo)return;
+      if(photo){if(wet)drawMonsoon(c,w,h,g,skyline,false);return}
       for(const {o,p,width,height} of tags){
         const scale=F/(back-p.z);
         if(scale>0)vehicleTag(c,g,o,w/2+(p.x-camX)*scale,horizon+(camera.position.y-p.y-height)*scale,width*scale)
@@ -321,12 +323,12 @@ const roadWorld=(()=>{
    try{
      if(typeof THREE==='undefined'||!device(THREE))return fallback(g);
      const l=lighting(),day=!g.night&&(l==='day'||l==='route'&&(g.route.theme==='country'||['sky1','sky2'].includes(g.route.art)));
-     if(!active||active.g!==g||active.blocks!==g.blocks||active.night!==g.night||active.day!==day||active.wet!==prefs.rain){
+     if(!active||active.path!==g.path||active.car!==g.car||active.blocks!==g.blocks||active.night!==g.night||active.day!==day||active.wet!==prefs.rain){
        release();
        init(THREE,g,day,innerWidth>=960?2:1)
      }
      world.style.background='transparent';canvas.hidden=skyCanvas.hidden=false;
-     active.draw();
+     active.draw(g);
      if(world.dataset.renderer!=='webgl2'){
        world.dataset.renderer='webgl2';world.setAttribute?.('aria-label','Highway racing game · WebGL 2')
      }

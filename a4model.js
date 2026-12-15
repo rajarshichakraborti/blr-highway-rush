@@ -615,13 +615,14 @@ const rushCar = (() => {
       const brake=!!(g.brake||g.assistBraking), delta=max(0,min(.1,dt)), weight=1-Math.exp(-delta*8);
       phase.pitch=mix(phase.pitch,max(-.031,min(.031,(g.longG||0)*.028)),weight);
       phase.roll=mix(phase.roll,(suv?.034:.023)*steer*sat(v/71),weight);
-      body.rotation.x=phase.pitch;
-      body.rotation.z=phase.roll;
+      // Timeline previews sample suspension at the selected instant.
+      body.rotation.x=g.photo?max(-.031,min(.031,(g.longG||0)*.028)):phase.pitch;
+      body.rotation.z=g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
       body.position.y=g.rough?.005*sin(phase.rot*1.8):0;
       phase.rot=(phase.rot-v*delta/(3.6*tire*sy))%tau;
       for(const {s,e,knuckle,spin} of wheels){
         knuckle.rotation.y=(s===1?0:pi)-(e===-1?steer*.435/(1+v*.022):0);
-        spin.rotation.x=s*phase.rot;
+        spin.rotation.x=s*(g.photo?(-g.dist/(tire*sy))%tau:phase.rot);
       }
       centreStop.color.setHex(brake?0xff3435:0x6d0b0c);
       lamp.color.setHex(brake?0xff7a54:0xff2327);

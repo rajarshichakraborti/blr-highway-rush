@@ -1,5 +1,12 @@
 # BLR Highway Rush · 15 December 2026
 
+## 18 · Instant replay
+
+- Pause a local drive and open **Photo mode**. Press **Replay** to review up to 80 recent moments, about eight seconds of movement. Drag the timeline to pick an exact frame. Long waits at a signal are skipped.
+- Change the camera, turn the caption on or off and save a photo. Its speed and distance come from the selected frame. Closing the viewer always returns to the original position, time and damage.
+- Captures stay in memory for the current drive. Multiplayer has no rewind. There is no change to scoring.
+- Removed background blur in the photo preview and kept the car in frame when zooming in Classic mode.
+
 ## 17 · Clean streak and photo mode
 
 - Start a solo drive and go 100 m without a collision, pothole or red-light violation. Each target gets longer. Your best distance is saved on this device per route and traffic level. Switch the challenge off in Drive settings.
