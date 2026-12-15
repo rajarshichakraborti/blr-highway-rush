@@ -1,4 +1,50 @@
 'use strict';
+// House creative only. No third-party logos, beacons or clickable overlays.
+function paintHoarding(c,x,y,w,h,index,night){
+ c.save();c.translate(x,y);c.scale(w/480,h/140);
+ c.fillStyle='#08131d88';c.fillRect(-6,-3,498,158);
+ c.fillStyle='#121b27';c.fillRect(-6,-6,492,152);
+ const [base,ink,accent,head,foot]=[
+  ['#132437','#fcfcf4','#cffb36','YOUR BRAND','SPONSOR THIS STRETCH'],
+  ['#642650','#fff6dd','#ffae68','BLR RADIO','KANNADA LO-FI   /   76 BPM'],
+  ['#153043','#ffffff','#61eeed','SILK BOARD','BEAT   00:58.34']
+ ][index];
+ c.fillStyle=base;c.fillRect(0,0,480,140);
+ c.beginPath();c.rect(0,0,480,140);c.clip();
+ c.strokeStyle=accent;c.lineWidth=6;
+ if(index===1){
+   c.fillStyle='#231936';c.beginPath();c.arc(420,75,79,0,7);c.fill();
+   for(let j=32;j<84;j+=12){c.lineWidth=2;c.beginPath();c.arc(420,75,j,0,7);c.stroke()}
+   c.fillStyle=accent;c.beginPath();c.arc(420,75,19,0,7);c.fill()
+ }else{
+   for(let i=0;i<3;i++){
+     c.fillStyle=i===0?ink:accent;c.beginPath();const a=356+46*i;
+     c.moveTo(a,-1);c.lineTo(a+35,-1);c.lineTo(a+74,70);c.lineTo(a+35,141);c.lineTo(a,141);c.lineTo(a+39,70);c.fill()
+   }
+ }
+ c.fillStyle=ink;c.font='italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
+ c.fillStyle=accent;c.font='bold 22px Arial,sans-serif';c.fillText(foot,23,104,294);
+ c.fillStyle='#fff3';c.fillRect(0,0,480,3);
+ if(night){c.fillStyle='#fff1';c.fillRect(0,0,480,140)}
+ c.restore()
+}
+function sponsorSheet(){
+ sheet('Tech park hoardings',
+  '<canvas id="sponsorView" width="900" height="418" style="width:100%;border-radius:10px" aria-label="Sample Your Brand hoarding on a tech park building"></canvas>'+
+  '<div class="region">ORR East · Bengaluru</div><p>See your brand on a tech park as players drive from KR Puram towards Mahadevapura. The sample hoardings stay on the buildings and leave the road clear.</p>'+
+  btn('boardRun',icon('flag')+'Drive ORR East',true)+
+  '<p class="note">Interested in a pilot? Reply to your invitation or <a target="_blank" rel="noopener noreferrer" href="https://github.com/rajarshichakraborti/blr-highway-rush/issues/new?title=Tech%20park%20hoarding%20enquiry">start a public enquiry on GitHub</a>. Keep private details out of public posts.</p>');
+ const c=$('#sponsorView').getContext('2d');
+ const draw=()=>{
+   const sky=c.createLinearGradient(0,0,0,418);sky.addColorStop(0,'#6598bb');sky.addColorStop(1,'#ffd39b');
+   c.fillStyle=sky;c.fillRect(0,0,900,418);
+   const a=scenery||makeStreetscape(false);
+   c.drawImage(a.tech[2],-44,15,280,550);c.drawImage(a.tech[1],558,57,520,465);
+   c.drawImage(a.tech[0],135,-118,913,1388);
+   c.drawImage(a.trees[0],-116,196,371,315);c.drawImage(a.trees[1],727,180,327,323)
+ };
+ draw()
+}
 /* Bengaluru roadside art. Draw once on a palette change, then use as billboard sprites. */
 function makeStreetscape(night=false){
   let ctx,state;
@@ -534,6 +580,8 @@ function makeStreetscape(night=false){
         rect(x-28,h-10,56,9,tone('#a7a4a1','#444150'))
       }
       if(night)glow(w/2,h-22,101,48,'#f4b263',.32)
+      const [bx,by,bw]=[[26,119,197],[15,151,177],[16,263,178]][i];
+      paintHoarding(ctx,bx,by,bw,bw*140/480,i,night)
     })
   }
 

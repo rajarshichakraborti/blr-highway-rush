@@ -69,8 +69,14 @@ function prepareTraffic(g,density='normal'){
   const live=density==='live',light=density==='light';
   const country=r.theme==='country',local=r.theme==='local';
   const highway=r.deck==='airport'||r.deck==='elevated'||r.deck==='double';
+  // Preserve the original timed Silk Board replay. Other city routes have
+  // scooters filtering out from the kerb and autos leaving pickup points.
+  const merging=!country&&!highway&&!light&&r.city!=='Delhi'&&!(g.daily?.key<='2026-12-15');
+  // Replay and mission timings rely on their original grids.
+  const cityFlow=merging&&!g.daily&&!g.mission;
+  const riders=cityFlow?['swiggy','zomato','zepto','auto','blinkit']:['swiggy','zomato','zepto','auto'];
   const base=country?21:highway?19:local?10:r.urban?12:15;
-  const spacing=light?Math.min(228,r.traffic*1.85):Math.max(140,r.traffic+12);
+  const spacing=light?Math.min(228,r.traffic*1.85):cityFlow?Math.max(123,r.traffic):Math.max(140,r.traffic+12);
   const h=gameHour(),school=(h>=7&&h<=10)||(h>=14&&h<=17);
   const mix=country?['truck','truck','van','cab','truck','cab']:
     highway?['cab','van','cab','van','bus']:
@@ -79,7 +85,7 @@ function prepareTraffic(g,density='normal'){
     ['auto','cab','bus','van','cab',school?'school':'bus','cab','swiggy','zomato','bus'];
   const seed=851+Math.imul(r.i+1,124953);
   const road=trafficRoad(r,light);
-  const f=g.trafficFlow={road,live,light,spacing,base,speed:base,
+  const f=g.trafficFlow={road,live,light,spacing,base,speed:base,cityFlow,
     time:g.time||0,pressure:0};
   // All vehicles in a packet share an escape lane. On three-lane roads an
   // outer pair can leave the middle open; a middle packet leaves both edges
@@ -93,15 +99,47 @@ function prepareTraffic(g,density='normal'){
     const traffic=clamp(f.load+road.heat(origin),0,1);
     // Fix the size once the pack enters the simulation, beyond draw range.
     // Even sustained congestion never seals a full row at the same distance.
-    const count=light||packet===-1?1:1+Math.floor(traffic*2.95+rng());
+    const curb=generator(seed^Math.imul(packet+17,0x34afe629));
+    const joins=merging&&packet>=0&&(packet===0||curb()<(r.urban||local?.68:.43)+traffic*.2);
+    // At junctions grow the queue within a pack, preserving the gap
+    // between groups where the player can safely switch lanes.
+    const urban=cityFlow&&packet>=0;
+    const demand=live?clamp((f.load-.1)*2.2,.2,1):1;
+    const extra=urban?demand*(.42+traffic*.65+Math.min(.92,road.heat(origin)*1.65)):0;
+    const count=(light||packet===-1?1:1+Math.floor(traffic*2.95+extra+rng()))+Number(joins);
+    const depot=generator(seed^Math.imul(packet+23,0xd1b54a35));
+    const service=urban&&count>1&&(packet===1||depot()<.22+.33*traffic);
     if(back)slot-=count-1;
     const vehicles=[];
     for(let i=0;i<count;i++){
       const other=lanes===3&&lane!==1&&i%2&&rng()<.85;
-      const x=((other?2-lane:lane)-(lanes-1)*.5)*3.65;
-      const type=mix[Math.floor(rng()*mix.length)];
+      let x=((other?2-lane:lane)-(lanes-1)*.5)*3.65;
+      let type=mix[Math.floor(rng()*mix.length)],merge=null;
+      if(merging&&type==='bike')type='zepto';
+      if(joins&&i===0){
+        type=riders[(packet+r.i+Math.floor(curb()*3))%riders.length];
+        const side=Math.sign(x)||(curb()>.5?-1:1);
+        const target=x;
+        // Start against the shoulder or at the outside of the adjoining
+        // lane. Keep the centre of the road available during two-lane merges.
+        x=side*(lanes*1.825-widths[type]*.54);
+        const intoLane=target-side*(target===0?0:curb()*(type==='auto'?.25:.52));
+        merge={from:x,to:intoLane,wait:33+curb()*18,seconds:type==='auto'?1.02:.66,elapsed:0};
+      }
+      let pullOut;
+      if(service&&i===1){
+        // A BMTC service moves off the shoulder and hangs over the line.
+        // Keep the widest SUV clear on the next lane centre. If the packet
+        // runs down the middle, leave the edge opposite its rider open.
+        type='bus';
+        const home=x,side=Math.sign(x)||Math.sign(vehicles[0].x)||(depot()<.5?-1:1);
+        if(home)x=side*(lanes*1.825-widths.bus*.55);
+        pullOut={home,from:x,to:home?home-side*(1.06+depot()*.27):side*(1.65+depot()*.53),
+          wait:43+depot()*20,seconds:1.15+depot()*.45,hold:.8+depot()*1.25,elapsed:0};
+      }
       const q=origin+i*15;
-      vehicles.push({slot:slot+i,packet,q,x,type,
+      vehicles.push({slot:slot+i,packet,q,x,type,merge,
+        ...(pullOut?{pullOut}:{}),
         phase:rng()*Math.PI*2,omega:.15+rng()*.13,z:road.world(q),v:f.speed,speed:f.speed*road.scale(q),
         hit:false,scored:false,armed:false})
     }
@@ -145,7 +183,8 @@ function moveTraffic(g,dt){
     const last=list[list.length-1];
     let j=list.length-1;
     while(j>0&&list[j-1].packet===last.packet)j--;
-    list.push(...f.create(last.packet+1,last.slot+1,Math.max(list[j].q+f.spacing,last.q+89)))
+    const spacing=f.cityFlow&&f.live?f.spacing*(1+clamp((.45-f.load)*2,0,.36)):f.spacing;
+    list.push(...f.create(last.packet+1,last.slot+1,Math.max(list[j].q+spacing,last.q+89)))
   }
   // Resolve leaders first. Even if a red light splits a pack, between
   // different packets the 85-unit headway leaves at least 68 m to steer.
@@ -191,6 +230,9 @@ function moveTraffic(g,dt){
     t.q+=shift;
     t.z=road.world(t.q);
     t.speed=t.v*road.scale(t.q);
+    if(t.merge)mergeFromKerb(g,t,dt);
+    if(t.pullOut)busPullOut(g,t,dt);
+    else if(t.returnLane!==undefined)busReturn(g,t,dt);
   }
   for(const t of list){
     const gap=t.z-g.dist;
@@ -211,13 +253,16 @@ function moveTraffic(g,dt){
     }
     if(gap>=9) t.armed=true;
     const dx=Math.abs(t.x-g.x), width=g.car.width+widths[t.type];
-    const range=['bike','swiggy','zomato'].includes(t.type)?2.95:t.type==='auto'?3.45:4.25;
+    const range=['bike','swiggy','zomato','zepto','blinkit'].includes(t.type)?2.95:t.type==='auto'?3.45:4.25;
     if(t.armed && gap<range && gap>-.6 && dx<width*.46){
       if(!t.hit&&!g.inv)trafficImpact(g,t,gap,dx,width,range);
       // Once a car has been caught, keep it in front until the player changes lanes.
       if(t.hit&&gap>range*.58&&dx<width*.41){
         g.dist=Math.max(g.dist-g.v*dt/3.6,Math.min(g.dist,t.z-range*.68));
-        g.v=Math.min(g.v,Math.max(0,t.speed*3.6+(gap-range*.68)*11));
+        // Only constrain the remaining space between bumpers. The original
+        // queue cap erased the size of the first impulse even at full range.
+        const squeeze=gap-range*.68;
+        g.v=Math.min(g.v,Math.max(0,t.speed*3.6+(g.daily||g.mission?squeeze*11:Math.max(0,squeeze)*52)));
         if(g.v<21&&Math.abs(g.steer)>.15){
           const wall=g.route.lanes*1.825+.175-g.car.width/2;
           g.x=clamp(g.x+g.steer*1.8*dt,-wall,wall)
@@ -241,30 +286,116 @@ function moveTraffic(g,dt){
   }
 }
 
+// A passing car may interrupt the move. Resume only when the bus can
+// safely return to its lane, never by cutting across a car alongside it.
+function busReturn(g,t,dt){
+ const gap=t.z-g.dist,away=t.returnLane-t.x;
+ const separating=gap>2&&away*(t.x-g.x)>0;
+ if(t.speed<1||Math.abs(t.deflect||0)>.01)return;
+ if(!separating&&gap>-12&&gap<Math.max(12,(g.v/3.6-t.speed)*1.4))return;
+ t.deflect=0;
+ t.x+=clamp(away,-dt*1.35,dt*1.35);
+ if(Math.abs(away)<=dt*1.35)t.returnLane=undefined
+}
+function busPullOut(g,t,dt){
+ const m=t.pullOut,gap=t.z-g.dist,closing=Math.max(0,g.v/3.6-t.speed);
+ // Freeze the lateral move before drawing level. Don't sweep the rear of
+ // the bus across a player who is already passing it or stuck behind it.
+ if(t.hit||t.passed||gap<Math.max(10,closing*(m.elapsed?.56:1.3))){
+   t.returnLane=m.home;
+   t.pullOut=null;t.lean=0;return
+ }
+ if(!m.elapsed&&gap>Math.max(m.wait,closing*(m.seconds+1)))return;
+ if(t.speed<1){t.lean=0;return}
+ m.elapsed+=dt;
+ const returning=m.elapsed>m.seconds+m.hold;
+ const p=clamp((m.elapsed-(returning?m.seconds+m.hold:0))/m.seconds,0,1);
+ const a=returning?m.to:m.from,b=returning?m.home:m.to;
+ t.x=a+(b-a)*p*p*(3-2*p);
+ t.lean=(b-a)*.015*Math.sin(2*Math.PI*p);
+ if(returning&&p===1){t.pullOut=null;t.lean=0}
+}
+
+// A seeded, short lateral move. Leave a reaction window at high speed.
+// Cancel an unstarted manoeuvre if the car arrives alongside the rider.
+function mergeFromKerb(g,t,dt){
+ const m=t.merge,gap=t.z-g.dist,closing=Math.max(0,g.v/3.6-t.speed);
+ if(t.hit||t.passed||gap<Math.max(6,closing*.48)){
+   t.merge=null;t.lean=0;return
+ }
+ if(!m.elapsed&&(gap>Math.max(m.wait,closing*(m.seconds+.82))||t.speed<1))return;
+ m.elapsed+=dt;
+ const p=Math.min(1,m.elapsed/m.seconds);
+ t.x=m.from+(m.to-m.from)*p*p*(3-2*p);
+ t.lean=Math.sign(m.to-m.from)*Math.sin(Math.PI*2*p)*(t.type==='auto'?.036:.168);
+ if(p===1){t.merge=null;t.lean=0}
+}
+
+// The wheel hits a low kerb on the left in town. A concrete divider
+// resists more of the sideways momentum and scrubs speed off the car.
+function wallImpact(g){
+ if(g.daily||g.mission){impact(.72);return}
+ const dir=Math.sign(g.x),speed=g.v/3.6;
+ const kerb=g.route.theme==='local'||(g.route.urban&&dir<0&&!featureAt(g.path,g.dist)?.high);
+ const normal=Math.max(0,dir*g.vx)+Math.max(0,dir*g.yaw)*speed*.6;
+ const angle=Math.atan2(normal,speed),severity=clamp(.08+normal/12+angle*.78,0,1);
+ const heavy=clamp(g.car.weight/1700,.85,1.4);
+ const loss=clamp((kerb?.025:.04)+(kerb?.19:.39)*severity/Math.sqrt(heavy),.025,.5);
+ impact(1-loss,true);
+ g.yaw=-dir*severity*(kerb?.065:.14);
+ g.transfer=severity*(kerb?.47:.89);
+ g.bump=(kerb?.93:.33)*severity;
+ g.flash=severity*(kerb?.15:.32);
+ g.charge=Math.max(0,g.charge-loss*.55);
+ if(kerb)sound.tick(143,.17,'triangle',.25+.46*severity,44);
+ else sound.tick(322,.18+.26*severity,'sawtooth',.12+.23*severity,64);
+ message((kerb?'Kerb strike':severity<.45?'Barrier scrape':'Barrier hit')+(g.multi?'  +3 s':''),'hit',.75)
+}
 
 // Resolve contact along the road and across it independently. A glancing touch
 // transfers lateral momentum, a square hit closes the speed gap with the lead car.
 function trafficImpact(g,t,gap,dx,width,range){
  const closing=Math.max(0,g.v-t.speed*3.6),side=clamp(dx/(width*.46),0,1);
- const other=({auto:510,cab:1280,van:1610,bike:245,zomato:250,swiggy:250,school:7300,bus:9800,truck:12600})[t.type]||1450;
+ const other=({auto:510,cab:1280,van:1610,bike:245,zomato:250,swiggy:250,zepto:245,blinkit:245,school:7300,bus:9800,truck:12600})[t.type]||1450;
  const mass=other/(other+g.car.weight),angle=gap<range*.62?1:side*side;
  const dir=Math.sign(g.x-t.x)||-Math.sign(t.x)||1;
- const kick=clamp((.45+.024*closing+Math.abs(g.vx)*.73)*(.29+angle)*(.6+mass),.2,6.5);
- const loss=Math.min(g.v,closing*(.37+.61*mass)*(1-.8*angle)+Math.abs(g.vx)*2.4);
+ const bike=other<300,bus=other>6000,original=g.daily||g.mission;
+ const lateral=Math.abs(g.vx);
+ // A bike triggers a braking and avoidance input. A heavy vehicle
+ // absorbs most closing speed and produces a much stronger lateral kick.
+ const avoid=bike?Math.min(2.65,closing*.032)*(1-angle):0;
+ const kick=original?clamp((.45+.024*closing+lateral*.73)*(.29+angle)*(.6+mass),.2,6.5)
+   :clamp((.2+.026*closing+lateral*.74)*(.26+angle)*(.4+mass*1.2)+avoid,.08,6.8);
+ const loss=original?Math.min(g.v,closing*(.37+.61*mass)*(1-.8*angle)+lateral*2.4)
+   :Math.min(g.v,closing*(.12+mass*1.04+(bike?.08:0))*(1-.86*angle)+lateral*(.7+mass*3));
  t.hit=true;
  const speed=g.v;
- impact(1-loss/Math.max(.1,speed));
+ impact(1-loss/Math.max(.1,speed),!original);
  g.v=Math.max(0,speed-loss);
- g.charge=Math.max(0,g.charge-Math.min(.42,.04+loss/340));
+ const drain=original?Math.min(.42,.04+loss/340):Math.min(.57,.02+loss/310+mass*.12);
+ g.charge=Math.max(0,g.charge-drain);
  g.vx=dir*kick;
  g.yaw=dir*kick*.043;
  g.transfer=Math.min(1,kick*.17);
  g.flash=clamp(.05+loss/300+kick/65,.07,.41);
  g.inv=.48;
+ if(!original){
+   const force=clamp((closing/115)*(1-angle*.67)+lateral*.095,0,1);
+   g.flash=clamp(.045+force*(.06+.43*mass),.045,.46);
+   g.bump=Math.max(g.bump||0,force*(bus?.96:bike?.12:.39));
+   g.transfer=Math.max(g.transfer,force*(bus?.92:bike?.57:.4));
+   if(bus){sound.tick(81,.56,'sawtooth',.18+force*.42,23);sound.tick(128,.28,'triangle',force*.63,45)}
+   else if(bike)sound.tick(610,.29,'triangle',.09+force*.23,260);
+   else sound.tick(t.type==='auto'?228:153,.23,'sawtooth',.12+force*.29,48)
+ }
  t.trackX=t.x;
  t.deflect=-dir*Math.min(.61,kick*.19*(1-mass));
  t.x+=t.deflect;
  // The queue solver still caps the other vehicle's motion at the next stop.
  t.v+=Math.min(6,closing/3.6*(1-mass)*.67*(1-angle));
- message((angle>.57?'Sideswipe':'Rear impact')+(g.mission||g.daily?'  +3 s':''),'hit',.78)
+ if(!original)t.speed=t.v*g.trafficFlow.road.scale(t.q);
+ if(!g.daily&&!g.mission&&!g.multi&&typeof streetReaction==='function'){
+   const kind=({bus:'bus',school:'bus',van:'suv',auto:'auto',bike:'bike',swiggy:'bike',zomato:'bike',zepto:'bike',blinkit:'bike'})[t.type]||'car';
+   streetReaction(kind)
+ }else message((angle>.57?'Sideswipe':bike?'Emergency brake':bus?'Heavy impact':'Rear impact')+(g.mission||g.daily||g.multi?'  +3 s':''),'hit',.78)
 }

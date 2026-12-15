@@ -11,12 +11,12 @@ function lighting(){
 function densityWord(byte){return byte>.61?'Heavy':byte>.36?'Busy':byte>.19?'Steady':'Light'}
 function sourceName(data){return data.live?'Past hour':data.typical?'7-day profile':'Estimate'}
 function feedText(data){
- if(!data)return ({empty:'Clear',normal:'Regular',light:'Light'})[prefs.density]+' traffic';
+ if(!data)return ({empty:'Clear',normal:'Regular',light:'Light',jam:'Stop-go'})[prefs.density]+' traffic';
  return densityWord(data.congestion)+' · '+sourceName(data)
 }
 function conditionsPanel(inRun){
  const opts=[-1,...Array.from({length:24},(_,i)=>i)];
- return (inRun?'':'<div class="region">Traffic</div>'+presets('density',missionOf(selectedRoute())?[['live','Adaptive'],['normal','Regular']]:[['live','Adaptive'],['empty','Clear'],['light','Light'],['normal','Regular']],prefs.density))+
+ return (inRun?'':'<div class="region">Traffic</div>'+presets('density',missionOf(selectedRoute())?[['live','Adaptive'],['normal','Regular']]:[['live','Adaptive'],['empty','Clear'],['light','Light'],['normal','Regular'],['jam','Jam']],prefs.density))+
   '<label class="hourSelect">Time of day<select id="timeSelect" '+(inRun?'disabled':'')+'>'+opts.map(h=>'<option value="'+h+'" '+(h===(replayHour()??-1)?'selected':'')+'>'+(h===-1?'Device time · '+fmt(new Date().getHours())+':'+fmt(new Date().getMinutes()):fmt(h)+':00 · '+(h%12||12)+' '+(h<12?'am':'pm'))+'</option>').join('')+'</select></label>'+
   '<p id="flowReport" class="note"></p>'+
   '<div class="region">Lighting</div>'+presets('light',[['clock','By time'],['route','Route'],['day','Day'],['night','Night']],prefs.light)
@@ -91,7 +91,12 @@ function planSignals(g){
    if(sunday&&name==='Madiwala')seconds=110;
    if(sunday&&name==='Kudlu Gate')seconds=[80,90,85,90,76][bin];
    const period=clamp(seconds/11,9,22);
-   return {period,z:g.route.marks[i],seed:(tick*.08+7.21*i+g.route.from*1.37)%period,
+   // Fictional officers are part of the course, independent of device
+   // location, time or public data. Keep a junction consistent in both
+   // directions, on a custom segment and after resuming a saved drive.
+   const stop=g.route.reverse?g.route.to-i:g.route.from+i;
+   const officer=((Math.imul(g.route.i+1,0x85ebca6b)+Math.imul(stop,0x9e3779b9))>>>0)<0x72000000;
+   return {period,z:g.route.marks[i],officer,seed:(tick*.08+7.21*i+g.route.from*1.37)%period,
     red:period*(h<6||h>=22?.23:name==='Ejipura'?.31:.4),amber:1.65}
  })
 }
@@ -107,7 +112,13 @@ function checkLight(g,prev){
  if(!s||prev>=s.z||g.dist<s.z)return;
  if(s.color==='red'){
    g.reds++;g.v*=.61;g.boost=false;g.charge=Math.max(0,g.charge-.2);
-   message('Red light  +5 s','hit',1.15);sound.tick(170,.24,'triangle',.32,78)
+   const cop=g.lights[i].officer;
+   if(!cop)g.unstaffedReds++;
+   else if(typeof issueChallan==='function')issueChallan(g,'red');
+   message(cop?'Red light  +5 s':'No cop  +15 pts · +5 s','hit',1.15);sound.tick(170,.24,'triangle',.32,78)
+ }else if(s.color==='amber'&&s.timeLeft<=1){
+   g.lateAmbers++;
+   message('Last amber  +50 pts','bonus',1.05);sound.tick(720,.18,'sine',.15,1050)
  }else if(s.color==='green'&&g.signalWait===i){
    g.charge=Math.min(1,g.charge+.26);message('Clean stop  +26%','bonus',1)
  }
@@ -117,7 +128,7 @@ function signalHUD(g){
  el.hidden=!s||s.z-g.dist>235||s.z<=g.dist;
  if(el.hidden)return;
  if(s.color==='red'&&g.v<6&&s.z-g.dist<35)g.signalWait=i;
- const text=s.color+' · '+Math.ceil(s.z-g.dist)+' m · '+Math.ceil(s.timeLeft)+' s';
+ const text=(g.lights[i].officer?'★ Cop · ':'')+s.color+' · '+Math.ceil(s.z-g.dist)+' m · '+Math.ceil(s.timeLeft)+' s';
  el.className=s.color;if(el.textContent!==text)el.textContent=text
 }
 function signalArt(g,i,p){
@@ -133,6 +144,39 @@ function signalArt(g,i,p){
     c.fillStyle=on?col:'#363738';c.beginPath();c.arc(0,-3.72+j*.565,.214,0,Math.PI*2);c.fill();
     if(on){const y=-3.72+j*.565,b=c.createRadialGradient(0,y,.1,0,y,.61);b.addColorStop(0,col+'99');b.addColorStop(1,col+'00');c.fillStyle=b;c.fillRect(-.61,y-.61,1.22,1.22)}
   }
+  if(side===1&&g.lights[i].officer){
+    // Small blue shield with a white star, readable before the officer is.
+    c.fillStyle='#1872ce';c.strokeStyle='#e5faff';c.lineWidth=.036;
+    c.beginPath();c.moveTo(0,-2.27);c.lineTo(.34,-2.16);c.lineTo(.3,-1.81);
+    c.lineTo(0,-1.55);c.lineTo(-.3,-1.81);c.lineTo(-.34,-2.16);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#fff';c.beginPath();
+    for(let j=0;j<10;j++){
+      const a=j*Math.PI/5,r=j%2?.09:.208;
+      c.lineTo(Math.sin(a)*r,-1.94-Math.cos(a)*r)
+    }
+    c.closePath();c.fill();
+    if(s>5)drawSignalOfficer(c)
+  }
   c.restore()
  }
+}
+function drawSignalOfficer(c){
+ // Traffic officer on the verge, outside the playable lane.
+ c.translate(.59,0);
+ function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ c.fillStyle='#06152c55';c.beginPath();c.ellipse(0,0,.39,.058,0,0,Math.PI*2);c.fill();
+ for(const side of [-1,1]){
+   c.save();c.scale(side,1);
+   box(.018,-.87,.145,.82,'#b29466');box(.104,-.87,.059,.82,'#7f6549');
+   box(.012,-.116,.21,.115,'#172033');
+   box(.192,-1.38,.112,.43,'#eaf6ff');box(.205,-.96,.086,.133,'#995931');
+   c.restore()
+ }
+ box(-.211,-1.42,.422,.605,'#f5f6f9');box(-.2,-1.389,.4,.45,'#ecff64');
+ box(-.033,-1.39,.066,.455,'#143451');box(-.2,-1.105,.4,.063,'#ff8727');
+ box(-.211,-.932,.422,.09,'#192334');box(-.056,-.914,.112,.058,'#cdb87b');
+ box(-.091,-1.51,.182,.127,'#8c482a');box(-.136,-1.715,.272,.239,'#bb7745');
+ box(-.14,-1.66,.28,.065,'#162a44');
+ box(-.17,-1.806,.34,.12,'#fff');box(-.182,-1.724,.364,.045,'#17253a');
+ box(-.035,-1.798,.07,.06,'#ffba38')
 }

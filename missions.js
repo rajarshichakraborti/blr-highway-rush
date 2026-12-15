@@ -18,8 +18,8 @@ function openJobs(){
 function setJob(id){
  const i=routes.findIndex(r=>r.id===id);
  if(i<0||!errands.some(m=>m.id===id))return;
- Object.assign(prefs,{job:id,longDrive:false,section:null});
- if(['empty','light'].includes(prefs.density))prefs.density='live';
+ Object.assign(prefs,{job:id,reverse:false,longDrive:false,section:null});
+ if(['empty','light','jam'].includes(prefs.density))prefs.density='live';
  storage.set('prefs',prefs);dismiss();showRoute(i)
 }
 function jobClock(){

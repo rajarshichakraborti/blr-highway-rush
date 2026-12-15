@@ -139,9 +139,11 @@
     stroke(c,line,ink,lw+4);c.shadowColor='#a8ff1799';c.shadowBlur=mini?4:9;
     stroke(c,line,lime,lw);c.shadowBlur=0;
     if(route.concept){
-      const join=route.from>=sectors.strr.length-1?0:route.stops.indexOf('Hoskote');
-      if(join>=0){
-        c.setLineDash([3,6]);stroke(c,line.slice(join*8),'#192d24',lw+.4);c.setLineDash([]);
+      const join=route.stops.indexOf('Hoskote');
+      const future=route.from>=sectors.strr.length-1?line:join<0?[]:
+        route.reverse?line.slice(0,join*8+1):line.slice(join*8);
+      if(future.length>1){
+        c.setLineDash([3,6]);stroke(c,future,'#192d24',lw+.4);c.setLineDash([]);
       }
     }
     const important={full:['KR Puram','Silk Board','Nayandahalli','Marathahalli','Sumanahalli','Nagawara','JP Nagar','BEL Circle','Bellandur','Hennur','BTM Layout'],
@@ -226,6 +228,85 @@
     c.beginPath();c.moveTo(northX,ny);c.lineTo(northX+ns,ny+2*ns);c.lineTo(northX,ny+1.4*ns);c.lineTo(northX-ns,ny+2*ns);c.fill();
     return {off,line,knots,w,h,dpr,mini,focus,route:route.points,font:document.fonts?.status};
   }
+  // Driver-relative strip beside the north-up map. All markers use the same
+  // metres as the collision model, including fractional lanes during a merge.
+  window.drawTraffic=function drawTraffic(canvas,g){
+    if(!canvas||!g?.route)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w<20||h<36)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    const c=canvas.getContext('2d'),lanes=g.route.lanes;
+    const unit=Math.max(.8,Math.min(1.55,w/62,h/108)),pad=Math.round(5*unit),lane=(w-2*pad)/lanes;
+    const horizon=150,top=16*unit,base=h-9*unit;
+    const X=x=>w*.5+x*lane/3.65,Y=z=>base-(base-top)*(z-g.dist)/horizon;
+    const end=Math.min(g.route.length,g.dist+horizon);
+    const ahead=z=>z>=g.dist&&z<=end;
+    c.save();c.resetTransform();c.scale(dpr,dpr);c.lineJoin='round';
+    c.fillStyle='#091422';c.fillRect(0,0,w,h);
+    c.fillStyle='#1c3044';c.fillRect(pad,top,w-2*pad,h-top);
+    c.fillStyle='#cfe0ed';c.textAlign='center';c.textBaseline='middle';
+    c.font='700 '+Math.max(8,Math.round(9*unit))+'px Body, Arial, sans-serif';
+    c.fillText('150 m',w/2,7*unit);
+    for(let i=0;i<=lanes;i++){
+      const x=pad+i*lane,outer=i===0||i===lanes;
+      c.setLineDash(outer?[]:[4*unit,4*unit]);
+      stroke(c,[[x,top],[x,h]],outer?'#6990ac':'#47617b',1);
+    }
+    c.setLineDash([]);
+    // The whole gravel strip loses grip, even opposite the excavator.
+    for(const zone of g.works||[]){
+      if(zone.end<=g.dist||zone.start>end)continue;
+      const y=Y(Math.min(end,zone.end)),height=Y(Math.max(g.dist,zone.start))-y;
+      c.save();c.beginPath();c.rect(pad,y,w-2*pad,height);c.clip();
+      c.fillStyle='#a45b1e77';c.fillRect(pad,y,w-2*pad,height);
+      for(let x=pad-height;x<w-pad;x+=7*unit)
+        stroke(c,[[x,y+height],[x+height,y]],'#ffa4539e',2*unit);
+      c.restore();
+    }
+    for(const p of g.holes||[]){
+      if(!ahead(p.z))continue;
+      const x=X(p.x),y=Y(p.z),r=4*unit;
+      c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();
+      c.fillStyle=ink;c.fill();c.strokeStyle='#ffafdd';c.lineWidth=1.6*unit;c.stroke();
+    }
+    for(let i=1;i<g.lights?.length;i++){
+      if(!g.lights[i]||!ahead(g.lights[i].z))continue;
+      const light=signalState(g,i),y=Y(light.z);
+      const color={red:'#ff5463',amber:'#ffbf48',green:'#4ef7ae'}[light.color];
+      stroke(c,[[pad,y],[w-pad,y]],color,2*unit);
+      for(const x of [pad,w-pad])circle(c,x,y,2.6*unit,color,ink,1);
+    }
+    if(end===g.route.length){
+      const y=Y(end),sq=3*unit;
+      stroke(c,[[pad,y],[w-pad,y]],ink,sq);
+      c.setLineDash([sq,sq]);stroke(c,[[pad,y],[w-pad,y]],paper,sq);c.setLineDash([]);
+    }
+    function vehicle(t,rival,hazard=false){
+      if(!ahead(t.z)||t.finishTime)return;
+      const x=Math.max(pad*.75,Math.min(w-pad*.75,X(t.x))),y=Y(t.z);
+      const color=rival?'#52e8ff':hazard||t.speed<4?'#ff5463':'#ffbf48';
+      if(t.type==='person'){
+        circle(c,x,y,3*unit,ink,color,1.7*unit);return;
+      }
+      if(['swiggy','zomato','zepto','blinkit','bike','cycle','scooter','ebike'].includes(t.type)){
+        circle(c,x,y,2.3*unit,color,ink,1);return;
+      }
+      const bus=['bus','school','truck'].includes(t.type),u=(bus?6.6:t.type==='auto'?4.5:5.5)*unit,v=(bus?10:7)*unit;
+      c.beginPath();c.roundRect(x-u/2,y-v/2,u,v,1.6*unit);
+      c.fillStyle=color;c.fill();c.lineWidth=1;c.strokeStyle=ink;c.stroke();
+    }
+    for(const t of g.traffic||[])vehicle(t,false);
+    for(const t of g.streetUsers||[])vehicle(t,false,true);
+    if(g.rival&&!g.rival.hidden&&!g.rival.finishTime)vehicle(g.rival,true);
+    for(const o of g.extraRivals||[])if(!o.hidden&&!o.finishTime)vehicle(o,true);
+    c.translate(X(g.x),base);c.scale(unit,unit);
+    c.beginPath();c.moveTo(0,-6);c.lineTo(-5,5);c.lineTo(0,3);c.lineTo(5,5);c.closePath();
+    c.strokeStyle=ink;c.lineWidth=2;c.stroke();c.fillStyle=paper;c.fill();
+    c.restore();
+  };
   window.drawRouteMap=function drawRouteMap(canvas,route,fraction=0,mini=false,focusedStop=-1){
     if(!canvas||!route?.points?.length)return;
     const w=canvas.clientWidth,h=canvas.clientHeight;if(w<4||h<4)return;

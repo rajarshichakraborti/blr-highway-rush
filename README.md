@@ -1,6 +1,8 @@
 # BLR Highway Rush
 
-A single-player driving game for phones and laptops. Pick a pre-owned car, a tune and a stretch of road. Race a Club or Pro rival, chase a solo personal best or switch traffic off for a quiet drive.
+A browser driving game for phones and laptops. Pick a used car and a tune, choose your direction and take on Bengaluru traffic.
+
+[Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
 
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
 
@@ -48,7 +50,13 @@ The clock uses your device time unless you pick a replay hour. When available, t
 
 ## Sprint races
 
-Your rival has a blue marker and can pass through your car. Traffic and barriers still cost speed. The gap display tracks the distance between you on the road. Long drives are always solo. The same route, weather, difficulty and car can be shared using Copy link. Race wins and personal bests stay on your device.
+Choose Solo or up to three AI opponents. Rivals have markers and can pass through your car. Traffic and barriers still cost speed. The gap display tracks the distance between you on the road. Long drives are always solo. The same route, weather, difficulty and car can be shared using Copy link. Race wins and personal bests stay on your device.
+
+## Live multiplayer
+
+Pick 1 vs 1 or 2 vs 2, then share the room link. All drivers must tap Ready. The room shares game positions, penalties and times. The lowest adjusted team time wins. Each clean overtake earns 10 points. Every 100 points removes one second from the total, up to 15 seconds.
+
+This repository contains the static client. The two official hosts use a shared room service. Self-hosted copies need a compatible room service at `/api/room` to play online. Solo, AI and shared ghost challenges work without it.
 
 ## Game activity
 
@@ -56,9 +64,9 @@ The two official releases share aggregate page visits, plays and finishes from 1
 
 ## Sound and saved games
 
-The three in-game stations use original Web Audio compositions. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial recordings are excluded from this distribution.
+The four in-game tracks use original Web Audio compositions. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial recordings are excluded from this distribution.
 
-Personal records, settings and the most recent long drive are saved in browser storage when available. Storage is local to the site on the current device. Setup links include game choices. Challenge links also include race results and replay data. The game does not upload local audio or use your GPS.
+Personal records, settings and the most recent long drive are saved in browser storage when available. Storage is local to the site on the current device. Setup links include game choices. Challenge links also include race results and replay data. Local audio stays on the device. Nearby routes can use a one-time location fix with your permission. Coordinates stay on your device.
 
 Font licenses are included in the fonts directory.
 
@@ -71,6 +79,15 @@ From the repository root with Node.js 22 or later, run the following commands.
 node tests/qa-city.cjs
 node tests/sections-city.cjs
 node tests/daily-invite-e2e.cjs
+node tests/directions.cjs
+node tests/jam.cjs
+node tests/buses.cjs
+node tests/crossings.cjs
+node tests/amber.cjs
+node tests/rivals.cjs
+node tests/flow-map.cjs
+node tests/nearby.cjs
+node tests/radio.cjs
 ```
 
 The tests run the game scripts with a simulated clock, browser and inputs. They cover handling, route links, missions and daily replays. They do not contact the public counters or send invitations.

@@ -1,12 +1,12 @@
-// BLR Highway Rush • three original stereo instrumentals.
+// BLR Highway Rush • four original stereo instrumentals.
 // Generate a short pickup immediately, then mix the remaining score in small
 // jobs. Once prepared, Web Audio loops a single buffer without a JS clock.
 function createRushMusic(audioContext, destinationNode, trackIndex) {
   'use strict';
-  const ac = audioContext, song = [0, 1, 2].includes(trackIndex) ? trackIndex : 0;
-  const bpm = [116, 82, 136][song], rate = 24000;
+  const ac = audioContext, song = [0, 1, 2, 3].includes(trackIndex) ? trackIndex : 0;
+  const bpm = [116, 82, 136, 76][song], rate = 24000;
   const bar = Math.round(rate * 240 / bpm), step = bar / 16, size = bar * 16;
-  const disco = song === 0, jazz = song === 1, rush = song === 2;
+  const disco = song === 0, jazz = song === 1, rush = song === 2, rain = song === 3;
   const gain = ac.createGain();
   gain.connect(destinationNode);
   let stopped = false, timer = 0, first, nextBar = 0, jobs = null;
@@ -61,6 +61,13 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       [36,51,55,58,62], [32,51,55,60,63], [41,53,56,60,63], [31,53,59,62,67],
       [32,51,55,60,63], [34,53,58,62,65], [36,51,55,58,62], [39,55,58,62,67],
       [41,53,56,60,63], [32,51,55,60,63], [34,53,58,62,65], [31,53,59,62,67]
+    ],
+    [
+      // ಮಳೆ ಹನಿ • Bm11, Gmaj9, D6/9, A9sus. Keep the top of the harmony open.
+      [35,54,57,62,64], [31,54,57,59,62], [38,54,57,59,64], [33,55,59,62,64],
+      [35,54,57,62,64], [31,54,57,59,62], [40,55,59,62,66], [33,55,59,62,64],
+      [31,54,57,59,62], [38,54,57,59,64], [35,54,57,62,64], [33,55,59,62,64],
+      [40,55,59,62,66], [31,54,57,59,62], [38,54,57,59,64], [33,55,59,62,64]
     ]
   ][song];
   // Lead events in sixteenths, MIDI note, held length. Spaces are intentional.
@@ -118,6 +125,25 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       [0,75,4, 6,72,2, 8,68,4, 14,67,2],
       [0,65,2.8, 4,70,3, 8,74,4, 12,77,3],
       [0,79,4, 5,74,2, 8,71,4, 13,67,2]
+    ],
+    [
+      // Sa = D. A rising five-note call answered by a lower string phrase.
+      [1,64,.88, 2,66,2.23, 5,69,2.69, 8,71,4.4, 13,69,1.2, 14.4,66,1.25],
+      [0,64,2.7, 3,62,5.2, 10,59,1.6, 12,62,2.9],
+      [1,64,.88, 2,66,2.23, 5,69,2.69, 8,71,1.5, 10,74,3.92, 14,71,1.35],
+      [0,69,6.7, 9,66,1.57, 11,64,1, 12,62,2.55],
+      [0,59,2.42, 3,62,1.55, 5,64,1.06, 6,66,5.4, 12,64,.97, 13,62,2.45],
+      [0,59,2.8, 3,57,2.45, 6,59,2.5, 9,62,5.3],
+      [2,64,1, 3,66,1.1, 4.4,69,2.5, 7,66,2.4, 10,64,2.43, 13,62,2.4],
+      [0,64,6, 10,62,1.6, 12,64,1, 13,66,1.4, 15,69,.88],
+      [0,71,3.55, 4,74,2.65, 7,76,1.15, 8.5,74,3.93, 13,71,2.71],
+      [0,69,5.5, 7,66,2.6, 10,69,1.58, 12,71,1.33, 14,74,1.69],
+      [0,76,2.5, 3,74,2.9, 6,71,2.53, 9,69,1.2, 10.5,66,3.55],
+      [0,64,3.69, 4,66,1.4, 6,69,5.6, 12,64,1.66, 14,62,1.6],
+      [1,64,.89, 2,66,2.25, 5,69,2.69, 8,71,4.41, 13,69,1.2, 14.4,66,1.25],
+      [0,64,2.7, 3,62,3.35, 7,59,3.48, 11,57,1.4, 13,59,2.36],
+      [0,62,3.7, 4,66,1.79, 6,69,2.62, 9,66,3.55, 13,64,2.64],
+      [0,62,5.61, 7,59,2.45, 10,57,3.9]
     ]
   ][song];
   let seed = 89231 + song * 79;
@@ -257,6 +283,83 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       k++;
     }
   }
+  // Male Hani. A bent plucked string trades phrases with a breathy flute.
+  // Pitch slides start one scale step below or above the resting note.
+  function monsoonVoice(pitch,start,len,level,pan,slide,pluck) {
+    const inc=440*period/rate*Math.pow(2,(pitch-69)/12);
+    const hold=Math.round(len*step), tail=Math.round(rate*(pluck?.225:.165));
+    const release=Math.exp(-6/tail), damp=Math.exp(-(pluck?2.65:.17)/rate);
+    const max=Math.min(hold+tail,size-start);
+    const swoop=Math.pow(2,slide/12)-1, skip=1/(rate*(pluck?.133:.101));
+    const wobble=period*(5.05+random()*.49)/rate, attack=rate*(pluck?.002:.026);
+    let pos=0,vib=0,amp=level,wind=0,edge=1;
+    const soften=Math.exp(-(pluck?9:16)/rate);
+    for(let i=0;i<max;i++){
+      const glide=Math.max(0,1-i*skip);
+      const rocking=Math.min(1,i/(rate*.33))*sine[vib&mask];
+      const movement=rocking*(pluck?.014:.006);
+      pos+=inc*(1+glide*glide*swoop+movement);vib+=wobble;
+      wind+=.38*(random()-.5-wind);
+      const round=sine[pos&mask],body=mellow[pos&mask];
+      const tone=pluck?
+        (.61*body+(.28+edge*.51)*string[pos&mask]+edge*.25*bright[pos&mask]+.13*sine[(pos*2.007)&mask]):
+        (.77*round+.21*body+(.16-.09*edge)*sine[(pos*2)&mask]+wind*(.10+.51*edge))*(1+rocking*.047);
+      const y=tone*amp*Math.min(1,i/attack),k=start+i;
+      L[k]+=y*(1-pan);R[k]+=y*(1+pan);
+      sends[k]+=y*(pluck?.26:.21);room[k]+=y*.62;
+      edge*=soften;amp*=i<hold?damp:release;
+    }
+  }
+  function monsoonBar(b,chord,root,turn,sparse,voice,time) {
+    const swing=s=>time(s)+(s%2===1?Math.round(.15*step):0);
+    const drop=b===7||b===15, bridge=b===8||b===9;
+    // Low-passed rain in stereo, a dark ticking hat and an unhurried backbeat.
+    const start=b*bar;
+    for(let i=start;i<start+bar;i++){
+      rainL+=.17*(random()-.5-rainL);rainR+=.16*(random()-.5-rainR);
+      L[i]+=rainL*.033;R[i]+=rainR*.033;
+    }
+    for(let i=0;i<16;i++){
+      if(drop&&i>=11)break;
+      if(i===0||(!bridge&&(i===7||i===10||(b%4===1&&i===14))))
+        hit('kick',swing(i),i===0?.425:i===7?.283:.374,0,.94);
+      if(i===4||i===12){
+        hit('snare',swing(i)+400,bridge?.123:.265,-.047,.86);
+        hit('tom',swing(i)+484,.10,.06,1.65);
+      }
+      if(i%2===0||(!bridge&&[3,11,15].includes(i))){
+        const open=i===14&&b%4===2;
+        hit(open?'open':'hat',swing(i)+Math.floor(random()*230),
+          open?.077:i%2?.032:i%4?.065:.048,i%4===0?.19:-.18,.78+.07*random());
+      }
+    }
+    if(turn&&!sparse) {
+      hit('tom',time(13),.13,.25,1.44);
+      hit('tom',time(14),.11,-.25,1.13);
+      hit('tom',swing(15),.16,.11,.93);
+    }
+    voice('bass',.09,root,6.44,.179);
+    if(!bridge)voice('bass',7.17,root+7,2.68,.115);
+    voice('bass',10.04,root,drop?2:4.21,.14);
+    for(let i=0;i<4;i++){
+      const pan=(i-1.5)*.218;
+      voice('keys',.026+i*.068,chord[i+1],8.17,.112,pan-.06);
+      if(!drop)voice('keys',9.25+i*.038,chord[i+1],4.66,.067,pan+.07);
+      if(i===0||i===3)voice('pad',0,chord[i+1],drop?10:14.7,.038,pan);
+    }
+    const phrase=melody[b];
+    for(let i=0;i<phrase.length;i+=3){
+      const at=phrase[i],pitch=phrase[i+1],len=phrase[i+2];
+      const pluck=(b>=4&&b<8)||(b===3&&at>8)||b===15;
+      const pan=pluck?-.135:.07;
+      const level=(pluck?.236:.163)*(len<1.5?.78:1)*(.94+.10*random());
+      const slide=len<1.5?-.22:i>0?Math.max(-2.9,Math.min(2.3,phrase[i-2]-pitch)):-.76;
+      const go=()=>monsoonVoice(pitch,swing(at),len,level,pan,slide,pluck);
+      if(jobs)jobs.push(go);else go();
+      if(!pluck&&len>=4.25)voice('pluck',at+1.86,pitch-12,1.39,.106,-.33);
+    }
+  }
+  let rainL=0,rainR=0;
   function writeBar(b) {
     const chord=harmony[b], root=chord[0], next=harmony[(b+1)%16][0];
     const turn=b%4===3, lift=b>=8, sparse=b===7||b===15;
@@ -269,6 +372,7 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       if(jobs)jobs.push(() => note(kind,p,start,n,level,pan));
       else note(kind,p,start,n,level,pan);
     }
+    if(rain)return monsoonBar(b,chord,root,turn,sparse,voice,time);
     if (b%8===0) hit('wash',time(0),jazz?.099:.16,.2,.87);
     for(let i=0;i<16;i++){
       if(sparse && i>=13)break;
@@ -351,8 +455,9 @@ function createRushMusic(audioContext, destinationNode, trackIndex) {
       const r=R[i]+.77*delayRight+.13*delayLeft+wetR;
       // Short seam fades and gentle saturation leave room for engine sounds.
       const edge=Math.min(1,i/69,(size-i)/450,Math.abs(i-bar)/64);
-      const vol=jazz?1.41:rush?1.18:1.26;
-      lowL+=.82*(l-lowL);lowR+=.82*(r-lowR);
+      const vol=rain?1.58:jazz?1.41:rush?1.18:1.26;
+      const cutoff=rain?.54:.82;
+      lowL+=cutoff*(l-lowL);lowR+=cutoff*(r-lowR);
       L[i]=edge*.89*Math.tanh(vol*lowL);
       R[i]=edge*.89*Math.tanh(vol*lowR);
     }

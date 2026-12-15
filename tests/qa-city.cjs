@@ -22,7 +22,7 @@ function prepareWorld(){}function resizeWorld(){}function drawFrame(){}function 
 function radioNext(){}function radioSheet(){}
 `+source+`
 return {get state(){return g},get mode(){return mode},get car(){return ci},get route(){return ri},get panel(){return panel},
-cars,routes,driveModes,dealerTunes,prefs,specs,start,simulate,updateHUD,moveTraffic,impact,finish,savedTrip,saveTrip,loadTrip,
+cars,routes,widths,driveModes,dealerTunes,prefs,specs,start,simulate,updateHUD,moveTraffic,impact,finish,savedTrip,saveTrip,loadTrip,
 lastPassed,recordKey,cornerAhead,mapIndex,signalState,checkLight,signalHUD,gameHour,localClock,lighting,driveConditions,roadFeed,errands,jobClock,setJob,missionOf,prepareTraffic,handleCar,records,held,release,command,changePref,tuneName,showCar,showRoute,runRoute,storage,raceTime,
 setup(car,route,map=0,profile=1,traffic='live',long=false,auto=0){
  Object.assign(prefs,{drive:profile,autoGas:auto,density:traffic,longDrive:long});ci=car;ri=route;const build=cars[car].builds[map];tune=build.stage;prefs.tuner=build.kind;dealerPref=map===2;
@@ -74,7 +74,16 @@ function run(browser,limit=1600,assist=false,checkAll=true) {
  let consecutive=0,maxWall=0,wallCount=0,stopped=0,low=0,xPrev=g.x,dPrev=g.dist,timePrev=g.time,checkPrev=g.checkpoint;
  key('KeyW');
  for(let i=1;i<=threshold;i++){
-   if(assist&&i%5===0){const x=g.x+g.vx*.1;key('KeyA',x>.38);key('KeyD',x<-.38)}
+   if(assist&&i%5===0){
+     // The centreline of a two-lane road is not a passing lane. The old
+     // driver could follow one straddling BMTC bus for an entire trip.
+     // Look ahead, steer into the opposite lane, then hold it until clear.
+     const two=g.route.lanes===2;
+     const lead=two&&g.traffic.find(t=>t.z>=g.dist-1&&t.z<g.dist+100);
+     const target=two?(lead?(lead.x>=0?-1:1):(g.x<=0?-1:1))*1.825:0;
+     const x=g.x+g.vx*.18-target;
+     key('KeyA',x>.32);key('KeyD',x<-.32)
+   }
    browser.advance(10);if(i%100===0)a.driveConditions(g);const done=a.simulate(.01);
    if(checkAll || i%10===0 || done){
     if(!(g.v>=0&&g.v<=cap+.0001&&g.charge>=0&&g.charge<=1&&g.peak>=g.v&&Math.abs(g.x)<=bound+.000001&&Number.isFinite(g.vx+g.steer+g.time+g.peak+g.inv+g.flash)&&g.dist>=dPrev&&g.dist<=g.route.length&&g.checkpoint>=checkPrev&&g.checkpoint<g.route.marks.length-1&&g.time>timePrev))
@@ -224,6 +233,64 @@ test('Compass and A4 hit potholes, dodge once for points and lose grip over grav
    a.simulate(.01);a.simulate(.01);assert.equal(g.potholes,avoid?0:1);assert.equal(g.dodges,avoid?1:0);assert.ok(avoid?g.v>115:g.v<105);
    g.dist=g.works[0].start+1;a.simulate(.01);assert.ok(g.rough);g.dist=g.works[0].end+1;a.simulate(.01);assert.ok(!g.rough)
  }
+});
+test('seeded delivery scooters and autos leave an open lane throughout each cut-in',()=>{
+ const {a}=createBrowser(),widest=Math.max(...a.cars.map(c=>c.width));
+ for(const id of ['cooke','east'])for(const density of ['normal','live']){
+   a.setup(0,indexOfRoute(id),0,1,density);
+   const g=a.state,f=g.trafficFlow,lanes=g.route.lanes;
+   const centers=Array.from({length:lanes},(_,i)=>(i-(lanes-1)/2)*3.65);
+   const types=new Set();let count=0;
+   for(let n=0;n<72;n++){
+     const at=76+n*f.spacing,pack=f.create(n,0,at);
+     assert.deepEqual(pack,f.create(n,0,at),'restart changed the pack');
+     const joins=pack.filter(v=>v.merge);
+     assert.ok(joins.length<=1);
+     if(!joins.length)continue;
+     count++;types.add(joins[0].type);
+     assert.ok(centers.some(x=>pack.every(v=>{
+       const to=v.merge?.to??v.x,clearance=(widest+a.widths[v.type])*.46;
+       return x<Math.min(v.x,to)-clearance||x>Math.max(v.x,to)+clearance;
+     })),id+' packet '+n+' blocks every lane');
+   }
+   assert.deepEqual([...types].sort(),['auto','blinkit','swiggy','zepto','zomato']);
+   assert.ok(count>=(id==='cooke'?36:18),'too few cut-ins');
+ }
+ for(const id of ['airport','satellite','double','fly','ring-del','cooke']){
+   a.setup(0,indexOfRoute(id),0,1,id==='cooke'?'light':'normal');
+   assert.ok(a.state.traffic.every(v=>!v.merge),id);
+ }
+});
+test('cut-ins animate at city and highway speeds and abort before moving alongside',()=>{
+ for(const id of ['cooke','sol55','north','east'])for(const speed of [65,220]){
+   const b=createBrowser(),{a}=b;a.setup(0,indexOfRoute(id),0,1,'normal');b.startLine();
+   const g=a.state;g.dist=100;a.prepareTraffic(g,'normal');
+   const t=g.traffic.find(v=>v.slot===0),m=t.merge;assert.ok(m);g.v=speed;
+   const closing=speed/3.6-t.speed;
+   g.dist=t.z-Math.max(m.wait,closing*(m.seconds+.82))-1;
+   a.moveTraffic(g,.01);near(t.x,m.from);near(m.elapsed,0);
+   let leaned=false;
+   for(let i=0;i<150&&t.merge;i++){
+     g.dist+=speed/360;a.moveTraffic(g,.01);
+     if(m.elapsed>0&&m.elapsed<=.011)assert.ok(t.z-g.dist>closing*(m.seconds+.72));
+     if(Math.abs(t.lean)>.02)leaned=true;
+     assert.ok(t.z-g.dist>6);
+   }
+   assert.ok(leaned);assert.equal(t.merge,null);near(t.x,m.to);near(t.lean,0);
+   a.prepareTraffic(g,'normal');const next=g.traffic.find(v=>v.slot===0);
+   const from=next.x;g.dist=next.z-(speed===65?5:18);a.moveTraffic(g,.01);
+   assert.equal(next.merge,null);near(next.x,from);near(next.lean,0);
+ }
+});
+test('Silk Board ghost retains original 10 am traffic while later grids use cut-ins',()=>{
+ const b=createBrowser(),{a}=b,i=indexOfRoute('hosur');a.setup(0,i,4,1,'normal');
+ const g=a.state;g.route=a.runRoute(i,false,{route:i,from:7,to:10});g.daily={key:'2026-12-15'};
+ a.prepareTraffic(g,'normal');
+ const pack=n=>g.trafficFlow.create(n,0,76+n*140);
+ assert.deepEqual(Array.from({length:5},(_,n)=>pack(n).map(v=>v.type+(v.x>0?'+':'-')).join(' ')),
+   ['zomato- school- bike-','auto+ cab+ school+','cab- swiggy-','zomato+ school+ swiggy+','cab- auto- zomato-']);
+ assert.ok(g.traffic.every(v=>!v.merge));
+ g.daily.key='2026-12-22';a.prepareTraffic(g,'normal');assert.ok(pack(0)[0].merge);
 });
 test('hard turns at 120 km/h produce understeer or oversteer by axle; steering has inertia',()=>{
  for(const [idx,slip] of [[0,'under'],[7,'over']]){

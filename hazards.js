@@ -1,10 +1,11 @@
 'use strict';
 // Seed the course, never the frame. A replay, rematch and resumed trip get the
-// same patches. Points reward dodges separately from the timed classification.
+// same patches. Arcade points stay separate from the timed classification.
 function surfacePlan(g,saved){
  const r=g.route,rand=generator(91327*r.i+71*r.from+2026);
  g.works=[];g.holes=[];g.rough=false;g.bump=0;
  g.dodges=saved?.dodges||0;g.potholes=saved?.potholes||0;
+ g.lateAmbers=saved?.lateAmbers||0;g.unstaffedReds=saved?.unstaffedReds||0;
  const city=r.urban||r.theme==='local',space=city?435:r.theme==='country'?1560:905;
  for(let z=city?334:615;z<r.length-147;z+=Math.floor((city?1510:2450)+rand()*880)){
    let start=z,clash;
@@ -21,9 +22,102 @@ function surfacePlan(g,saved){
    g.holes.push({z,x,lane,hole:true,seed:Math.floor(rand()*1000)})
  }
  g.hpIndex=g.holes.findIndex(p=>p.z>g.dist);if(g.hpIndex<0)g.hpIndex=g.holes.length;
- g.workIndex=g.works.findIndex(w=>w.end>g.dist);if(g.workIndex<0)g.workIndex=g.works.length
+ g.workIndex=g.works.findIndex(w=>w.end>g.dist);if(g.workIndex<0)g.workIndex=g.works.length;
+ planChallans(g,saved)
+}
+// Fictional arcade fines. No connection to real enforcement, payments,
+// location data, ranking, the race timer or the points tally.
+const ticketTypes={
+ red:['Staffed red light',500],speed:['Speeding',1000],
+ repeat:['Repeat speeding',1500],pedestrian:['Pedestrian contact',2000]
+};
+const rupees=n=>'₹'+n.toLocaleString('en-IN');
+function planChallans(g,saved){
+ g.challans={};g.challanNotice=null;g.speedChecks=[];g.checkIndex=0;
+ if(g.daily)return;
+ for(const key of Object.keys(ticketTypes)){
+   const n=saved?.challans?.[key];
+   g.challans[key]=Number.isSafeInteger(n)&&n>0?n:0
+ }
+ const r=g.route;
+ const limit=(r.urban||r.theme==='local')?80:r.theme==='country'||r.deck?120:100;
+ // Keep the sign clear of road works, junctions and pothole warnings.
+ for(let z=480;z<r.length-90;z+=r.theme==='country'?1850:1150){
+   while(z<r.length-90&&(r.marks.some(m=>Math.abs(m-z)<65)||
+     g.works.some(w=>z>=w.start-60&&z<=w.end+60)||
+     g.holes.some(p=>Math.abs(p.z-z)<65)))z+=25;
+   if(z<r.length-90&&z>g.dist)g.speedChecks.push({z,limit,speedCheck:true,x:0})
+ }
+}
+function issueChallan(g,kind){
+ if(g.daily||!g.challans||!Object.hasOwn(ticketTypes,kind))return;
+ if(kind==='speed'&&g.challans.speed)kind='repeat';
+ g.challans[kind]++;
+ const label=kind==='red'?'Signal':kind==='pedestrian'?'Crossing':'Speed';
+ g.challanNotice={text:label+' challan · '+rupees(ticketTypes[kind][1]),until:g.time+2.4}
+}
+function ticketBill(g){
+ if(g.daily||!g.challans)return '';
+ let total=0;
+ const lines=[];
+ for(const [kind,[label,rate]] of Object.entries(ticketTypes)){
+   const count=g.challans[kind];
+   if(!count)continue;
+   total+=count*rate;
+   lines.push(label+' × '+count+' · '+rupees(count*rate))
+ }
+ return total?'<p class="note roadResult"><b>Game challans · '+rupees(total)+'</b><br>'+
+   lines.join('<br>')+'<br>Fictional fines only. No extra time or points penalty.</p>':''
+}
+function speedCheckItems(g,near,far,items){
+ const check=g.speedChecks?.[g.checkIndex];
+ if(check&&check.z>near&&check.z<far)items.push(check)
+}
+function speedCheckArt(g,check,p){
+ const c=ctx;
+ for(const side of [-1,1]){
+   c.save();c.translate(p.x+side*(g.half+.68)*p.u,p.y);c.scale(p.u/100,p.u/100);
+   c.fillStyle='#626b74';c.fillRect(-5.5,-298,11,298);
+   c.fillStyle='#fff';c.strokeStyle='#dd2f39';c.lineWidth=12;
+   c.beginPath();c.arc(0,-304,62,0,Math.PI*2);c.fill();c.stroke();
+   c.textAlign='center';c.textBaseline='middle';
+   c.fillStyle='#111726';c.font='700 51px Cond, sans-serif';c.fillText(check.limit,0,-300,94);
+   c.fillStyle='#ffcf48';c.fillRect(-75,-228,150,47);
+   c.fillStyle='#0e1221';c.font='700 32px Cond, sans-serif';c.fillText('CHECK',0,-203,136);
+   c.restore()
+ }
+}
+const portraitHUD=typeof matchMedia==='function'?matchMedia('(max-aspect-ratio:1/1)'):null;
+function challanHUD(g){
+ const check=g.speedChecks?.[g.checkIndex],left=check?Math.ceil(check.z-g.dist):Infinity;
+ const ticket=g.challanNotice?.until>g.time;
+ const active=ticket||(left>0&&left<=360);
+ // Attach to the speedometer so the sign never hides a signal or bend cue.
+ let badge=$('#challanTag');
+ if(!badge&&active){
+   badge=document.createElement('span');badge.id='challanTag';$('#rush').append(badge);
+   badge.style.cssText='position:absolute;right:0;pointer-events:none;text-shadow:none;font:700 clamp(12px,1vw,16px)/1.15 Cond,Arial,sans-serif;padding:.38em .58em;border-radius:5px';
+ }
+ if(!badge)return;
+ badge.hidden=!active;if(!active)return;
+ const portrait=portraitHUD?.matches;
+ const fast=ticket||Math.round(g.v)>check.limit;
+ const text=ticket?g.challanNotice.text:'Check '+check.limit+' km/h · '+left+' m';
+ if(badge.style){
+   badge.style.bottom=portrait?'auto':'calc(100% + 5px)';
+   badge.style.top=portrait?'calc(100% + 4px)':'auto';
+   badge.style.color=fast?'#fff':'#111927';
+   badge.style.background=ticket?'#ac2633':fast?'#bd391e':'#ffda68';
+ }
+ if(badge.textContent!==text)badge.textContent=text;
+ return portrait
 }
 function surfaceTick(g,prev,dt){
+ const check=g.speedChecks?.[g.checkIndex];
+ if(check&&g.dist>=check.z){
+   g.checkIndex++;
+   if(prev<check.z&&Math.round(g.v)>check.limit)issueChallan(g,'speed')
+ }
  const work=g.works[g.workIndex];
  if(work&&g.dist>=work.end)g.workIndex++;
  g.rough=!!work&&g.dist>=work.start&&g.dist<work.end;
@@ -52,12 +146,21 @@ function surfaceHUD(g){
  if(p&&p.z-g.dist<125)msg='Pothole '+(p.lane===0?'left':p.lane===g.route.lanes-1?'right':'centre')+' · '+Math.ceil(p.z-g.dist)+' m';
  cue.hidden=!msg||!$('#signalCue').hidden||!$('#gripCue').hidden;
  if(cue.textContent!==msg)cue.textContent=msg
- const total=$('#potholePoints');
- total.hidden=g.dodges===0;total.textContent=g.dodges*25+' pts'
+ const total=$('#potholePoints'),points=gamePoints(g);
+ total.hidden=points===0;total.textContent=points+' pts';
+ const offset=challanHUD(g);
+ if(total.style)total.style.right=offset?'148px':''
+}
+function gamePoints(g){
+ return (g.dodges||0)*25+(g.lateAmbers||0)*50+(g.unstaffedReds||0)*15+(g.multi?(g.passes||0)*10:0)
 }
 function surfaceResult(){
- if(!g.dodges&&!g.potholes)return '';
- return '<p class="note roadResult">Potholes · '+g.dodges+' avoided · '+g.potholes+' hit <b>+'+g.dodges*25+' pts</b></p>'
+ const rows=[];
+ if(g.dodges||g.potholes)rows.push('Potholes · '+g.dodges+' avoided · '+g.potholes+' hit');
+ if(g.lateAmbers)rows.push('Last-second amber · '+g.lateAmbers+' × 50');
+ if(g.unstaffedReds)rows.push('Red without a cop · '+g.unstaffedReds+' × 15');
+ if(g.multi&&g.passes)rows.push('Clean overtakes · '+g.passes+' × 10');
+ return (rows.length?'<p class="note roadResult">'+rows.join('<br>')+'<br><b>Total · '+gamePoints(g)+' pts</b></p>':'')+ticketBill(g)
 }
 function gravel(c,a,b,R,seq,night){
  strip(a,b,-R,R,night?(seq&1?'#524335':'#544636'):(seq&1?'#a28768':'#a98d6c'));

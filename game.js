@@ -68,7 +68,7 @@ function revealCar(smooth=false){
 function scene(i){const r=routes[i];return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
 function showRoute(i){
  ri=i;const r=selectedRoute(i);art(skyName(r));$('#setting').classList.toggle('delhi',r.group===4);$('#setting').classList.toggle('moon',isNight(r));
- $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
+ $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(prefs.density==='jam'?'Traffic jam':r.reverse?directionLabel(r,true):r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':prefs.bots>1?prefs.bots+' AI rivals':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
  $('#route').setAttribute('aria-label','Route maps, '+r.name+', '+r.city);storage.set('route',i);syncTools();
  $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':prefs.opponent==='solo'?'Solo sprint':'Start race');
  annotateJobRoute(r);watchGarage(r);
@@ -90,6 +90,7 @@ function openPage(p){
  if(p==='daily')return commute.open();
  if(p==='jobs')return openJobs();
  if(p==='activity')return activity.open();
+ if(p==='sponsor')return sponsorSheet();
  if(p==='tuning')return tuningSheet();
  if(p==='routes')return routePicker();
  if(p==='stops'||p==='map')return stopSheet();
@@ -98,28 +99,30 @@ function openPage(p){
  if(p==='help'){
   sheet('How to play','<p>Beat the blue-marked rival or choose Solo in Drive settings. Your rival is a ghost car. Traffic and barriers can slow you down. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
   [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Drive mode / Camera','M','C'],['Radio / Next song','R','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
-  '<p>Hold a pedal and a steering button together on your phone. Tap the map to check the next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. Points are separate from the race time. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+  '<p>Hold a pedal and a steering button together on your phone. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
  }else if(p==='records'){
-  sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
+  sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
  }else if(p==='detail'){
   return usedDetails()
  }else if(p==='pause'){
   sheet('Drive paused',(g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+btn('resume','Resume',true)+
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine':'Enable engine')+'</div>'+
-   btn('start','Restart')+btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage'),false)
+   (g.multi?'<p class="note">Your race clock keeps running. Leaving ends your run.</p>':btn('start','Restart'))+btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage'),false)
  }else if(p==='result'){
-  sheet(g.rival?(g.victory?'You won!':'Second place'):g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
+  sheet(g.rival?(g.victory?'You won!':g.fieldSize>2?'P'+g.rank+' / '+g.fieldSize:'Second place'):g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
   rivalResult()+surfaceResult()+(g.reds?'<p class="note">Red lights · '+g.reds+' (+'+g.reds*5+' s included)</p>':'')+'<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   btn('start',g.rival?'Rematch':'Drive again',true)+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
  }
 }
 function dismiss(){if(modal.open)modal.close();panel=''}
-function back(){if(panel==='stops')restorePicker();else if(mode==='paused')resume();else if(mode==='done')quit();else dismiss()}
+function back(){if(panel==='waiting'||panel==='invite')duel.leave();if(panel==='stops')restorePicker();else if(mode==='paused')resume();else if(mode==='done')quit();else dismiss()}
 modal.addEventListener('cancel',e=>{e.preventDefault();back()});
-modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')dismiss()});
+modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
  if(action!=='audio'){sound.init();sound.tick(640,.09,'sine',.19,910)}
+ if(typeof duel!=='undefined'&&duel.action(action))return;
+ if(typeof grid!=='undefined'&&grid.action(action))return;
  if(typeof commute!=='undefined'&&commute.action(action))return;
  switch(action){
  case 'settings':case 'map':case 'radio':case 'stops':
@@ -133,6 +136,13 @@ function command(action){
  case 'prev':showCar(ci-1,true);break;
  case 'next':showCar(ci+1,true);break;
  case 'free':clearJob();break;
+ case 'sponsor':openPage('sponsor');break;
+ case 'boardRun':
+   if(mode==='home'){
+    Object.assign(prefs,{job:null,section:null,reverse:false,longDrive:false,light:'day',rain:0,opponent:'solo',view:'chase'});
+    showRoute(routes.findIndex(r=>r.id==='east'));start()
+   }
+   break;
  case 'otherJobs':quit();openPage('jobs');break;
  case 'jobs':case 'activity':case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
  case 'close':back();break;
@@ -177,7 +187,7 @@ window.addEventListener('keydown',e=>{
  if(mode==='home'){
    if(e.repeat)return;
    if(key==='ArrowLeft'||key==='ArrowRight'){e.preventDefault();command(key==='ArrowLeft'?'prev':'next')}
-   if(key==='Enter'&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();command('start')}
+   if(key==='Enter'&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();command(typeof grid==='undefined'?'start':'grid')}
    return
  }
  if(mode!=='drive'&&mode!=='count')return;
@@ -195,8 +205,9 @@ for(const b of $$('[data-control]')){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',()=>pause());
-window.addEventListener('resize',()=>{if(mode==='home')revealCar();else if(g){resizeWorld();drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
+window.addEventListener('resize',()=>{if(mode==='home'){revealCar();if(['grid','online'].includes(panel))grid.paint()}else if(g){resizeWorld();drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
 function start(saved=null){
+ if(typeof rushRadio!=='undefined')rushRadio.drive();
  dismiss();document.activeElement?.blur();release();stopLoop();
  const route=selectedRoute(),car=cars[ci],stats=specs(car,tune?mapIndex():0);
  g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art((car.sprite||car.id)+'-r'),message:0,checkpoint:0};
@@ -204,8 +215,9 @@ function start(saved=null){
  g.lastSave=g.dist;
  Object.assign(g,{mission:missionOf(route),yaw:0,under:0,over:0,slip:0,reds:saved?.reds||0});
  if(typeof commute!=='undefined')commute.bind(g);
+ if(typeof duel!=='undefined')duel.bind(g);
  surfacePlan(g,saved);planSignals(g);driveConditions(g,true);
- prepareTraffic(g,prefs.density);prepareRival(g);g.counted=!!saved;
+ prepareTraffic(g,prefs.density);if(prefs.density==='jam'&&typeof prepareJam==='function')prepareJam(g);if(!g.multi&&!g.jam)prepareRival(g);g.counted=!!saved;
  $('#home').hidden=true;$('#race').hidden=false;$('#trackName').textContent=route.name;
  $('#nextStop').textContent=route.stops[g.checkpoint]+'  ·  '+route.city;
  $('#callout').className='count';$('#callout').textContent='3';$('#callout').hidden=false;
@@ -230,9 +242,10 @@ function pause(next='pause'){
  stopLoop();saveTrip();mode='paused';sound.drive();openPage(next)
 }
 function resume(){dismiss();document.activeElement?.blur();mode=g.wait>0?'count':'drive';requestLoop()}
-function quit(){if(g?.daily)commute.restore();if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
+function quit(){if(g?.multi)duel.leave();if(g?.daily)commute.restore();if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
 function finish(){
  mode='done';activity.send('finishes');
+ if(g.multi){release();sound.drive();sound.tick(524,.22);duel.finish();return}
  if(g.daily){release();sound.drive();sound.tick(524,.22);panel='result';commute.finish(g);return}
  if(g.mission){release();sound.drive();sound.tick(524,.22);panel='result';finishMission();return}
  g.time+=g.reds*5;const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
@@ -243,12 +256,13 @@ function finish(){
 function message(s,style='',duration=1.05){
  const el=$('#callout');el.textContent=s;el.hidden=false;el.className=style;g.message=duration
 }
-function impact(f){
+function impact(f,quiet=false){
  g.flash=.34;g.inv=1;g.hits++;g.v=Math.max(5,g.v*f);g.boost=false;
- sound.tick(110,.34,'sawtooth',.5,22);message(g.mission||g.daily?'Contact  +3 s':'Contact','hit',.68)
+ if(!quiet)sound.tick(110,.34,'sawtooth',.5,22);message(g.mission||g.daily||g.multi?'Contact  +3 s':'Contact','hit',.68)
 }
 function simulate(dt){
- const p=g.stats;
+ const p=g.stats,entrySpeed=g.v;
+ if(g.multi&&g.awaitThrottle)duel.step(g,dt);
  if(g.awaitThrottle&&!held('gas')&&!held('boost')){
    g.message-=dt;
    if(g.message<=0)message('Hold gas to start','bonus',.3);
@@ -275,28 +289,35 @@ function simulate(dt){
  handleCar(g,dt,profile,ratio,Number(held('right'))-Number(held('left')),!!(held('gas')||boost||prefs.autoGas));
  const wall=g.route.lanes*1.825+.175-g.car.width/2;
  if(Math.abs(g.x)>wall){
-  if(!g.wall&&g.v>30&&!g.inv)impact(.72);
+  if(!g.wall&&g.v>30&&!g.inv){if(typeof wallImpact==='function')wallImpact(g);else impact(.72)}
   g.wall=true;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
  }else if(Math.abs(g.x)<wall-.09)g.wall=false;
  if(!g.counted&&g.v>0){g.counted=true;activity.send('plays')}
  const prev=g.dist;g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
- moveTraffic(g,dt);surfaceTick(g,prev,dt);moveRival(g,dt);checkLight(g,prev);
+ if(g.jam)jamTick(g,dt);else moveTraffic(g,dt);if(!g.jam&&typeof streetTick==='function')streetTick(g,dt);surfaceTick(g,prev,dt);if(g.multi)duel.step(g,dt);else moveRival(g,dt);checkLight(g,prev);
  if(g.route.longDrive&&g.dist-g.lastSave>=220){saveTrip();g.lastSave=g.dist}
+ // Change in actual road speed, including brake, slope and contact.
+ const force=clamp((g.v-entrySpeed)/(dt*3.6),-16,10);
+ g.longG=(g.longG||0)+(force/9.81-(g.longG||0))*(1-Math.exp(-dt*13));
+ if(g.v<.01)g.longG=0;
  const cp=lastPassed(g.route.marks,g.dist);
  if(cp!==g.checkpoint&&cp<g.route.stops.length-1){
    g.checkpoint=cp;if(!g.lights[cp]||g.message<=0){message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)}
  }
  if(g.dist>=g.route.length){
-   if(!g.daily)finishRival(g,dt);
+   if(!g.daily&&!g.multi)finishRival(g,dt);
    g.dist=g.route.length;if(g.daily)ghostTape.record(g);return true
  }
  if(g.daily)ghostTape.record(g);
  return false
 }
 function updateHUD(){
- driveConditions(g);if(g.daily)commute.hud(g);else rivalHUD(g);missionHUD();signalHUD(g);gripHUD(g);surfaceHUD(g);musicOverlay(g);
+ driveConditions(g);if(g.daily)commute.hud(g);else if(!g.multi)rivalHUD(g);missionHUD();signalHUD(g);gripHUD(g);surfaceHUD(g);if(g.jam)jamHUD(g);else if($('#jamCue'))$('#jamCue').hidden=true;musicOverlay(g);
  $('#speed').textContent=Math.round(g.v);
+ const motion=$('#motion');
+ if(motion){const a=g.longG||0;motion.style.width=Math.min(50,Math.abs(a)*64)+'%';motion.className=a<0?'slowing':'gaining'}
  $('#clock').textContent=raceTime(g.mission||g.daily?jobClock():g.time+g.reds*5);
+ if(g.multi)duel.hud(g);
  const dist=g.route.length-g.dist;$('#left').textContent=dist>=1000?(dist/1000).toFixed(2)+' km':Math.ceil(dist)+' m';
  $('#travel').style.width=100*g.dist/g.route.length+'%';$('#charge').style.width=g.charge*100+'%';
  $('#race').classList.toggle('boosting',g.boost);
@@ -317,14 +338,15 @@ function loop(t){
  if(!['count','drive'].includes(mode))return;
  let done=false;
  if(mode==='count'){
-   const old=Math.ceil(g.wait/.8);if(g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait-=dt;
+   const old=Math.ceil(g.wait/.8);if(g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait=g.multi?duel.delay():g.wait-dt;
    if(g.wait<=0){mode='drive';g.repaint=true;message('GO!','count go',.52);sound.tick(880,.38)}
+   else if(g.multi){$('#callout').textContent=Math.ceil(g.wait)}
    else if(old!==Math.ceil(g.wait/.8)){$('#callout').textContent=Math.ceil(g.wait/.8);sound.tick(430,.2)}
    if(!g.sprite.naturalWidth&&g.sprite.complete||!g.sky.naturalWidth&&g.sky.complete){quit();sheet('Car art unavailable','<p>Check your connection, then reload the game.</p>'+btn('close','Back',true));return}
  }else{
    while(dt>0&&!done){const step=Math.min(dt,1/100);done=simulate(step);dt-=step}
  }
- if(!g.awaitThrottle||g.repaint||mode==='count'&&(!g.loaded||!g.sky.naturalWidth||!g.sprite.naturalWidth)){
+ if(g.multi||!g.awaitThrottle||g.repaint||mode==='count'&&(!g.loaded||!g.sky.naturalWidth||!g.sprite.naturalWidth)){
    drawFrame(g);g.repaint=false;g.loaded=g.sky.naturalWidth&&g.sprite.naturalWidth
  }
  updateHUD();sound.drive();
@@ -335,9 +357,22 @@ window.addEventListener('pagehide',()=>{if(g)saveTrip()});
 document.fonts?.load('700 32px Kannada','ಬೆಂಗಳೂರು').catch(()=>{});
 if(!Number.isInteger(ci))ci=0;if(!Number.isInteger(ri))ri=0;
 if(![0,1,2].includes(prefs.drive))prefs.drive=1;
-if(!['empty','light','normal','live'].includes(prefs.density))prefs.density='live';
+if(!['empty','light','normal','live','jam'].includes(prefs.density))prefs.density='live';
 if(window.location?.hostname?.endsWith('.chatgpt.site'))document.documentElement.classList.add('hosted');
 const fromSetup=!!window.location?.hash?.includes('route=');
 openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.launch();
 if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.hidden&&mode==='home')watchGarage(selectedRoute())},60000);
-if(typeof commute!=='undefined'){commute.boot(fromSetup);window.addEventListener('hashchange',()=>{if(mode==='home'&&window.location.hash.includes('ghost='))commute.boot(false)})}
+if(typeof commute!=='undefined'){
+ const launch=new URL(window.location.href).searchParams;
+ if(launch.has('room')&&typeof duel!=='undefined')duel.boot(launch.get('room'));
+ else if(launch.get('play')==='online'&&typeof grid!=='undefined')grid.show(true);
+ else if(launch.get('play')==='jam'&&typeof grid!=='undefined'){
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false});
+   showRoute(routes.findIndex(r=>r.id==='east'));grid.show(false,true)
+ }
+ else if(launch.get('play')==='drive'&&typeof grid!=='undefined')grid.show();
+ else if(launch.get('fm')==='kannada'&&typeof rushRadio!=='undefined'){panel='radio';rushRadio.kannada()}
+ else if(launch.has('sponsor'))openPage('sponsor');
+ else commute.boot(fromSetup);
+ window.addEventListener('hashchange',()=>{if(mode==='home'&&window.location.hash.includes('ghost='))commute.boot(false)})
+}

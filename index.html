@@ -10,11 +10,13 @@
 <link rel="preload" href="art/a4.webp" as="image">
 <link rel="stylesheet" href="style.css?v=322428e1a4">
 <link rel="stylesheet" href="race.css?v=df484017c4">
-<link rel="stylesheet" href="drive.css?v=d9af461533">
-<link rel="stylesheet" href="radio.css?v=551b900881">
+<link rel="stylesheet" href="drive.css?v=96e8a8cd28">
+<link rel="stylesheet" href="radio.css?v=40ff62f437">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css?v=a916ff12d5">
 <link rel="stylesheet" href="city.css?v=d4cfa93760">
+<link rel="stylesheet" href="nearby.css?v=24dfbff04b">
+<link rel="stylesheet" href="grid.css?v=3c34fd2be7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BLR Highway Rush">
 <meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
@@ -89,7 +91,7 @@
     </div>
     <section id="raceoptions" aria-label="Race options">
       <button id="route" data-cmd="routes"></button>
-      <button class="primary" data-cmd="start"><svg><use href="#flag"/></svg>Start race</button>
+      <button class="primary" data-cmd="grid"><svg><use href="#flag"/></svg>Start race</button>
     </section>
   </div>
 </main>
@@ -106,9 +108,9 @@
       <button data-cmd="pause" aria-label="Pause"><svg><use href="#pause"/></svg></button>
     </nav>
   </div>
-  <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
-  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
-  <div id="warnings"><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span></div>
+  <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
+  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
+  <div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span></div>
   <div id="songText" hidden></div>
   <div id="callout" role="status"></div>
   <div id="controls">
@@ -124,31 +126,36 @@
   </div>
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
-<script src="data.js?v=5ad54e9835"></script>
-<script src="routes.js?v=fb62a13eb4"></script>
-<script src="traffic.js?v=46674a495c"></script>
-<script src="trafficflow.js?v=98288bb554"></script>
-<script src="streetscape.js?v=5b3a048d60"></script>
-<script src="music.js?v=a6410eef41"></script>
-<script src="maps.js?v=db6ebdeb8d"></script>
-<script src="cockpit.js?v=15e16db7d1"></script>
-<script src="render.js?v=d106465e0b"></script>
-<script src="radio.js?v=907173d829"></script>
-<script src="drive.js?v=cc57491ac1"></script>
-<script src="rival.js?v=b1953b6891"></script>
+<script src="data.js?v=9c370d11e8"></script>
+<script src="routes.js?v=f5d7e74f3b"></script>
+<script src="traffic.js?v=53aface700"></script>
+<script src="trafficflow.js?v=cbed7435d2"></script>
+<script src="streetscape.js?v=2c931e4c56"></script>
+<script src="music.js?v=00b07c635d"></script>
+<script src="maps.js?v=680ecd7f1c"></script>
+<script src="cockpit.js?v=4329fdda50"></script>
+<script src="render.js?v=5d7e0478ce"></script>
+<script src="radio.js?v=3522cd1108"></script>
+<script src="drive.js?v=ecd5b5b642"></script>
+<script src="rival.js?v=507d4580d6"></script>
 <script src="engine.js?v=a884019041"></script>
-<script src="monsoon.js?v=f0a1c0a16e"></script>
-<script src="challenge.js?v=1f9d0a5184"></script>
-<script src="counter.js?v=2b735414b0"></script>
+<script src="monsoon.js?v=a1677f32c2"></script>
+<script src="challenge.js?v=c314410688"></script>
+<script src="counter.js?v=b1ecf44813"></script>
 <script src="tuning.js?v=b164b1782f"></script>
-<script src="handling.js?v=47f4aba2ce"></script>
-<script src="adaptive.js?v=7366788898"></script>
-<script src="conditions.js?v=6184acd154"></script>
-<script src="missions.js?v=afa4db9b67"></script>
-<script src="cityart.js?v=c7fff9f4e4"></script>
-<script src="hazards.js?v=c50f6cf13b"></script>
+<script src="handling.js?v=bfecf6ef3a"></script>
+<script src="adaptive.js?v=9c2bc5f7c0"></script>
+<script src="conditions.js?v=ad1736887e"></script>
+<script src="missions.js?v=3eb04757c1"></script>
+<script src="cityart.js?v=d83be28b8d"></script>
+<script src="hazards.js?v=a5ee8fae8f"></script>
 <script src="works.js?v=1013ab8a18"></script>
 <script src="ghost.js?v=edfe94453d"></script>
-<script src="daily.js?v=ab98c39e5f"></script>
-<script src="game.js?v=7157431bc6"></script>
+<script src="daily.js?v=25c9214e54"></script>
+<script src="nearby.js?v=1d5481e1d1"></script>
+<script src="grid.js?v=6d46d6c7bb"></script>
+<script src="duel.js?v=b7e51d611d"></script>
+<script src="jam.js?v=a8070c401d"></script>
+<script src="crossings.js?v=00deb69a02"></script>
+<script src="game.js?v=a89fa685ac"></script>
 </body></html>

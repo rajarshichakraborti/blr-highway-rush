@@ -5,18 +5,22 @@ const driveModes=[
  {name:'Auto', response:1, steering:1, engine:1, top:1, note:'Balanced throttle and steering for traffic.'},
  {name:'Dynamic', response:1.17, steering:1.14, engine:1.16, top:1, note:'Sharper turn-in, quicker launch and a stronger engine note.'}
 ];
-let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null;
-const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section);
-const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection);
+let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null,mapReverse=false;
+const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,!prefs.job&&prefs.reverse);
+const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection,mapReverse);
+function directionLabel(r,reverse){
+ if(r.loop)return reverse?'Anticlockwise':'Clockwise';
+ return 'To '+routes[r.i].stops[reverse?r.from:r.to]
+}
 function isNight(route){return lighting()==='night'||(prefs.light==='route'&&route.theme==='local')}
 function skyName(route){return isNight(route)?'nightsky':lighting()==='dusk'?'sky0':lighting()==='day'||route.theme==='local'?(route.theme==='country'?'sky2':route.theme==='airport'?'sky1':'sky2'):route.art}
-function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+route.to:''),route.longDrive?'long':'short',prefs.density+(prefs.density==='live'&&replayHour()!==null?'@'+replayHour():'')].join('-')}
+function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+route.to:'')+(route.reverse?'_reverse':''),route.longDrive?'long':'short',prefs.density+(prefs.density==='live'&&replayHour()!==null?'@'+replayHour():'')].join('-')}
 function presets(name,choices,active){
  return '<div class="presets">'+choices.map(([v,t])=>'<button data-pref="'+name+'" data-value="'+v+'" aria-pressed="'+(String(active)===String(v))+'">'+t+'</button>').join('')+'</div>'
 }
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&g.daily)return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+
+ if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
  btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings','<div class="region">Drive mode</div>'+
@@ -26,7 +30,7 @@ function settingsSheet(){
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
-  conditionsPanel(inRun)+
+  (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
   '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold gas'],[1,'Auto accelerate']],prefs.autoGas)+
   '<p class="note">Auto accelerate takes over after your first press of the gas pedal. Hold the brake to slow down.</p>'+
   '<div class="aux">'+btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
@@ -35,9 +39,9 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
- if(g?.daily&&name!=='view')return;
+ if((g?.daily||g?.multi)&&name!=='view')return;
 
- prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily)storage.set('prefs',prefs);
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi)storage.set('prefs',prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
@@ -54,10 +58,13 @@ function syncTools(){
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }
 function routePicker(){
- mapRoute=ri;mapLong=prefs.longDrive;mapSection=prefs.section;mapFocus=-1;
+ pickRoute(ri,prefs.section,!prefs.job&&prefs.reverse)
+}
+function pickRoute(i,section=null,reverse=section?.reverse??false,long=prefs.longDrive){
+ panel='routes';mapRoute=i;mapLong=long;mapSection=section;mapFocus=-1;mapReverse=!!reverse;
  sheet('Route maps','<div class="filters">'+groups.map((n,i)=>'<button data-group="'+i+'">'+n+'</button>').join('')+
  '</div><div id="browser"><div id="choices"></div><div id="preview"></div></div>');
- selectGroup(routes[ri].group,ri)
+ selectGroup(routes[i].group,i)
 }
 function selectGroup(group,selection){
  for(const b of $$('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
@@ -66,7 +73,7 @@ function selectGroup(group,selection){
  showPreview(selection??subset[0].i)
 }
 function showPreview(i){
- if(mapRoute!==i)mapSection=null;
+ if(mapRoute!==i){mapSection=null;mapReverse=false}
  mapRoute=i;mapFocus=-1;
  const r=previewRoute(),box=$('#preview');
  for(const b of $$('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
@@ -74,6 +81,7 @@ function showPreview(i){
  if(chosen.offsetLeft<list.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>list.scrollLeft+list.offsetWidth)list.scrollLeft=chosen.offsetLeft-8;
  if(chosen.offsetTop<list.scrollTop||chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chosen.offsetTop-5;
  box.innerHTML='<div class="mapBox"><canvas id="atlas" aria-label="Map of '+r.name+'"></canvas></div><div class="mapWords"><h4>'+r.name+'</h4><button data-cmd="stops">'+r.points.length+' stops '+icon('next')+'</button></div><p>'+(r.custom?'Custom section · '+r.stops[0]+' → '+r.stops.at(-1)+(r.concept?' · Fictional route':''):r.about)+'</p>'+
+  '<div class="presets directions" role="group" aria-label="Which direction?">'+[false,true].map(rev=>'<button data-direction="'+Number(rev)+'" aria-pressed="'+(rev===mapReverse)+'"><span aria-hidden="true">'+(r.loop?(rev?'↺':'↻'):(rev?'←':'→'))+'</span> '+directionLabel(r,rev)+'</button>').join('')+'</div>'+
   endpoints(r)+
  '<div class="presets lengths">'+[[0,'Sprint',r.km],[1,'Long drive',r.longKm]].map(([v,t,k])=>'<button data-long="'+v+'" aria-pressed="'+(mapLong==v)+'">'+t+' · '+kmLabel(k)+'</button>').join('')+'</div>'+
  '<div class="goRow">'+btn('useRoute',icon('mapIcon')+'Select route',true)+'<button data-cmd="share" title="Copy setup link" aria-label="Copy setup link">'+icon('linkIcon')+'Copy link</button></div><p class="note">Illustrated routes and simulated distances for gameplay.</p>';
@@ -83,10 +91,11 @@ function endpoints(r){
  const stops=routes[r.i].stops;
  function select(which,caption){
    const isStart=which==='from';
-   return '<label>'+caption+'<select aria-label="'+caption+'" data-end="'+which+'">'+stops.map((n,j)=>
-    (isStart?j<stops.length-1:j>0)?'<option value="'+j+'"'+(r[which]===j?' selected':'')+'>'+fmt(j+1)+' · '+n+'</option>':'').join('')+'</select></label>'
+   const options=stops.map((n,j)=>(isStart?j<stops.length-1:j>0)?
+    '<option value="'+j+'"'+(r[which]===j?' selected':'')+'>'+fmt(r.reverse?stops.length-j:j+1)+' · '+n+'</option>':'');
+   return '<label>'+caption+'<select aria-label="'+caption+'" data-end="'+which+'">'+(r.reverse?options.reverse():options).join('')+'</select></label>'
  }
- return '<div class="endpoints">'+select('from','From')+select('to','To')+'<button data-cmd="resetSection" title="Full route" aria-label="Full route" '+(r.custom?'':'disabled')+'>↺</button></div>'
+ return '<div class="endpoints">'+select(r.reverse?'to':'from','From')+select(r.reverse?'from':'to','To')+'<button data-cmd="resetSection" title="Full route" aria-label="Full route" '+(r.custom?'':'disabled')+'>↺</button></div>'
 }
 document.addEventListener('change',e=>{
  const side=e.target.dataset?.end;if(!side)return;
@@ -99,15 +108,15 @@ function paintAtlas(){
  const canvas=$('#atlas');if(!canvas||!modal.open)return;
  const live=mode==='paused';
  canvas.dataset.live=String(live);
- drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus)
+ drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus);if(live)window.drawTraffic?.($('#flowAtlas'),g)
 }
 function stopSheet(){
  const live=mode==='paused',r=live?g.route:previewRoute();
  mapFocus=live?g.checkpoint+1:-1;
  const title=live?'Route map':'Checkpoints';
- sheet(title,'<div id="routeDetails"><div><div class="mapBox"><canvas id="atlas" aria-label="Route map"></canvas></div>'+
+ sheet(title,'<div id="routeDetails"><div><div class="mapBox'+(live?' trafficSplit':'')+'">'+(live?'<canvas id="flowAtlas" aria-label="Traffic for the next 150 metres"></canvas>':'')+'<canvas id="atlas" aria-label="Route map"></canvas></div>'+
  '<div class="mapWords"><h4>'+r.name+'</h4><b>'+kmLabel(r.length/1000)+'</b></div>'+
- '<p id="mapNote">'+(live?'Next · '+r.stops[mapFocus]+' in '+formatDistance(r.marks[mapFocus]-g.dist):r.custom?r.stops[0]+' → '+r.stops.at(-1):r.about)+'</p></div>'+
+ '<p id="mapNote">'+(live?'Next · '+r.stops[mapFocus]+' in '+formatDistance(r.marks[mapFocus]-g.dist):r.custom?r.stops[0]+' → '+r.stops.at(-1):r.about)+'</p>'+(live?'<div class="flowLegend">150 m ahead · White arrow = you · <strong>Rivals</strong> · <b>Moving</b> · <i>Slow or crossing</i><br>Dots are riders. Diamonds are potholes.</div>':'')+'</div>'+
  '<div class="stopList">'+r.points.map(([name,,,type],i)=>'<button data-stop="'+i+'" class="'+(live&&i<=g.checkpoint?'past':'')+'" aria-pressed="'+(mapFocus===i)+'"><b>'+fmt(i+1)+'</b><span>'+name+(type?'<small>'+featureNames[type]+'</small>':'')+'</span><small>'+kmLabel(r.marks[i]/1000)+'</small></button>').join('')+'</div></div>'+
  btn(live?'resume':'backToMap',live?'Resume drive':'Back to routes',true));
  const list=$('.stopList'),active=$('[data-stop][aria-pressed=true]');
@@ -115,6 +124,10 @@ function stopSheet(){
  paintAtlas()
 }
 function driveActions(d){
+ if(d.direction!==undefined){
+   mapReverse=d.direction==='1';showPreview(mapRoute);
+   $('[data-direction="'+d.direction+'"]').focus({preventScroll:true});return true
+ }
  if(d.pref!==undefined){changePref(d.pref,d.value);return true}
  if(d.choose!==undefined){showPreview(+d.choose);return true}
  if(d.group!==undefined){selectGroup(+d.group);return true}
@@ -130,19 +143,20 @@ function driveActions(d){
  return false
 }
 function restorePicker(){
- const i=mapRoute,long=mapLong,sec=mapSection;
- openPage('routes');mapRoute=i;mapSection=sec;mapLong=long;selectGroup(routes[i].group,i)
+ pickRoute(mapRoute,mapSection,mapReverse,mapLong)
 }
 function setRoute(){
- prefs.job=null;prefs.section=previewRoute().custom?mapSection:null;prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
+ const r=previewRoute();
+ prefs.job=null;prefs.section=r.custom?{route:r.i,from:r.from,to:r.to}:null;prefs.reverse=mapReverse;
+ prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
 }
 function syncMap(force=false){
  const now=performance.now();
- if(force||!g.mapUpdate||now-g.mapUpdate>=130){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);g.mapUpdate=now}
+ if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);
@@ -150,13 +164,14 @@ function savedTrip(){
 }
 function loadTrip(){
  const t=savedTrip();if(!t)return;
- Object.assign(prefs,t.prefs,{longDrive:true,job:null});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
+ Object.assign(prefs,{reverse:false},t.prefs,{longDrive:true,job:null});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
  showCar(t.ci);showRoute(routes.findIndex(r=>r.id===t.id));start(t)
 }
 // A portable challenge contains only playable options. Music files, records and saved trips never leave this browser.
 function setupUrl(){
  const r=panel==='routes'?previewRoute():selectedRoute(),url=new URL(window.location.href);
- url.search='';url.hash=new URLSearchParams({route:r.id,hour:prefs.hour,job:panel==='routes'?'':missionOf(r)?.id||'',from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,opponent:prefs.opponent}).toString();
+ url.search='';url.hash=new URLSearchParams({route:r.id,hour:prefs.hour,job:panel==='routes'?'':missionOf(r)?.id||'',from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,bots:prefs.bots||1,opponent:prefs.opponent}).toString();
+ if(r.reverse)url.hash+='&reverse=1';
  return url.toString()
 }
 function openChallenge(){
@@ -170,15 +185,17 @@ function openChallenge(){
  }
  if(q.has('hour')){const h=Number(q.get('hour'));prefs.hour=Number.isInteger(h)&&h>=0&&h<24?h:-1}
  prefs.job=q.get('job')===routes[i].id&&errands.some(m=>m.id===routes[i].id)?routes[i].id:null;
+ prefs.reverse=!prefs.job&&q.get('reverse')==='1';
  prefs.longDrive=q.get('km')==='long';
  prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
  if(['clock','route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
  if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
+ prefs.bots=clamp(Math.floor(+q.get('bots'))||1,1,3);
  if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
- if(['live','normal','light','empty'].includes(q.get('traffic')))prefs.density=q.get('traffic');
- if(prefs.job){prefs.longDrive=false;prefs.section=null;if(['empty','light'].includes(prefs.density))prefs.density='live'}
+ if(['live','normal','light','empty','jam'].includes(q.get('traffic')))prefs.density=q.get('traffic');
+ if(prefs.job){prefs.longDrive=false;prefs.section=null;if(['empty','light','jam'].includes(prefs.density))prefs.density='live'}
  storage.set('prefs',prefs);
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
 }

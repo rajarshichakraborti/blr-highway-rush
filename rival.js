@@ -1,8 +1,8 @@
 'use strict';
-// One non-contact opponent. The category is set on the starting grid, so
+// Non-contact opponents. The category is set on the starting grid, so
 // changing drive mode during the race still affects the player's advantage.
 function prepareRival(g){
-  g.rival=null;
+  g.rival=null;g.extraRivals=[];
   if(g.daily){
     if(g.tape)g.rival={rival:true,ghost:true,road:true,art:g.sprite,car:g.car,w:g.car.width,x:g.x,z:0,v:0,finishTime:0};
     return
@@ -11,20 +11,35 @@ function prepareRival(g){
   const pro=prefs.opponent==='pro';
   const pool=['a6','q3','bmw','q5'].filter(id=>id!==g.car.id);
   const seed=g.route.i+g.route.from+(pro?2:0);
-  const car=cars.find(c=>c.id===pool[seed%pool.length]);
   const edge=(g.route.lanes-1)*1.825;
   const x=g.route.lanes===2||seed%2===0?edge:-edge;
   const profile=driveModes[prefs.drive];
-  g.rival={rival:true,road:true,car,art:art((car.sprite||car.id)+'-r'),w:car.width*1.03,
-    x,z:0,v:0,lane:x,edge,finishTime:0,pro,level:prefs.opponent,
-    launch:g.stats.accel*profile.response*(pro?1.22:1.13),
-    top:g.stats.top*profile.top,phase:seed*1.7};
+  const count=clamp(Math.trunc(Number(prefs.bots))||1,1,3);
+  // Use a staggered grid and different pace profiles. Keep the primary
+  // opponent's seed and performance unchanged for existing setup links.
+  const grid=g.route.lanes===2?[[x,0],[-x,8],[x,15]]:[[x,0],[-x,0],[0,10]];
+  for(let j=0;j<count;j++){
+    const car=cars.find(c=>c.id===pool[(seed+j)%pool.length]);
+    const [lane,z]=grid[j];
+    const bot={rival:true,road:true,car,art:art((car.sprite||car.id)+'-r'),w:car.width*1.03,
+      x:lane,z,v:0,lane,edge,finishTime:0,pro,level:prefs.opponent,
+      launch:g.stats.accel*profile.response*(pro?1.22:1.13)*[1,.95,1.025][j],
+      top:g.stats.top*profile.top*[1,1.012,.955][j],phase:(seed+j)*1.7};
+    if(j===0)g.rival=bot;
+    else g.extraRivals.push(bot);
+  }
+  g.fieldSize=count+1;
 }
 
 function moveRival(g,dt){
-  const o=g.rival;
-  if(!o||o.finishTime)return;
-  if(o.ghost){ghostTape.step(g);return}
+  if(!g.rival)return;
+  if(g.rival.ghost){if(!g.rival.finishTime)ghostTape.step(g);return}
+  moveBot(g,g.rival,dt);
+  for(const other of g.extraRivals)moveBot(g,other,dt);
+}
+
+function moveBot(g,o,dt){
+  if(o.finishTime)return;
   const left=g.route.length-o.z;
   const i=Math.floor(o.z);
   // Read the road ahead, lift into bends and carry speed down the straights.
@@ -54,6 +69,18 @@ function moveRival(g,dt){
     if(o.lane===0)o.lane=(g.path.curve[i+45]>0?1:-1)*3.65;
     else o.lane-=Math.sign(o.lane)*3.65;
     break;
+  }
+  // Leave the slipstream to pass another practice car. Stay in the
+  // current lane if a third car is already occupying the adjacent space.
+  if(g.extraRivals.length){
+    const field=[g.rival,...g.extraRivals];
+    if(field.some(b=>!b.finishTime&&b.z>o.z&&b.z-o.z<22&&Math.abs(b.x-o.lane)<1.65)){
+      for(const lane of [o.lane-3.65,o.lane+3.65]){
+        if(Math.abs(lane)>o.edge||field.some(b=>b!==o&&!b.finishTime&&Math.abs(b.z-o.z)<11&&Math.abs(b.lane-lane)<1.65))continue;
+        if(g.traffic.some(t=>Math.abs(t.z-o.z)<12&&Math.abs(t.x-lane)<1.7))continue;
+        o.lane=lane;break;
+      }
+    }
   }
   const steer=clamp((o.lane-o.x)*6,-6.4,6.4);
   o.x+=steer*dt;

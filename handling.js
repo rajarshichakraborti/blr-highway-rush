@@ -23,9 +23,13 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
  const drive=throttle&&!g.brake, gain=g.boost?1.38:drive?1:0;
  const load=clamp((speed-11)/22,0,1),power=clamp(g.stats.nm/460,.75,1.4);
+ // Road tyres have grip to spare in a normal lane change. Ease front
+ // saturation on Audi saloons without changing high-speed corner demand.
+ const saloon=!g.daily&&['a4','a6'].includes(g.car.id);
+ const bite=saloon?1-clamp((g.v-100)/65,0,1):0;
  const demand=cornerDemand(g,i)*speed*speed;
  const rate=clamp(g.v/45,0,1),sensitivity=profile.steering*(heavy?.92:1);
- const response=8.5/(1+ratio*.85)*(heavy?.85:1);
+ const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1);
  g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.45)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=g.steer*sensitivity*rate*(7.5+5.5*load);
@@ -34,16 +38,16 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  g.transfer=clamp((g.transfer||0)*Math.exp(-dt*3)+(lifting?.38:0),0,1);
  g.wasDriving=drive;
  const brake=g.brake?.68:0;
- const frontUse=clamp(brake+.55*gain*(push?1:rear?.15:.48)*load*power,0,.86);
+ const frontUse=clamp(brake+(.55-.135*bite)*gain*(push?1:rear?.15:.48)*load*power,0,.86);
  const rearUse=clamp(.83*brake+.66*gain*(rear?1:push?.08:.57)*load*power,0,.9);
- const capF=limit*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
+ const capF=limit*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
  const capR=limit*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
  const desired=demand+steerRequest;
  const front=clamp(desired,-capF,capF), back=clamp(desired,-capR,capR);
  const excess=Math.max(0,Math.abs(desired)/Math.min(capF,capR)-1);
  const slip=load*clamp(excess*.89,0,1);
  const over=capR<capF*.955;
- const underTarget=over?0:slip;
+ const underTarget=over?0:slip*(1-.31*bite);
  const overTarget=over?slip*assist:0;
  const counter=input*g.yaw<0;
  g.under+=(underTarget-g.under)*(1-Math.exp(-dt*(underTarget>g.under?7:4.3)));
@@ -57,7 +61,7 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const force=clamp(actual-demand,-15,15);
  const resistance=(input?1.66:4.85)*(1-.46*g.over);
  const slipSide=g.yaw*load*22;
- const drift=clamp(demand,-14,14)*.105*load;
+ const drift=clamp(demand,-14,14)*.105*load*(1-.47*bite);
  g.vx+=dt*((force+slipSide-drift)-resistance*g.vx);
  if(speed<4)g.vx*=Math.exp(-(4-speed)*dt*2.8);
  g.vx=clamp(g.vx,-8,8);g.x+=g.vx*dt;

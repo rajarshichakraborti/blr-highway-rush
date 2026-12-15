@@ -90,6 +90,13 @@ function makeTraffic() {
   });
   box(75,77,250,117,39,'#ca7803','#ffde83',3);
   glass('M117 87H283Q314 87 314 117V153Q314 182 283 182H117Q86 182 86 153V117Q86 87 117 87Z',87,95);
+  // Reflective strips along the hood and yellow commercial number panel.
+  pair(()=>{
+    path('M32 209H121L132 224H40Z','#de291f','#a94b14',2);
+    line('M43 212H119','#ff847a',3);
+  });
+  box(156,203,88,32,5,'#fdd038','#7e4807',2);
+  word('KA 05',200,227,22,black,76);
   box(19,249,362,177,27,u(20,360,'#064e44',[.1,'#009d65'],[.23,'#00a85f'],'#00a158',[.87,'#039656'],[.96,'#21b368'],'#075034'),black,3);
   box(7,245,386,19,7,v(245,19,'#8e5613','#463112','#1e1816','#0a100c'));
   for(let x=27;x<390;x+=25)dot(x,254,2.7,'#988671');
@@ -110,12 +117,14 @@ function makeTraffic() {
   box(25,413,350,18,8,v(413,18,'#0d1017','#444e57','#080b10','#0f0e10'),black,3);
   box(63,435,274,7,3,metal(),'#16171b',1.5);
 
-  // City bus
+  // Bengaluru BMTC. Keep the blue roof, waistband and large fleet lettering
+  // visible at a distance so it reads differently from the yellow school coach.
   start('bus',485);
   base(46,404,52,80);
-  box(2,2,396,445,31,v(2,445,'#fcfffc',[.18,'#b7ceda'],[.57,'#e7eff2'],[.6,'#ffffff'],[.78,'#cbd8db'],'#829aae'),steel,3);
+  box(2,2,396,445,31,v(2,445,'#499cff',[.08,'#1161d7'],[.46,'#0043b3'],[.59,'#1a7bf1'],[.85,'#0647ca'],'#022866'),steel,3);
   box(2,5,396,441,28,contour());
-  box(17,19,366,222,19,'#0a1c33','#818da1',3);
+  line('M32 10Q200 4 368 10','#86c2ff',4);
+  box(17,19,366,222,19,'#0a1c33','#00276d',4);
   glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
   box(93,27,214,37,3,'#110f12','#445260',2);
   word('500D   K R PURAM',200,54,25,'#ffb838',192);
@@ -127,14 +136,14 @@ function makeTraffic() {
     box(52,155,81,40,11,'#101f32aa');
     box(79,175,31,39,6,'#101e3088');
   });
-  path('M2 225Q69 312 201 270T398 254V418H2Z',v(250,170,'#28bfe0','#108fc6','#0b60aa','#134884'));
-  path('M2 242Q89 327 226 278T398 264V282Q329 260 221 301 T2 274Z','#e9f5fc');
-  path('M2 275Q73 334 228 299T398 281V433H2Z',v(276,150,'#1674ce','#1c65b5','#143985'));
-  box(2,248,396,176,0,contour());
-  box(64,318,272,93,4,'#1b63ac','#132d54',2);
-  word('B M T C',200,350,35,white,180);
-  for(let y=359;y<397;y+=7)box(79,y,242,4,1,'#0c315e','#4d90d4',.8);
-  box(2,410,396,35,10,v(410,35,'#5e96bd','#20385c','#122242','#0f1625'),black,2);
+  box(3,247,394,161,1,v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
+  path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#f4faff');
+  box(3,248,394,160,0,contour());
+  box(63,289,274,117,6,v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
+  line('M70 292H330','#4b9aff',2);
+  word('BMTC',200,350,63,'#ffffff',230);
+  for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
+  box(2,410,396,35,10,v(410,35,'#3279ef','#063988','#03286e','#0f1625'),black,2);
   plate(147,414,106,'KA 57 F 1046');
   pair(()=>{
     box(16,297,35,103,14,'#151925','#67788c',2);
@@ -312,10 +321,14 @@ function makeTraffic() {
 
   // A city scooter, seen over the rear wheel. With the mirrors included,
   // 400 by 840 drawing units project to 0.86 by 1.81 metres on the road.
-  for (const kind of ['bike','swiggy','zomato']) {
+  for (const kind of ['bike','swiggy','zomato','zepto','blinkit']) {
   start(kind,840);
-  const delivery=kind!=='bike', orange=kind==='swiggy';
-  const [dark,baseCoat,light,trim]=orange
+  const delivery=kind!=='bike', orange=kind==='swiggy', purple=kind==='zepto', yellow=kind==='blinkit';
+  const [dark,baseCoat,light,trim]=yellow
+    ? ['#ab6911','#ffd51e','#fff178','#fff8b9']
+    : purple
+    ? ['#320361','#7816da','#af57ff','#ff5cb6']
+    : orange
     ? ['#9a2e03','#ff6109','#ff9940','#ffca87']
     : ['#821223','#e91939','#ff4255','#ffa79f'];
   const rubber='#080c12', denim='#172439', shell='#13202e';
@@ -332,8 +345,17 @@ function makeTraffic() {
     box(18,295,9,19,4,alloy(17,11),rubber,2);
     path('M32 287Q44 276 61 285L82 299L81 331L60 328L37 310L31 304Z',v(282,42,'#55535b','#202631','#0b1016'),rubber,2);
   });
-  // Tread, brake housing, transmission case and high-mounted silencer.
+  // Delivery fleet uses battery scooters with compact hub motors and no exhaust.
   tire(166,634,68,204);
+  if(delivery){
+    pair(()=>{
+      path('M172 637L147 623L132 671L141 734L167 761L178 748L164 713Z',
+        u(132,38,'#202934','#697682','#222d38','#0b0e16'),rubber,4);
+      line('M161 745L149 723L144 692','#98bcc6',3);
+      dot(159,738,10,alloy(150,20),rubber,3);
+      dot(159,738,4,rubber);
+    });
+  }else{
   path('M163 656L128 615L99 632L111 730L153 767L179 754Z',
     u(108,67,'#515866','#222a36','#111620'),rubber,5);
   box(117,669,37,67,9,v(670,68,'#58616e','#181f2a','#0c141f'),'#0d1520',4);
@@ -346,6 +368,7 @@ function makeTraffic() {
   box(249,657,45,72,18,u(249,43,'#141a21','#4a4d52','#242c37','#0b0f18'),rubber,3);
   dot(271,693,16,'#0e121a','#989896',4);dot(271,693,12,'#04060b');
   line('M255 649L293 647','#faf7e0',3);
+  }
   pair(()=>{
     line('M154 598L147 712',rubber,15);
     for(let i=0;i<8;i++)line('M136 '+(620+i*9)+'l24 4','#85888a',4);
@@ -383,13 +406,25 @@ function makeTraffic() {
   line('M116 465L127 453Q207 467 274 454','#f3f1df',3);
   box(157,682,86,27,8,black,'#626b79',2);
   lamp(165,687,70,17);
-  // White private registration and a single swept LED tail lamp.
+  // Electric and conventional plates. Wraparound lights sit at the same height.
   box(135,579,130,91,7,rubber,'#616975',3);
-  box(140,585,120,78,4,v(585,78,'#ced3d7','#fffff9','#eaeee8'));
+  box(140,585,120,78,4,delivery?v(585,78,'#008851','#047545','#015037'):v(585,78,'#ced3d7','#fffff9','#eaeee8'));
   box(141,585,10,78,2,'#153b80');
-  word('KA 03',206,617,31,black,94);
-  word(delivery?(orange?'FD 82':'FD 47'):'BLR 7',206,653,32,black,96);
+  word('KA 03',206,617,31,delivery?white:black,94);
+  word(delivery?(orange?'FD 82':purple?'EV 18':yellow?'EV 62':'FD 47'):'BLR 7',206,653,32,delivery?white:black,96);
   pair(()=>dot(157,624,2.5,'#565356'));
+  if(delivery){
+    path('M108 496Q198 479 292 496L281 540Q263 571 244 571H156Q131 568 119 540Z',
+      v(485,83,'#101925','#3b4654','#0d1927','#152331'),rubber,4);
+    pair(()=>{
+      path('M96 503L134 503L126 529L101 524Z',v(503,22,'#fff2bb','#ff9b0c','#843c0b'),rubber,3);
+      line('M119 527L137 556L153 561',light,5);
+    });
+    line('M145 519Q200 509 255 519','#950326',30);
+    line('M145 519Q200 509 255 519','#ff1239',21);
+    line('M145 517Q200 507 255 517','#fff2c7',8);
+    path('M198 535L191 549H199L195 562L211 543H203L208 535Z','#8afbe0');
+  }else{
   const lens='M108 501Q200 484 292 501L278 545L246 566H154L122 545Z';
   path(lens,v(488,79,'#790b22','#e60621','#ff1434','#70071a'),'#260915',7);
   pair(()=>{
@@ -400,6 +435,7 @@ function makeTraffic() {
   line('M146 508Q200 500 254 508L242 544H158Z','#ffedbe',5);
   for(let i=0;i<7;i++)dot(164+i*12,526,5,'#ff9774');
   line('M147 569H253','#aeb6b8',5);
+  }
   // Riding jacket. The forearms bend in towards the grips.
   pair(()=>{
     path('M126 162Q86 162 71 193L42 278Q41 308 60 334L76 352Q92 360 105 344L132 285L146 198Z',
@@ -436,13 +472,32 @@ function makeTraffic() {
       box(80,410,50,13,3,steel,black,3);
     });
     box(138,376,124,14,1,'#e8eadd',dark,2);
-    if(orange){
-      word('SWIGGY',200,325,51,white,202);
-      line('M126 343H274',trim,3);
+    // Matte front panel and a reflective chevron below the wordmark.
+    box(96,235,208,134,10,v(235,134,baseCoat,baseCoat,dark+'ef'));
+    pair(()=>{
+      line('M105 245V273',trim,4);
+      line('M110 343L133 356H191',purple?'#ff66bd':trim,8);
+    });
+    if(yellow){
+      box(97,261,206,73,6,'#ffdc23');
+      g.font='900 69px Arial, sans-serif';
+      g.textAlign='right';g.fillStyle='#141918';g.fillText('blink',249,321,146);
+      g.textAlign='left';g.fillStyle='#097139';g.fillText('it',250,321,46);
+      line('M103 205H297','#14753a',10);
+      line('M115 343L135 354H265L285 343','#166132',9);
+      pair(()=>box(80,390,13,18,3,'#15422e',dark,2));
+    }else if(purple){
+      path('M120 253H189L184 262H113Z M201 253H289L284 262H196Z','#ff64b2');
+      word('zepto',200,320,76,white,196);
+      line('M112 205H288','#ff63b3',12);
+      pair(()=>box(80,390,13,18,3,'#fa3b99',dark,2));
+    }else if(orange){
+      word('SWIGGY',200,321,51,white,196);
+      path('M190 242H211L202 254H215L192 274L198 260H184Z','#fff4dd');
     }else{
       g.font='italic 900 62px Arial, sans-serif';g.textAlign='center';
-      g.fillStyle=white;g.fillText('zomato',200,327,201);
-      line('M121 343H279',trim,3);
+      g.fillStyle=white;g.fillText('zomato',200,320,196);
+      line('M182 252H219',trim,9);
     }
   }else{
   // Small charcoal backpack, piping, shoulder straps, reflective pull tabs.
@@ -473,6 +528,10 @@ function makeTraffic() {
       line('M147 115L181 127',delivery?light:'#9fc838',5);
       line('M147 29Q154 14 173 11','#fff9d9b0',6);
     });
+    if(delivery){
+      line('M200 4V47',purple?'#ff46a4':yellow?'#167635':white,14);
+      line('M144 112Q200 149 256 112',purple?'#ff73c0':yellow?baseCoat:white,6);
+    }
     line('M132 135Q200 158 268 135','#000a12',6);
     line('M147 47Q185 16 250 33','#ffffff60',9);
     box(174,63,52,18,7,'#151924',delivery?trim:'#c4d642',2);

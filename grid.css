@@ -1,0 +1,40 @@
+#mini,.mapBox.trafficSplit{display:flex;align-items:stretch;background:#0c1726}
+#flowMap,.trafficSplit #flowAtlas{width:38%;height:100%;min-width:0;border-right:1px solid #ffffff24}
+#mini #miniMap{width:62%;min-width:0}
+.trafficSplit #flowAtlas{width:27%}.trafficSplit #atlas{width:73%;min-width:0}
+.flowLegend{font-size:13px;color:#c7d0da;line-height:1.5}
+.flowLegend b{color:#ffbf48}.flowLegend i{color:#ff7982;font-style:normal}.flowLegend strong{color:#52e8ff}
+.routeDiagram{height:clamp(110px,21dvh,246px);border:1px solid #ffffff29;border-radius:10px;overflow:hidden}
+#gridRoute{display:block;width:100%;height:100%}
+.gridline,.pitRow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;margin:10px 0}
+.gridline span,.pitRow b{color:var(--lime);white-space:nowrap}
+#modal .goPlaces{text-align:center;font-weight:bold;color:#f4f8ff;margin:10px 0;font-size:15px}
+.gridDirs button{line-height:1.15;gap:6px}
+.gridDirs button span{font-size:21px}
+.teamModes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.teamModes .secondary{min-height:46px;font-size:15px;line-height:1.15;gap:6px}
+.teamModes .secondary svg{width:18px;flex:none}
+#modal .mapOther{margin:13px auto 0;font-size:14px;font-weight:700;color:#b6c4d2;gap:5px;padding:6px}
+.mapOther svg{width:17px}
+#modal .pitRow{background:#ffffff0a;border:1px solid #ffffff19;border-left:4px solid #54deff;padding:11px 14px;border-radius:8px}
+#modal .pitRow.red{border-left-color:#ff6c71}
+.pitRow span{color:#bec6d1;font-size:14px}
+.pitRow em{color:white;font-style:normal;font-weight:bold}
+#modal .connect{color:var(--lime);font-weight:bold}
+#modal .roomLink{background:#070d14;border:1px solid #ffffff40;border-radius:6px;padding:10px;color:white;width:100%;user-select:all;display:block;font-size:14px}
+#modal [disabled]{opacity:.62;cursor:default}
+#modal .inviteSummary{display:flex;align-items:center;gap:10px}
+.inviteSummary img{display:block;width:37%;object-fit:contain;max-height:116px}
+.inviteSummary small{display:block;font-size:14px;line-height:1.5;color:#b8c3cf;margin-top:4px}
+#modal button[data-cmd=online]{color:#8deaff}
+#modal .matchTip{background:#162233;color:#daeaff;border-radius:10px;font-size:14px;line-height:1.45;padding:12px}
+#callout.hit{font-size:clamp(19px,min(6.1vw,4.2vh),58px)}
+@media(max-height:550px) and (orientation:landscape){#modal:is([data-panel=grid],[data-panel=online]){width:min(90vw,840px)}.routeDiagram{float:left;width:39%;height:45dvh;margin-right:15px}#modal .gridDirs{display:flex}#modal .teamModes{clear:both}#modal .mapOther{margin:5px auto 0}#modal .goPlaces{margin:5px 0}.teamModes .secondary{min-height:34px}}
+@media(max-width:415px){.gridDirs button{font-size:13px;padding:.25em}#modal .teamModes .secondary{font-size:13px}}
+.gauge{position:relative;height:4px;margin:.35rem 0 .25rem;background:#10203188;border-radius:2px}
+.gauge::after{content:"";height:8px;width:2px;position:absolute;top:-2px;left:50%;background:#fff9}
+#motion{position:absolute;top:0;height:100%;border-radius:2px}
+#motion.gaining{left:50%;background:var(--lime)}
+#motion.slowing{right:50%;background:#ff6b52}
+#jamCue{color:#ffd468}
+@media(max-width:540px){.presets:has([data-value=jam]){flex-wrap:wrap}.presets:has([data-value=jam]) button{flex:1 0 26%}}

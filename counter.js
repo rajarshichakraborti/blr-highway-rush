@@ -39,6 +39,7 @@ const activity = (() => {
  }
  function open(){
    sheet('Game activity','<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">Repeat plays count. A saved drive counts once, even if you resume it. The counter stores totals only.</p>'+btn('activity','Refresh totals')+btn('close','Back to garage',true));
+   $('#modalInner').insertAdjacentHTML('beforeend',btn('sponsor','Sponsor a tech park hoarding'));
    populate();send()
  }
  document.addEventListener('visibilitychange',launch);

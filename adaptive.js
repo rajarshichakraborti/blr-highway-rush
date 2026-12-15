@@ -31,11 +31,39 @@ const roadFeed = (() => {
   let limitedUntil=0,revision=0;
   const unit=n=>Math.min(1,Math.max(0,n));
   const near=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*(a[0]>20?97800:108200));
+  // Match one device fix to a known game stop entirely in memory. Discard the
+  // fix and distance here. Only route indices can reach the traffic loader.
+  function nearest(latitude,longitude,allRoutes){
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return null;
+    let best=12000,anchor=null;
+    const matches=[];
+    for(const route of allRoutes){
+      const points=geo[route.id];
+      if(!points||route.loop||points.length!==route.stops.length)continue;
+      points.forEach((p,i)=>{
+        const d=near(p,[latitude,longitude]);
+        if(d<best){
+          best=d;anchor=route.stops[i];matches.length=0
+        }
+        if(d===best&&anchor===route.stops[i]){
+          for(const end of [points.length-1,0]){
+            if(end===i)continue;
+            matches.push({route:route.i,from:Math.min(i,end),to:Math.max(i,end),reverse:end<i,
+              destination:route.stops[end]})
+          }
+        }
+      })
+    }
+    if(!anchor)return null;
+    const choices=matches.filter((m,i)=>matches.findIndex(x=>x.destination===m.destination)===i);
+    return {anchor,choices:choices.slice(0,5)}
+  }
   // Group adjacent anchors into small, overlapping queries, independent of
   // sprint compression and custom endpoints. No broad city downloads.
   function plan(route){
     if(plans.has(route))return plans.get(route);
     const points=geo[route.id]?.slice(route.from||0,(route.from||0)+route.stops.length);
+    if(route.reverse)points?.reverse();
     const marks=route.marks||route.at.map(x=>x*route.km*1000);
     const city=route.city==='Delhi'?'delhi':'bengaluru';
     let distance=0;
@@ -144,14 +172,14 @@ const roadFeed = (() => {
       for(const [k,v] of cache)if(cache.size>14&&!v.pending&&k!==key)cache.delete(k)
     }
   }
-  async function load(route,z=0,hour=null){
+  async function load(route,z=0,hour=null,prefetch=true){
     hour=selected(hour);
     if(!route||typeof fetch!=='function'||typeof AbortController!=='function'||(typeof navigator!=='undefined'&&navigator.onLine===false))return;
     const {samples,areas,city}=plan(route);
     if(!samples.length)return;
     const s=closest(samples,z);
     const jobs=[request(s,city,hour)];
-    if(areas[s.next])jobs.push(request(areas[s.next][0],city,hour));
+    if(prefetch&&areas[s.next])jobs.push(request(areas[s.next][0],city,hour));
     await Promise.all(jobs)
   }
   // Project onto each stop-to-stop polyline in metres. Prefer matches on
@@ -221,5 +249,5 @@ const roadFeed = (() => {
     }
     return estimate(route,z,new Date(time),name,hour)
   }
-  return {load,read}
+  return {load,read,nearest}
 })();

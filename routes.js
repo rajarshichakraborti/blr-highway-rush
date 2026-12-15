@@ -79,7 +79,7 @@ defineRoute('hosur','Hosur Road via Koramangala',3,[
  ['Adugodi',1.82,6.04],['Madiwala',2.24,7.64],['Silk Board',2.8,9.2,'interchange'],
  ['Bommanahalli',3.35,10.2],['Kudlu Gate',4.2,12.2],['Hosa Road',5.9,14.9],['Electronic City',7.5,17.4,'','tech']
 ],9.8,26.6,'NH 44','sky2','city','From Cooke Town through Koramangala to Hosur Road. Follow the tree-lined divider past Madiwala, Silk Board and Kudlu Gate to Electronic City.',{urban:true,lanes:2,traffic:103,turns:1.14});
-function runRoute(index,longDrive,section=null){
+function runRoute(index,longDrive,section=null,reverse=false){
  const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
  const last=route.points.length-1;
  let from=section?.route===index?section.from:0,to=section?.route===index?section.to:last;
@@ -87,9 +87,20 @@ function runRoute(index,longDrive,section=null){
  const custom=from>0||to<last,origin=Math.round(route.at[from]*fullLength),length=Math.round(route.at[to]*fullLength)-origin;
  const marks=route.at.slice(from,to+1).map(a=>Math.round(a*fullLength)-origin);
  const span=route.at[to]-route.at[from];
- const seg={...route,length,custom,longDrive,from,to,origin,marks};
+ const seg={...route,length,custom,longDrive,from,to,origin,marks,reverse:!!reverse};
  if(custom)Object.assign(seg,{km:route.km*span,longKm:route.longKm*span,loop:false,
   stops:route.stops.slice(from,to+1),points:route.points.slice(from,to+1),at:marks.map(z=>z/length)});
+ // Keep section indices in catalogue order for URLs, GPS anchors and saves.
+ // Only the travelled sequence changes direction.
+ if(reverse){
+   seg.points=seg.points.slice().reverse();
+   seg.stops=seg.stops.slice().reverse();
+   seg.marks=marks.slice().reverse().map(m=>length-m);
+   seg.at=seg.marks.map(m=>m/length);
+   if(!custom&&['cooke','bsf','sol55'].includes(seg.id))seg.name=route.name.split(' to ').reverse().join(' to ');
+   seg.about=(seg.loop?'Anticlockwise from '+seg.stops[0]+' via '+seg.stops[1]:seg.stops[0]+' → '+seg.stops.at(-1))+
+    (route.concept||route.id==='square'?' · Fictional route':'');
+ }
  return seg
 }
 const kannada={
@@ -99,6 +110,25 @@ const kannada={
 };
 // Continuous profiles for ramps, underpasses and long expressway decks.
 function course(route){
+ if(route.reverse){
+   // Walk the canonical road backwards and mirror its lateral axis. Keep
+   // the slopes, flyover spans, bridge cables and themes at the same sites.
+   const path=course(runRoute(route.i,route.longDrive));
+   const start=route.origin+route.length,n=route.length+600;
+   const out={};
+   for(const name of ['x','y','heading','curve','elev'])out[name]=new Float32Array(n);
+   for(let z=0;z<n;z++){
+     const k=Math.max(0,start-z);
+     out.x[z]=path.x[start]-path.x[k];
+     out.y[z]=path.y[k];out.elev[z]=path.elev[k];
+     out.heading[z]=path.heading[k];
+     out.curve[z]=z?out.heading[z]-out.heading[z-1]:0
+   }
+   out.features=path.features.filter(f=>f.from<=start&&f.to>start-n).reverse()
+    .map(f=>({...f,from:start-f.to,to:start-f.from,mid:start-f.mid}));
+   out.landscape=path.landscape.slice(route.from,route.to+1).reverse().map(f=>({...f,z:start-f.z}));
+   return out
+ }
  if(route.custom){
   // Reuse the exact bends and inclines of the selected section.
   const full=course(runRoute(route.i,route.longDrive)),start=route.origin,end=start+route.length+600;
@@ -132,10 +162,20 @@ function course(route){
    const h=kind==='underpass'?-Math.min(5.1,size*.043):kind==='bridge'?10:kind==='interchange'||kind==='flyover'?Math.min(8.3,size*.05):0;
    add(mid-size,mid+size,h,size*(kind==='bridge'?.56:.8),kind,name)
  }
+ // The stayed span must run straight. Otherwise the road curves away
+ // under a straight tension cable, making the cable cut across the lanes.
+ const bridge=features.find(a=>a.kind==='bridge');
+ const tangent=z=>(.38*Math.sin(z/115+phase)+.208*Math.sin(z/65+.5*phase)+.09*Math.sin(z/37+1.1+phase));
+ if(bridge)bridge.span=Math.min(112,(bridge.to-bridge.from)*.20);
  // Interpolate gentle bends between the signed junctions.
  for(let z=0;z<n;z++){
    const a=z*f;
-   heading[z]=(.38*Math.sin(a/115+phase)+.208*Math.sin(a/65+.5*phase)+.09*Math.sin(a/37+1.1+phase))*Math.min(1,z/130);
+   heading[z]=tangent(a)*Math.min(1,z/130);
+   if(bridge){
+     const k=clamp((Math.abs(z-bridge.mid)-bridge.span-12)/155,0,1);
+     const bearing=tangent(bridge.mid*f);
+     heading[z]=bearing+(heading[z]-bearing)*k*k*(3-2*k)
+   }
    if(route.urban){
      // Tighter street-corner profiles with a finite approach and exit.
      for(let j=1;j<marks.length-1;j++){

@@ -5,7 +5,8 @@ const rushRadio = (() => {
   const stations = [
     {title:'Silk Board Sunset', style:'Psychedelic disco', bpm:116},
     {title:'Ulsoor After Dark', style:'Midnight sax', bpm:82},
-    {title:'Runway 09', style:'Synthwave', bpm:136}
+    {title:'Runway 09', style:'Synthwave', bpm:136},
+    {title:'ಮಳೆ ಹನಿ · Male Hani', style:'Kannada lo-fi', bpm:76}
   ];
   const songs = [
     ['Dracula','Tame Impala','709ZIqPHyFOpx2QdjmeWAM','xnP7qKxwzjg'],
@@ -31,8 +32,12 @@ const rushRadio = (() => {
   const controls = (key,label,g)=>'<button type="button" data-fm="'+key+'" aria-label="'+label+'" title="'+label+'">'+glyph(g)+'</button>';
   const q = (box, selector)=>box.querySelector(selector);
   let ctx, bus, synth, audio, localSource, objectUrl, view;
-  let deviceTracks=[], selection=0, level=56, lastLevel=56, playing=false, ticket=0, problem='';
+  let deviceTracks=[], selection=3, level=56, lastLevel=56, playing=false, ticket=0, problem='';
+  let playOnDrive=true,firstDrive=true;
   try {
+    const pick=localStorage.getItem('blr-fm-pick');
+    if(pick!==null&&stations[pick]&&Number.isInteger(+pick))selection=+pick;
+    playOnDrive=localStorage.getItem('blr-fm-drive')!=='off';
     const saved = localStorage.getItem('blr-fm-volume');
     if(saved!==null && Number.isFinite(+saved))level=Math.min(100,Math.max(0,Math.round(+saved)));
   } catch {}
@@ -50,6 +55,8 @@ const rushRadio = (() => {
     }
     if(!view?.isConnected)return;
     view.classList.toggle('fm-playing',playing);
+    q(view,'[data-fm="drive"]').setAttribute('aria-pressed',String(playOnDrive));
+    q(view,'[data-fm="drive"] b').textContent=playOnDrive?'On':'Off';
     view.dataset.art=isLocal()?'local':String(selection);
     q(view,'.fm-status').textContent=playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
     q(view,'.fm-title').textContent=song.title;
@@ -82,7 +89,8 @@ const rushRadio = (() => {
     try{localStorage.setItem('blr-fm-volume',String(level))}catch{}
     sync();
   }
-  function pauseMusic(){
+  function pauseMusic(manual=false){
+    if(manual){firstDrive=false;rememberDrive(false)}
     ticket++;
     playing=false;
     if(audio)audio.pause();
@@ -131,7 +139,13 @@ const rushRadio = (() => {
     problem=message;
     pauseMusic();
   }
+  function rememberDrive(value){
+    playOnDrive=value;
+    try{localStorage.setItem('blr-fm-drive',value?'on':'off')}catch{}
+  }
   function start(){
+    firstDrive=false;
+    if(!isLocal())try{localStorage.setItem('blr-fm-pick',String(selection))}catch{}
     problem='';
     const request=++ticket;
     playing=true;
@@ -157,7 +171,7 @@ const rushRadio = (() => {
     sync();
   }
   function select(i){
-    if(i===selection && playing)return pauseMusic();
+    if(i===selection && playing)return pauseMusic(true);
     if(i!==selection){unload();selection=i}
     start();
   }
@@ -200,7 +214,7 @@ const rushRadio = (() => {
   }
   function clearFiles(){
     if(isLocal()){
-      unload();selection=0;problem='';
+      unload();selection=3;problem='';
       if(ctx)ctx.suspend().catch(()=>{});
     }
     deviceTracks=[];
@@ -221,6 +235,7 @@ const rushRadio = (() => {
       '<div class="fm-transport">'+controls('prev','Previous track','previous')+controls('play','Play music','play')+controls('next','Next track','next')+
       '<div class="fm-level">'+controls('mute','Mute music','sound')+'<input type="range" min="0" max="100" step="1" aria-label="Music volume"><output></output></div></div></div>'+
       '<p class="fm-error" role="alert" hidden></p>'+
+      '<button type="button" class="fm-auto" data-fm="drive">Play music on first drive <b></b></button>'+
       '<div class="fm-section"><strong>BLR originals</strong></div>'+
       '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+i+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
       '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
@@ -240,7 +255,8 @@ const rushRadio = (() => {
       e.stopPropagation();
       if(b.dataset.fmTrack!==undefined)return select(Number(b.dataset.fmTrack));
       switch(b.dataset.fm){
-        case 'play':playing?pauseMusic():start();break;
+        case 'play':playing?pauseMusic(true):start();break;
+        case 'drive':rememberDrive(!playOnDrive);if(!playing)firstDrive=playOnDrive;sync();break;
         case 'next':step(1);break;
         case 'prev':step(-1);break;
         case 'mute':adjustVolume(level?0:lastLevel);break;
@@ -254,7 +270,11 @@ const rushRadio = (() => {
     pauseMusic();
     if(!e.persisted){unload();deviceTracks=[];ctx?.close().catch(()=>{})}
   });
-  return {show, next:()=>playing?step(1):start(), title};
+  function drive(){
+    if(firstDrive && playOnDrive && level && !playing && (window.AudioContext||window.webkitAudioContext))start()
+  }
+  function kannada(){if(!playing){unload();selection=3}show()}
+  return {show, drive, kannada, next:()=>playing?step(1):start(), title};
 })();
 function radioSheet(){rushRadio.show()}
 function radioNext(){rushRadio.next()}

@@ -14,7 +14,7 @@ const cars = [
   {id:'compasspetrol',name:'Jeep Compass',tile:'Compass 1.4',sprite:'compass',year:2018,engine:'1.4 Petrol',km:50815,price:'9.51',place:'Koramangala, Bengaluru',ad:'jeep-compass-in-koramangala-bengaluru-iid-1857198949',hp:[163,186],nm:[250,290],top:192,weight:1537,grip:.91,width:1.82},
   {id:'compass',name:'Jeep Compass',tile:'Compass 2.0',year:2018,engine:'2.0 Diesel',km:60109,price:'9.90',place:'Savaripalya, Shivamogga',ad:'jeep-compass-in-savaripalya-shivamogga-iid-1845346595',hp:[173,197],nm:[350,403],top:196,weight:1641,grip:.95,width:1.82}
 ];
-const widths={swiggy:.86,zomato:.86,school:2.45,bike:.86,truck:2.55,cab:1.94,van:1.76,auto:1.33,bus:2.55};
+const widths={swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55,cab:1.94,van:1.76,auto:1.33,bus:2.55};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const fmt=n=>String(n).padStart(2,'0');
 function raceTime(s){return fmt(Math.floor(s/60))+':'+fmt(Math.floor(s%60))+'.'+fmt(Math.floor(s*100)%100)}

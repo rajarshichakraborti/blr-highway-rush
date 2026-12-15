@@ -7,7 +7,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
   const field = Array.from({length: 240}, () => ({
     x:rand(), y:rand(), start:rand(), size:rand(), speed:.68 + .66*rand()
   }));
-  const trafficWidth = {swiggy:.86,zomato:.86,school:2.45,bike:.86,truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
+  const trafficWidth = {swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
   let images, glass;
   function surface(w,h) {
     const a = document.createElement('canvas');
@@ -35,6 +35,10 @@ var {drawWetRoad, drawMonsoon} = (() => {
   }
   function artwork(){
     if(images)return images;
+    // Wet glass scatters a brake lamp into a hot centre and a wider red veil.
+    const bloom=surface(96,96),warm=bloom.createRadialGradient(48,48,0,48,48,48);
+    for(const [r,tint] of [[0,'#fff6d7'],[.09,'#ff8b52ed'],[.21,'#ff3b18b0'],[.48,'#ff311449'],[1,'#ff301100']])warm.addColorStop(r,tint);
+    bloom.fillStyle=warm;bloom.fillRect(0,0,96,96);
     const c=surface(16,20);c.scale(.5,.5);
     const rim=c.createLinearGradient(0,2,5,36);
     rim.addColorStop(0,'#fcffffd5');rim.addColorStop(.28,'#789bb52a');
@@ -48,7 +52,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     c.strokeStyle='#efffff';c.lineCap='round';c.lineWidth=3;
     c.beginPath();c.moveTo(8,15);c.quadraticCurveTo(9,10,14,8);c.stroke();
     c.fillStyle='#ffffff';c.beginPath();c.arc(21,29,2,0,pi*2);c.fill();
-    return images={bead:c.canvas,red:glint('#ff391e','#ffba75'),
+    return images={bead:c.canvas,bloom:bloom.canvas,red:glint('#ff391e','#ffba75'),
       amber:glint('#ffd68e','#fffbe1'),silver:glint('#b3dbff','#f2fcff')};
   }
 
@@ -95,8 +99,23 @@ var {drawWetRoad, drawMonsoon} = (() => {
     for(const t of g.traffic){
       if(t.passed||t.z<d-.4||t.z>d+75)continue;
       const p=project(t.z);
-      if(['bike','swiggy','zomato'].includes(t.type)){c.globalAlpha=(night?.87:.48)*unit((75-t.z+d)/30);c.drawImage(a.red,p.x+(t.x-.26)*p.u,p.y,.52*p.u,1.1*p.u);continue}
-      tail(p,p.x+t.x*p.u,p.u*(trafficWidth[t.type]||1.9),(night?.87:.48)*unit((75-t.z+d)/30));
+      const x=p.x+t.x*p.u,sw=p.u*(trafficWidth[t.type]||1.9);
+      const stop=unit(1-(t.v??t.speed??6)/5),shine=unit((75-t.z+d)/30);
+      const alpha=shine*((night?.72:.39)+stop*.26);
+      const scooter=trafficWidth[t.type]<1;
+      if(scooter){c.globalAlpha=alpha;c.drawImage(a.red,x-.26*p.u,p.y,.52*p.u,1.1*p.u)}
+      else tail(p,x,sw,alpha);
+      // Lamp offsets measured from each sprite's ground anchor in body widths.
+      if(stop>0&&t.z>d&&t.z<d+34&&x>-sw&&x<w+sw){
+        const [offset,height]=lampOffsets[t.type]||[0,.78];
+        const size=Math.min(scooter?sw:sw*.6,h*.19),y=p.y-sw*height;
+        c.globalAlpha=stop*unit((34-t.z+d)/16)*(night?.91:.69);
+        if(scooter)c.drawImage(a.bloom,x+(t.lean||0)*sw*height-size/2,y-size/2,size,size);
+        else {
+          for(const n of [-1,1])c.drawImage(a.bloom,x+n*sw*offset-size/2,y-size/2,size,size);
+          if(t.type==='cab'||t.type==='van')c.drawImage(a.bloom,x-size*.35,p.y-sw*(t.type==='cab'?.49:1)-size*.35,size*.7,size*.7);
+        }
+      }
     }
     if(g.rival&&!g.rival.finishTime&&g.rival.z>=d&&g.rival.z<d+75){
       const o=g.rival,p=project(o.z);
@@ -108,6 +127,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     c.restore();
   }
+  const lampOffsets={auto:[.38,.37],bus:[.415,.35],school:[.415,.38],truck:[.42,.28],cab:[.325,.35],van:[.39,.36]};
 
   // Return phase of the outbound pass. Each blade sweeps a circular sector.
   // Precompute these crossings on resize so the per-frame wipe is a time test.

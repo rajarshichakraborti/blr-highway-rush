@@ -49,7 +49,7 @@ const commute=(()=>{
      '<p class="intro">'+context+' <b>Each hit adds 3s. Running a red adds 5s.</b> Dodge potholes for 25 bonus points.</p>'+
      '<p class="howDaily">'+controls+'</p>'+
      btn('goDaily',icon('flag')+(demo?'Race the ghost':friend?'Race your friend':self?'Race your ghost':'Race now'),true)+
-     '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('close','Choose car & route')+'</div>')
+     '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('close','Choose car & route')+'</div>'+btn('online','Multiplayer · 1 vs 1 or 2 vs 2'))
  }
  function boot(fromSetup){
    if(!window.location?.href)return;
@@ -70,7 +70,7 @@ const commute=(()=>{
    const d=active;
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
-     longDrive:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+     longDrive:false,reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
    start()
  }
  function bind(g){
@@ -81,7 +81,7 @@ const commute=(()=>{
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
-   delete prefs.section;Object.assign(prefs,original.prefs);
+   delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
    storage.set('welcomed',true);
    try{history.replaceState(null,'',window.location.pathname)}catch{}

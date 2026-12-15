@@ -166,6 +166,13 @@ header .how svg{width:1.45em;height:1.45em}
  #controls button[data-control=boost]{bottom:calc(100% + 1dvh)}
  #hud #trackName{letter-spacing:-.015em}
 }
+.directions button{display:flex;gap:.42em;align-items:center;justify-content:center;overflow-wrap:anywhere;min-width:0}
+.directions span{font:700 18px/1 Arial,sans-serif}
+#preview .directions button{padding:.48em .3em;min-height:38px}
+@media(max-height:550px) and (min-aspect-ratio:6/5){
+ #preview .directions{margin:0 0 4px;padding:2px}
+ #preview .directions button{min-height:29px;padding:.18em .25em;font-size:12px}
+}
 .endpoints{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:9px;margin:9px 0 12px}
 .endpoints label{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.1em;color:#afb8c3;display:block;min-width:0}
 .endpoints select,.endpoints button{display:block;background:#1b2028;color:#fff;border:1px solid #ffffff35;border-radius:6px;font:700 13px Body,Arial,sans-serif;width:100%;height:37px;padding:5px;margin-top:4px;text-overflow:ellipsis;cursor:pointer}

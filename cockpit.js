@@ -1,4 +1,4 @@
-// Right-hand-drive interior. Only the needles, LCDs, map route and wheel move each frame.
+// Right-hand-drive interior with a cached dashboard and live paint reflections.
 var drawCockpit = (() => {
   const pi = Math.PI, TAU = pi * 2;
   const limit = (x, low, high) => Math.max(low, Math.min(high, x));
@@ -81,7 +81,7 @@ var drawCockpit = (() => {
     rect(c, x + width * .5 - 13, y + height * .43, 26, 6, 2, steel(c, y + height * .43, y + height * .43 + 6));
   }
 
-  function gauge(c, x, rpm, petrol, accent, jeep) {
+  function gauge(c, x, rpm, petrol, accent, jeep, audi) {
     c.save(); c.translate(x, 0);
     const ring = gradient(c, -24, -65, 24, 65, '#3a3f41','#faf6ee','#586060','#d5dbde','#676e6e','#e3e8e8','#464951');
     circle(c,0,0,65,'#0a0b0e','#000',3);
@@ -97,14 +97,16 @@ var drawCockpit = (() => {
     const high = rpm ? (petrol ? .795 : .748) : 1;
     if (rpm) circle(c,0,0,51,null,'#d13829',7,start+high*sweep,start+sweep);
     const steps = rpm ? (petrol ? 40 : 30) : jeep ? 48 : 64;
+    if(audi){c.shadowColor='#dcefffad';c.shadowBlur=2.5}
     for (let i=0; i<=steps;i++) {
       const a = start + sweep * i / steps;
       const large = i % (rpm ? 5 : jeep ? 4 : 8) === 0;
       const inner = large ? 43 : i % 4 === 0 ? 48 : 50;
       const cs = Math.cos(a), sn = Math.sin(a);
-      line(c, inner*cs, inner*sn, 54*cs, 54*sn, large ? '#f6f8f8' : '#bbc2c9', large ? 2.2 : .84);
+      line(c, inner*cs, inner*sn, 54*cs, 54*sn, audi?'#f9fcff':large?'#f6f8f8':'#bbc2c9', large ? 2.2 : audi?1.18:.84);
       if (large) label(c, rpm ? i / 5 : i*5, 34*cs, 34*sn, rpm ? 12 : jeep ? 9 : 10, '#fff', rpm ? 14 : jeep ? 15 : 20);
     }
+    c.shadowBlur=0;
     label(c, rpm ? '× 1000' : 'km/h', 0, 18, 7.5, '#c1cdda', 32);
     // Under-arc auxiliary fuel and temperature scales.
     circle(c,0,0,49,null,'#454b56',4,.307*pi,.693*pi);
@@ -258,8 +260,8 @@ var drawCockpit = (() => {
       label(c,'Jeep',0,-72,18,'#dce0e2',53,'center',900);
       line(c,-37,-27,37,-27,accent,1.5);
     }
-    gauge(c,-109,true,petrol,accent,s.jeep);
-    gauge(c,109,false,petrol,accent,s.jeep);
+    gauge(c,-109,true,petrol,accent,s.jeep,s.audi);
+    gauge(c,109,false,petrol,accent,s.jeep,s.audi);
     }
     // Steering column, stalks and aluminium paddle switches.
     paint(c,'M-145 148Q-109 54 -58 49L58 49Q109 54 145 148Z',gradient(c,0,50,0,141,'#222326','#0c0d10'));
@@ -542,6 +544,25 @@ var drawCockpit = (() => {
     return c.canvas;
   }
 
+  // A narrow strip of paint seen above the curved windscreen seal. At street
+  // level the canopy rolls across the clearcoat with distance, stopping in queues.
+  const body={a4:'#c6ced1',a6:'#8f1625',q3:'#c68b1d',q5:'#113f97',q7:'#bec8ce',q7old:'#171e33',
+    bmw:'#163d94',merc:'#98989a',macan:'#35558a',cayenne:'#7d1722',compass:'#424939',compasspetrol:'#424939'};
+  function bonnet(c,s,g){
+    c.save();c.scale(s.span/1600,1);
+    const shade=g.route.urban||g.route.theme==='local';
+    const cloud=shade?.5+.3*Math.cos(g.dist*.29)+.2*Math.sin(g.dist*.63):0;
+    paint(c,s.hood,body[s.id]||'#59616b');
+    c.save();c.clip(s.hood);
+    c.fillStyle=gradient(c,0,707,0,739,'#f3ffffc2','#d2eafe4e','#13233577');c.fillRect(0,700,1600,60);
+    c.fillStyle='#102d25';c.globalAlpha=.32*cloud;c.fillRect(0,700,1600,60);
+    c.globalAlpha=1;
+    paint(c,'M248 743L440 709L273 743 M1335 748L1139 712L1376 748','#f4ffff84');
+    if(g.night||prefs.rain){c.globalAlpha=g.night?.75:.26;c.fillStyle='#0b1624';c.fillRect(0,700,1600,60)}
+    c.restore();
+    paint(c,s.seal,'#101822','#3f4b53',2);
+    c.restore();
+  }
   function build(w,h,id) {
     // Coordinate space uses 1,000 vertical units regardless of device pixel ratio.
     const span=w/h*1000;
@@ -551,11 +572,13 @@ var drawCockpit = (() => {
     const scl = Math.min(1,span/660), cx=span*(compact?.537:.616), cy=compact?810:826;
     const density = limit(h/1000*1.28,.85,1.9);
     const nav=compact?null:porsche?{x:cx-480,y:759,k:.94,porsche}:{x:cx-452,y:modern?755:763,k:1.04};
+    const hood=new Path2D('M40 754 Q206 714 465 711 Q710 699 1110 715 Q1378 721 1565 757Z');
+    const seal=new Path2D('M0 751 Q460 715 1040 732 Q1384 735 1600 751 L1600 786 H0Z');
     const s = {
-      w,h,id,span,scl,cx,cy,nav,compact,modern,
+      hood,seal,w,h,id,span,scl,cx,cy,nav,compact,modern,
       porsche,cayenne,side:cayenne?106:120,sideR:cayenne?48:58,small:35,
       grain:texture(),jeep,audi:!jeep&&!porsche&&id!=='bmw'&&id!=='merc',petrol:id==='bmw'||id==='macan'||id==='compasspetrol',
-      accent:id==='bmw'?'#f78c46':id==='merc'?'#86c6ff':'#f55141'
+      accent:id==='bmw'?'#f78c46':id==='merc'?'#86c6ff':jeep?'#f55141':'#ff1539'
     };
     const dash=surface(span,340,density);dash.translate(0,-660);dashboard(dash,s);
     s.dash=dash.canvas;s.wheel=makeWheel(s,density);
@@ -565,6 +588,7 @@ var drawCockpit = (() => {
   function needle(c,x,t,accent){
     c.save();c.translate(x,0);c.rotate(pi*(.745+1.51*limit(t,0,1)));
     c.fillStyle='#00000088';c.fillRect(-13,-1,68,5);
+    if(accent==='#ff1539')line(c,0,0,52,0,'#ff002745',8);
     c.beginPath();c.moveTo(-14,-3);c.lineTo(54,-1);c.lineTo(55,1);c.lineTo(-14,3);c.closePath();
     c.fillStyle=accent;c.fill();
     line(c,2,-.8,53,-.48,'#ffe6ce',.9);
@@ -669,16 +693,27 @@ var drawCockpit = (() => {
       const [x,y,a]=project(d-t.z,t.x);
       const tall=t.type==='truck'||t.type==='bus'||t.type==='school';
       c.save();c.translate(x,y);c.scale(a,a);
-      if(t.type==='bike'||t.type==='swiggy'||t.type==='zomato'){
-        const shirt=t.type==='swiggy'?'#ff6909':t.type==='zomato'?'#ed2440':null;
+      if(t.type==='bike'||t.type==='swiggy'||t.type==='zomato'||t.type==='zepto'||t.type==='blinkit'){
+        const shirt=t.type==='swiggy'?'#ff6909':t.type==='zomato'?'#ed2440':t.type==='zepto'?'#9d42fa':t.type==='blinkit'?'#ffdb21':null;
         rect(c,-.12,-.5,.24,.5,.08,'#151a21');rect(c,-.31,-1.5,.62,1.16,.18,'#233451');
         if(shirt)rect(c,-.31,-1.5,.62,.5,.11,shirt);
         circle(c,0,-1.62,.17,shirt||'#d5fc42');rect(c,-.15,-1.68,.30,.11,.04,'#122334');
+        if(t.type==='zepto')line(c,-.29,-1.27,.29,-1.27,'#ff67b9',.12);
+        if(t.type==='blinkit')line(c,-.29,-1.27,.29,-1.27,'#167635',.12);
         line(c,-.4,-.98,.4,-.98,'#21242b',.09);circle(c,0,-.89,.15,'#fff6cf');c.restore();continue
       }
-      const col=t.rival?'#31849a':t.type==='auto'?'#84733a':t.type==='school'?'#f4c220':t.type==='bus'?'#2978b5':tall?'#435664':'#8c9297';
+      if(t.type==='auto'){
+        rect(c,-.61,-1.71,1.22,1.04,.24,'#ffc71a');
+        rect(c,-.53,-1.51,1.06,.68,.14,'#122435');
+        rect(c,-.64,-.85,1.28,.53,.1,'#00955b');
+        rect(c,-.12,-.39,.24,.39,.06,'#11131c');
+        for(const side of [-1,1])circle(c,.42*side,-.56,.11,'#fff4c2');
+        c.restore();continue
+      }
+      const col=t.rival?'#31849a':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
       rect(c,-.93,tall?-2.7:-1.44,1.86,tall?2.68:1.44,.24,col);
       rect(c,-.78,tall?-2.52:-1.34,1.56,tall?1.45:.52,.1,'#0d1c28');
+      if(t.type==='bus')line(c,-.91,-.95,.91,-.95,'#f2f8ff',.09);
       rect(c,-.94,-.62,1.88,.58,.17,'#131e26');
       for(const side of [-1,1])circle(c,.67*side,-.57,.174,'#fff5d4');
       if(t.rival)paint(c,'M-.37 -1.94L.37 -1.94L0 -1.62Z','#57eaff');
@@ -694,6 +729,7 @@ var drawCockpit = (() => {
     if(!cache||cache.w!==w||cache.h!==h||cache.id!==id)cache=build(w,h,id);
     const s=cache;
     ctx.save();ctx.scale(h/1000,h/1000);
+    bonnet(ctx,s,g);
     mirror(ctx,s,g);
     ctx.drawImage(s.dash,0,660,s.span,340);
     readouts(ctx,s,g);

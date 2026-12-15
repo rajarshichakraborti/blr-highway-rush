@@ -14,8 +14,9 @@ const cityArt = (() => {
       const {stops,marks}=g.route;
       const first=stops.indexOf('Koramangala 5th Block');
       const after=['Adugodi','Madiwala','Silk Board','Bommanahalli','Kudlu Gate','Hosa Road','Electronic City'];
-      if(first>=0&&first<stops.length-1||after.includes(stops[0])){
-        g.street.hosur=first>0?marks[first]:-Infinity;
+      if(after.includes(stops[0])||after.includes(stops.at(-1))){
+        g.street.hosur=first>=0&&!g.route.reverse?marks[first]:-Infinity;
+        g.street.hosurEnd=first>=0&&g.route.reverse?marks[first]:Infinity;
         if(!cache.opposing){
           cache.opposing=cache.fleet();
           cache.shade=cache.dapple()
@@ -322,6 +323,7 @@ const cityArt = (() => {
   return {prepare};
 })();
 function prepareCity(g){cityArt.prepare(g)}
+function onHosur(g,z){return z>=g.street?.hosur&&z<g.street.hosurEnd}
 
 function cityPavement(a,b,R,seq,night){
   const tile=night?seq&1?'#464352':'#454250':seq&1?'#a47c68':'#aa816e';
@@ -403,6 +405,7 @@ function hosurRails(a,b,R,seq,night,street){
 function hosurTraffic(g,near,far,items){
   if(prefs.density==='empty')return;
   const light=prefs.density==='light',start=Math.max(near,g.street.hosur);
+  far=Math.min(far,g.street.hosurEnd);
   for(let lane=0;lane<2;lane++){
     const gap=(lane?89:66)*(light?1.8:1);
     const offset=(lane?17:35)-(lane?11.4:15.2)*g.time;
@@ -422,7 +425,7 @@ function cityBlock(g,k){
   function add(img,z,x,w,road=false,rise=.12){list.push({art:img,z,x,w,road,rise})}
   function sign(name,z,side){
     if(!street.signs.has(name))street.signs.set(name,street.sign(name));
-    add(street.signs.get(name),z,z>=street.hosur?-R-1.87:side*(R+2.02),3.4,true)
+    add(street.signs.get(name),z,onHosur(g,z)?-R-1.87:side*(R+2.02),3.4,true)
   }
   const base=120*k;
   const club=!!street.venue,goal=route.length;
@@ -438,7 +441,7 @@ function cityBlock(g,k){
   }
   for(let j=0;j<10;j++){
     const z=base+12*j,b=k*10+j;
-    if(z>=street.hosur){
+    if(onHosur(g,z)){
       const level=Math.abs(g.path.elev[z]||0)<.24;
       // Long, low crowns of rain trees on both sides reach across the lanes.
       const tree=(at,x,w,lean)=>{
