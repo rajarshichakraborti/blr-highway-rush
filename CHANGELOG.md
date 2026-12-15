@@ -5,6 +5,7 @@
 - A4 WebGL quick launch selects Stage 1, detailed bodywork and cockpit; chase remains selectable.
 - Unranked WebGL A4 drives use a fixed 100 Hz step, front-axle load transfer and combined tyre traction, less exaggerated braking, and damped pitch/roll/heave. Ranked and mission driving retain the prior handling map.
 - The detailed A4 road renderer adds filmic highlight response and a compact procedural asphalt bump surface; previously shipped styles remain selectable.
+- Optional Immersive driving display reduces the radio and idle banter overlay; Full controls preserves the existing UI.
 - Optional tilt steering uses explicit permission, orientation-aware calibration, sensitivity, stale-reading protection and keyboard/touch override. The garage retains the existing 15 cars.
 
 ## 22 · Faster startup
