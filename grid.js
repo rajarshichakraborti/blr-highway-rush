@@ -21,7 +21,7 @@ const grid=(()=>{
      if(prefs.job)prefs.job=null
    }
    carReturn=from==='online'?'online':'grid';panel='pickCar';
-   sheet('Choose your car','<div class="region">12 used cars · '+(carReturn==='online'?'Everyone races your choice':'Tap a car to continue')+'</div><div class="carGrid">'+
+   sheet('Choose your car','<div class="region">'+cars.length+' used cars · '+(carReturn==='online'?'Everyone races your choice':'Tap a car to continue')+'</div><div class="carGrid">'+
     cars.map((c,i)=>'<button data-cmd="pick-'+i+'" aria-pressed="'+(ci===i)+'"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+c.name+'</strong><span>'+c.year+' · '+c.engine+'</span></button>').join('')+
     '</div>'+btn('returnGrid','Back to race setup'))
  }

@@ -75,7 +75,7 @@ const wall=g=>g.route.lanes*1.825+.175-g.car.width/2;
 const one=createBrowser().a;
 const maps=one.cars.flatMap((c,i)=>c.hp.map((_,j)=>[i,j]));
 const routes=one.routes;
-assert.equal(routes.length,20);assert.equal(one.cars.length,12);assert.equal(maps.length,96);
+assert.equal(routes.length,20);assert.equal(one.cars.length,13);assert.equal(maps.length,104);
 const indexOfRoute=id=>routes.find(r=>r.id===id).i;
 function run(browser,limit=1600,assist=false,checkAll=true) {
  const {a,key}=browser,g=a.state;
@@ -236,7 +236,7 @@ test('A4 at 220 on an 83 m radius bend versus braking on the approach',()=>{
  assert.ok(slow.entry<100&&slow.hits===0&&slow.drift<fast.drift);
 });
 test('Compass and A4 hit potholes, dodge once for points and lose grip over gravel',()=>{
- for(const car of [0,10,11])for(const avoid of [false,true]){
+ for(const car of [0,10,11,12])for(const avoid of [false,true]){
    const b=createBrowser(),{a}=b;
    a.setup(car,16,3,2,'empty');b.startLine();b.key('KeyW');
    const g=a.state,p=g.holes[0];g.x=avoid?(p.x<0?1.55:-1.55):p.x;g.dist=p.z-.05;g.v=120;

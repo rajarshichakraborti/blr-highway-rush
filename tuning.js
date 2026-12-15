@@ -10,8 +10,9 @@ const catalogues={
  q7:['BPT',310,680,341,748,'https://bpt-portal.com/tuning/cars/audi/q7/4m-mk1-2015-2018/3-0-tdi-cr-249hp/'],
  merc:['BPT',220,500,242,550,'https://bpt-portal.com/tuning/cars/mercedes-benz/c/w205-2014-2018/220-cdi-170hp/']
 };
-const tvs2={a4:[205,430],a6:[235,485],q3:[235,485],q5:[235,485],q7old:[300,630]};
+const tvs2={octavia:[200,435],a4:[205,430],a6:[235,485],q3:[235,485],q5:[235,485],q7old:[300,630]};
 const transmission={
+ octavia:['FWD','DSG',6],
  compasspetrol:['FWD','DDCT',7],compass:['4×4','manual · automatic shifts in game',6],
  a4:['FWD','Multitronic CVT',8],a6:['FWD','S tronic',7],q5:['AWD','S tronic',7],q3:['AWD','S tronic',7],
  q7:['AWD','Tiptronic',8],q7old:['AWD','Tiptronic',8],merc:['RWD','Automatic',7],bmw:['RWD','Steptronic',8],
@@ -33,7 +34,7 @@ for(const c of cars){
   [2,'Wolf Moto',mix(c.hp[0],h2,.98),mix(c.nm[0],n2,.94),'wolf']
  ];
  c.builds=builds.map(([stage,brand,hp,nm,kind],i)=>({stage,brand,hp,nm,kind,i,
-    url:kind==='catalogue'?url+(stage===2&&vendor==='Motortech'?'/stage-2':stage===2&&s2?'?stage='+s2:''):'',unit:brand==='BPT'||c.id.startsWith('compass')?'PS':i===4&&c.id==='bmw'?'bhp':'hp'}));
+    url:kind==='catalogue'?url+(stage===2&&vendor==='Motortech'?'/stage-2':stage===2&&s2?'?stage='+s2:''):'',unit:c.id==='octavia'&&i===0?'PS':brand==='BPT'||c.id.startsWith('compass')?'PS':i===4&&c.id==='bmw'?'bhp':'hp'}));
  c.hp=c.builds.map(b=>b.hp);c.nm=c.builds.map(b=>b.nm)
 }
 function mapIndex(){
@@ -58,6 +59,7 @@ function tuningSheet(){
  let note='Stock output with the factory throttle curve.';
  if(map.kind==='sport')note='Original Stage 1 game preset. Choose a tuner above to compare both stages.';
  if(map.kind==='catalogue')note=sourceLink(map.brand+' · published Stage '+map.stage,map.url)+'<br>'+outsideIndia;
+ if(c.id==='octavia'&&map.kind==='catalogue')note=sourceLink('TVS · Stage '+map.stage,map.url)+' lists these targets for the 150 hp Octavia. The Indian 143 PS diesel uses them as a game simulation.';
  if(map.brand==='Motortech')note=sourceLink('Motortech · Stage '+map.stage,map.url)+' uses a '+(c.id==='compass'?'171':'170')+' PS overseas Compass as the baseline. The garage applies those targets to the Indian variant as a simulation.';
  if(map.kind==='code6'){
   note='Code6-inspired simulation with a stronger midrange. ';
@@ -84,7 +86,7 @@ function usedDetails(){
  sheet(c.year+' '+c.name+' · '+c.engine,
    '<div class="region">OLX India · Used car</div><p>'+c.place+'<br>₹'+c.price+' lakh · '+c.km.toLocaleString('en-IN')+' km<br>'+axle+' · '+(gear.includes('CVT')?'':count+'-speed ')+gear+'</p>'+
    (typeof engineRoom==='undefined'?'':engineRoom.button())+sourceLink('View OLX listing','https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad)+
-   '<p class="note">Listing snapshot, 15 Dec 2026. Availability and prices can change. Paint, equipment and modifications are simulated.'+(c.id.startsWith('compass')?' Both Compass variants use the 4×4 body artwork.':'')+'</p>'+
+   '<p class="note">Listing snapshot, 15 Dec 2026. Availability and prices can change. Paint, equipment and modifications are simulated.'+(c.id==='octavia'?' Stock reference · '+sourceLink('Škoda India','https://www.skoda-auto.co.in/news/news-detail/new-skoda-octavia-launch')+'.':'')+(c.id.startsWith('compass')?' Both Compass variants use the 4×4 body artwork.':'')+'</p>'+
    '<div class="lineItem">Setup<b>Stock</b><strong>'+p.map.brand+' · S'+p.map.stage+'</strong></div>'+
    [['Power','hp','hp'],['Torque','nm','Nm'],['Top speed','top','km/h']].map(([name,k,u])=>'<div class="lineItem">'+name+'<b>'+stock[k]+' '+(k==='hp'?stock.map.unit:u)+'</b><strong>'+p[k]+' '+(k==='hp'?p.map.unit:u)+'</strong></div>').join('')+
    '<p class="note">'+(axle==='FWD'?'Front-wheel drive can run wide when accelerating through a bend.':axle==='RWD'?'Rear-wheel drive can slide under power. Ease off and countersteer to settle the rear.':'All-wheel drive shares power across both axles. Heavy SUVs still push wide in fast bends.')+'</p>'+btn('tuning','Compare tunes',true))

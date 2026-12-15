@@ -8,7 +8,7 @@ let prefs={drive:1,density:'live',light:'clock',hour:-1,view:'chase',tuner:'cata
 const fetch=undefined,navigator={onLine:false};
 eval(source+`
 roadFeed.load=async()=>{};
-assert.equal(routes.length,20);assert.equal(cars.length,12);
+assert.equal(routes.length,20);assert.equal(cars.length,13);
 let choices=0,paths=0,signalCount=0;
 function roundTrip(r,map,car,hour,traffic='live',job=null){
   ci=car;ri=r.i;const build=cars[car].builds[map];tune=build.stage;dealerPref=map===2;

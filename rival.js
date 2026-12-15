@@ -86,6 +86,7 @@ function moveBot(g,o,dt){
   o.x+=steer*dt;
   if(red&&o.z+o.v*dt/3.6>=junction.z-2)o.v=0;
   o.z+=o.v*dt/3.6;
+  if(typeof driverTalk!=='undefined'&&Math.abs(g.dist-o.z)<=9)driverTalk.observe(g,o,o.z-g.dist);
   if(o.z>=g.route.length){
     o.finishTime=g.time-(o.z-g.route.length)*3.6/o.v;
     o.z=g.route.length;o.v=0;

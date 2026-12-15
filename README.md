@@ -12,6 +12,14 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Slang and the Thar challenge
+
+[Try the Škoda Octavia against the Thar](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=banter&car=octavia). Choose **Dodge the Thar** to start with a full meter on Airport Road. Get at least 400 metres in 22 seconds without a Thar hit. Watch for the red marker and brake or move out of its path when it cuts in. Retry instantly or return to your previous route.
+
+On any route, tap **Slang** above the horn or press **B** four times. A warning appears on tap three. Ten seconds without a tap costs one bar, then another every four seconds. Only manual taps fill the meter. The Thar looks for an opening in traffic and makes repeated attempts for up to 22 seconds or until you finish. In a multiplayer race, it targets only your own car.
+
+**Drive settings → Driver banter** offers Kannada, Hinglish, English, Tamil, Mix and Off. The captions are scripted locally. The game never sends a message to another driver. Kannada and Tamil use Roman script.
+
 ## Bengaluru food stops
 
 [Drive Sahil’s food routes](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=food). Pick a route, tap a restaurant to read its original post, or choose **Drive this route**. Look for orange dots on the map. During a drive, open **Pause → Map → Sahil’s food picks** to see distances ahead.
@@ -28,7 +36,7 @@ After finishing, tap **Challenge a friend**. The link includes your time and, fo
 
 Open index.html from the extracted folder in a modern browser, or serve the folder with a static web server. The project has no build step, API key or runtime package dependency. It can run under a GitHub Pages project subdirectory.
 
-- Select one of 12 cars, including the Macan, Cayenne and both the 1.4 petrol and 2.0 diesel Jeep Compass. Tap the price to see the original listing, or tap the sliders to change the engine tune.
+- Select one of 13 cars, including the Octavia, Macan, Cayenne and both the 1.4 petrol and 2.0 diesel Jeep Compass. Tap the price to see the original listing, or tap the sliders to change the engine tune.
 - Open Maps to browse 20 routes, choose a start and finish, and switch between a sprint and a long drive. Copy link shares a setup when the game is hosted online.
 - Tap the dial for Comfort, Auto or Dynamic, chase or cockpit view, lighting, weather, sprint difficulty, traffic and automatic acceleration. Select Monsoon for road reflections, rain and working cockpit wipers.
 - Start the drive and hold the accelerator after the countdown. Brake into turns. Clean overtakes recharge Speed Mode.
@@ -42,6 +50,7 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 | Steer | A / D or left / right |
 | Speed Mode | Space or Shift |
 | Horn | H |
+| Slang | B |
 | Request fuel on a long drive | F |
 | Change drive mode | M |
 | Change camera | C |
@@ -54,6 +63,8 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 The maps, bends, structures, traffic and distances are stylized for play. The Outer Ring Road lap is also split into four sectors. Satellite Ring Road follows the northern arc. STRR Future Loop is a fictional extension. Chico Square is a fictional neighbourhood circuit. These maps are unsuitable for real-world navigation.
 
 Classified prices and odometers are snapshots. Availability can change. Vehicle performance is simulated. The tune setup screen includes reference links where applicable. No manufacturer, seller, tuner or music service is affiliated with this game.
+
+[Select the 2019 Škoda Octavia](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=octavia). The [KR Puram OLX snapshot](https://www.olx.in/item/cars-c84-used-skoda-octavia-in-kr-puram-bengaluru-iid-1861134538) lists a diesel L&K automatic with 50,000 km at ₹22.75 lakh. [Škoda India](https://www.skoda-auto.co.in/news/news-detail/new-skoda-octavia-launch) lists 143 PS, 320 Nm and a six-speed DSG option. [CarWale](https://www.carwale.com/used/bangalore/skoda-octavia/tqmyj7di/) lists dimensions, weight and front-wheel drive for this variant. [TVS Engineering](https://tvsengineering.com/tuning/skoda-octavia-2017-2-0-tdi-cr-150hp-tuning/) targets are from the 150 hp version. The game uses them as simulated upgrades. The two racing-green car views were generated for the game.
 
 The Compass models share body artwork. The front-drive petrol has seven gears and the 4×4 diesel shifts through six automatically. The Code6 and Wolf Moto profiles are simulations. The tune menu links to engine-family references and identifies estimates and overseas configurations.
 

@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="grid.css?v=d4a1706065">
 <link rel="stylesheet" href="fuel.css?v=fce67136df">
 <link rel="stylesheet" href="food.css?v=aa36ea477f">
+<link rel="stylesheet" href="banter.css?v=f6f0b497bb">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Can you cross Silk Board in under a minute?">
 <meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
@@ -114,7 +115,12 @@
   </div>
   <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
   <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
-  <div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span></div>
+  <div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
+    <div id="driverTalk" role="status" aria-atomic="true" hidden>
+      <p><b id="speakerOne"></b><i id="lineOne"></i></p>
+      <p><b id="speakerTwo"></b><i id="lineTwo"></i></p>
+    </div>
+  </div>
   <div id="fmDash" role="group" aria-label="Driving radio"></div>
   <div id="callout" role="status"></div>
   <div id="controls">
@@ -134,6 +140,9 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13h6l9-7v20l-9-7H5zM11 14v4M5 11v10M24 11q5 5 0 10M27 8q8 8 0 16"/></svg>
       <span>Horn</span><kbd>H</kbd>
     </button>
+    <button id="slang" data-cmd="slang" title="Slang (B) · Fill four bars to trigger a Thar chase on any route" aria-keyshortcuts="B" aria-label="Slang" hidden>
+      <span id="slangWord">Slang</span><span id="slangBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><kbd>B</kbd>
+    </button>
     <div id="hornReply" role="status" hidden></div>
     <button data-control="boost" aria-label="Speed mode"><svg><use href="#bolt"/></svg><span>Speed mode</span><kbd>Space</kbd></button>
     <div class="pair">
@@ -144,26 +153,26 @@
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
 <script src="silk-board.js"></script>
-<script src="data.js?v=dd50ed4a1a"></script>
+<script src="data.js?v=1923f16453"></script>
 <script src="routes.js?v=f5d7e74f3b"></script>
 <script src="traffic.js?v=99c08cd26e"></script>
-<script src="trafficflow.js?v=9d4037d551"></script>
+<script src="trafficflow.js?v=f2e1ed5651"></script>
 <script src="streetscape.js?v=c0472862c6"></script>
 <script src="music.js?v=8a73aac25c"></script>
 <script src="maps.js?v=36f63060dc"></script>
-<script src="cockpit.js?v=7dc243f20f"></script>
+<script src="cockpit.js?v=3686fb70c0"></script>
 <script src="cinema.js?v=c89ecec800"></script>
-<script src="render.js?v=6ed8db44c3"></script>
+<script src="render.js?v=00ab52557a"></script>
 <script src="radio.js?v=2910ddf821"></script>
-<script src="drive.js?v=cf70c727c3"></script>
-<script src="rival.js?v=507d4580d6"></script>
+<script src="drive.js?v=bffc00822d"></script>
+<script src="rival.js?v=4eeaf4b9a0"></script>
 <script src="motorbank.js?v=dd773bba32"></script>
 <script src="engine.js?v=8b4a6c47c3"></script>
 <script src="monsoon.js?v=a1677f32c2"></script>
 <script src="challenge.js?v=c314410688"></script>
 <script src="counter.js?v=8bacfa3421"></script>
-<script src="tuning.js?v=de7b28418a"></script>
-<script src="handling.js?v=a8b4b447b8"></script>
+<script src="tuning.js?v=c63bbf1ede"></script>
+<script src="handling.js?v=ea0400094e"></script>
 <script src="adaptive.js?v=9c2bc5f7c0"></script>
 <script src="conditions.js?v=10ee4c70fa"></script>
 <script src="missions.js?v=3eb04757c1"></script>
@@ -174,13 +183,15 @@
 <script src="leaderboard.js?v=e05f50e367"></script>
 <script src="daily.js?v=836312586f"></script>
 <script src="nearby.js?v=1d5481e1d1"></script>
-<script src="grid.js?v=16b8b8e2d9"></script>
+<script src="grid.js?v=d5b0de54e2"></script>
 <script src="duel.js?v=5c42881181"></script>
 <script src="jam.js?v=a8070c401d"></script>
 <script src="crossings.js?v=7b7347d9f8"></script>
 <script src="boards.js?v=ccb194d1fa"></script>
 <script src="food.js?v=424ef7acbc"></script>
-<script src="instruments.js?v=527dd0c647"></script>
+<script src="instruments.js?v=ceaa9a5744"></script>
 <script src="fuel.js?v=767d08afd1"></script>
-<script src="game.js?v=e74d870345"></script>
+<script src="pursuit.js?v=9ab9091d85"></script>
+<script src="banter.js?v=90e91ad0d9"></script>
+<script src="game.js?v=82e13b53d6"></script>
 </body></html>

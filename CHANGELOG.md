@@ -4,12 +4,19 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## The Škoda Octavia and the Thar chase
+
+- [Drive the 2019 Škoda Octavia 2.0 TDI L&K](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=octavia). Tap the price to open its KR Puram OLX details. Car 13 brings its own exterior, cockpit, diesel power curve, six-speed DSG and eight setups. You can select it in private races and see its play count.
+- Trade short, local comebacks with passing traffic. Choose English, Tamil, Kannada, Hinglish, Mix or Off in Drive settings. No text goes to another player.
+- Tap **Slang** or press **B** anywhere. The third tap warns you. Fill all four bars and a red-tagged Thar tries to sideswipe you for up to 22 seconds. It waits for gaps in traffic. Brake or move across before it reaches you. Automatic captions never charge the meter. In multiplayer the Thar only chases the player who triggered it.
+- [Dodge the Thar](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=banter&car=octavia) starts with a full meter. Cover 400 m on Airport Road in 22 seconds without taking a Thar hit. The results show distance, attempts, hits and peak speed. You can retry without changing your route records.
+
 ## Browser and multiplayer safeguards
 
 - Both game links now load scripts from their own host. The game limits background connections to its own services, the billboard feed and the traffic provider. Links to Sahil’s blog still open in a new tab.
 - The hosted game restricts embedding, disables camera, microphone, USB and payment access, and keeps location permission optional. The GitHub Pages version shares the browser content policy but does not set those additional hosting headers.
 - The game service checks browser origins, limits room and score request sizes, and applies separate burst limits to room creation, joins, racing, ranking lookups and play events. These limits apply per worker instance.
-- Newly created multiplayer rooms expire after 15 minutes of inactivity or two hours in total. Published counts cover only visits, plays, finishes and the 12 known car models.
+- Newly created multiplayer rooms expire after 15 minutes of inactivity or two hours in total. Published counts cover only visits, plays, finishes and the 13 known car models.
 - Daily times and activity totals still rely on game clients. Treat them as game stats, not verified identities or cheat-proof results.
 
 ## Sahil’s food picks and Bengaluru street photos

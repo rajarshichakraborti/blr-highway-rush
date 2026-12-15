@@ -31,12 +31,12 @@ function graphicsSettings(){
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings','<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
@@ -49,6 +49,14 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='banter'&&typeof driverTalk!=='undefined'){
+   driverTalk.set(value);
+   if(panel==='banter')driverTalk.open();
+   else if(panel==='settings'){
+    const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll
+   }
+   $('[data-pref=banter][aria-pressed=true]')?.focus({preventScroll:true});return
+ }
  if(name==='steeringFeel'||name==='visualStyle'){
   if(name==='steeringFeel'){
    if(!['classic','responsive','quick'].includes(value))return;
@@ -67,7 +75,7 @@ function changePref(name,value){
  }
  if((g?.daily||g?.multi)&&name!=='view')return;
 
- prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi)storage.set('prefs',prefs);
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi&&!g?.tharRun)storage.set('prefs',prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}

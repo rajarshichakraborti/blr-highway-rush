@@ -132,6 +132,7 @@ function roadTextures(){
 // Rear lamp anchors measured in each car's own silhouette. Values are half
 // spacing, elevation above the tyres, and centre stop lamp elevation.
 const rearLamps={
+ octavia:[.395,.602,.761],
  a4:[.345,.592,.75],q5:[.333,.555,.883],a6:[.316,.531,.711],
  q3:[.356,.562,.891],q7:[.342,.583,.899],q7old:[.33,.581,.913],
  merc:[.373,.571,.735],bmw:[.349,.535,.735],macan:[.351,.606,.937],
@@ -158,6 +159,7 @@ function contactLight(c,g,cw,ch,spacing){
 // insets follow the pillars. Keep the spoiler, stop lamp and boot unmasked.
 // Each entry is [top, sill, upper inset, lower inset].
 const rearGlass={
+ octavia:[22,77,63,45],
  a4:[17,72,64,47],q5:[53,97,64,44],a6:[30,87,72,47],
  q3:[51,93,67,46],q7:[43,88,60,40],q7old:[42,91,62,52],
  merc:[23,73,71,51],bmw:[31,82,66,49],macan:[43,82,60,51],
@@ -437,6 +439,7 @@ function visibleItems(g,near,far){
  for(let i=Math.max(0,g.hpIndex-1);i<g.holes.length&&g.holes[i].z<far;i++)if(g.holes[i].z>near)items.push(g.holes[i]);
  if(far>g.street?.hosur)hosurTraffic(g,near,far,items);
  for(const t of g.traffic)if(!t.passed&&t.z<far&&t.z>g.dist-.4)items.push(t);
+ if(g.pursuit)pursuit.items(g,near,far,items);
  if(g.rival&&!g.rival.hidden&&g.rival.z<far&&g.rival.z>=g.dist-.35&&!g.rival.finishTime)items.push(g.rival);
  for(const o of g.extraRivals||[])if(!o.hidden&&!o.finishTime&&o.z<far&&o.z>=g.dist-.35)items.push(o);
  return items.sort((a,b)=>a.z-b.z)
@@ -545,15 +548,21 @@ function place(g,o,p){
    c.drawImage(exposure.warm,x0-tail*.5,y0-sw*.038,tail,sw*.076);
    c.restore()
  }
- if(o.hornUntil>g.trafficFlow?.time&&o.z-g.dist>4){
+ const chasing=o===g.pursuit;
+ if((chasing||o.hornUntil>g.trafficFlow?.time)&&o.z-g.dist>4){
    // Localise the short horn call to its actual source even with sound off.
    const thar=(o.calling||o.type)==='thar',r=clamp(H*.016,10,16);
    c.save();c.translate(x,y-sh-r*1.4);c.scale(r/12,r/12);
-   c.fillStyle='#10141dec';if(c.roundRect){c.beginPath();c.roundRect(-35,-11,70,22,6);c.fill()}else c.fillRect(-35,-11,70,22);
-   c.fillStyle='#ffcf56';c.font='700 15px Cond,Arial';c.textAlign='center';c.textBaseline='middle';
+   c.fillStyle=chasing?'#ac2030f7':'#10141dec';if(c.roundRect){c.beginPath();c.roundRect(-35,-11,70,22,6);c.fill()}else c.fillRect(-35,-11,70,22);
+   c.fillStyle=chasing?'#fff':'#ffcf56';c.font='700 15px Cond,Arial';c.textAlign='center';c.textBaseline='middle';
    c.fillText(thar?'THAR':'CRETA',7,1);
-   c.strokeStyle='#ffcf56';c.lineWidth=1.8;
-   for(const radius of [5,9]){c.beginPath();c.arc(-29,0,radius,-.8,.8);c.stroke()}
+   if(chasing){
+     c.fillText('!',-22,1);
+     c.fillStyle='#ac2030';c.beginPath();c.moveTo(-6,10);c.lineTo(6,10);c.lineTo(0,16);c.fill()
+   }else{
+     c.strokeStyle='#ffcf56';c.lineWidth=1.8;
+     for(const radius of [5,9]){c.beginPath();c.arc(-29,0,radius,-.8,.8);c.stroke()}
+   }
    c.restore()
  }
  if(o.rival)rivalTag(c,g,o,x,y-sh,sw);

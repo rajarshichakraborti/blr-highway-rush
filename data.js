@@ -12,7 +12,8 @@ const cars = [
   {id:'macan',name:'Porsche Macan',year:2017,engine:'2.0 Turbo',km:123000,price:'27.50',place:'Bannimantap, Mysuru',ad:'porsche-macan-in-bannimantap-a-layout-stage-2-hudco-mysuru-iid-1842169500',hp:[252,300],nm:[370,440],top:229,weight:1845,grip:1.045,width:1.92},
   {id:'cayenne',name:'Porsche Cayenne',year:2014,engine:'3.0 Diesel',km:82616,price:'29.80',place:'MG Road, Bengaluru',ad:'porsche-cayenne-in-mg-road-bengaluru-iid-1854162930',hp:[245,300],nm:[550,630],top:220,weight:2080,grip:.935,width:1.94},
   {id:'compasspetrol',name:'Jeep Compass',tile:'Compass 1.4',sprite:'compass',year:2018,engine:'1.4 Petrol',km:50815,price:'9.51',place:'Koramangala, Bengaluru',ad:'jeep-compass-in-koramangala-bengaluru-iid-1857198949',hp:[163,186],nm:[250,290],top:192,weight:1537,grip:.91,width:1.82},
-  {id:'compass',name:'Jeep Compass',tile:'Compass 2.0',year:2018,engine:'2.0 Diesel',km:60109,price:'9.90',place:'Savaripalya, Shivamogga',ad:'jeep-compass-in-savaripalya-shivamogga-iid-1845346595',hp:[173,197],nm:[350,403],top:196,weight:1641,grip:.95,width:1.82}
+  {id:'compass',name:'Jeep Compass',tile:'Compass 2.0',year:2018,engine:'2.0 Diesel',km:60109,price:'9.90',place:'Savaripalya, Shivamogga',ad:'jeep-compass-in-savaripalya-shivamogga-iid-1845346595',hp:[173,197],nm:[350,403],top:196,weight:1641,grip:.95,width:1.82},
+  {id:'octavia',name:'Škoda Octavia',tile:'Octavia',year:2019,engine:'2.0 TDI L&K',km:50000,price:'22.75',place:'KR Puram, Bengaluru',ad:'skoda-octavia-in-kr-puram-bengaluru-iid-1861134538',hp:[143,178],nm:[320,385],top:210,weight:1395,grip:.965,width:1.814}
 ];
 const widths={thar:2.09,creta:2.04,swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55,cab:1.94,van:1.76,auto:1.33,bus:2.55};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -26,6 +27,7 @@ function specs(c,s){
 function generator(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 // Optional published TVS Engineering Stage 1 references for supported engine families.
 const dealerTunes={
+ octavia:[160,350,'skoda-octavia-2017-2-0-tdi-cr-150hp-tuning'],
  a4:[180,400,'audi-a4-b8-2012-2015-2-0-tdi-cr-177hp-tuning'],
  a6:[200,420,'audi-a6-c7-2011-2018-2-0-tdi-cr-190hp-tuning'],
  q3:[190,400,'audi-q3-u8-2015-2018-2-0-tdi-cr-184hp-tuning'],

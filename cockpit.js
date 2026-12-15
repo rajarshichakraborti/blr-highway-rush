@@ -81,14 +81,18 @@ var drawCockpit = (() => {
     rect(c, x + width * .5 - 13, y + height * .43, 26, 6, 2, steel(c, y + height * .43, y + height * .43 + 6));
   }
 
-  function gauge(c, x, rpm, petrol, accent, jeep, audi) {
+  function gauge(c, x, rpm, s) {
+    const {petrol,accent,jeep,audi,octavia}=s;
     c.save(); c.translate(x, 0);
     const ring = gradient(c, -24, -65, 24, 65, '#3a3f41','#faf6ee','#586060','#d5dbde','#676e6e','#e3e8e8','#464951');
     circle(c,0,0,65,'#0a0b0e','#000',3);
     circle(c,0,0,63,null,ring,3);
     circle(c,0,0,59,radial(c,0,12,70,'#212934','#0b1018','#080b11','#1c222c'),'#49545e',1);
     const start = .745*pi, sweep = 1.51*pi;
-    if(jeep){
+    if(octavia){
+      circle(c,0,0,57,null,'#246853',2,start,start+sweep);
+      circle(c,0,0,24,null,'#82958d',.9);
+    }else if(jeep){
       circle(c,0,0,57,null,'#7e1b17',3,start,start+sweep);
       circle(c,0,0,56,null,'#ff7356',1,start,start+sweep);
       circle(c,0,0,24,null,'#45545f',1);
@@ -96,15 +100,17 @@ var drawCockpit = (() => {
     circle(c,0,0,54,null,'#ffffff35',1,start,start+sweep);
     const high = rpm ? (petrol ? .795 : .748) : 1;
     if (rpm) circle(c,0,0,51,null,'#d13829',7,start+high*sweep,start+sweep);
-    const steps = rpm ? (petrol ? 40 : 30) : jeep ? 48 : 64;
+    const steps = rpm ? (petrol ? 40 : 30) : s.speedScale/5;
+    const fine = jeep||octavia;
     if(audi){c.shadowColor='#dcefffad';c.shadowBlur=2.5}
     for (let i=0; i<=steps;i++) {
       const a = start + sweep * i / steps;
-      const large = i % (rpm ? 5 : jeep ? 4 : 8) === 0;
+      const large = i % (rpm ? 5 : fine ? 4 : 8) === 0;
       const inner = large ? 43 : i % 4 === 0 ? 48 : 50;
       const cs = Math.cos(a), sn = Math.sin(a);
       line(c, inner*cs, inner*sn, 54*cs, 54*sn, audi?'#f9fcff':large?'#f6f8f8':'#bbc2c9', large ? 2.2 : audi?1.18:.84);
-      if (large) label(c, rpm ? i / 5 : i*5, 34*cs, 34*sn, rpm ? 12 : jeep ? 9 : 10, '#fff', rpm ? 14 : jeep ? 15 : 20);
+      const numbered=large&&(!octavia||rpm||i%8===0||i===steps);
+      if (numbered) label(c, rpm ? i / 5 : i*5, 34*cs, 34*sn, rpm ? 12 : fine ? 9 : 10, '#fff', rpm ? 14 : fine ? 15 : 20);
     }
     c.shadowBlur=0;
     label(c, rpm ? '× 1000' : 'km/h', 0, 18, 7.5, '#c1cdda', 32);
@@ -260,12 +266,15 @@ var drawCockpit = (() => {
     rect(c,-43,-54,86,103,4,gradient(c,0,-54,0,49,'#172435','#0a0e14','#121921'));
     line(c,-39,-27,39,-27,'#59656c',1);
     label(c,s.jeep?(petrol?'km/h  ·  1.4T':'km/h  ·  2.0D'):'km/h',0,23,9,'#bbc6cc',72);
-    if(s.jeep){
+    if(s.octavia){
+      label(c,'Š K O D A',0,-73,14,'#e5f4eb',73);
+      line(c,-37,-27,37,-27,accent,1.4);
+    }else if(s.jeep){
       label(c,'Jeep',0,-72,18,'#dce0e2',53,'center',900);
       line(c,-37,-27,37,-27,accent,1.5);
     }
-    gauge(c,-109,true,petrol,accent,s.jeep,s.audi);
-    gauge(c,109,false,petrol,accent,s.jeep,s.audi);
+    gauge(c,-109,true,s);
+    gauge(c,109,false,s);
     }
     // Steering column, stalks and aluminium paddle switches.
     paint(c,'M-145 148Q-109 54 -58 49L58 49Q109 54 145 148Z',gradient(c,0,50,0,141,'#222326','#0c0d10'));
@@ -354,7 +363,7 @@ var drawCockpit = (() => {
       gradient(c,0,867,0,1020,...(s.id==='macan'?['#24080b','#992529','#741b20','#350810']:s.jeep?['#55504d','#e1d8cb','#d2c3ae','#8c8173']:modern?['#403932','#b39f84','#7c6b5c','#645240']:['#453e36','#d1b99a','#a18d76','#7c6756'])));
     // Metal edging framing a wood or brushed aluminium inlay.
     const trim = paint(c,'M-7 835 Q254 815 584 837 L950 837 L1607 826 L1607 876 L950 887 L587 890 Q267 866 -7 885Z',
-      gradient(c,0,826,0,889,...(modern?['#1c1f24','#545960','#929497','#53575b','#292e31']:['#150e0e','#442c22','#694533','#35211b','#110e0c'])),
+      gradient(c,0,826,0,889,...(s.octavia?['#080b0e','#242b2c','#303739','#101517','#090d0f']:modern?['#1c1f24','#545960','#929497','#53575b','#292e31']:['#150e0e','#442c22','#694533','#35211b','#110e0c'])),
       steel(c,821,887),4);
     c.save();c.clip(trim);
     for(let j=0;j<36;j++){
@@ -365,10 +374,21 @@ var drawCockpit = (() => {
     c.fillStyle=gradient(c,0,0,1600,0,'#0d0e1055','#f6dfb52b','#00000039','#00000055','#b2ac9d32','#00000075');c.fillRect(0,811,1600,98);
     c.restore();
     paint(c,'M0 843Q318 819 612 850L1540 837',null,'#ffffff52',1.4);
+    if(s.octavia){
+      c.save();c.shadowColor='#19fa77';c.shadowBlur=8;
+      paint(c,'M0 885Q267 866 587 890L950 887L1600 876',null,'#85faba',2.1);
+      c.restore();
+    }
     paint(c,'M0 896Q272 865 626 902M232 884L226 1008M347 897L470 905',null,'#22191496',2);
     c.restore();
     // Passenger air vent and side outlet.
     if(span>1420)vent(c,Math.min(105,span*.06),818,127,62);
+    if(s.octavia&&span>1650){
+      const x=nav.x-283;
+      c.save();c.font='italic 600 19px Georgia, serif';
+      c.textAlign='center';c.fillStyle='#0b1013';c.fillText('Laurin & Klement',x,865,155);
+      c.fillStyle='#f2e6cc';c.fillText('Laurin & Klement',x,863,155);c.restore();
+    }
     if(s.jeep&&span>1640){
       const x=nav.x-254;
       label(c,'C O M P A S S',x,855,14,'#11151a',111);
@@ -439,7 +459,17 @@ var drawCockpit = (() => {
     label(c,'A I R B A G',0,63,7.5,'#ffffff46');
   }
   function marque(c,s){
-    if(s.jeep){
+    if(s.octavia){
+      // Polished winged arrow over a deep black enamel centre.
+      c.save();c.translate(0,-5);
+      const chrome=gradient(c,-13,-33,8,27,'#ffffff','#a3abae','#f9ffff','#adb9bc','#ffffff');
+      circle(c,0,0,42,'#05070a','#111417',3);
+      circle(c,0,0,38,radial(c,-10,-22,46,'#3b4647','#0e1316','#030509'),steel(c,-40,39),5);
+      circle(c,0,0,34,null,'#aebabc',1);
+      paint(c,'M-28 -13 Q-23 -23 -13 -27 Q-6 -20 -4 -13 Q-4 -22 -8 -29 Q-1 -32 6 -30 Q12 -22 11 -11 Q15 -20 11 -28 Q20 -25 24 -17 Q24 -6 12 8 L17 8 L17 3 Q25 7 29 13 Q25 19 17 23 L17 18 H-15 L-21 22 L-28 6 H-21 L-15 9 H-6 Q-10 -5 -28 -13 Z',chrome,'#fafcfb',.9);
+      circle(c,5,-1,4.4,'#05090a','#6e7978',1.3);
+      c.restore();
+    }else if(s.jeep){
       // Raised polished lettering over the textured centre pad.
       const chrome=gradient(c,0,-31,0,18,'#d7dbdc','#ffffff','#a8b3b9','#fbffff','#b6bcbf');
       label(c,'Jeep',1,-8,48,'#06090b',110,'center',900);
@@ -551,7 +581,7 @@ var drawCockpit = (() => {
   // A narrow strip of paint seen above the curved windscreen seal. At street
   // level the canopy rolls across the clearcoat with distance, stopping in queues.
   const body={a4:'#c6ced1',a6:'#8f1625',q3:'#c68b1d',q5:'#113f97',q7:'#bec8ce',q7old:'#171e33',
-    bmw:'#163d94',merc:'#98989a',macan:'#35558a',cayenne:'#7d1722',compass:'#424939',compasspetrol:'#424939'};
+    bmw:'#163d94',merc:'#98989a',macan:'#35558a',cayenne:'#7d1722',compass:'#424939',compasspetrol:'#424939',octavia:'#17433A'};
   function bonnet(c,s,g){
     c.save();c.scale(s.span/1600,1);
     const shade=g.route.urban||g.route.theme==='local';
@@ -572,7 +602,8 @@ var drawCockpit = (() => {
     const span=w/h*1000;
     const porsche=id==='macan'||id==='cayenne', cayenne=id==='cayenne';
     const jeep=id==='compass'||id==='compasspetrol';
-    const compact=span<1000, modern=jeep||['q7','q5','a6','bmw','macan'].includes(id);
+    const octavia=id==='octavia';
+    const compact=span<1000, modern=jeep||octavia||['q7','q5','a6','bmw','macan'].includes(id);
     const scl = Math.min(1,span/660), cx=span*(compact?.537:.616), cy=compact?810:826;
     const density = limit(h/1000*1.28,.85,1.9);
     const nav=compact?null:porsche?{x:cx-480,y:759,k:.94,porsche}:{x:cx-452,y:modern?755:763,k:1.04};
@@ -581,8 +612,9 @@ var drawCockpit = (() => {
     const s = {
       hood,seal,w,h,id,span,scl,cx,cy,nav,compact,modern,
       porsche,cayenne,side:cayenne?106:120,sideR:cayenne?48:58,small:35,
-      grain:texture(),jeep,audi:!jeep&&!porsche&&id!=='bmw'&&id!=='merc',petrol:id==='bmw'||id==='macan'||id==='compasspetrol',
-      accent:id==='bmw'?'#f78c46':id==='merc'?'#86c6ff':jeep?'#f55141':'#ff1539'
+      grain:texture(),jeep,octavia,audi:!octavia&&!jeep&&!porsche&&id!=='bmw'&&id!=='merc',petrol:id==='bmw'||id==='macan'||id==='compasspetrol',
+      speedScale:octavia?260:jeep?240:320,
+      accent:octavia?'#79efad':id==='bmw'?'#f78c46':id==='merc'?'#86c6ff':jeep?'#f55141':'#ff1539'
     };
     const dash=surface(span,340,density);dash.translate(0,-660);dashboard(dash,s);
     s.dash=dash.canvas;s.wheel=makeWheel(s,density);
@@ -604,7 +636,7 @@ var drawCockpit = (() => {
     const ink=boosting?'#70f5ff':'#edfbff';
     const top=g.stats?.top||240;
     const manual=s.id==='compass';
-    const up=manual?[0,.164,.302,.486,.664,.833,1.08]:s.cayenne?[0,.112,.203,.326,.449,.585,.725,.863,1.08]:[0, .132, .243, .392, .535, .695, .847, 1.08];
+    const up=s.octavia?[0,.19,.36,.55,.745,.935,1.13]:manual?[0,.164,.302,.486,.664,.833,1.08]:s.cayenne?[0,.112,.203,.326,.449,.585,.725,.863,1.08]:[0, .132, .243, .392, .535, .695, .847, 1.08];
     let gear=1;
     while(gear<up.length-1&&speed>up[gear]*top)gear++;
     const low=gear===1?(s.id==='compasspetrol'?.103:.14):.418;
@@ -622,8 +654,9 @@ var drawCockpit = (() => {
       circle(c,109,0,49,null,'#454b56',4,.307*pi,.693*pi);
       circle(c,109,0,49,null,level<.22?'#ff9737':s.accent,3,(.693-.385*level)*pi,.693*pi);
     }
-    needle(c,-109,rev,s.accent);
-    needle(c,109,speed/(s.jeep?240:320),s.accent);
+    const needleColor=s.octavia?'#f7fcfa':s.accent;
+    needle(c,-109,rev,needleColor);
+    needle(c,109,speed/s.speedScale,needleColor);
     label(c,(boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
     label(c,boosting?'BOOST':['COMFORT','AUTO','DYNAMIC'][prefs.drive],18,-39,9,boosting?ink:'#a8c8dc',38);
     label(c,Math.round(speed),0,-5,35,ink,75);

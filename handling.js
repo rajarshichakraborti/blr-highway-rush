@@ -31,8 +31,8 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const drive=throttle&&!g.brake, gain=g.boost?1.38:drive?1:0;
  const load=clamp((speed-11)/22,0,1),power=clamp(g.stats.nm/460,.75,1.4);
  // Road tyres have grip to spare in a normal lane change. Ease front
- // saturation on Audi saloons without changing high-speed corner demand.
- const saloon=!g.daily&&['a4','a6'].includes(g.car.id);
+ // saturation on lighter FWD saloons without changing high-speed corner demand.
+ const saloon=!g.daily&&['a4','a6','octavia'].includes(g.car.id);
  const bite=saloon?1-clamp((g.v-100)/65,0,1):0;
  const demand=cornerDemand(g,i)*speed*speed;
  const rate=clamp(g.v/45,0,1),sensitivity=profile.steering*(heavy?.92:1);

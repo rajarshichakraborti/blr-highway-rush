@@ -59,4 +59,4 @@ assert.ok(s.rpm<2100&&s.spool<.1);
 key('KeyW');b.wait(100);assert.ok(s.spool<.5);
 b.wait(1000);assert.ok(s.spool>.95&&s.rpm>3500);
 key('KeyS');b.wait(4000);assert.equal(g.v,0);assert.equal(s.rpm,840);
-console.log('PASS 12 cars at 30/60/120 Hz, all drive modes, torque interruption, throttle lift, turbo recovery, idle and stage 2');
+console.log('PASS 13 cars at 30/60/120 Hz, all drive modes, torque interruption, throttle lift, turbo recovery, idle and stage 2');

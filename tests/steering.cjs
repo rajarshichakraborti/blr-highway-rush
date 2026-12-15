@@ -100,4 +100,4 @@ for(const feel of feels){
 
 assert.ok(dry.peak>.8&&dry.x< -3,'Full lock cannot save this 220 km/h bend');
 assert.ok(wet.x<dry.x,'Rain should reduce grip further');
-console.log('PASS 12 cars × 3 profiles × 3 steering settings, both directions, precision, reversal, release, 220 km/h bend and rain');
+console.log('PASS 13 cars × 3 profiles × 3 steering settings, both directions, precision, reversal, release, 220 km/h bend and rain');

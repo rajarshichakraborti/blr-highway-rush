@@ -289,6 +289,7 @@ function moveTraffic(g,dt){
   }
   for(const t of list){
     const gap=t.z-g.dist;
+    if(typeof driverTalk!=='undefined'&&Math.abs(gap)<=8)driverTalk.observe(g,t,gap);
     if(t.passed===undefined) {
       t.passed=gap<9;
       t.armed=!t.passed;
@@ -327,6 +328,7 @@ function moveTraffic(g,dt){
       if(t.armed && !t.hit && !t.scored) {
         t.scored=true;
         g.passes++;
+        if(typeof driverTalk!=='undefined')driverTalk.pass(g,t);
         const close=dx<width*.5+.6;
         if(sound.enabled)sound.motor?.pass(close);
         g.charge=Math.min(1,g.charge+(close?.25:.09));

@@ -22,6 +22,7 @@ const powertrain=(()=>{
   macan:        [810,1600,6390,.20,.082,.16,.76],
   cayenne:      [790,1750,4220,.25,.15,.23,.76],
   compasspetrol:[850,2100,6140,.41,.19,.33,.57],
+  octavia:      [830,1750,4230,.24,.092,.20,.74],
   compass:      [950,1750,4290,.19,.34,.77,.82]
  };
  function setup(g,saved){
@@ -31,7 +32,7 @@ const powertrain=(()=>{
   const [idle,onset,change,lag,duration,cut,floor]=profiles[id]||profiles.a4;
   g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,gear:1,rpm:idle,rev:0,
     idle,onset,change,lag,duration,cut,floor,spool:0,shift:0,loaded:false,coast:0,cvt:false,
-    gears:count===6||id==='compass'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
+    gears:count===6||id==='compass'||id==='octavia'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
   read(g);
  }
  function read(g,dt=0){

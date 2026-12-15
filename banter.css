@@ -1,0 +1,38 @@
+/* The two speakers share the warning slot. Road cues always take priority. */
+#driverTalk,.talkSample{border:1px solid #ffffff38;border-radius:10px;background:#070e1bf0;color:white;box-shadow:0 3px 14px #0004;padding:.38em .7em;font:700 clamp(14px,1.18vw,21px)/1.33 Body,sans-serif}
+#driverTalk{margin-top:7px;min-width:16em;max-width:min(94vw,34em);white-space:normal}
+#driverTalk p,.talkSample p{margin:0;display:flex;gap:.78em;align-items:baseline;line-height:1.4;font-size:1em;color:white}
+#driverTalk b,.talkSample b{width:4.15em;flex:none;text-align:right;font:700 1em Cond,sans-serif;letter-spacing:.04em;color:var(--lime);text-transform:uppercase}
+#driverTalk p+p b,.talkSample p+p b,#driverTalk.otherFirst p:first-child b{color:#ffc476}
+#driverTalk.otherFirst p+p b{color:var(--lime)}
+#driverTalk i{font-style:normal}
+.talkSample{padding:12px;margin:12px 0}
+.talkModes .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#controls #slang{--size:clamp(53px,5.3vw,90px);left:calc(clamp(140px,14.3vw,270px) + 2vw);bottom:calc(var(--size) + 20px);width:var(--size);height:var(--size);position:absolute;border:1px solid #ffa889b8;border-radius:22%;background:#1e111bea;color:#ffc09b;text-transform:uppercase;font:700 clamp(13px,1.15vw,20px)/1 Cond,sans-serif;gap:4px}
+#controls #slang:active:not(:disabled){background:#ffb17e;color:#311723}
+#controls #slang:disabled{cursor:default}
+#controls #slang[data-phase=chase]{background:#761d20f5;color:white;border-color:#ff5c51}
+#slangBars{width:75%;height:6px;display:flex;gap:2px;transform:skew(-12deg)}
+#slangBars i{background:#ffffff42;flex:1;border-radius:1px}
+#slang:not([data-level="0"]) i:first-child,#slang:is([data-level="2"],[data-level="3"],[data-level="4"]) i:nth-child(2),#slang:is([data-level="3"],[data-level="4"]) i:nth-child(3),#slang[data-level="4"] i{background:#ffb265}
+#slang:is([data-level="3"],[data-level="4"]) #slangBars i:nth-child(-n+3),#slang[data-level="4"] #slangBars i{background:#ff5e48}
+#controls #slang[data-level="3"]{border-color:#ff5e48;box-shadow:0 0 9px #f3543866}
+#controls #hornReply{bottom:calc(2 * clamp(53px,5.3vw,90px) + 30px);pointer-events:none}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+ #controls #slang{--size:clamp(44px,7.6vw,68px);left:23vw;bottom:calc(2.8dvh + var(--size));font-size:clamp(11px,1.8vw,15px)}
+ #controls #hornReply{left:5vw;bottom:calc(2 * clamp(44px,7.6vw,68px) + 5vh)}
+ #driverTalk{font-size:clamp(11px,3.3dvh,14px);margin-top:1px;padding:3px 8px}
+}
+@media(max-aspect-ratio:1/1){
+ #controls #slang{--size:clamp(44px,12vw,75px);left:45vw;transform:translateX(-50%);bottom:calc(3dvh + var(--size));font-size:clamp(11px,3.5vw,16px)}
+ #controls #hornReply{bottom:calc(4dvh + 2 * clamp(44px,12vw,75px));max-width:53vw}
+ #driverTalk{font-size:clamp(11.5px,3.4vw,16px);margin-top:2px;width:max-content;max-width:94vw}
+ #driverTalk p{gap:.52em}
+}
+@media(prefers-reduced-motion:no-preference){
+ #driverTalk p+p{animation:talkReply .36s ease-out}
+ @keyframes talkReply{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
+#controls #slang[data-level="3"]::after{content:'Thar next!';position:absolute;bottom:calc(100% + 13px);background:#991f29;border:1px solid #ff917b;border-radius:5px;color:white;padding:.3em .55em;white-space:nowrap;pointer-events:none;font-size:1.05em}
+#controls #slang[data-phase="chase"] #slangWord{max-width:100%;line-height:1.05;font-size:.92em}
+#driverTalk.belowCue{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:max-content;margin-top:4px}
