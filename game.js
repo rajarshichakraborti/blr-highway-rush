@@ -276,7 +276,7 @@ const gyroSteering=(()=>{
  }
 })();
 function steeringInput(){
- if(stickId===null){const keys=Number(held('right'))-Number(held('left'));return keys||gyroSteering.value()}
+ if(stickId===null){const right=held('right'),left=held('left');return right||left?Number(right)-Number(left):gyroSteering.value()}
  if(!stickAxis)return 0;
  // Re-evaluate while the stick is held as speed changes. Small taps get
  // more bite but the centre dead zone and full-lock positions stay fixed.
