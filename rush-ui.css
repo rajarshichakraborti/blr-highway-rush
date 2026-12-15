@@ -538,6 +538,12 @@ img[src$="/q7.webp"]{clip-path:polygon(0 0,100% 0,100% 96%,75% 96%,75% 100%,0 10
 .usageRow strong{min-width:34px;text-align:right;color:var(--lime)}
 .voicePick .listenIcon:after{content:"";display:block;margin-left:2px;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:9px solid currentColor}
 
+/* The immersive display keeps the core controls, navigation and safety cues.
+   Optional panels return instantly in Drive settings → Driving display. */
+#race.immersive #fmDash{display:none}
+#race.immersive #controls #slang[data-level="0"]:not([data-phase="chase"]):not(:focus-visible){display:none}
+#race.immersive #cleanStreak{opacity:.83}
+
 /* radio.css */
 /* Highway radio. Compact layouts share the same playback controls. */
 [data-cmd="radio"].playing{color:var(--lime)}
