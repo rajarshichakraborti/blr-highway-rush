@@ -105,7 +105,10 @@ const cityPosts=(()=>{
   if(prior&&prior.works===g.works&&prior.fuel===g.fuel&&prior.route===route&&prior.group===route.group)return prior;
   const rows=posts,dayKey=day(),edition=rows[0].key;
   const prev=typeof storage==='undefined'?null:storage.get('nextBanner',null);
-  const offset=prev?.edition===edition&&prev.day===dayKey&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:0;
+  // A new edition always leads. Between editions, short runs carry on
+  // from the last building passed, even when the day rolls over.
+  const first=route.group===4&&edition===bundled[0].handle+':'+bundled[0].text?1:0;
+  const offset=prev?.edition===edition&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:first;
   const p={rows,route,group:route.group,works:g.works,fuel:g.fuel,spots:[],cursor:0,edition,day:dayKey};
   plans.set(g,p);
   if(route.theme==='country')return p;
@@ -134,13 +137,14 @@ const cityPosts=(()=>{
   let latest;
   while(p.cursor<p.spots.length&&p.spots[p.cursor].z<g.dist+8)latest=p.spots[p.cursor++];
   if(latest&&typeof storage!=='undefined')storage.set('nextBanner',{day:p.day,edition:p.edition,next:(latest.index+1)%p.rows.length});
-  for(const {z,index,side} of inRange(g,start-22,start+168)){
+  for(const {z,index,side} of inRange(g,start-22,start+214)){
    for(let j=block.length-1;j>=0;j--){
     const sprite=block[j];
-    const foreground=sprite.z>=z-46&&sprite.z<=z+18&&sprite.x*side>g.half;
+    const foreground=sprite.z>=z-90&&sprite.z<=z+18&&sprite.x*side>g.half;
     if(!foreground||!sprite.art)continue;
     const lamp=typeof lamps!=='undefined'&&lamps.includes(sprite.art);
-    if(lamp||!sprite.road)block.splice(j,1)
+    const canopy=scenery.trees?.includes(sprite.art);
+    if(lamp||canopy||(!sprite.road&&sprite.z>=z-46))block.splice(j,1)
    }
    if(z<start||z>=start+120)continue;
    block.push({art:building(index,g.night,p.rows[index]),z,x:side*(g.half+10.5),w:18,road:true})
@@ -299,8 +303,7 @@ const cityLandmarks=(()=>{
    if(z<near||z>far||g.works?.some(w=>z>=w.start-14&&z<=w.end+14)||
      g.fuel?.stations?.some(p=>Math.abs(z-p)<50))return;
    const board=cityPosts.inRange(g,z-65,z+65)[0];
-   if(board?.side)side=-board.side;
-   else if(board)side=board.index%2&&r.id!=='hosur'?-1:1;
+   if(board)side=-board.side;
    else if(a>b)side*=-1;
    out.push({name,index,z,side})
   });
