@@ -5,6 +5,8 @@ const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))
 // Keep personal controls independent of shared setups and race restores.
 let visualStyle=storage.get('visualStyle','cinematic');
 if(!['3d','standard','cinematic'].includes(visualStyle))visualStyle='cinematic';
+let hudStyle=storage.get('hudStyle','full');
+if(!['full','immersive'].includes(hudStyle))hudStyle='full';
 let steeringFeel=storage.get('steeringFeel','responsive');
 if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
 const storedPrefs=storage.get('prefs',{});
@@ -146,6 +148,9 @@ function back(){if(panel==='food')return foodTrail.back();if(panel==='engine')re
 modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
+ if(action==='gyroEnable'){void gyroSteering.enable();return}
+ if(action==='gyroDisable'){gyroSteering.disable();return}
+ if(action==='gyroCalibrate'){gyroSteering.calibrate();return}
  if(typeof timeLog!=='undefined'&&timeLog.action(action))return;
  if(typeof pitStop!=='undefined'&&pitStop.action(action))return;
  if(action==='photo'&&typeof drivePhoto!=='undefined')return drivePhoto.open();
@@ -223,8 +228,57 @@ function held(k){for(const key of pressed)if(keymap[key]===k||key===k)return tru
 // One horizontal axis. The pedals and boost keep their own pointer IDs.
 const pad=$('#steering'),thumb=$('#stickThumb');
 let stickId=null,stickAxis=0,stickCentre=0,stickRadius=1;
+// Gyro is opt-in per browser session. Never request sensor permission on
+// page load. The keyboard and joystick always override a tilt input.
+const gyroSteering=(()=>{
+ let enabled=false,listening=false,neutral=null,axis=0,last=0,angle=null,status='';
+ let sensitivity=Number(storage.get('gyroSensitivity',1));
+ if(![.7,1,1.4].includes(sensitivity))sensitivity=1;
+ const orientation=()=>((Number(window.screen?.orientation?.angle??window.orientation??0)%360)+360)%360;
+ const clock=()=>Date.now();
+ function reset(){neutral=null;axis=0;last=0;angle=null}
+ function sample(e){
+   if(!enabled||!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return;
+   const a=orientation(),r=a*Math.PI/180;
+   const tilt=e.gamma*Math.cos(r)+e.beta*Math.sin(r);
+   if(neutral===null||angle!==a){neutral=tilt;angle=a;axis=0;last=clock();return}
+   const delta=((tilt-neutral+540)%360)-180;
+   const magnitude=Math.max(0,(Math.abs(delta)-2)/(26/sensitivity));
+   const next=Math.sign(delta)*clamp(magnitude,0,1);
+   const interval=clamp((clock()-last)/1000,0,.1);
+   axis+=(next-axis)*(1-Math.exp(-Math.max(.008,interval)*16));
+   last=clock();
+ }
+ function redraw(){
+   if(typeof settingsSheet==='function'&&panel==='settings'){
+     const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll
+   }
+ }
+ async function enable(){
+   const sensor=window.DeviceOrientationEvent;
+   if(!sensor){status='Tilt steering is unavailable on this device. Use the joystick.';redraw();return false}
+   try{
+     if(typeof sensor.requestPermission==='function'&&await sensor.requestPermission()!=='granted'){
+       status='Motion permission denied. Use the joystick or allow motion access in your browser.';redraw();return false
+     }
+     if(!listening){window.addEventListener('deviceorientation',sample);listening=true}
+     reset();enabled=true;status='Hold your phone comfortably to centre the wheel.';redraw();return true
+   }catch{status='Motion permission unavailable. The joystick is still active.';redraw();return false}
+ }
+ function value(){return enabled&&last&&clock()-last<750&&['count','drive'].includes(mode)?axis:0}
+ return {enable,sample,value,reset,
+   disable(){enabled=false;status='';reset();if(listening&&typeof window.removeEventListener==='function'){window.removeEventListener('deviceorientation',sample);listening=false}redraw()},
+   calibrate(){reset();status='Hold your phone steady to set straight ahead.';redraw()},
+   setSensitivity(v){const n=Number(v);if([.7,1,1.4].includes(n)){sensitivity=n;storage.set('gyroSensitivity',n)}redraw()},
+   settings(){return '<div class="region">Tilt steering</div>'+
+     (enabled?btn('gyroCalibrate','Re-centre tilt steering')+btn('gyroDisable','Turn off tilt steering'):
+       btn('gyroEnable','Enable tilt steering'))+
+     presets('gyroSensitivity',[[.7,'Soft'],[1,'Normal'],[1.4,'Fast']],sensitivity)+
+     '<p class="note">'+(status||'Optional motion steering. Hold the phone naturally, centre it, then tilt left or right. Touch and keyboard remain available.')+'</p>'}
+ }
+})();
 function steeringInput(){
- if(stickId===null)return Number(held('right'))-Number(held('left'));
+ if(stickId===null){const right=held('right'),left=held('left');return right||left?Number(right)-Number(left):gyroSteering.value()}
  if(!stickAxis)return 0;
  // Re-evaluate while the stick is held as speed changes. Small taps get
  // more bite but the centre dead zone and full-lock positions stay fixed.
@@ -272,7 +326,7 @@ pad.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('resize',()=>{if(stickId!==null)dropStick()});
 function highlight(){for(const b of $$('[data-control]'))b.classList.toggle('active',held(b.dataset.control));paintStick()}
 if(typeof horn!=='undefined')horn.bind();
-function release(){if(typeof horn!=='undefined'){horn.stop();$('#hornReply').hidden=true}pressed.clear();fingers.clear();dropStick();highlight()}
+function release(){gyroSteering.reset();if(typeof horn!=='undefined'){horn.stop();$('#hornReply').hidden=true}pressed.clear();fingers.clear();dropStick();highlight()}
 window.addEventListener('keydown',e=>{
  if(typeof drivePhoto!=='undefined'&&drivePhoto.active())return;
  if(e.metaKey||e.ctrlKey||e.altKey||e.target?.matches?.('input, textarea, [contenteditable=true]'))return;
@@ -337,6 +391,9 @@ function start(saved=null,tharRun=false){
  route.stops.slice(1,-1).forEach((n,i)=>{const m=document.createElement('i');m.className='marker';m.style.left=route.at[i+1]*100+'%';$('#line').append(m)});
  g.assist=!g.multi&&!g.daily&&!tharRun&&typeof selectedAssist==='function'&&selectedAssist();
  if(tharRun){g.tharRun=true;pursuit.start(g)}
+ // The enhanced A4 road model never changes ranked/daily/multiplayer or mission physics.
+ g.a4Sim=visualStyle==='3d'&&car.id==='a4'&&!g.daily&&!g.multi&&!g.mission&&!g.tharRun;
+ g.physicsCarry=0;
  if(typeof cleanRun!=='undefined')cleanRun.start(g);
  prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();if(sound.enabled&&sound.ctx&&sound.pack!=='factory')engineBanks.load(sound.ctx,sound.pack);sound.tick(430,.21);drawFrame(g);updateHUD();requestLoop()
 }
@@ -405,6 +462,7 @@ function simulate(dt){
  else if(pedal)accel=(p.accel*tunedForce(g,ratio)*profile.response*(1-.75*Math.pow(Math.min(1,ratio),1.65))+(boost?28:0))*
    (g.motorState?powertrain.power(g):1)*(g.fuel?fuel.power(g):1)*(g.damage?collisionDamage.power(g):1);
  else accel=-6.1-g.v*.022;
+ if(g.a4Sim&&typeof a4Traction==='function')accel=a4Traction(g,accel);
  const grade=g.path.y[Math.floor(g.dist)+1]-g.path.y[Math.floor(g.dist)];
  if(!g.brake&&g.v>5)accel-=grade*26;
  if(g.assist&&!g.brake&&!boost)accel=assistDriver(g,accel);
@@ -439,6 +497,7 @@ function simulate(dt){
  const force=clamp((g.v-entrySpeed)/(dt*3.6),-16,10);
  g.longG=(g.longG||0)+(force/9.81-(g.longG||0))*(1-Math.exp(-dt*13));
  if(g.v<.01)g.longG=0;
+ if(g.a4Sim&&typeof a4Ride==='function')a4Ride(g,dt);
  if(g.mission?.comfort)monitorRide(g,dt,g.dist-prev);
  if(g.mission&&typeof missionStep==='function'&&missionStep(g,dt,prev))return true;
  const cp=lastPassed(g.route.marks,g.dist);
@@ -455,7 +514,7 @@ function simulate(dt){
 }
 const boostButton=$('#controls [data-control=boost]'),boostLabel=$('#controls [data-control=boost] span');
 function updateHUD(){
- if(stickId!==null&&Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
+ if(Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
  driveConditions(g);if(g.daily)commute.hud(g);else if(!g.multi)rivalHUD(g);missionHUD();if(typeof cleanRun!=='undefined')cleanRun.hud(g);signalHUD(g);gripHUD(g);surfaceHUD(g);if(g.jam)jamHUD(g);else if($('#jamCue'))$('#jamCue').hidden=true;
  if(typeof driverTalk!=='undefined')driverTalk.hud(g);
  if(g.motorState)powertrain.hud(g);
@@ -516,7 +575,10 @@ function loop(t){
    else if(old!==Math.ceil(g.wait/.8)){$('#callout').textContent=Math.ceil(g.wait/.8);sound.tick(430,.2)}
    if(!g.sprite.naturalWidth&&g.sprite.complete||!g.sky.naturalWidth&&g.sky.complete){quit();sheet('Car art unavailable','<p>Check your connection, then reload the game.</p>'+btn('close','Back',true));return}
  }else{
-   while(dt>0&&!done){const step=Math.min(dt,1/100);done=simulate(step);dt-=step}
+   if(g.a4Sim){
+     const step=.01;g.physicsCarry=(g.physicsCarry||0)+dt;
+     while(g.physicsCarry+1e-9>=step&&!done){done=simulate(step);g.physicsCarry=Math.max(0,g.physicsCarry-step)}
+   }else while(dt>0&&!done){const step=Math.min(dt,1/100);done=simulate(step);dt-=step}
  }
  if(g.multi||!g.awaitThrottle||g.repaint||mode==='count'&&(!g.loaded||!g.sky.naturalWidth||!g.sprite.naturalWidth)){
    drawFrame(g);g.repaint=false;g.loaded=g.sky.naturalWidth&&g.sprite.naturalWidth
@@ -567,8 +629,14 @@ if(typeof commute!=='undefined'){
    visualStyle='3d';
    if(launch.get('play')==='webgl'){
      prefs.density='light';prefs.opponent='solo';
-     const model=cars.findIndex(c=>c.id===launch.get('car'));
-     if(model>=0)showCar(model)
+     const model=cars.findIndex(c=>c.id===(launch.get('car')||'a4'));
+     if(model>=0)showCar(model);
+     if(cars[ci]?.id==='a4'){
+       if(!launch.has('look'))prefs.carLook='detail';
+       tune=1;showCar(ci);
+       prefs.view=launch.get('view')==='chase'?'chase':'cockpit';
+       hudStyle=launch.get('hud')==='full'?'full':storage.get('hudStyle','immersive')==='full'?'full':'immersive';syncTools()
+     }
    }
    showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
  }

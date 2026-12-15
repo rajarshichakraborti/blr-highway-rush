@@ -104,6 +104,10 @@ const roadWorld=(()=>{
   const artReady=look==='original'&&!!g.sprite?.naturalWidth;
   active={scene,look,artReady,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
   const night=g.night,wet=prefs.rain;
+  // Filmic highlight response for A4 road mode. Reapply on scene change,
+  // because one WebGLRenderer is reused when switching cars or routes.
+  driver.toneMapping=g.a4Sim?T.ACESFilmicToneMapping:T.NoToneMapping;
+  driver.toneMappingExposure=g.a4Sim?(night?1.08:wet?1.12:day?1.14:1.23):1;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.86:wet?.93:1.03;
   scene.fog=new T.FogExp2(night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898,night?.0108:wet?.012:.0089);
   scene.add(new T.HemisphereLight(night?0xa9bde2:wet?0xe1efff:day?0xe3f3ff:0xfff3ec,
@@ -270,22 +274,25 @@ const roadWorld=(()=>{
      driver.setSize(w,h,false);skyCanvas.width=w;skyCanvas.height=h
     }
     const speed=clamp(g.v/215,0,1.5),pitch=clamp(g.longG||0,-1,1),yaw=g.yaw||0;
+    const ride=g.a4Sim&&!photo?g.a4Ride:null;
+    const calm=typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const motion=ride&&!calm?ride:null;
     const jolt=h*(g.flash*Math.sin(g.time*149)*.015+g.bump*Math.sin(g.time*65)*.012);
     const surge=g.surge=(g.surge||0)+((g.boost?1:0)-(g.surge||0))*(1-Math.exp(-10*dt));
     // Restore the original projection in both styles. Even a small change in
     // focal length alters how quickly a vehicle fills the next lane on a phone.
     const length=player.length||4.7,tail=length*.498;
     const F=Math.min(w*(cabin?.89:1.06),h*(cabin?1:1.21))*(1-.086*speed-.05*surge);
-    const horizon=h*((cabin?.397:portrait?.375:.354)+.014*pitch)+jolt;
-    const height=cabin?(g.car.weight>=1950?1.65:1.38):portrait?clamp(1.405/aspect,2.48,4.9):2.32;
+    const horizon=h*((cabin?.397:portrait?.375:.354)+.014*pitch+(motion?motion.pitch*.24:0))+jolt;
+    const height=cabin?(g.car.weight>=1950?1.65:ride?1.25:1.38)+(motion?.heave||0):portrait?clamp(1.405/aspect,2.48,4.9):2.32;
     const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon);
-    const camX=cabin?g.x+.29:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92;
+    const camX=cabin?g.x+.29-(motion?.roll||0)*.48:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92;
     const {pos,slope,dir}=rushRoad.local(g,yaw*(cabin?.61:.13));
     // Route heading and distance, rather than elapsed time, keep reflections
     // anchored during pause, photo orbit and rewind.
     scene.environmentRotation.y=dir*.85+Math.sin(g.dist*.048)*.21+Math.sin(g.dist*.107)*.07;
     camera.fov=360/Math.PI*Math.atan(h/(2*F));camera.aspect=aspect;
-    camera.position.set(camX,height,back);camera.rotation.set(0,0,0);
+    camera.position.set(camX,height,back);camera.rotation.set(0,0,motion&&cabin?-motion.roll*.26:0);
     camera.setViewOffset(w,h,0,h*.5-horizon,w,h);camera.updateProjectionMatrix();
     let skyline=horizon+slope*F,pan=dir;
     if(photo){

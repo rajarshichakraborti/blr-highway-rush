@@ -727,7 +727,8 @@ function presets(name,choices,active){
 function steeringSettings(){
  return '<div class="region">Steering sensitivity</div>'+
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
-   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'
+   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'+
+   (typeof gyroSteering==='undefined'?'':gyroSteering.settings())
 }
 function usesCarMesh(){
  return visualStyle==='3d'&&typeof roadWorld!=='undefined'&&!roadWorld.unavailable()
@@ -746,7 +747,8 @@ function graphicsSettings(){
    '<p class="note">'+note+' Switch graphics below to change the camera framing.</p>'+
    '<div class="region">Graphics</div>'+
    presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
-   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'
+   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
+   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -774,6 +776,12 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
+ if(name==='hudStyle'&&typeof hudStyle!=='undefined'){
+   if(!['full','immersive'].includes(value))return;
+   hudStyle=value;storage.set('hudStyle',value);syncTools();
+   if(panel==='settings'){const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll}return
+ }
  if(name==='assist'&&typeof setAssist==='function'){
    if(g?.daily||g?.multi||g?.tharRun)return;
    setAssist(value==='easy');
@@ -824,6 +832,7 @@ function syncTools(){
  $('#driveMode').textContent=title;
  $('#driveLabel').textContent=prefs.rain?'Monsoon':'Drive settings';
  $('#race').classList.toggle('cockpit',prefs.view==='cockpit');
+ if(typeof hudStyle!=='undefined')$('#race').classList.toggle('immersive',hudStyle==='immersive');
  $('#driveMode').classList.toggle('dynamic',prefs.drive===2);
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }
@@ -2179,7 +2188,7 @@ function cornerDemand(g,i){
 // Arcade scaling retains short straight stops on the compressed courses.
 // Full braking and full cornering draw from the same grip ellipse. Asking
 // for more lock reserves lateral grip at the cost of stopping distance.
-function brakeCeiling(g){return gripLimit(g)*(52/9.81)}
+function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)}
 function steeringDemand(g,speed,profile){
  const load=clamp((speed-11)/22,0,1);
  return g.steer*profile.steering*(g.car.weight>=2000?.92:1)*clamp(g.v/45,0,1)*(7.5+5.5*load)
@@ -2195,6 +2204,42 @@ function brakeForce(g){
  // Remember exactly how much was applied before speed and steering change.
  g.brakeUse=brakeAllocation(g);
  return brakeCeiling(g)*g.brakeUse
+}
+// A4 road mode: front tyres share lateral and longitudinal demand. A
+// longitudinal load transfer calculation puts less weight on the driven axle
+// on launch, unlike an AWD car. Existing competition rules use the legacy map.
+function a4Traction(g,requested){
+ if(!g.a4Sim)return requested;
+ if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
+ const gravity=9.81,mu=gripLimit(g)/gravity;
+ const wheelbase=2.808,cg=.54,staticFront=.59;
+ const target=requested/3.6;
+ const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
+ const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*staticFront;
+ const combined=mu*gravity*frontLoad;
+ const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
+ // The small floor models controlled wheelspin/trailing throttle rather than
+ // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
+ const capped=Math.min(target,Math.max(.24,available));
+ g.a4TractionLoss=clamp(1-capped/Math.max(.01,target),0,1);
+ return capped*3.6
+}
+// Damped sprung-body motion in engine time, shared by chase and cockpit.
+// Pitch follows longitudinal load; roll follows actual axle grip, then settles.
+function a4Ride(g,dt){
+ if(!g.a4Sim)return;
+ const s=g.a4Ride??={pitch:0,roll:0,pitchV:0,rollV:0,heave:0};
+ const step=(name,target,k,damping)=>{
+   const v=name+'V';
+   s[v]+=dt*(k*(target-s[name])-damping*s[v]);
+   s[name]+=dt*s[v]
+ };
+ step('pitch',clamp((g.longG||0)*.033,-.039,.034),83,13);
+ step('roll',clamp((g.bodyRoll||0)*1.24,-.047,.047),74,11.5);
+ const rough=g.rough?Math.min(.015,(g.v/3.6)*.0008)*Math.sin(g.dist*2.8):0;
+ const bump=(g.bump||0)*.012*Math.sin(g.dist*5.2);
+ s.heave+=(rough+bump-s.heave)*(1-Math.exp(-dt*18));
 }
 function tunedForce(g,ratio){
  const map=g.stats.map;
@@ -2343,6 +2388,8 @@ function gripHUD(g){
   const next=cornerAhead(g,g.dist,g.v);
   if(g.slipUntil>g.time){
    s=g.slipType;kind='slip'
+  }else if(g.a4Sim&&g.a4TractionLoss>.24){
+   s='Front traction limited';kind='slip'
   }else if(next.best<g.v+4&&next.target<g.v-1){
    s=(next.dir<0?'Left':'Right')+' · Brake to '+next.target;kind='caution'
   }

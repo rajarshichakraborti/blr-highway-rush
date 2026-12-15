@@ -61,8 +61,26 @@ const rushRoad=(()=>{
   }
   paint(null);
   const img=new Image();img.onload=()=>{paint(img);g.repaint=true};img.src='art/asphalt.jpg';
+  // The detailed A4 road uses an independent linear micro-surface, so
+  // the sunlight reads tiny tarmac grains rather than a flat photo decal.
+  // One repeating 256px texture is shared for the full road, keeping mobile
+  // footprint low; the colour texture and lane/road coordinates are unchanged.
+  let surface=null;
+  if(g.a4Sim){
+    const micro=makeTile(256,256,(c,w,h)=>{
+      const data=c.createImageData(w,h),rnd=generator(7351);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,grain=rnd(),p=Math.round(76+grain*106+(grain>.93?40:0));
+        data.data[i]=data.data[i+1]=data.data[i+2]=p;data.data[i+3]=255
+      }
+      c.putImageData(data,0,0)
+    });
+    surface=new T.CanvasTexture(micro);surface.wrapT=T.RepeatWrapping;
+    surface.anisotropy=2
+  }
   return new T.MeshStandardMaterial({map:tex,color:wet?0xaebaca:0xffefdc,
-    roughness:wet?.29:.91,metalness:wet?.24:.015,envMapIntensity:wet?.9:.18})
+    roughness:wet?.29:.91,metalness:wet?.24:.015,envMapIntensity:wet?.9:.18,
+    ...(surface?{bumpMap:surface,bumpScale:wet?.011:.019}:null)})
  }
  function build(T,g,scene){
   const R=g.half,n=160,span=2;
