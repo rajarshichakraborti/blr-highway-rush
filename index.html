@@ -13,6 +13,15 @@
 <link rel="stylesheet" href="drive.css">
 <link rel="stylesheet" href="radio.css">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
+<link rel="stylesheet" href="challenge.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BLR Highway Rush">
+<meta property="og:description" content="Take a second-hand Audi around Bangalore. Race the flyovers, drive in the monsoon or try to beat a friend’s time.">
+<meta property="og:image" content="https://rajarshichakraborti.github.io/blr-highway-rush/art/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A white Audi A4 on a Bengaluru highway at sunset in BLR Highway Rush.">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -67,6 +76,7 @@
   <div id="dock">
     <div id="garage">
       <div class="deck-title"><h2>Select car</h2><span id="index"></span><div class="rule"></div>
+        <button id="plays" data-cmd="activity" title="Game activity" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m7 7V3m7 13v-5" stroke-width="2.8" stroke-linecap="round"/></svg><span></span><b></b></button>
         <button data-cmd="prev" aria-label="Previous car"><svg><use href="#prev"/></svg></button>
         <button data-cmd="next" aria-label="Next car"><svg><use href="#next"/></svg></button>
       </div>
@@ -82,7 +92,7 @@
   <canvas id="world" aria-label="Highway racing game"></canvas>
   <div id="hud">
     <div id="location"><div id="trackName"></div><div id="nextStop"></div></div>
-    <div id="progress"><div><span id="clock"></span><span id="left"></span></div><div id="line"><div id="travel"></div></div></div>
+    <div id="progress"><div><span id="clock"></span><span id="left"></span></div><div id="line"><div id="travel"></div><i id="rivalMark" hidden></i></div><div id="position" hidden><strong></strong><span></span><b></b></div></div>
     <nav>
       <button id="driveMode" aria-label="Switch drive mode" data-cmd="driveMode" title="Switch drive mode (M)">Auto</button>
       <button data-cmd="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#camera"/></svg></button>
@@ -118,5 +128,10 @@
 <script src="render.js"></script>
 <script src="radio.js"></script>
 <script src="drive.js"></script>
+<script src="rival.js"></script>
+<script src="engine.js"></script>
+<script src="monsoon.js"></script>
+<script src="challenge.js"></script>
+<script src="counter.js"></script>
 <script src="game.js"></script>
 </body></html>

@@ -81,6 +81,7 @@ function moveTraffic(g,dt) {
         t.scored=true;
         g.passes++;
         const close=dx<width*.5+.6;
+        if(sound.enabled)sound.motor?.pass(close);
         g.charge=Math.min(1,g.charge+(close?.25:.09));
         if(close && !g.inv) {
           message('Near miss  +25%','bonus',.65);

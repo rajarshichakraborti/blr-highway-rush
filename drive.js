@@ -20,6 +20,9 @@ function settingsSheet(){
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p><div class="region">Camera</div>'+
   presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
+  '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
+  (inRun?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
+   '<p class="note">Beat the marked car to the finish. You can pass through it. Long drives are always solo.</p>')+
   '<div class="region">Lighting</div>'+presets('light',[['route','Route default'],['day','Daylight'],['night','Night']],prefs.light)+
   (inRun?'':'<div class="region">Traffic</div>'+presets('density',[['empty','Clear'],['light','Light'],['normal','Regular']],prefs.density))+
   '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold gas'],[1,'Auto accelerate']],prefs.autoGas)+
@@ -28,7 +31,7 @@ function settingsSheet(){
   btn('close',inRun?'Resume drive':'Done',true))
 }
 function changePref(name,value){
- prefs[name]=['drive','autoGas'].includes(name)?Number(value):value;storage.set('prefs',prefs);
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;storage.set('prefs',prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
@@ -39,7 +42,7 @@ function changePref(name,value){
 function syncTools(){
  const title=driveModes[prefs.drive].name;
  $('#driveMode').textContent=title;
- $('#driveLabel').textContent=title;
+ $('#driveLabel').textContent=prefs.rain?'Monsoon':'Drive settings';
  $('#race').classList.toggle('cockpit',prefs.view==='cockpit');
  $('#driveMode').classList.toggle('dynamic',prefs.drive===2);
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
@@ -147,7 +150,7 @@ function loadTrip(){
 // A portable challenge contains only playable options. Music files, records and saved trips never leave this browser.
 function setupUrl(){
  const r=panel==='routes'?previewRoute():selectedRoute(),url=new URL(window.location.href);
- url.search='';url.hash=new URLSearchParams({route:r.id,from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view}).toString();
+ url.search='';url.hash=new URLSearchParams({route:r.id,from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view,rain:prefs.rain,opponent:prefs.opponent}).toString();
  return url.toString()
 }
 function openChallenge(){
@@ -161,6 +164,8 @@ function openChallenge(){
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
  if(['route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
+ if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
+ if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
  if(['normal','light','empty'].includes(q.get('traffic')))prefs.density=q.get('traffic');
  storage.set('prefs',prefs);
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}

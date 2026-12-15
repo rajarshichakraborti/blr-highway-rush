@@ -1,0 +1,209 @@
+// Procedural drive audio. All continuous sources run on the Web Audio clock.
+// The game thread only moves the filters, gains and playback rates.
+function createDriveAudio(ctx, master) {
+  'use strict';
+  const sampleRate = 24000, tau = Math.PI * 2;
+  const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
+  const cache = new Map();
+  let seed = 1733, scene = null, side = 1;
+  const unit = v => Math.max(0, Math.min(1, v));
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  // Each block contains an integral number of engine cycles at 3000 rpm.
+  // Separate cylinder pulses give the six and four different firing orders.
+  function exhaust(type) {
+    if (cache.has(type)) return cache.get(type);
+    const petrol = type === 'petrol', six = type === 'v6';
+    const cycle = 960, span = cycle / (six ? 6 : 4);
+    const buffer = ctx.createBuffer(1, cycle * 47, sampleRate);
+    const out = buffer.getChannelData(0);
+    const strikes = six ? [1,.86,1.11,.78,1.02,.94] : [1,.79,1.08,.85];
+    const impulse = new Float32Array(span), breath = new Float32Array(span);
+    for (let j=0; j<span; j++) {
+      const fraction = j/span, p = tau*fraction;
+      const body = .38*Math.sin(p) + .23*Math.sin(2*p) + .14*Math.sin(3*p);
+      const pop = .12*Math.sin(4*p) + .076*Math.sin(5*p) + .05*Math.sin(7*p);
+      impulse[j] = body + pop * (petrol ? .65 : 1);
+      breath[j] = Math.exp(-fraction*6.8);
+    }
+    const crank = new Float32Array(cycle);
+    for(let i=0;i<cycle;i++){
+      const p=tau*i/cycle;
+      crank[i]=.12*Math.sin(2*p) + .055*Math.sin(3*p) + .065*Math.sin(5*p);
+    }
+    let air = 0, low = 0;
+    for (let k=0; k<out.length; k+=span) {
+      const pressure = strikes[k/span % strikes.length] * (.91+.18*random());
+      const drift = Math.round((random()-.5)*span*(petrol?.015:.034));
+      for (let j=0; j<span; j++) {
+        const i=k+j, f=(j+drift+span)%span;
+        const n = random()*2-1;
+        air += .39*(n-air);
+        low += .052*(air-low);
+        const valve = (petrol?.32:.66)*breath[f]*(air-low);
+        out[i] = pressure*(impulse[f]+valve) + crank[i%cycle] + .53*low;
+      }
+    }
+    // Remove the repeating seam without attenuating the whole final pulse.
+    const delta = out[0]-out[out.length-1];
+    for (let i=0;i<32;i++) out[out.length-1-i]+=delta*(1-i/32);
+    cache.set(type,buffer);
+    return buffer;
+  }
+  function texture(raining) {
+    const key = raining ? 'rain' : 'road';
+    if(cache.has(key)) return cache.get(key);
+    const size = Math.round(sampleRate*(raining?3.71:2.69));
+    const buffer = ctx.createBuffer(2,size,sampleRate);
+    for(let channel=0;channel<2;channel++){
+      const out = buffer.getChannelData(channel);
+      let low=0,mid=0;
+      for(let j=0;j<size;j++){
+        const n=random()*2-1;
+        low+=.038*(n-low);
+        mid+=.37*(n-mid);
+        out[j]=raining ? .15*n+.22*mid+.18*low : .42*n+.52*mid+.55*low;
+      }
+      if(raining){
+        // Short scattered droplets on the glass over a continuous rain bed.
+        for(let i=0;i<385;i++){
+          const offset=Math.floor(random()*(size-900));
+          const pitch=(730+random()*3100)*tau/sampleRate;
+          const fade=.981+.013*random(), coeff=2*Math.cos(pitch);
+          let last=-Math.sin(pitch), sample=0;
+          let level=.07+.31*random()**3;
+          for(let j=0;j<560;j++){
+            out[offset+j]+=level*(.58*sample+random()-.5)*Math.min(1,j/7);
+            const next=sample*coeff-last;
+            last=sample;sample=next;
+            level*=fade;
+          }
+        }
+      }
+      for(let i=0;i<72;i++){
+        out[i]*=i/72;
+        out[size-1-i]*=i/72;
+      }
+    }
+    cache.set(key,buffer);
+    return buffer;
+  }
+  function gain(parent,value=0) {
+    const node=ctx.createGain();
+    node.gain.value=value;
+    node.connect(parent);
+    return node;
+  }
+  function band(parent,kind,hz,q){
+    const filter=ctx.createBiquadFilter();
+    filter.type=kind;
+    filter.frequency.value=hz;
+    filter.Q.value=q;
+    filter.connect(parent);
+    return filter;
+  }
+  function layer(parent,buffer,kind,frequency,q,offset=0){
+    const level=gain(parent), eq=band(level,kind,frequency,q);
+    const src=ctx.createBufferSource();
+    src.buffer=buffer;src.loop=true;src.connect(eq);
+    src.onended=()=>{src.disconnect();eq.disconnect();level.disconnect()};
+    src.start(ctx.currentTime,offset);
+    return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
+  }
+  function begin(type,wet){
+    const output=gain(master), env=texture(false);
+    const motor=layer(output,exhaust(type),'lowpass',440,-1);
+    const cleanMotor=motor.src.onended;
+    motor.src.onended=()=>{cleanMotor();output.disconnect()};
+    const air=layer(output,env,'lowpass',390,-2,.32);
+    const tires=layer(output,env,'bandpass',680,.88,1.42);
+    const rain=wet ? layer(output,texture(true),'lowpass',4800,-2) : null;
+    output.gain.setTargetAtTime(1,ctx.currentTime,.018);
+    return {type,output,motor,air,tires,rain,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+  }
+  function stop(){
+    const s=scene;
+    if(!s)return;
+    scene=null;
+    const t=ctx.currentTime;
+    s.output.gain.cancelScheduledValues(t);
+    s.output.gain.setTargetAtTime(0,t,.013);
+    for(const layer of [s.motor,s.air,s.tires,s.rain]){
+      if(layer)layer.src.stop(t+.09);
+    }
+  }
+  function update(g,throttle,rain,profile){
+    if(!g||ctx.state==='closed')return;
+    const t=ctx.currentTime, id=g.car?.id;
+    const type=id==='bmw'?'petrol':id==='q7'||id==='q7old'?'v6':'tdi';
+    if(scene&&scene.type!==type)stop();
+    if(!scene)scene=begin(type,rain);
+    const s=scene;
+    // Smooth targets at a fixed upper control rate, even on 120 Hz displays.
+    if(t-s.last<.022)return;
+    s.last=t;
+    const speed=Math.max(0,g.v||0), ratio=speed/(g.stats?.top||235);
+    const road=unit(speed/210), roll=unit(speed/35);
+    const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake?1:0;
+    const drive=profile?.engine||1;
+    s.ratio=ratio;
+    let gear=1;
+    while(gear<7 && ratio>up[gear])gear++;
+    if(s.gear && gear>s.gear && gas)s.cut=t;
+    s.gear=gear;
+    const after=t-s.cut;
+    const shift=after<.07?.45:after<.19?.45+.55*(after-.07)/.12:1;
+    const low=gear===1?.14:.418;
+    const rev=unit(low+(.763-low)*(ratio-up[gear-1])/(up[gear]-up[gear-1])+.065*boost);
+    const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
+    const rpm=(type==='petrol'?8000:6000)*(rev+idle);
+    const speedScale=1+(drive-1)*.13;
+    const load=gas*shift, hard=g.brake?1:0;
+    const slip=unit(Math.abs(g.steer||0)*road*.68+Math.abs(g.vx||0)*.038);
+    const spray=rain?1:0;
+    const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
+    target(s.motor.rate, rpm/3000*speedScale,after<.14?.043:.079);
+    target(s.motor.hz,260+rev*380+drive*(load*660+boost*460),.06);
+    target(s.motor.level,(.128+.174*rev+.207*load+.061*boost)*drive*shift,after<.11?.019:.058);
+    target(s.air.hz,300+660*road+620*boost,.12);
+    target(s.air.rate,.65+.49*road+.16*boost,.14);
+    target(s.air.level,roll*(.038+.31*road**1.6+.096*boost),.12);
+    target(s.tires.hz,440+310*road+430*slip+hard*283+spray*730,.07);
+    target(s.tires.rate,.54+.73*road,.076);
+    target(s.tires.level,roll*(.071+.108*road+.12*slip+.145*hard+.078*spray+(g.wall?.12:0)),.054);
+    if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
+    if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
+  }
+  // A passing car sweeps from near the centre of the windscreen to one side.
+  function pass(close){
+    const s=scene,t=ctx.currentTime;
+    if(!s||s.ratio<.12||t-s.passTime<.14||ctx.state==='closed')return;
+    s.passTime=t;
+    side=-side;
+    const amount=unit(s.ratio), len=.49-.20*amount;
+    const level=gain(s.output), eq=band(level,'bandpass',close?1350:950,.81);
+    const source=ctx.createBufferSource();
+    source.buffer=texture(false);
+    source.connect(eq);
+    let pan=null;
+    if(ctx.createStereoPanner){
+      pan=ctx.createStereoPanner();
+      level.disconnect();level.connect(pan);pan.connect(s.output);
+      pan.pan.setValueAtTime(.19*side,t);
+      pan.pan.linearRampToValueAtTime(.88*side,t+len*.65);
+    }
+    level.gain.setValueAtTime(0,t);
+    level.gain.linearRampToValueAtTime((close?.73:.39)*(.62+.38*amount),t+.045);
+    level.gain.exponentialRampToValueAtTime(.0001,t+len);
+    eq.frequency.exponentialRampToValueAtTime(207,t+len*.93);
+    source.playbackRate.setValueAtTime(1.26,t);
+    source.playbackRate.exponentialRampToValueAtTime(.6,t+len*.78);
+    source.onended=()=>{
+      source.disconnect();eq.disconnect();level.disconnect();if(pan)pan.disconnect();
+    };
+    source.start(t,random());source.stop(t+len+.018);
+  }
+  return {update,stop,pass};
+}

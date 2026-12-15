@@ -1,0 +1,18 @@
+#plays{gap:.52em;white-space:nowrap;width:auto;aspect-ratio:auto;box-shadow:none;background:none;color:#f4f7fc;font:700 clamp(13px,1vw,18px) Body;padding:0 .4em;text-shadow:0 1px 5px #0009}
+#plays svg{width:1.15em;height:1.15em;color:var(--lime)}
+#plays b:not(:empty):before{content:"·";margin-right:.52em;color:#b2becc}
+#plays:hover,#plays:focus-visible,.outcome{color:var(--lime)}
+#rivalMark{position:absolute;top:50%;display:block;width:11px;height:11px;border:1px solid #04232f;background:#5aeaff;transform:translate(-50%,-50%) rotate(45deg);z-index:1}
+#position{position:relative;display:flex;align-items:center;justify-content:center;gap:.65em;width:max-content;background:#081019d9;border-radius:5px;font:700 clamp(13px,1.04vw,19px) Body;margin:.85em auto 0;line-height:1.3;overflow:hidden;padding-right:.8em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#position strong{color:#001017;background:#5aeaff;text-shadow:none;padding:.34em .68em}
+#position.leading strong{background:var(--lime)}
+#position span{color:#ccd6e4}
+#totals .resultRow strong{font-size:clamp(18px,5.6vw,32px)}
+#modal .outcome{color:var(--lime);font-weight:700}
+@media (max-width:990px),(max-aspect-ratio:1/1){#plays span{display:none}#plays b:not(:empty):before{display:none}}
+@media (max-width:800px),(max-height:550px){#position span{display:none}#position{font-size:13px;margin-top:9px}#plays{font-size:12px;padding:0}}
+@media (max-aspect-ratio:1/1){#position{flex-direction:column;left:2.7vw;gap:4px;background:none;text-shadow:1px 1px 3px #070a0f,0 1px 6px #000;overflow:visible;padding:0}#position strong{border-radius:4px;padding:.2em .66em}#position span{display:none}}
+@media (max-height:550px) and (min-aspect-ratio:6/5){#position{margin-top:6px;font-size:12px}#position strong{padding:.23em .5em}#callout:not(.count){top:30%}}
+@media(max-width:380px) and (orientation:portrait){.deck-title{gap:6px}.deck-title h2{font-size:18px}#plays{gap:4px}}
+@media(max-width:340px) and (orientation:portrait){#index{display:none}}
+@media(max-width:740px) and (orientation:landscape){header .driveSet span{display:none}}

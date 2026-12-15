@@ -2,7 +2,7 @@
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
-const prefs={drive:1,view:'chase',light:'route',density:'normal',autoGas:0,longDrive:false,...storage.get('prefs',{})};
+const prefs={drive:1,view:'chase',light:'route',density:'normal',autoGas:0,rain:0,opponent:'club',longDrive:false,...storage.get('prefs',{})};
 let ci=clamp(storage.get('car',0),0,cars.length-1),ri=clamp(storage.get('route',0),0,routes.length-1),tune=storage.get('stage',1)?1:0;
 let dealerPref=storage.get('dealerPref',false);
 const records=storage.get('records',{}),modal=$('#modal');
@@ -15,9 +15,7 @@ const sound={
      const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
      try{this.ctx=new Audio()}catch{return}
      const c=this.ctx;this.master=c.createGain();this.master.gain.value=.26;this.master.connect(c.destination);
-     this.gain=c.createGain();this.gain.gain.value=0;this.gain.connect(this.master);
-     this.filter=c.createBiquadFilter();this.filter.frequency.value=340;this.filter.connect(this.gain);
-     this.oscs=['sawtooth','triangle','triangle'].map(kind=>{const o=c.createOscillator();o.type=kind;o.connect(this.filter);o.start();return o});
+     this.motor=createDriveAudio(c,this.master);
    }
    if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
    this.master.gain.value=.26;
@@ -28,14 +26,11 @@ const sound={
    v.gain.value=vol;v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v);v.connect(this.master);o.start(t);o.stop(t+len);
  },
  drive(){
-   if(!this.ctx)return;const t=this.ctx.currentTime,active=this.enabled&&mode==='drive';
-   if(!active){this.gain.gain.setTargetAtTime(0,t,.03);return}
-   const v=g.v,gear=Math.min(6,Math.floor(v/41)),rpm=29*driveModes[prefs.drive].engine+Math.min(1,(v-gear*41)/44)*41+gear*5+(g.boost?13:0);
-   this.oscs.forEach((o,i)=>o.frequency.setTargetAtTime(rpm*[1,2.02,3.03][i],t,.037));
-   this.filter.frequency.setTargetAtTime(160+v*1.9*driveModes[prefs.drive].engine+(g.boost?560:0),t,.1);
-   this.gain.gain.setTargetAtTime(.03+v/2000+((held('gas')||prefs.autoGas&&g.time)?.066:0),t,.09)
+   if(!this.motor)return;
+   if(!this.enabled||mode!=='drive'){this.motor.stop();return}
+   this.motor.update(g,!!(held('gas')||prefs.autoGas&&g.time||g.boost),!!prefs.rain,driveModes[prefs.drive])
  },
- toggle(){this.enabled=!this.enabled;storage.set('sound',this.enabled);if(this.enabled){this.init();this.tick(840,.15)}else if(this.ctx)this.master.gain.value=0;this.sync()},
+ toggle(){this.enabled=!this.enabled;storage.set('sound',this.enabled);if(this.enabled){this.init();this.tick(840,.15)}else if(this.ctx){this.master.gain.value=0;this.motor?.stop()}this.sync()},
  sync(){for(let el of $$('[data-cmd=audio]')){el.innerHTML=icon(this.enabled?'sound':'mute');el.title=this.enabled?'Mute engine':'Enable engine';el.setAttribute('aria-label',el.title)}}
 };
 const images={};
@@ -66,9 +61,9 @@ function revealCar(smooth=false){
 function scene(i){const r=routes[i];return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
 function showRoute(i){
  ri=i;const r=selectedRoute(i);art(skyName(r));$('#setting').classList.toggle('delhi',r.group===4);$('#setting').classList.toggle('moon',isNight(r));
- $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(r.custom?'Custom':r.city)+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
+ $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(r.custom?'Custom':prefs.longDrive?r.city:prefs.opponent==='solo'?'Solo':prefs.opponent==='pro'?'Pro rival':'Club rival')+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
  $('#route').setAttribute('aria-label','Route maps, '+r.name+', '+r.city);storage.set('route',i);syncTools();
- $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':'Start race');
+ $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':prefs.opponent==='solo'?'Solo sprint':'Start race');
  const old=$('#continueTrip');if(old)old.remove();
  const saved=savedTrip();
  if(saved){
@@ -84,18 +79,19 @@ function sheet(title,html,close=true){
 }
 function openPage(p){
  panel=p;
+ if(p==='activity')return activity.open();
  if(p==='tuning')return tuningSheet();
  if(p==='routes')return routePicker();
  if(p==='stops'||p==='map')return stopSheet();
  if(p==='settings')return settingsSheet();
  if(p==='radio')return radioSheet();
  if(p==='help'){
-  sheet('How to play','<p>Follow the bends, pass traffic and beat your best time. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
+  sheet('How to play','<p>Beat the blue-marked rival or choose Solo in Drive settings. Your rival is a ghost car. Traffic and barriers can slow you down. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
   [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Drive mode / Camera','M','C'],['Radio / Next song','R','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
   '<p>Hold a pedal and a steering button together on your phone. Tap the map to check the next stop. Use the dial in the garage to change drive settings.</p><p class="note">Choose Stock or Stage 1 in the garage. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
-    const best=records[recordKey(selectedRoute(i))];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
+    const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
  }else if(p==='detail'){
   const c=cars[ci],a=specs(c,0),b=specs(c,mapIndex()),tv='https://tvsengineering.com/nl/tvs/dealers/';
   sheet(c.year+' '+(c.id==='merc'?'Mercedes C 220d':c.name)+' · '+c.engine,
@@ -112,9 +108,9 @@ function openPage(p){
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine':'Enable engine')+'</div>'+
    btn('start','Restart')+btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage'),false)
  }else if(p==='result'){
-  sheet(g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
-  '<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
-  btn('start','Drive again',true)+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
+  sheet(g.rival?(g.victory?'You won!':'Second place'):g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
+  rivalResult()+'<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
+  btn('start',g.rival?'Rematch':'Drive again',true)+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
  }
 }
 function dismiss(){if(modal.open)modal.close();panel=''}
@@ -134,7 +130,7 @@ function command(action){
  case 'continue':loadTrip();break;
  case 'prev':showCar(ci-1,true);break;
  case 'next':showCar(ci+1,true);break;
- case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
+ case 'activity':case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
  case 'close':back();break;
  case 'audio':sound.toggle();if(panel==='pause'||panel==='settings')openPage(panel);break;
  case 'full':if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});break;
@@ -203,7 +199,7 @@ function start(saved=null){
  g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art(car.id+'-r'),message:0,checkpoint:0};
  if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
  g.lastSave=g.dist;
- prepareTraffic(g,prefs.density);
+ prepareTraffic(g,prefs.density);prepareRival(g);g.counted=!!saved;
  $('#home').hidden=true;$('#race').hidden=false;$('#trackName').textContent=route.name;
  $('#nextStop').textContent=route.stops[g.checkpoint]+'  ·  '+route.city;
  $('#callout').className='count';$('#callout').textContent='3';$('#callout').hidden=false;
@@ -230,7 +226,7 @@ function pause(next='pause'){
 function resume(){dismiss();document.activeElement?.blur();mode=g.wait>0?'count':'drive';requestLoop()}
 function quit(){if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
 function finish(){
- mode='done';const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
+ mode='done';activity.send('finishes');const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
  if(g.route.longDrive&&savedTrip()?.id===g.route.id)storage.set('trip',null);
  if(g.record){records[key]={time:g.time,car:g.car.year+' '+g.car.name,tune:tuneName()};storage.set('records',records)}
  release();sound.drive();sound.tick(524,.22);setTimeout(()=>sound.tick(657,.2),120);setTimeout(()=>sound.tick(785,.45),240);openPage('result')
@@ -277,17 +273,19 @@ function simulate(dt){
   if(!g.wall&&g.v>30&&!g.inv)impact(.72);
   g.wall=true;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
  }else if(Math.abs(g.x)<wall-.09)g.wall=false;
+ if(!g.counted&&g.v>0){g.counted=true;activity.send('plays')}
  g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
- moveTraffic(g,dt);
+ moveTraffic(g,dt);moveRival(g,dt);
  if(g.route.longDrive&&g.dist-g.lastSave>=220){saveTrip();g.lastSave=g.dist}
  const cp=lastPassed(g.route.marks,g.dist);
  if(cp!==g.checkpoint&&cp<g.route.stops.length-1){
    g.checkpoint=cp;message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)
  }
- if(g.dist>=g.route.length){g.dist=g.route.length;return true}
+ if(g.dist>=g.route.length){finishRival(g,dt);g.dist=g.route.length;return true}
  return false
 }
 function updateHUD(){
+ rivalHUD(g);
  $('#speed').textContent=Math.round(g.v);
  $('#clock').textContent=raceTime(g.time);
  const dist=g.route.length-g.dist;$('#left').textContent=dist>=1000?(dist/1000).toFixed(2)+' km':Math.ceil(dist)+' m';
@@ -330,7 +328,7 @@ if(!Number.isInteger(ci))ci=0;if(!Number.isInteger(ri))ri=0;
 if(![0,1,2].includes(prefs.drive))prefs.drive=1;
 if(!['empty','light','normal'].includes(prefs.density))prefs.density='normal';
 if(window.location?.hostname?.endsWith('.chatgpt.site'))document.documentElement.classList.add('hosted');
-openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();
+openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.launch();
 function tuneName(){return tune?(mapIndex()===2?'Stage 1 · TVS':'Stage 1 · Sport'):'Stock'}
 function mapIndex(){return dealerTunes[cars[ci].id]&&dealerPref?2:1}
 function tuningSheet(){
