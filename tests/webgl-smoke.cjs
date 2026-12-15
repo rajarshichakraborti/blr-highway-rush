@@ -59,9 +59,19 @@ async function main(){
   await until(()=>evaluate("typeof mode!=='undefined'&&mode==='drive'"),'race countdown',45000);
   await until(()=>evaluate("document.querySelector('#world')?.dataset.renderer==='webgl2'"),'actual WebGL 2 renderer',45000);
   assert.equal(await evaluate('g.a4Sim'),true);
+  assert.equal(await evaluate('g.stats.map.stage'),1);
   const key=(type,code,key,windowsVirtualKeyCode)=>send('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode});
   await key('rawKeyDown','KeyW','w',87);
   await until(()=>evaluate('g.v>12&&g.dist>2'), 'Audi keyboard acceleration',45000);
+  // Candidate frame evidence: only the public game, no account or user data.
+  // Chunk the compressed image into CI log lines so remote QA can inspect it.
+  assert.ok(await evaluate('Math.abs(g.time*100-Math.round(g.time*100))<1e-6&&!!g.a4Ride'), 'fixed 100 Hz A4 ride state');
+  const evidence=async label=>{
+   if(process.env.GITHUB_HEAD_REF!=='a4-road-engine-v23')return;
+   const shot=await send('Page.captureScreenshot',{format:'jpeg',quality:56});
+   for(let i=0;i<shot.data.length;i+=10000)console.log('RUSH_FRAME_'+label+' '+shot.data.slice(i,i+10000));
+  };
+  await evidence('cockpit');
   await key('keyUp','KeyW','w',87);
   await key('rawKeyDown','KeyD','d',68);
   await until(()=>evaluate('g.steer>.1'),'keyboard steering');
@@ -69,6 +79,7 @@ async function main(){
   await evaluate("command('camera')");
   assert.equal(await evaluate('prefs.view'),'chase');
   const carshot=await send('Page.captureScreenshot',{format:'png'});
+  await evidence('chase');
   assert.ok(carshot.data.length>10000,'chase frame should not be empty');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true,screenWidth:390,screenHeight:844,screenOrientation:{type:'portraitPrimary',angle:0}});
   await pause(800);
