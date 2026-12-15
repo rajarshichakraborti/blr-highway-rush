@@ -3,7 +3,7 @@
 const driveModes=[
  {name:'Comfort', response:.78, steering:.86, engine:.76, top:.89, note:'Softer inputs and a lower cruising speed.'},
  {name:'Auto', response:1, steering:1, engine:1, top:1, note:'Balanced throttle and steering for traffic.'},
- {name:'Dynamic', response:1.17, steering:1.14, engine:1.16, top:1, note:'Sharper turn-in, quicker launch and a stronger engine note.'}
+ {name:'Dynamic', response:1.25, steering:1.16, engine:1.19, top:1, note:'S mode · Faster launch, higher revs and sharper turn-in. Watch the heat.'}
 ];
 let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null,mapReverse=false;
 const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,!prefs.job&&prefs.reverse);
@@ -31,8 +31,8 @@ function settingsSheet(){
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
   (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
-  '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold gas'],[1,'Auto accelerate']],prefs.autoGas)+
-  '<p class="note">Auto accelerate takes over after your first press of the gas pedal. Hold the brake to slow down.</p>'+
+  '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold accelerator'],[1,'Auto accelerate']],prefs.autoGas)+
+  '<p class="note">Auto accelerate takes over after your first press of the accelerator. Hold the brake to slow down.</p>'+
   '<div class="aux">'+btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
   (inRun?'':btn('help','How to play'))+
   btn('close',inRun?'Resume drive':'Done',true))
@@ -156,7 +156,7 @@ function syncMap(force=false){
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);

@@ -80,25 +80,81 @@ function roadTextures(){
      c.beginPath();c.ellipse(64+(rnd()-.5)*(11+t*112),6+t*140,s*rnd(),s*1.6,.3-rnd()*.6,0,Math.PI*2);c.fill()
    }
  });
- return {branch,plume,warm:pool('#ffdd96'),blue:pool('#4fd2ff'),smoke:pool('#be9d76'),paint:makeTile(300,300,()=>{}).getContext('2d')}
+ return {branch,plume,warm:pool('#ffdd96'),blue:pool('#4fd2ff'),smoke:pool('#be9d76'),red:pool('#ef1808'),contact:pool('#020409'),paint:makeTile(1,1,()=>{}).getContext('2d')}
+}
+// Rear lamp anchors measured in each car's own silhouette. Values are half
+// spacing, elevation above the tyres, and centre stop lamp elevation.
+const rearLamps={
+ a4:[.345,.592,.75],q5:[.333,.555,.883],a6:[.316,.531,.711],
+ q3:[.356,.562,.891],q7:[.342,.583,.899],q7old:[.33,.581,.913],
+ merc:[.373,.571,.735],bmw:[.349,.535,.735],macan:[.351,.606,.937],
+ cayenne:[.351,.617,.934],compass:[.374,.589,.883]
+};
+function contactLight(c,g,cw,ch,spacing){
+ c.save();
+ // Tight tyre contact inside the much broader chassis shadow.
+ for(const n of [-1,1]){
+   const x=cw*n*.407;
+   c.drawImage(exposure.contact,x-cw*.157,-ch*.069,cw*.314,ch*.122);
+   if(!g.brake&&!g.night)continue;
+   c.save();c.globalCompositeOperation='lighter';
+   c.globalAlpha=g.brake?(g.night?.38:.18):.095;
+   c.translate(cw*n*spacing,-ch*.026);
+   c.transform(1,0,n*.29-g.vx*.038,1,0,0);
+   c.drawImage(exposure.red,-cw*.31,-ch*.185,cw*.62,ch*.465);
+   if(prefs.rain)c.drawImage(exposure.red,-cw*.095,-ch*.39,cw*.19,ch*1.11);
+   c.restore()
+ }
+ c.restore()
 }
 function bodyLight(c,g,car,cw,ch){
  const b=exposure.paint,d=g.dist,night=g.night;
  const fall=.5+.5*Math.sin(.168*d+.6*g.x);
+ // Preserve every source pixel. Resize this single shared buffer only when
+ // the selected model changes, keeping all material coordinates normalized.
+ if(b.canvas.width!==car.naturalWidth||b.canvas.height!==car.naturalHeight){
+   b.canvas.width=car.naturalWidth;b.canvas.height=car.naturalHeight;
+   b.setTransform(car.naturalWidth/300,0,0,car.naturalHeight/300,0,0)
+ }
  b.clearRect(0,0,300,300);b.drawImage(car,0,0,300,300);
  b.globalCompositeOperation='source-atop';
  if(night||prefs.rain){
    b.fillStyle=night?'#0b193c54':'#33476235';b.fillRect(0,0,300,300)
  }
  // Pass bands of warm street light and cool sky across the glass and paint.
- b.save();b.translate((d%47)/47*650-195+g.steer*17,0);b.transform(1,0,-.38,1,0,0);
- b.globalAlpha=night?.48:.24;
+ b.fillStyle=ramp(b,0,0,0,300,[night?'#9fcfff42':'#e2f2ff26','#bad8fa00','#00051100','#02081859']);b.fillRect(0,0,300,300);
+ b.fillStyle=ramp(b,0,0,300,0,[night?'#72cbff5a':'#ccf3ff35','#e3f5ff00','#b3e2ff00','#ffe4bd00',night?'#ffba6842':'#ffdb9925']);
+ b.fillRect(0,0,300,240);
+ b.save();b.translate((d%47)/47*650-150+g.steer*17,0);b.transform(1,0,-.38,1,0,0);
+ b.globalAlpha=night?.37:.16;
  b.fillStyle=ramp(b,-80,0,80,0,['#e4eeff00',night?'#ffe4ac':'#f2faff','#ddf6ff00']);
  b.fillRect(-80,0,160,237);b.fillStyle='#fffae76b';b.fillRect(4,0,7,176);
  b.restore();
  b.fillStyle=night?'#b5d9ff':'#132235';b.globalAlpha=night?.03+fall*.06:(g.route.urban?.19:.07)*fall;b.fillRect(0,0,300,300);
  b.globalAlpha=1;b.globalCompositeOperation='source-over';
  c.drawImage(b.canvas,-cw/2,-ch,cw,ch)
+}
+function rearLight(c,g,cw,ch,speed,anchors){
+ const [spacing,level,stop]=anchors;
+ c.save();c.globalCompositeOperation='lighter';
+ if(g.brake){
+   const y=-ch*stop;
+   c.drawImage(exposure.red,-cw*.162,y-cw*.026,cw*.324,cw*.052);
+   c.fillStyle='#ff4826';c.fillRect(-cw*.083,y-cw*.003,cw*.166,Math.max(1,cw*.007))
+ }
+ c.globalAlpha=g.brake?.72:.31;
+ for(const n of [-1,1]){
+   const lampX=cw*n*spacing,lampY=-ch*level;
+   c.drawImage(glow,lampX-cw*.18,lampY-cw*.15,cw*.36,cw*.30);
+   c.drawImage(exposure.red,lampX-cw*.146,lampY-cw*.032,cw*.292,cw*.064);
+   c.drawImage(glow,lampX-cw*.37,lampY-cw*.009,cw*.74,cw*.018);
+   if(speed>.58){
+     c.save();c.translate(lampX,lampY);c.transform(1,0,n*.84-g.vx*.055,1,0,0);
+     c.globalAlpha*=.27;
+     c.drawImage(exposure.red,-cw*.08,-cw*.21*speed,cw*.16,cw*.65*speed);c.restore()
+   }
+ }
+ c.restore()
 }
 function tyreWake(c,g,cw,ch,speed){
  const dirt=g.rough,wet=prefs.rain;
@@ -160,6 +216,7 @@ function surfaceLights(c,g,items,rows,project){
  c.restore()
 }
 function prepareWorld(g){
+ if(typeof cityPosts!=="undefined")cityPosts.refresh();
  if(!trafficArt){
   exposure=roadTextures();
   trafficArt=makeTraffic();
@@ -243,7 +300,7 @@ function visibleItems(g,near,far){
  let items=[];
  for(const k of g.blocks.keys())if(k<Math.floor(near/120)||k>Math.floor(far/120))g.blocks.delete(k);
  for(let k=Math.max(0,Math.floor(near/120));k<=Math.floor(far/120);k++){
-  if(!g.blocks.has(k))g.blocks.set(k,makeBlock(g,k));
+  if(!g.blocks.has(k))g.blocks.set(k,cityLandmarks.add(g,k,cityPosts.add(g,k,makeBlock(g,k))));
   for(const it of g.blocks.get(k))if(it.z>near&&it.z<far)items.push(it)
  }
  for(const gate of g.gates)if(gate.z>near&&gate.z<far)items.push(gate);
@@ -258,6 +315,7 @@ function visibleItems(g,near,far){
    if(light.z-2.5>near)items.push({stopLine:true,z:light.z-2.5})
  }
  worksItems(g,near,far,items);
+ if(g.fuel)fuel.items(g,near,far,items);
  if(typeof speedCheckItems==='function')speedCheckItems(g,near,far,items);
  if(typeof streetItems==='function')streetItems(g,near,far,items);
  for(let i=Math.max(0,g.hpIndex-1);i<g.holes.length&&g.holes[i].z<far;i++)if(g.holes[i].z>near)items.push(g.holes[i]);
@@ -768,23 +826,12 @@ function drawFrame(g){
    c.save();c.scale(1,.22);const halo=c.createRadialGradient(0,-cw*.14,cw*.15,0,-cw*.14,cw*.68);
    halo.addColorStop(0,'#06070af2');halo.addColorStop(.57,'#060709cd');halo.addColorStop(1,'#00000000');
    c.fillStyle=halo;c.fillRect(-cw,-cw,cw*2,cw*2);c.restore();c.rotate(g.steer*.023+g.vx*.0025);c.transform(1,0,-g.steer*.055-yaw*.85,1,0,0);
+   const anchors=rearLamps[g.car.sprite||g.car.id]||rearLamps.a4;
+   contactLight(c,g,cw,ch,anchors[0]);
    tyreWake(c,g,cw,ch,speed);
    if(renderScale>.72)bodyLight(c,g,car,cw,ch);
    else c.drawImage(car,-cw/2,-ch,cw,ch);
-   if(g.brake||night){c.globalAlpha=g.brake?1:.37;
-    c.globalCompositeOperation='lighter';
-    for(let n of [-1,1]){
-      const lampX=cw*n*.35,lampY=-ch*.58;
-      c.drawImage(glow,lampX-cw*.17,lampY-cw*.17,cw*.34,cw*.34);
-      c.drawImage(glow,lampX-cw*.37,lampY-cw*.018,cw*.74,cw*.036);
-      if(speed>.58){
-        c.save();c.translate(lampX,lampY);c.transform(1,0,n*.84-g.vx*.055,1,0,0);
-        c.globalAlpha*=.48;
-        c.fillStyle=ramp(c,0,0,0,cw*.56*speed,['#ff3324','#ff261100']);
-        c.fillRect(-cw*.07,0,cw*.14,cw*.56*speed);c.restore()
-      }
-    }
-   }
+   if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors);
    if(g.boost){c.globalAlpha=1;
      c.globalCompositeOperation='lighter';
      for(const n of [-1,1]){

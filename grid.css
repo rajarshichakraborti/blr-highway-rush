@@ -38,3 +38,42 @@
 #motion.slowing{right:50%;background:#ff6b52}
 #jamCue{color:#ffd468}
 @media(max-width:540px){.presets:has([data-value=jam]){flex-wrap:wrap}.presets:has([data-value=jam]) button{flex:1 0 26%}}
+#modal .gridCar{display:flex;gap:10px;align-items:center;width:100%;padding:5px 10px 5px 4px;border-radius:10px;background:#1b2532;margin-bottom:10px;text-align:left}
+.gridCar img{width:66px;height:39px;object-fit:contain}
+.gridCar b{font-size:15px;flex:1}.gridCar small{display:block;font:12px Body;color:#c7d1da}
+.gridCar strong{color:var(--lime);font-size:13px}
+.carGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:.75rem 0}
+#modal .carGrid button{width:auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#182331;border:1px solid #ffffff27;border-radius:9px;min-width:0;padding:8px;gap:3px}
+#modal .carGrid button[aria-pressed=true]{border-color:var(--lime);background:#253023}
+.carGrid button img{align-self:center;width:100%;height:clamp(50px,8dvh,82px);object-fit:contain}
+.carGrid strong{font-size:14px}.carGrid span{font-size:11px;line-height:1.35;color:#c9d3da}
+@media(max-width:470px){.carGrid{grid-template-columns:repeat(2,1fr)}.gridCar img{width:48px}.gridCar b{font-size:13px}}
+@media(max-height:550px) and (orientation:landscape){.carGrid{grid-template-columns:repeat(4,1fr)}#modal[data-panel=pickCar]{width:90vw}}
+#controls #honk{position:absolute;left:calc(clamp(140px,14.3vw,270px) + 2vw);bottom:5px;height:clamp(53px,5.3vw,90px);width:clamp(53px,5.3vw,90px);border-radius:50%;font:700 clamp(12px,1.1vw,18px)/1 Cond;text-transform:uppercase}
+#controls #honk svg{height:1.6em;stroke-width:2.15}
+#controls #honk.active{background:#fed05b;color:#171405}
+#hornReply{position:absolute;left:calc(clamp(140px,14.3vw,270px) + 1.8vw);bottom:calc(clamp(53px,5.3vw,90px) + 20px);border-radius:9px 9px 9px 0;padding:7px 12px;color:white;background:#0b1118df;max-width:30vw;text-align:center;font:700 clamp(14px,1.35vw,22px)/1.15 Cond}
+#hornReply.chat{background:#ffda81;color:#151009}
+#controls [data-control=gas] span{font:700 clamp(12px,1.09vw,20px)/1.2 Cond}
+#powerInfo{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:#fff;position:relative;font:700 clamp(12px,1.16vw,18px)/1.1 Cond;letter-spacing:.035em;padding-bottom:3px}
+#powerInfo #heatLine{position:absolute;left:0;bottom:0;height:2px;background:currentColor}
+#powerInfo.warm{color:#ffd66e}#powerInfo.hot{color:#ffaea0}
+#temperature:empty{display:none}
+#temperature{font-size:.92em;background:#160f0df2;padding:2px 5px;border-radius:4px}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+ #controls #honk{left:23vw;bottom:1.5vh;width:clamp(44px,7.6vw,68px);height:clamp(44px,7.6vw,68px)}
+ #hornReply{left:23vw;bottom:calc(2.5vh + clamp(44px,7.6vw,68px));max-width:23vw}
+ #controls [data-control=gas] span{font-size:clamp(10px,1.75vw,14px)}
+ #powerInfo{font-size:11px}
+}
+@media(max-aspect-ratio:1/1){
+ #controls #honk{left:45vw;transform:translateX(-50%);bottom:2dvh;width:clamp(44px,12vw,75px);height:clamp(44px,12vw,75px);font-size:clamp(10px,3vw,15px)}
+ #hornReply{left:45vw;transform:translateX(-50%);bottom:calc(3dvh + clamp(44px,12vw,75px));max-width:28vw}
+ #controls [data-control=gas] span{font-size:clamp(11px,3.5vw,16px)}
+ #powerInfo{font-size:12px}
+ #powerInfo.hot,#powerInfo.warm{width:max-content;float:right;min-width:100%}
+ #rush .gauge{clear:both}
+}
+
+/* Keep the starting hint below the street signs and across the bonnet. */
+#race #callout.launchHint{top:55%;font-size:clamp(17px,min(3.5dvh,5.3vw),36px);background:#08111dde;padding:.22em .54em;border-radius:.22em;letter-spacing:.022em}

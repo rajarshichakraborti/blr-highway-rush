@@ -2,6 +2,28 @@
 
 [Drive in an ORR traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Race friends](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Listen to Male Hani](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=kannada)
 
+[Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
+
+## Cars, streets and radio
+
+- Pick any of 12 used cars before driving. The direction screen shows the actual selection and lets you switch. Daily and shared challenges lock their setup for a fair race. Choose **Change car** to drive freely.
+- The chase camera preserves the full resolution of the car artwork. Vehicle-specific brake lamps, centre lights, tyre contact shadows and wet-road reflections react to the drive. The graphics use layered original illustrations projected onto the road.
+- Watch for Thom’s Bakery & Supermarket on the right about 142 m into the Cooke Town sprint. Bengaluru also has Russell Market, Nexus Koramangala, Esteem Mall, Embassy Manyata and RMZ Ecospace. Delhi adds AIIMS, South Extension Market, IIT Delhi and the Lotus Temple. Placements are stylised.
+- Building banners launch with 24 excerpts from [@sahilk](https://x.com/sahilk) and [@lightroastguy](https://x.com/lightroastguy), including posts unrelated to Bengaluru. They appear on urban drives in both cities. The pause and dashboard lists are gone. The game checks a shared text feed, keeps the current drive stable and falls back to bundled posts if offline. Public indexing gives partial coverage.
+- The radio links to Espresso, With You, Sleepless, Dracula, Careless Whisper and other picks. Use your own YouTube Music or Spotify account in the external player. The original instrumentals play inside the game.
+
+## Driving changes
+
+- Tap **Horn** or press **H**. A vehicle ahead may make room when safe. Three quick honks trigger a Kannada or Hindi response. Stopped queues and other players cannot be moved by honking.
+- The accelerator is labelled **Accelerator**. **Dynamic** uses S mode and responds faster. Speed, gear, revs and engine sound share a gearbox model. Sustained high RPM can limit power and disable boost on ordinary drives. Lift off to cool down. Daily, multiplayer and mission challenges keep their existing rules.
+- Long drives have petrol or diesel stops. When a pump is within 420 m, tap the prompt or press **F** to stop automatically. If you run out, use the fuel van or continue at reduced speed. The fuel range and station locations are game mechanics.
+
+## Round steering joystick
+
+The left and right touch buttons have been replaced with one round joystick. Hold Accelerator with your right thumb and drag the joystick sideways with your left. Short drags make small corrections. Drag to the edge for full lock. The stick returns to centre when released. Arrow keys and A/D still work.
+
+Tests covered partial steering, full lock, multiple fingers, releasing the pedal and joystick independently, interruptions and automatic centring. Touch input was simulated. Both directions were also checked in a desktop browser.
+
 ## The Bengaluru commute
 
 - **Traffic jams.** Pick a direction and tap **Drive in traffic**. Brake when the queue appears. Brake assist helps you stop behind it. Hold for three to five seconds, then take the indicated left or right gap. Queues return along the route. Switch to Adaptive traffic to race again.
@@ -35,3 +57,5 @@
 - Route checks covered 4,706 section links in each direction. Jam checks covered five routes, including two full drives. The suite also covered repeat challans, speed thresholds, seven daily races and four synthesized audio tracks.
 - Local multiplayer tests completed a 1 vs 1 on Chico Square and a reverse 2 vs 2 on KR Puram Bridge with mismatched device clocks. Room checks covered concurrent joins, disconnections and expiry.
 - Location and traffic-feed tests used controlled responses. The automated checks simulate devices and do not measure performance on every phone or mobile network.
+
+- Additional tests covered 96 car lighting states, 152 shift thresholds, 480 long-drive fuel setups, 28 traffic packs responding to the horn, 60 landmark placements, building-only post rotation and invalid feed recovery.

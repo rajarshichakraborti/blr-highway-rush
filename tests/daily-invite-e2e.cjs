@@ -67,7 +67,7 @@ function run(i){
  const tape=a.ghostTape.decode(saved.code,g.route.length);assert.equal(tape.hits,g.hits);assert.equal(tape.reds,g.reds);
  assert.ok(Math.abs(tape.time-g.time)<.00051);assert.ok(Math.abs(tape.total-s)<.00501);
  const f=createBrowser(new Map(),2,{day:i+8,mobile:true,url}),af=f.a;assert.equal(af.panel,'daily');
- assert.match(html(f),/A friend challenged you/);assert.match(html(f),/Hold Gas/);
+ assert.match(html(f),/A friend challenged you/);assert.match(html(f),/Hold Accelerator/);
  act(f,'dailyCopy');assert.equal(f.shared.text,url);
  act(f,'goDaily');f.startLine();assert.deepEqual(view(f),setup);
  assert.ok(af.state.rival.ghost);assert.ok(af.state.daily.friend);

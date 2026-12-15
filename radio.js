@@ -9,6 +9,9 @@ const rushRadio = (() => {
     {title:'ಮಳೆ ಹನಿ · Male Hani', style:'Kannada lo-fi', bpm:76}
   ];
   const songs = [
+    ['Espresso','Sabrina Carpenter','2qSkIjg1o9h3YT9RAgYN75','eVli-tstM5E'],
+    ['With You','AP Dhillon','0xIuPDzJSnJywALez8dwKR','mZQH8CPQ-wo'],
+    ['Sleepless','AP Dhillon','6TJ8etbh8uFFLuVbLj25lz','sdhsp6NaB-A'],
     ['Dracula','Tame Impala','709ZIqPHyFOpx2QdjmeWAM','xnP7qKxwzjg'],
     ['Careless Whisper','George Michael','5DAeqwfoRbp5u6oUBtNYec','izGwDsrQ1eQ'],
     ['Neverender','Justice, Tame Impala','3aQ9MHkMeL7Yu7jpyF62xn','E7FU_mqhFGk'],
@@ -224,7 +227,7 @@ const rushRadio = (() => {
     const [name,artist,sp,yt]=song;
     return '<div class="fm-song"><span><b>'+name+'</b><small>'+artist+'</small></span>'+
       '<a target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on Spotify" href="https://open.spotify.com/track/'+sp+'">Spotify</a>'+
-      '<a target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on YouTube Music" href="https://music.youtube.com/watch?v='+yt+'">YouTube</a></div>';
+      '<a target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on YouTube Music" href="https://music.youtube.com/watch?v='+yt+'">YT Music</a></div>';
   }
   function show(){
     sheet('Highway radio',
@@ -236,12 +239,15 @@ const rushRadio = (() => {
       '<div class="fm-level">'+controls('mute','Mute music','sound')+'<input type="range" min="0" max="100" step="1" aria-label="Music volume"><output></output></div></div></div>'+
       '<p class="fm-error" role="alert" hidden></p>'+
       '<button type="button" class="fm-auto" data-fm="drive">Play music on first drive <b></b></button>'+
+      '<div class="fm-section"><strong>Play your music</strong>'+glyph('external')+'</div>'+
+      '<p class="note">Pick a song below. Sign in to Spotify or YouTube Music if asked, press play and return to your drive. For in-game playback, tap Add songs.</p>'+
+      '<div class="fm-songs">'+songs.slice(0,3).map(external).join('')+'</div>'+
       '<div class="fm-section"><strong>BLR originals</strong></div>'+
       '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+i+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
       '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
       '<div class="fm-files" hidden></div>'+
       '<div class="fm-section"><strong>Streaming picks</strong>'+glyph('external')+'</div>'+
-      '<div class="fm-songs">'+songs.map(external).join('')+'</div>'+
+      '<div class="fm-songs">'+songs.slice(3).map(external).join('')+'</div>'+
       '<p class="note">Song links open Spotify or YouTube Music separately. Add audio files to hear your own songs in the game.</p>'+
       '<button class="primary" data-cmd="close">'+(typeof mode!=='undefined'&&mode==='paused'?'Resume race':'Done')+'</button></section>');
     view=byId('fmDeck');
@@ -249,7 +255,7 @@ const rushRadio = (() => {
     chooser.addEventListener('change',()=>addFiles(chooser));
     q(view,'input[type="range"]').addEventListener('input',e=>adjustVolume(Number(e.target.value)));
     view.addEventListener('click',e=>{
-      if(e.target.closest('a')){if(playing)pauseMusic();return}
+      if(e.target.closest('a')){firstDrive=false;if(playing)pauseMusic();return}
       const b=e.target.closest('button');
       if(!b||b.dataset.cmd)return;
       e.stopPropagation();

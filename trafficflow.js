@@ -233,6 +233,7 @@ function moveTraffic(g,dt){
     if(t.merge)mergeFromKerb(g,t,dt);
     if(t.pullOut)busPullOut(g,t,dt);
     else if(t.returnLane!==undefined)busReturn(g,t,dt);
+    if(t.yielding)moveAside(g,t,dt,lights);
   }
   for(const t of list){
     const gap=t.z-g.dist;
@@ -284,6 +285,53 @@ function moveTraffic(g,dt){
       }
     }
   }
+}
+
+// Only through traffic responds. A horn never clears a stopped queue,
+// changes a timed challenge, or moves a crossing user or another racer.
+function hornYield(g){
+ if(!g?.trafficFlow||g.jam||g.multi||g.mission||g.daily)return false;
+ // The solver orders traffic by distance. Only the nearest vehicle in
+ // the driver's path can hear the request, even on repeated taps.
+ for(const t of g.traffic){
+   const gap=t.z-g.dist,w=widths[t.type];
+   if(gap>42)break;
+   if(!w||gap<=0||t.passed||Math.abs(t.x-g.x)>(g.car.width+w)*.5+.24)continue;
+   if(t.hit||t.deflect||t.merge||t.pullOut||t.returnLane!==undefined||t.yielding||
+      t.queue||t.row||t.rival||t.ghost||t.speed<2.5||gap<Math.max(7,(g.v/3.6-t.speed)*.65))return false;
+   const side=Math.sign(t.x-g.x)||-1;
+   const edge=(g.route.lanes-1)*1.825;
+   const centre=Math.round((t.x+edge)/3.65)*3.65-edge;
+   const room=1.825-w*.5-.16-side*(t.x-centre);
+   const reach=Math.min(room,w<1?.97:w<1.5?.78:w<2?.52:.28);
+   const target=t.x+side*reach;
+   if(reach<.2||!yieldClear(g,t,target))return false;
+   if(g.lights?.some((l,i)=>l&&l.z>=t.z&&l.z-t.z<35&&signalState(g,i)?.color!=='green'))return false;
+   t.yielding={home:t.x,target,elapsed:0};
+   return true
+ }
+ return false
+}
+function yieldClear(g,t,target){
+ const blocked=u=>u&&u!==t&&!u.finishTime&&Math.abs(u.z-t.z)<9&&
+   Math.abs(u.x-clamp(u.x,Math.min(t.x,target),Math.max(t.x,target)))<
+     (widths[t.type]+(u.w||widths[u.type]||2))*.5+.35;
+ return !g.traffic.some(blocked)&&!blocked(g.rival)&&!g.extraRivals?.some(blocked)&&
+   !g.streetUsers?.some(blocked)&&!g.works?.some(w=>w.start<t.z+14&&w.end>t.z)
+}
+function moveAside(g,t,dt,lights){
+ const m=t.yielding,gap=t.z-g.dist;
+ if(t.hit||t.passed||t.deflect){t.yielding=null;return}
+ m.elapsed+=dt;
+ if(t.speed<2.5||lights.some(l=>l.z>=t.z&&l.z-t.z<35))return;
+ const back=m.elapsed>2.2,target=back?m.home:m.target;
+ // Never sweep back across an approaching car. Stop easing out, too,
+ // if the driver has switched to the other side in the meantime.
+ if(gap<(back?Math.max(12,(g.v/3.6-t.speed)*1.55):5)||
+    (!back&&(m.target-m.home)*(t.x-g.x)<0)||!yieldClear(g,t,target))return;
+ const step=dt*(back?.64:widths[t.type]<1.5?1.05:.58);
+ t.x+=clamp(target-t.x,-step,step);
+ if(back&&t.x===target)t.yielding=null
 }
 
 // A passing car may interrupt the move. Resume only when the bus can

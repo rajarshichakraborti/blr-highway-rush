@@ -157,7 +157,9 @@ function measure(buffer,name){
  assert.equal(signatures.size,4);assert.equal(app.ctxs.length,1);
  app.click('next');assert.equal(app.nowPlaying(),titles[0]);app.click('prev');assert.equal(app.nowPlaying(),titles[3]);app.select(1);assert.equal(app.nowPlaying(),titles[1]);app.advance(4500);assert.equal(app.ctxs[0].active().length,1);
  app.deck.emit('click',new UI({tag:'a'}));assert.equal(app.state(),'Paused');app.click('play');
- assert.equal((app.html.match(/https:\/\/open.spotify.com\/track\//g)||[]).length,6);assert.equal((app.html.match(/https:\/\/music.youtube.com\/watch/g)||[]).length,6);
+ assert.equal((app.html.match(/https:\/\/open.spotify.com\/track\//g)||[]).length,9);assert.equal((app.html.match(/https:\/\/music.youtube.com\/watch/g)||[]).length,9);
+ assert.ok(app.html.includes("Espresso") && app.html.includes("2qSkIjg1o9h3YT9RAgYN75") && app.html.includes("eVli-tstM5E"));
+ assert.ok(app.html.includes("With You") && app.html.includes("Sleepless") && app.html.includes("0xIuPDzJSnJywALez8dwKR") && app.html.includes("sdhsp6NaB-A"));
  app.files({name:'readme.txt',type:'text/plain'});assert(!app.el('.fm-error').hidden);assert.equal(app.nowPlaying(),titles[1]);
  const f1={name:'Drive 1.wav',type:'audio/wav'},f2={name:'After <dark>.m4a',type:''};
  app.files(f1,f2);const {audio,ctx}=app.installed();assert.equal(app.nowPlaying(),'Drive 1');assert.equal(app.urls.get(audio.src),f1);assert(!audio.paused);assert.equal(app.urls.size,1);assert.equal(ctx.media.length,1);assert.equal(ctx.media[0].gainTo(ctx.destination),.56);

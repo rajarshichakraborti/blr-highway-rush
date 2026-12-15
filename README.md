@@ -6,6 +6,8 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
 
+[Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
+
 ## Beat the commute
 
 Take the same car, weather and traffic as your friends. The daily challenge changes at midnight in Bengaluru. A collision costs three seconds and a red light costs five. Dodge potholes for 25 points each. Points are separate from your finishing time. Brake before the gravel, then accelerate as grip returns.
@@ -21,13 +23,15 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 - Tap the dial for Comfort, Auto or Dynamic, chase or cockpit view, lighting, weather, sprint difficulty, traffic and automatic acceleration. Select Monsoon for road reflections, rain and working cockpit wipers.
 - Start the drive and hold the accelerator after the countdown. Brake into turns. Clean overtakes recharge Speed Mode.
 - Press the map during a drive to pause and inspect upcoming checkpoints. The blue line shows completed distance.
-- On a phone, hold the steering and pedal buttons together. Landscape gives the widest road view.
+- On a phone, hold Accelerator with your right thumb and drag the round joystick sideways with your left thumb. Drag farther to steer harder. Let go to centre it. Landscape gives the widest road view.
 
 | Action | Keyboard |
 | --- | --- |
 | Accelerate / brake | W / S or up / down |
 | Steer | A / D or left / right |
 | Speed Mode | Space or Shift |
+| Horn | H |
+| Request fuel on a long drive | F |
 | Change drive mode | M |
 | Change camera | C |
 | Map | Tab |
@@ -57,6 +61,12 @@ Choose Solo or up to three AI opponents. Rivals have markers and can pass throug
 Pick 1 vs 1 or 2 vs 2, then share the room link. All drivers must tap Ready. The room shares game positions, penalties and times. The lowest adjusted team time wins. Each clean overtake earns 10 points. Every 100 points removes one second from the total, up to 15 seconds.
 
 This repository contains the static client. The two official hosts use a shared room service. Self-hosted copies need a compatible room service at `/api/room` to play online. Solo, AI and shared ghost challenges work without it.
+
+## Street banners
+
+Bengaluru and Delhi drives show public excerpts on buildings. The two official hosts request the shared [billboards.json](billboards.json) from GitHub Pages without credentials and draw only plain text. Bundled posts work offline. A new feed applies to subsequent drives. The next banner index stays in local browser storage. Public posts are checked daily, with no promise that X exposes every post.
+
+Keep each feed entry to one of the two permitted handles and a short attributed excerpt. Where available, id is a status ID string. The renderer wraps at 34 characters and fits up to four lines. Verify changes with the feed test before publishing. No X account or keys are required on the player’s device.
 
 ## Game activity
 
@@ -88,6 +98,13 @@ node tests/rivals.cjs
 node tests/flow-map.cjs
 node tests/nearby.cjs
 node tests/radio.cjs
+node tests/horn-traffic.cjs
+node tests/instruments.cjs
+node tests/fuel.cjs
+node tests/paint.cjs
+node tests/boards.cjs
+node tests/landmarks.cjs
+node tests/feed.cjs
 ```
 
 The tests run the game scripts with a simulated clock, browser and inputs. They cover handling, route links, missions and daily replays. They do not contact the public counters or send invitations.

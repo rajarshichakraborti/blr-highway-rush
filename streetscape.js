@@ -546,7 +546,7 @@ function makeStreetscape(night=false){
       }
     }
   }
-  function tech(i){
+  function tech(i,bare=false){
     const dims=[[363,552],[456,410],[338,657]][i];
     return sprite(...dims,84504+i,(w,h)=>{
       if(i===0){
@@ -581,7 +581,7 @@ function makeStreetscape(night=false){
       }
       if(night)glow(w/2,h-22,101,48,'#f4b263',.32)
       const [bx,by,bw]=[[26,119,197],[15,151,177],[16,263,178]][i];
-      paintHoarding(ctx,bx,by,bw,bw*140/480,i,night)
+      if(!bare)paintHoarding(ctx,bx,by,bw,bw*140/480,i,night)
     })
   }
 
@@ -651,7 +651,7 @@ function makeStreetscape(night=false){
   }
   const three=fn=>[0,1,2].map(fn);
   return {
-    shops:three(shops),tech:three(tech),housing:three(housing),
+    shops:three(shops),tech:three(i=>tech(i)),facades:three(i=>tech(i,true)),housing:three(housing),
     trees:[broadleaf(0),broadleaf(1),palms(),broadleaf(3)],shrubs:three(shrubs),billboards:three(billboard)
   };
 }

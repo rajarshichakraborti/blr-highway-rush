@@ -39,7 +39,7 @@ const commute=(()=>{
    const heading=demo?'Silk Board challenge':friend?'A friend challenged you':self?'Race your best run':validTime?'Beat your friend’s time':'Daily challenge';
    const context=demo?'Beat the ghost car to Silk Board. You can drive through the ghost.':friend?'Beat your friend’s time. Their ghost car can’t hit you.':self?'Race the ghost of your best run. Can you shave off a second?':link&&(code||validTime)?'The replay is missing. You can still race the clock.':'Set a time, then send your run to a friend to race.';
    const controls=typeof matchMedia!=='undefined'&&(matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:600px)').matches)?
-     'Hold Gas. Steer with ◀ ▶ and brake before turns. Tap Speed Mode to boost.':'Hold ↑ or W for gas. Steer with ← →, brake with ↓ and boost with Space.';
+     'Hold Accelerator. Drag the joystick to steer and brake before turns. Tap Speed Mode to boost.':'Hold ↑ or W to accelerate. Steer with ← →, brake with ↓ and boost with Space.';
    const stamp=demo?'Ghost race':d.key===today()?'Today':d.key;
    sheet('Beat '+time(d.target),
      '<div class="dailyMeta"><span>'+heading+'</span><b>'+stamp+'</b></div>'+
@@ -49,7 +49,7 @@ const commute=(()=>{
      '<p class="intro">'+context+' <b>Each hit adds 3s. Running a red adds 5s.</b> Dodge potholes for 25 bonus points.</p>'+
      '<p class="howDaily">'+controls+'</p>'+
      btn('goDaily',icon('flag')+(demo?'Race the ghost':friend?'Race your friend':self?'Race your ghost':'Race now'),true)+
-     '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('close','Choose car & route')+'</div>'+btn('online','Multiplayer · 1 vs 1 or 2 vs 2'))
+     '<div class="dailyExtras">'+btn('dailyCopy','Copy challenge link')+btn('freeCar','Change car · Free drive')+'</div>'+btn('online','Multiplayer · 1 vs 1 or 2 vs 2'))
  }
  function boot(fromSetup){
    if(!window.location?.href)return;
@@ -142,6 +142,11 @@ const commute=(()=>{
    else if(cmd==='close'&&panel==='daily'){
      try{history.replaceState(null,'',window.location.pathname)}catch{}
      storage.set('welcomed',true);dismiss()
+   }
+   else if(cmd==='freeCar'&&panel==='daily'){
+     action('close');
+     Object.assign(prefs,{section:briefing.section,reverse:false,job:null,longDrive:false,density:'live'});
+     showRoute(briefing.i);grid.pick()
    }
    else if(cmd==='goDaily')go();
    else if(cmd==='dailyCopy'||cmd==='dailySend')share(cmd==='dailySend');

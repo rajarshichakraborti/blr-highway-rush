@@ -24,6 +24,7 @@ function radioNext(){}function radioSheet(){}
 return {get state(){return g},get mode(){return mode},get car(){return ci},get route(){return ri},get panel(){return panel},
 cars,routes,widths,driveModes,dealerTunes,prefs,specs,start,simulate,updateHUD,moveTraffic,impact,finish,savedTrip,saveTrip,loadTrip,
 lastPassed,recordKey,cornerAhead,mapIndex,signalState,checkLight,signalHUD,gameHour,localClock,lighting,driveConditions,roadFeed,errands,jobClock,setJob,missionOf,prepareTraffic,handleCar,records,held,release,command,changePref,tuneName,showCar,showRoute,runRoute,storage,raceTime,
+steeringInput:()=>steeringInput(),
 setup(car,route,map=0,profile=1,traffic='live',long=false,auto=0){
  Object.assign(prefs,{drive:profile,autoGas:auto,density:traffic,longDrive:long});ci=car;ri=route;const build=cars[car].builds[map];tune=build.stage;prefs.tuner=build.kind;dealerPref=map===2;
  start();
@@ -39,13 +40,16 @@ function createBrowser(store=new Map(),hour=10) {
     constructor(...args){super(...(args.length?args:[LocalDate.now()]))}
  }
  const frames=new Map(),nodes=new Map();
- const node=()=>{const events={},classes=new Set();return {dataset:{},style:{},children:[],tagName:'BUTTON',offsetTop:0,offsetLeft:0,clientWidth:0,clientHeight:0,scrollTop:0,scrollLeft:0,open:false,
+ const node=()=>{const events={},classes=new Set(),captured=new Set();return {dataset:{},style:{},children:[],tagName:'BUTTON',offsetTop:0,offsetLeft:0,clientWidth:0,clientHeight:0,scrollTop:0,scrollLeft:0,open:false,
   addEventListener(key,callback){(events[key]??=[]).push(callback)},emit(key,data={}){for(const fn of events[key]||[])fn({preventDefault:noop,repeat:false,target:this,...data})},
   closest(){return this},classList:{add(k){classes.add(k)},remove(k){classes.delete(k)},toggle(k,b){if(b)classes.add(k);else classes.delete(k)},contains(k){return classes.has(k)}},
-  focus:noop,blur:noop,setAttribute(key,v){this[key]=String(v)},append(c){if(c.id)nodes.set('#'+c.id,c)},remove(){if(this.id)nodes.delete('#'+this.id)},setPointerCapture:noop,
+  focus:noop,blur:noop,setAttribute(key,v){this[key]=String(v)},getAttribute(key){return this[key]??null},append(c){if(c.id)nodes.set('#'+c.id,c)},remove(){if(this.id)nodes.delete('#'+this.id)},
+  setPointerCapture(id){captured.add(id)},hasPointerCapture(id){return captured.has(id)},releasePointerCapture(id){captured.delete(id)},
   showModal(){this.open=true},close(){this.open=false}}};
  const el=s=>{if(s==='#continueTrip'&&!nodes.has(s))return null;if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)};
- const buttons=['left','right','gas','brake','boost'].map(control=>{const b=node();b.dataset.control=control;return b});
+ const buttons=['gas','brake','boost'].map(control=>{const b=node();b.dataset.control=control;return b});
+ const slider=Object.assign(el('#steering'),{id:'steering',tagName:'DIV',role:'slider',clientWidth:120,clientHeight:120,
+   getBoundingClientRect(){return {left:29,top:478,width:120,height:120,right:149,bottom:598}}});
  const document=Object.assign(node(),{activeElement:Object.assign(node(),{tagName:'BODY'}),createElement:node,querySelector:el,querySelectorAll:s=>s==='[data-control]'?buttons:[]});
  const window=Object.assign(node(),{location:new URL('https://game.test/')}),env={document,window,Date:LocalDate,performance:{now:()=>ms},requestAnimationFrame(fn){frames.set(++index,fn);return index},cancelAnimationFrame(id){frames.delete(id)},setTimeout:noop,
  localStorage:{getItem(k){return store.get(k)??null},setItem(k,v){store.set(k,v)}},Image:class{constructor(){this.complete=true;this.naturalWidth=300}}};
@@ -55,8 +59,14 @@ function createBrowser(store=new Map(),hour=10) {
  function startLine(){assert.equal(a.mode,'count');for(let n=0;n<60&&a.mode==='count';n++)tick(50);assert.equal(a.mode,'drive');}
  function key(code,down=true){window.emit(down?'keydown':'keyup',{code})}
  function pointer(ctrl,id,kind='pointerdown'){buttons.find(b=>b.dataset.control===ctrl).emit(kind,{pointerId:id})}
+ function stick(id,kind='pointerdown',x=0,y=0){
+   const rect=slider.getBoundingClientRect();
+   slider.emit(kind,{pointerId:id,pointerType:'touch',button:0,buttons:kind==='pointerup'?0:1,
+    clientX:rect.left+rect.width*(1+x)/2,clientY:rect.top+rect.height*(1+y)/2});
+   if(['pointerup','pointercancel','lostpointercapture'].includes(kind))slider.releasePointerCapture(id)
+ }
  function select(data){document.emit('click',{target:Object.assign(node(),{dataset:data})})}
- return {a,el,window,document,key,pointer,tick,wait,startLine,select,store,frames,advanceHour(h){hour=h},advance(dt){ms+=dt}}
+ return {a,el,window,document,key,pointer,tick,wait,startLine,select,store,frames,stick,advanceHour(h){hour=h},advance(dt){ms+=dt}}
 }
 const problems=[],warnings=new Set();
 function test(label,fn){try{fn();console.log('PASS',label)}catch(e){console.error('FAIL',label,e.stack);problems.push(label)}}
@@ -348,7 +358,7 @@ test('countdown, stopped timer, no movement from steering alone, HUD, pause and 
  a.command('start');assert.equal(a.mode,'count');assert.equal(el('#callout').textContent,'3');
  key('ArrowUp');wait(900);assert.equal(a.state.time,0);assert.equal(a.state.dist,0);key('ArrowUp',false);
  a.command('pause');wait(6000);assert.equal(a.mode,'paused');key('KeyP');b.startLine();key('KeyA');wait(2500);
- assert.equal(a.state.time,0);assert.equal(a.state.dist,0);assert.equal(el('#callout').textContent,'Hold gas to start');key('KeyA',false);
+ assert.equal(a.state.time,0);assert.equal(a.state.dist,0);assert.equal(el('#callout').textContent,'Hold Accelerator to start');key('KeyA',false);
  key('ArrowUp');wait(2000);near(a.state.time,2);assert.ok(a.state.v>35);assert.ok(a.state.dist>0);
  const t=a.state.time,dist=a.state.dist;key('Escape');assert.equal(a.mode,'paused');assert.equal(a.held('gas'),false);wait(10000);near(a.state.time,t);
  a.command('resume');wait(400);near(a.state.time,t+.4);assert.ok(a.state.dist>dist);assert.equal(el('#speed').textContent,Math.round(a.state.v));
@@ -362,13 +372,47 @@ test('all keyboard mappings, multi-touch, brake priority, recovery, held-input c
  }
  key('KeyW');key('ArrowUp');key('KeyW',false);assert.ok(a.held('gas'),'W release cleared held ArrowUp');key('ArrowUp',false);
  pointer('gas',2);wait(3000);const g=a.state;assert.ok(g.v>60);
- pointer('left',3);wait(620);assert.ok(g.x< -.5,g.x);pointer('left',3,'pointercancel');assert.ok(a.held('gas')&&!a.held('left'));
- pointer('right',5);wait(1650);assert.ok(g.x>0,g.x);pointer('right',5,'lostpointercapture');assert.ok(!a.held('right'));
+ b.stick(3,'pointerdown',-1);wait(620);assert.ok(g.x< -.5,g.x);b.stick(3,'pointercancel');assert.ok(a.held('gas'));near(a.steeringInput(),0);
+ b.stick(5,'pointerdown',1);wait(1650);assert.ok(g.x>0,g.x);b.stick(5,'lostpointercapture');near(a.steeringInput(),0);
  const v=g.v;pointer('brake',7);pointer('boost',8);wait(400);assert.ok(g.v<v-20);assert.ok(!g.boost);assert.equal(g.charge,1);
  pointer('gas',2,'pointerup');pointer('boost',8,'pointerup');wait(2000);assert.equal(g.v,0);
  pointer('brake',7,'pointerup');wait(500);assert.equal(g.v,0);
  key('Space');wait(700);assert.ok(g.v>26&&g.charge<1);a.command('pause');
  assert.ok(!a.held('boost'));a.command('resume');wait(200);assert.equal(g.boost,false);
+});
+test('analog steering dead zone, fractional lock, capture, independent gas and pause cleanup',()=>{
+ if(html){
+   const page=fs.readFileSync(html,'utf8'),sliders=page.match(/<[^>]*\bid="steering"[^>]*>/g)||[];
+   assert.equal(sliders.length,1);assert.match(sliders[0],/\brole="slider"/);
+   assert.match(page,/\bid="stickThumb"/);
+   assert.doesNotMatch(page,/data-control="(?:left|right)"/)
+ }
+ const b=createBrowser(),{a,key,stick,pointer,wait}=b,slider=b.el('#steering');
+ a.setup(0,0,1,1,'empty');b.startLine();pointer('gas',1);wait(1800);
+ stick(2);assert.ok(slider.hasPointerCapture(2));near(a.steeringInput(),0);
+ stick(2,'pointermove',.02,.8);near(a.steeringInput(),0);
+ stick(2,'pointermove',.3);const partial=a.steeringInput();assert.ok(partial>0&&partial<1);
+ assert.equal(slider.getAttribute('aria-valuenow'),String(Math.round(100*partial)));
+ wait(260);assert.ok(a.state.steer>0&&a.state.steer<=partial+.00001);
+ stick(3,'pointerdown',-1);stick(3,'pointermove',-.85);near(a.steeringInput(),partial);
+ stick(3,'pointerup');near(a.steeringInput(),partial);
+ stick(2,'pointermove',-.3);near(a.steeringInput(),-partial);
+ stick(2,'pointermove',-.66);near(a.steeringInput(),-1);assert.equal(slider.getAttribute('aria-valuetext'),'100% left');
+ pointer('gas',1,'pointerup');near(a.steeringInput(),-1);assert.ok(!a.held('gas'));
+ stick(2,'pointermove',2);near(a.steeringInput(),1);
+ pointer('gas',4);stick(2,'pointerup');near(a.steeringInput(),0);assert.ok(a.held('gas'));
+ assert.equal(slider.getAttribute('aria-valuetext'),'Straight');assert.equal(b.el('#stickThumb').style.transform,'translateX(0%)');
+ for(const end of ['pointercancel','lostpointercapture']){
+   stick(5,'pointerdown',-1);near(a.steeringInput(),-1);stick(5,end);near(a.steeringInput(),0);
+   stick(5,'pointermove',1);near(a.steeringInput(),0);assert.ok(a.held('gas'))
+ }
+ stick(6,'pointerdown',1);near(a.steeringInput(),1);a.command('pause');near(a.steeringInput(),0);assert.ok(!a.held('gas'));
+ assert.ok(!slider.hasPointerCapture(6));stick(8,'pointerdown',-1);near(a.steeringInput(),0);
+ a.command('resume');stick(6,'pointermove',-1);near(a.steeringInput(),0);
+ stick(7,'pointerdown',-1);near(a.steeringInput(),-1);b.window.emit('resize');near(a.steeringInput(),0);assert.ok(!slider.hasPointerCapture(7));
+ for(const [code,lock] of [['ArrowLeft',-1],['ArrowRight',1],['KeyA',-1],['KeyD',1]]){
+   key(code);near(a.steeringInput(),lock);key(code,false);near(a.steeringInput(),0)
+ }
 });
 test('speed mode discharge, lockout, coasting, release-to-rearm, recharge, HUD',()=>{
  const b=createBrowser(),{a,key,wait}=b;
@@ -461,7 +505,7 @@ test('fresh page restores trip, route/car/tune, progress and presets, terminal r
  nb.a.command('continue');nb.startLine();const ng=nb.a.state;
  for(const p of ['dist','x','time','hits','passes','peak','charge'])assert.equal(ng[p],saved[p]);assert.equal(ng.route.id,'square');assert.equal(ng.v,0);assert.equal(nb.a.car,2);assert.equal(ng.stats.hp,a.cars[2].hp[2]);assert.equal(nb.a.prefs.density,'light');
  assert.equal(ng.checkpoint,nb.a.lastPassed(ng.route.marks,ng.dist));
- nb.wait(2200);assert.equal(ng.time,saved.time);assert.equal(ng.dist,saved.dist);assert.equal(nb.el('#callout').textContent,'Hold gas to start');
+ nb.wait(2200);assert.equal(ng.time,saved.time);assert.equal(ng.dist,saved.dist);assert.equal(nb.el('#callout').textContent,'Hold Accelerator to start');
  run(nb,170,true);assert.equal(nb.a.savedTrip(),null);assert.ok(nb.a.records['square-long-light']);
  const again=createBrowser(nb.store);assert.deepEqual(again.a.records,nb.a.records);assert.equal(again.a.savedTrip(),null);
 });

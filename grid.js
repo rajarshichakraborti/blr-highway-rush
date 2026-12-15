@@ -12,12 +12,26 @@ const grid=(()=>{
   panel=online?'online':'grid';
   paint()
  }
+ let carReturn='grid';
+ function pick(from=panel){
+   if(mode!=='home')return;
+   if(!['grid','online'].includes(from)){
+     direction=!!prefs.reverse;
+     density=prefs.density;bots=prefs.opponent==='solo'?0:prefs.bots||1;
+     if(prefs.job)prefs.job=null
+   }
+   carReturn=from==='online'?'online':'grid';panel='pickCar';
+   sheet('Choose your car','<div class="region">12 used cars · '+(carReturn==='online'?'Everyone races your choice':'Tap a car to continue')+'</div><div class="carGrid">'+
+    cars.map((c,i)=>'<button data-cmd="pick-'+i+'" aria-pressed="'+(ci===i)+'"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+c.name+'</strong><span>'+c.year+' · '+c.engine+'</span></button>').join('')+
+    '</div>'+btn('returnGrid','Back to race setup'))
+ }
  function paint(){
   const online=panel==='online',r=runRoute(ri,online?false:prefs.longDrive,online?null:prefs.section,direction);
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
   sheet(online?'Multiplayer':'Which direction?',
    '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
+   '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
    '<p class="goPlaces">'+r.stops[0]+' → '+(r.loop?'via '+r.stops[1]:r.stops.at(-1))+'</p>'+
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
@@ -32,6 +46,11 @@ const grid=(()=>{
   drawRouteMap($('#gridRoute'),r,0,false,0)
  }
  function action(cmd){
+  if(cmd==='pickCar'){pick();return true}
+  if(panel==='pickCar'&&(cmd==='returnGrid'||/^pick-[0-9]+$/.test(cmd))){
+   if(cmd!=='returnGrid')showCar(Number(cmd.slice(5)));
+   panel=carReturn;paint();return true
+  }
   if(cmd==='grid'){show();return true}
   if(cmd==='online'){show(true);return true}
   if(cmd==='nearby'){nearbySheet();return true}
@@ -52,7 +71,7 @@ const grid=(()=>{
   }else return false;
   return true
  }
- return {show,action,paint}
+ return {show,action,paint,pick}
 })();
 // Short, non-graphic callouts remain readable without audio.
 function streetReaction(kind){

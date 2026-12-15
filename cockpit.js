@@ -175,7 +175,7 @@ var drawCockpit = (() => {
     const {side,small,cayenne}=s;
     if(cayenne){
       porscheDial(c,-163,12,small,'oil',s);porscheDial(c,163,12,small,'fuel',s);
-      porscheNeedle(c,-163,12,small,.46);porscheNeedle(c,163,12,small,.8);
+
     }
     porscheDial(c,-side,2,s.sideR,'speed',s);
     porscheDial(c,side,2,s.sideR,'nav',s);
@@ -183,6 +183,10 @@ var drawCockpit = (() => {
   }
   function porscheLive(c,s,g,speed,gear,rev,ink){
     const {side,sideR}=s;
+    if(s.cayenne){
+      porscheNeedle(c,-163,12,s.small,.46+.48*(g.motorState?.heat||0));
+      porscheNeedle(c,163,12,s.small,g.fuel?fuel.level(g):.8);
+    }
     porscheNeedle(c,-side,2,sideR,speed/280);
     porscheNeedle(c,0,-6,72,rev);
     // Draw the readout after the needle in case it traverses the LCD bezel.
@@ -604,12 +608,23 @@ var drawCockpit = (() => {
     let gear=1;
     while(gear<up.length-1&&speed>up[gear]*top)gear++;
     const low=gear===1?(s.id==='compasspetrol'?.103:.14):.418;
-    const rev=low+(.763-low)*(speed/top-up[gear-1])/(up[gear]-up[gear-1]);
+    gear=g.motorState?.gear??gear;
+    const rev=g.motorState?.rev??(low+(.763-low)*(speed/top-up[gear-1])/(up[gear]-up[gear-1])+(boosting?.065:0));
     c.save();c.translate(s.cx,s.cy);c.scale(s.scl,s.scl);
-    if(s.porsche){porscheLive(c,s,g,speed,gear,rev+(boosting?.065:0),ink);c.restore();return}
-    needle(c,-109,rev+(boosting?.065:0),s.accent);
+    if(s.porsche){porscheLive(c,s,g,speed,gear,rev,ink);c.restore();return}
+    if(g.motorState){
+      const heat=g.motorState.heat;
+      circle(c,-109,0,49,null,'#454b56',4,.307*pi,.693*pi);
+      circle(c,-109,0,49,null,heat>.65?'#ff653d':s.accent,3,(.54-.224*heat)*pi,.693*pi);
+    }
+    if(g.fuel){
+      const level=fuel.level(g);
+      circle(c,109,0,49,null,'#454b56',4,.307*pi,.693*pi);
+      circle(c,109,0,49,null,level<.22?'#ff9737':s.accent,3,(.693-.385*level)*pi,.693*pi);
+    }
+    needle(c,-109,rev,s.accent);
     needle(c,109,speed/(s.jeep?240:320),s.accent);
-    label(c,(manual?'M':boosting?'S':'D')+gear,-24,-40,13,ink);
+    label(c,(boosting||prefs.drive===2?'S':manual?'M':'D')+gear,-24,-40,13,ink);
     label(c,boosting?'BOOST':['COMFORT','AUTO','DYNAMIC'][prefs.drive],18,-39,9,boosting?ink:'#a8c8dc',38);
     label(c,Math.round(speed),0,-5,35,ink,75);
     c.restore();

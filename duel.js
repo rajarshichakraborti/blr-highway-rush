@@ -49,7 +49,7 @@ const duel=(()=>{
      '<div class="inviteSummary"><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+r.stops[0]+' → '+(r.loop?r.stops[1]:r.stops.at(-1))+'</b><small>'+c.name+' · Stock · '+kmLabel(r.km)+'<br>'+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+directionLabel(r,d.reverse)+'</small></div></div>'+
      '<div id="seats"></div><div id="sharing"><input type="text" id="inviteUrl" class="roomLink" readonly aria-label="Room link">'+
      '<div class="teamModes">'+btn('copyRoom','Copy link')+btn('sendRoom','Share invite')+'</div></div>'+
-     '<p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Gas or ↑ at GO. Steer with ◀ ▶. Race through the other players. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Earn 100 pts to shave 1s off your time.</p>'+
+     '<p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. Race through the other players. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Earn 100 pts to shave 1s off your time.</p>'+
      btn('ready','Ready',true)+btn('close','Leave room'),false);
    $('#inviteUrl').value=s.url;
    drawLobby(s)

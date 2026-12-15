@@ -9,14 +9,15 @@
 <link rel="preload" href="art/blr.webp" as="image">
 <link rel="preload" href="art/a4.webp" as="image">
 <link rel="stylesheet" href="style.css?v=322428e1a4">
-<link rel="stylesheet" href="race.css?v=df484017c4">
+<link rel="stylesheet" href="race.css?v=a3bf49a082">
 <link rel="stylesheet" href="drive.css?v=96e8a8cd28">
 <link rel="stylesheet" href="radio.css?v=40ff62f437">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css?v=a916ff12d5">
 <link rel="stylesheet" href="city.css?v=d4cfa93760">
 <link rel="stylesheet" href="nearby.css?v=24dfbff04b">
-<link rel="stylesheet" href="grid.css?v=3c34fd2be7">
+<link rel="stylesheet" href="grid.css?v=d4a1706065">
+<link rel="stylesheet" href="fuel.css?v=fce67136df">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BLR Highway Rush">
 <meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
@@ -109,19 +110,32 @@
     </nav>
   </div>
   <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
-  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
+  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div></div>
   <div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span></div>
   <div id="songText" hidden></div>
   <div id="callout" role="status"></div>
   <div id="controls">
-    <div class="pair">
-      <button data-control="left" aria-label="Steer left"><svg><use href="#prev"/></svg><kbd>←</kbd></button>
-      <button data-control="right" aria-label="Steer right"><svg><use href="#next"/></svg><kbd>→</kbd></button>
+    <div class="stickSlot">
+      <div id="steering" role="slider" tabindex="0" aria-label="Steering joystick" aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Straight" aria-keyshortcuts="ArrowLeft ArrowRight A D" title="Drag to steer · Release to centre">
+        <svg class="stickRing" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M18 35a49 49 0 0 1 84 0M18 85a49 49 0 0 0 84 0" stroke-dasharray="1 5.6" stroke-width="3"/>
+          <path d="M60 8v8M60 104v8" stroke-width="3" stroke="var(--lime)"/>
+          <path d="M16 54l-6 6 6 6M104 54l6 6-6 6" stroke="white" stroke-width="2.5"/>
+        </svg>
+        <span id="stickThumb" aria-hidden="true"><svg viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="12.4" stroke-width="2.4"/><path d="M4 14Q16 10.5 28 14M4 15Q14 16 14 28M28 15Q18 16 18 28"/><circle cx="16" cy="16" r="1.6" stroke="none" fill="currentColor"/>
+        </svg></span>
+      </div>
     </div>
+    <button id="honk" aria-label="Horn" title="Horn (H)">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13h6l9-7v20l-9-7H5zM11 14v4M5 11v10M24 11q5 5 0 10M27 8q8 8 0 16"/></svg>
+      <span>Horn</span><kbd>H</kbd>
+    </button>
+    <div id="hornReply" role="status" hidden></div>
     <button data-control="boost" aria-label="Speed mode"><svg><use href="#bolt"/></svg><span>Speed mode</span><kbd>Space</kbd></button>
     <div class="pair">
       <button data-control="brake" aria-label="Brake"><svg><use href="#brake"/></svg><span>Brake</span><kbd>↓</kbd></button>
-      <button data-control="gas" aria-label="Accelerate"><svg><use href="#pedal"/></svg><span>Gas</span><kbd>↑</kbd></button>
+      <button data-control="gas" aria-label="Accelerator"><svg><use href="#pedal"/></svg><span>Accelerator</span><kbd>↑</kbd></button>
     </div>
   </div>
 </main>
@@ -129,16 +143,16 @@
 <script src="data.js?v=9c370d11e8"></script>
 <script src="routes.js?v=f5d7e74f3b"></script>
 <script src="traffic.js?v=53aface700"></script>
-<script src="trafficflow.js?v=cbed7435d2"></script>
-<script src="streetscape.js?v=2c931e4c56"></script>
+<script src="trafficflow.js?v=21834dc2ee"></script>
+<script src="streetscape.js?v=c0472862c6"></script>
 <script src="music.js?v=00b07c635d"></script>
 <script src="maps.js?v=680ecd7f1c"></script>
-<script src="cockpit.js?v=4329fdda50"></script>
-<script src="render.js?v=5d7e0478ce"></script>
-<script src="radio.js?v=3522cd1108"></script>
-<script src="drive.js?v=ecd5b5b642"></script>
+<script src="cockpit.js?v=9d0fa8c8aa"></script>
+<script src="render.js?v=b14a56943f"></script>
+<script src="radio.js?v=aa853c0ab6"></script>
+<script src="drive.js?v=8c99b30ffe"></script>
 <script src="rival.js?v=507d4580d6"></script>
-<script src="engine.js?v=a884019041"></script>
+<script src="engine.js?v=5b89050f4a"></script>
 <script src="monsoon.js?v=a1677f32c2"></script>
 <script src="challenge.js?v=c314410688"></script>
 <script src="counter.js?v=b1ecf44813"></script>
@@ -147,15 +161,18 @@
 <script src="adaptive.js?v=9c2bc5f7c0"></script>
 <script src="conditions.js?v=ad1736887e"></script>
 <script src="missions.js?v=3eb04757c1"></script>
-<script src="cityart.js?v=d83be28b8d"></script>
+<script src="cityart.js?v=0401fa8474"></script>
 <script src="hazards.js?v=a5ee8fae8f"></script>
 <script src="works.js?v=1013ab8a18"></script>
 <script src="ghost.js?v=edfe94453d"></script>
-<script src="daily.js?v=25c9214e54"></script>
+<script src="daily.js?v=bf74912d4f"></script>
 <script src="nearby.js?v=1d5481e1d1"></script>
-<script src="grid.js?v=6d46d6c7bb"></script>
-<script src="duel.js?v=b7e51d611d"></script>
+<script src="grid.js?v=b70f7699c0"></script>
+<script src="duel.js?v=5c42881181"></script>
 <script src="jam.js?v=a8070c401d"></script>
 <script src="crossings.js?v=00deb69a02"></script>
-<script src="game.js?v=a89fa685ac"></script>
+<script src="boards.js?v=1801a94b50"></script>
+<script src="instruments.js?v=37c7d79e4b"></script>
+<script src="fuel.js?v=767d08afd1"></script>
+<script src="game.js?v=16fdbab260"></script>
 </body></html>

@@ -161,6 +161,7 @@ function createDriveAudio(ctx, master) {
     const gears=multiJet?manual:type==='cayenne'?eight:up;
     let gear=1;
     while(gear<gears.length-1 && ratio>gears[gear])gear++;
+    gear=g.motorState?.gear??gear;
     if(s.gear && gear>s.gear && gas)s.cut=t;
     s.gear=gear;
     const after=t-s.cut;
@@ -169,7 +170,7 @@ function createDriveAudio(ctx, master) {
     const shiftFloor=multiJet?.3:multiAir?.68:.45;
     const shift=shiftFloor+(1-shiftFloor)*unit((after/shiftTime-.37)/.63);
     const low=gear===1?(multiAir?.103:.14):.418;
-    const rev=unit(low+(.763-low)*(ratio-gears[gear-1])/(gears[gear]-gears[gear-1])+.065*boost);
+    const rev=g.motorState?.rev??unit(low+(.763-low)*(ratio-gears[gear-1])/(gears[gear]-gears[gear-1])+.065*boost);
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
     const rpm=(type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle);
     const speedScale=1+(drive-1)*.13;

@@ -437,7 +437,7 @@ function cityBlock(g,k){
   }
   for(let i=0;i<route.stops.length;i++){
     const z=i===0?21:route.marks[i]-9;
-    if(inside(z))sign(route.stops[i],z,i===route.stops.length-1||i%2?1:-1)
+    if(inside(z))sign(route.stops[i],z,i===0||i===route.stops.length-1||i%2?1:-1)
   }
   for(let j=0;j<10;j++){
     const z=base+12*j,b=k*10+j;
