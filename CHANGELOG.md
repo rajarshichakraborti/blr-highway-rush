@@ -1,5 +1,22 @@
 # BLR Highway Rush · 15 December 2026
 
+## 20 · Original cars and wider traffic view
+
+- **Original** is the default across all 15 garage choices. It brings back the earlier rear glass, badges, lights and bumper artwork. In WebGL the artwork follows the 3D body when the car turns, brakes or takes damage. The two Jeep Compass engines share one finish.
+- The earlier traffic models and wider chase camera are back. Cars grow into view more gradually on narrow screens. In Classic, a car alongside stays visible even after the game awards the pass.
+- Change **Pause → Drive settings → Car style** at any time. **Early 3D** brings back the first 3D models on WebGL 2. **Detailed** uses a different set of sculpted panels, wheels and lighting. Your choice stays on the device when you resume a saved trip.
+- Acceleration, braking, steering, traffic timing, damage rules and scoring are unchanged.
+
+| ORR East · Audi A4 | Version 19 | Version 20 · Original |
+| --- | --- | --- |
+| Chase camera | ![Previous chase camera](release/orr-after.jpg) | ![Restored view](release/orr-original.jpg) |
+| Photo mode | ![Previous A4](release/a4-photo.jpg) | ![Restored A4](release/a4-original.jpg) |
+| Portrait | ![Previous phone framing](release/phone19.jpg) | ![Restored phone framing](release/phone20.jpg) |
+
+[Q7 at dusk](release/q7-original.jpg) · [Drive the A4](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4&look=original) · [Drive the Q7](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=q7&look=original)
+
+These are scripted captures from the game renderer with the HUD hidden. The portrait comparison uses a 390 × 844 viewport at double resolution. Image quality varies by device.
+
 ## 19 · Car models and chase camera
 
 - All 15 garage choices now use revised 3D bodywork with model-specific rooflines, lights and trim. The two Compass engines share a body style. Side glass, seat silhouettes, number plates, wheel wells and exhausts have more detail. The bodies are built in code, with simulated cabin depth.

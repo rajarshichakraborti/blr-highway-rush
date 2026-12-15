@@ -440,7 +440,7 @@ function makeBlock(g,k){
  }
  return items
 }
-function visibleItems(g,near,far,depth=false){
+function visibleItems(g,near,far,depth=false,chase=false){
  let items=[];
  for(const k of g.blocks.keys())if(k<Math.floor(near/120)||k>Math.floor(far/120))g.blocks.delete(k);
  for(let k=Math.max(0,Math.floor(near/120));k<=Math.floor(far/120);k++){
@@ -467,7 +467,12 @@ function visibleItems(g,near,far,depth=false){
  if(typeof streetItems==='function')streetItems(g,near,far,items);
  for(let i=Math.max(0,g.hpIndex-1);i<g.holes.length&&g.holes[i].z<far;i++)if(g.holes[i].z>near)items.push(g.holes[i]);
  if(far>g.street?.hosur)hosurTraffic(g,near,far,items);
- for(const t of g.traffic)if(t.z<far&&(depth?t.z>near:!t.passed&&t.z>g.dist-.4))items.push(t);
+ // The scorekeeper may mark an overtake before the cab has left the frame.
+ for(const t of g.traffic){
+   if(t.z>=far)continue;
+   const beside=chase&&t.z<=g.dist&&t.z>near&&Math.abs(t.x-g.x)>(g.car.width+(t.w||widths[t.type]||2))*.46;
+   if(depth?t.z>near:beside||!t.passed&&t.z>g.dist-.4)items.push(t)
+ }
  if(g.pursuit)pursuit.items(g,near,far,items);
  if(g.rival&&!g.rival.hidden&&g.rival.z<far&&g.rival.z>=(depth?near:g.dist-.35)&&!g.rival.finishTime)items.push(g.rival);
  for(const o of g.extraRivals||[])if(!o.hidden&&!o.finishTime&&o.z<far&&o.z>=(depth?near:g.dist-.35))items.push(o);
@@ -548,9 +553,9 @@ function place(g,o,p){
  const sw=(o.w||widths[o.type])*p.u,sh=sw*img.height/img.width*(o.squash||1);
  let y=(o.type||o.road?p.y:p.ground)-(o.rise||0)*p.u;
  const extent=sw*.5+sh*Math.abs(o.lean||0);
- if(y-sh>H||y<0)return;
+ if(y<0)return;
  // A long vehicle may still fill the outer edge once the rear moves offscreen.
- if(x+extent<0||x-extent>W){
+ if(y-sh>H||x+extent<0||x-extent>W){
    if(visualStyle==='3d'&&(o.type||o.rival)&&Math.abs(x-W*.5)<W*.5+extent+p.u*11)
      street3D.vehicle(c,g,o,x,y,sw,sh,p.u);
    return
@@ -873,10 +878,10 @@ function drawClassic(g){
  const blend=1-Math.exp(-11*Math.max(0,g.time-(g.lensTime??0)));
  g.lensTime=g.time;
  const surge=g.surge=(g.surge||0)+(Number(!!g.boost)*clamp(g.v/100,0,1)-(g.surge||0))*blend;
- const F=h*(cabin?Math.min(aspect*.87,1.04):clamp(.84*aspect+.355,.705,1.235))*(1-.105*speed-surge*.065-pitch*.016);
- const foot=h*((portrait?.742:.828)+pitch*.011),hor=h*pitch*.017+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
+ const F=Math.min(w*(cabin?.87:1.03),h*(cabin?1.04:1.16))*(1-.105*speed-surge*.065-pitch*.016);
+ const foot=h*((portrait?.737:.81)+pitch*.011),hor=h*pitch*.017+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
  const seat=g.car.id.startsWith('compass')?1.66:g.car.id==='macan'?1.68:g.car.id==='cayenne'?1.82:g.car.id.startsWith('q')?1.8:1.48;
- const camera=cabin?seat:clamp(1.48/aspect,2.24+(seat-1.48)*.37,4.48);
+ const camera=cabin?seat:portrait?clamp(2.12/aspect,3.6,5.9):3.43;
  const yaw=g.yaw||0,look=yaw*(cabin?.58:.14);
  const back=cabin?1.45:F*camera/(foot-hor),camX=(cabin?g.x+.2:g.x*(portrait?.88:.68)-yaw*.85)-g.vx*.028,dir=path.heading[idx];
  const baseX=path.x[idx]+(d-idx)*dir,baseY=path.y[idx]+(d-idx)*(path.y[idx+1]-path.y[idx]);
@@ -914,7 +919,7 @@ function drawClassic(g){
  const near=d-back*.76;
  let stations=[near],j=Math.floor(near/2)*2+2;
  for(;j<d+far;){stations.push(j);j+=j-d>142?10:j-d>76?6:j-d>42?4:2}
- const rows=stations.map(project),items=visibleItems(g,near,d+far);
+ const rows=stations.map(project),items=visibleItems(g,near,d+far,false,!cabin);
  if(visualStyle==='3d')street3D.begin(w,h,F,hor,day,dir+look,renderScale);
  const roadColor=night?['#282e3a','#282d37']:day?['#54575b','#52555a']:['#454650','#43444e'];
  const paint=night?'#c3c8cb':'#f0eee5',railDark=night?'#202531':day?'#353639':'#292831',railGold=night?'#bf8835':day?'#efaf28':'#dc9226';
@@ -978,6 +983,7 @@ function drawClassic(g){
   while(ix>=0&&items[ix].z>=a.z){
    const o=items[ix--],p=project(o.z),fade=clamp((o.z-d-110)/155,0,1);
    c.globalAlpha=1-fade*fade;
+   if(!cabin&&o.type&&o.z<d)c.globalAlpha*=clamp((o.z-near)/(back*.35),0,1);
    if(o.hole)paintHole(c,p,o);
    else if(o.stopLine)strip(p,project(o.z+.5),-R+.49,R-.49,paint);
    else place(g,o,p);
@@ -1054,21 +1060,36 @@ function drawClassic(g){
  if(!cabin&&car.naturalWidth){
    const carX=p.x+g.x*p.u,carY=foot+Math.sin(d*.54)*speed*.0012*h+shake*.38;
    c.save();c.translate(carX,carY);
+   const detailedBody=prefs.carLook==='detail'&&typeof carProfile!=='undefined'&&carProfile.rear;
+   if(!detailedBody){
+   c.save();c.scale(1,.22);const halo=c.createRadialGradient(0,-cw*.14,cw*.15,0,-cw*.14,cw*.68);
+   halo.addColorStop(0,'#06070af2');halo.addColorStop(.57,'#060709cd');halo.addColorStop(1,'#00000000');
+   c.fillStyle=halo;c.fillRect(-cw,-cw,cw*2,cw*2);c.restore();
+   }
    c.rotate(g.steer*.023+g.vx*.0025);
    let roofOffset=0;
    if(visualStyle==='3d')roofOffset=street3D.chase(c,g,carX,carY,cw,ch,p.u)||0;
    else c.transform(1,0,-g.steer*.055-yaw*.85,1,0,0);
    const anchors=rearLamps[g.car.sprite||g.car.id]||rearLamps.a4;
-   if(typeof carProfile!=='undefined'&&carProfile.rear){
+   if(detailedBody){
      carProfile.rear(c,g,car,cw,ch,day,speed,anchors,renderScale>.72,roofOffset)
    }else{
-     // Cached clients can finish a run with the previous car renderer.
      contactLight(c,g,cw,ch,anchors[0]);
      tyreWake(c,g,cw,ch,speed);
      if(g.damage?.total>0)damageArt.steam(c,g,cw,ch);
-     bodyLight(c,g,car,cw,ch);
+     if(renderScale>.72)bodyLight(c,g,car,cw,ch);
+     else c.drawImage(car,-cw/2,-ch,cw,ch);
      if(g.damage?.total>0)damageArt.body(c,g,cw,ch,anchors);
-     if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors)
+     if(g.brake||night)rearLight(c,g,cw,ch,speed,anchors);
+     if(g.boost){c.globalAlpha=1;
+       c.globalCompositeOperation='lighter';
+       for(const n of [-1,1]){
+         const fx=n*cw*.325,fy=-ch*.135;
+         const length=ch*(.32+.07*Math.sin(g.time*40+n));
+         c.fillStyle=ramp(c,fx,fy,fx,length,['#fffffffa','#4ee9ffaa','#196bff00']);
+         c.beginPath();c.moveTo(fx-.04*cw,fy);c.lineTo(fx+.04*cw,fy);c.lineTo(fx+cw*(n*.12+.06),length);c.lineTo(fx+cw*(n*.12-.06),length);c.fill();
+       }
+     }
    }
    c.restore()
  }

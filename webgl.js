@@ -98,7 +98,11 @@ const roadWorld=(()=>{
  }
  function init(T,g,day,quality){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,W/H,.14,355);
-  active={scene,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
+  const look=prefs.carLook||'original',detail=look==='detail',old=typeof originalGarage!=='undefined';
+  const garage={player:look==='legacy'&&old?originalGarage.player:rushCar,
+    traffic:detail||!old?roadCars3D:originalGarage.traffic};
+  const artReady=look==='original'&&!!g.sprite?.naturalWidth;
+  active={scene,look,artReady,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
   const night=g.night,wet=prefs.rain;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.86:wet?.93:1.03;
   scene.fog=new T.FogExp2(night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898,night?.0108:wet?.012:.0089);
@@ -117,7 +121,8 @@ const roadWorld=(()=>{
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.043;sun.shadow.bias=-.00025;
   const lamp=new T.SpotLight(0xe4efff,night?460:wet?128:0,47,.49,.59,1.55);
   if(night||wet)scene.add(lamp,lamp.target);
-  const player=rushCar.build(T,g.car);scene.add(player.root);
+  const player=garage.player.build(T,g.car,artReady?g.sprite:null);scene.add(player.root);
+  player.root.userData.carLook=look;player.root.userData.carId=g.car.id;
   const road=rushRoad.build(T,g,scene);
   const banks=new Map(),pictures=new Map(),tiles=new Map(),tags=[];
   let tick=0;
@@ -220,8 +225,8 @@ const roadWorld=(()=>{
     const u=o.streetUser||o,kind=u.type,side=u.side||0;
     if(m<-2&&Math.abs(p.x-g.x)<(u.w||widths[kind]||2)*.56+.8)return;
     if(o.rival&&(o.ghost||g.multi)&&Math.abs(o.x-g.x)<g.car.width&&Math.abs(m)<4.8)return;
-    const key='car/'+roadCars3D.key(u),length=roadCars3D.length(u);
-    const model=get(key,()=>roadCars3D.create(T,u,g));
+    const key='car/'+garage.traffic.key(u),length=garage.traffic.length(u);
+    const model=get(key,()=>garage.traffic.create(T,u,g));
     const root=model.root;
     root.position.set(p.x,p.y+.01,p.z);
     const face=o.opposing||kind==='ebike'?Math.PI:['person','scooter','cycle'].includes(kind)?side*Math.PI/2:0;
@@ -267,13 +272,13 @@ const roadWorld=(()=>{
     const speed=clamp(g.v/215,0,1.5),pitch=clamp(g.longG||0,-1,1),yaw=g.yaw||0;
     const jolt=h*(g.flash*Math.sin(g.time*149)*.015+g.bump*Math.sin(g.time*65)*.012);
     const surge=g.surge=(g.surge||0)+((g.boost?1:0)-(g.surge||0))*(1-Math.exp(-10*dt));
-    // Frame the rear axle consistently across wheelbases. A longer portrait
-    // lens avoids the exaggerated taper and tiny roof of a wide-angle lens.
-    const length=player.length||4.7,tail=length*.498,roof=player.height||1.43;
-    const F=h*(cabin?Math.min(aspect*.89,1):clamp(.87*aspect+.405,.767,1.32))*(1-.079*speed-.05*surge);
-    const horizon=h*((cabin?.397:portrait?.387:.361)+.014*pitch)+jolt;
-    const height=cabin?(g.car.weight>=1950?1.65:1.38):Math.max(1.99+.5*(roof-1.43),Math.min(4,1.295/aspect));
-    const back=cabin?.28:tail+F*height/(h*(portrait?.742:.838)-horizon);
+    // Restore the original projection in both styles. Even a small change in
+    // focal length alters how quickly a vehicle fills the next lane on a phone.
+    const length=player.length||4.7,tail=length*.498;
+    const F=Math.min(w*(cabin?.89:1.06),h*(cabin?1:1.21))*(1-.086*speed-.05*surge);
+    const horizon=h*((cabin?.397:portrait?.375:.354)+.014*pitch)+jolt;
+    const height=cabin?(g.car.weight>=1950?1.65:1.38):portrait?clamp(1.405/aspect,2.48,4.9):2.32;
+    const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon);
     const camX=cabin?g.x+.29:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92;
     const {pos,slope,dir}=rushRoad.local(g,yaw*(cabin?.61:.13));
     // Route heading and distance, rather than elapsed time, keep reflections
@@ -378,7 +383,8 @@ const roadWorld=(()=>{
    try{
      if(typeof THREE==='undefined'||!device(THREE))return fallback(g);
      const l=lighting(),day=!g.night&&(l==='day'||l==='route'&&(g.route.theme==='country'||['sky1','sky2'].includes(g.route.art)));
-     if(!active||active.path!==g.path||active.car!==g.car||active.blocks!==g.blocks||active.night!==g.night||active.day!==day||active.wet!==prefs.rain){
+     if(!active||active.look!==(prefs.carLook||'original')||
+        (active.look==='original'&&!active.artReady&&g.sprite?.naturalWidth)||active.path!==g.path||active.car!==g.car||active.blocks!==g.blocks||active.night!==g.night||active.day!==day||active.wet!==prefs.rain){
        release();
        init(THREE,g,day,innerWidth>=960?2:1)
      }

@@ -23,8 +23,22 @@ function steeringSettings(){
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
    '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'
 }
+function usesCarMesh(){
+ return visualStyle==='3d'&&typeof roadWorld!=='undefined'&&!roadWorld.unavailable()
+}
+function activeCarLook(){
+ return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
+}
 function graphicsSettings(){
- return '<div class="region">Graphics</div>'+
+ const mesh=usesCarMesh(),look=activeCarLook();
+ const looks=[['original','Original'],['detail','Detailed']];
+ if(mesh)looks.splice(1,0,['legacy','Early 3D']);
+ const note=look==='legacy'?'The first 3D models and original traffic.':
+   look==='original'?(mesh?'Original car artwork on 3D bodywork.':'Original car artwork and traffic.'):
+   mesh?'Sculpted bodywork, custom wheels and reflections.':'Enhanced glass, mirrors and brake lights.';
+ return '<div class="region">Car style</div>'+presets('carLook',looks,look)+
+   '<p class="note">'+note+' All styles use the same wide view.</p>'+
+   '<div class="region">Graphics</div>'+
    presets('visualStyle',[['3d','WebGL 3D'],['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
    '<p class="note">'+(typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'WebGL 3D renders cars and roads in real time. Cinematic and Standard use less power.')+'</p>'
 }
@@ -36,12 +50,12 @@ function handlingOptions(inRun){
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. Avoid contact. A hit costs speed and can damage your car. Missions and long drives are solo.</p>')+
@@ -69,8 +83,12 @@ function changePref(name,value){
    }
    $('[data-pref=banter][aria-pressed=true]')?.focus({preventScroll:true});return
  }
- if(name==='steeringFeel'||name==='visualStyle'){
-  if(name==='steeringFeel'){
+ if(name==='steeringFeel'||name==='visualStyle'||name==='carLook'){
+  if(name==='carLook'){
+   if(!['original','legacy','detail'].includes(value))return;
+   prefs.carLook=value;
+   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
+  }else if(name==='steeringFeel'){
    if(!['classic','responsive','quick'].includes(value))return;
    steeringFeel=value
   }else{

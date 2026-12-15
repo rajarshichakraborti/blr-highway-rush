@@ -9,6 +9,9 @@ let steeringFeel=storage.get('steeringFeel','responsive');
 if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
 const storedPrefs=storage.get('prefs',{});
 const prefs={drive:1,view:'chase',light:'clock',density:'live',autoGas:0,rain:0,opponent:'club',longDrive:false,hour:-1,job:null,tuner:'catalogue',...storedPrefs};
+// A shared race or a resumed trip must never change another driver's default.
+const savedLook=storage.get('carLook','original');
+Object.defineProperty(prefs,'carLook',{value:['detail','legacy'].includes(savedLook)?savedLook:'original',writable:true,configurable:true,enumerable:false});
 if(!('hour' in storedPrefs)){
  if(prefs.light==='route')prefs.light='clock';
  if(prefs.density==='normal')prefs.density='live';
@@ -127,7 +130,7 @@ function openPage(p){
  }else if(p==='detail'){
   return usedDetails()
  }else if(p==='pause'){
-  sheet('Drive paused',(typeof roadWorld==='undefined'?'':'<p class="note">'+(visualStyle==='3d'?roadWorld.unavailable()?'Classic 3D · WebGL 2 unavailable':'WebGL 2':visualStyle)+(g.assist?' · Easy handling':' · Standard handling')+'</p>')+(g.tharRun?'<p>Thar challenge · Avoid contact and cover 400 m in 22s.</p>':g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+btn('resume','Resume',true)+
+  sheet('Drive paused',(typeof roadWorld==='undefined'?'':'<p class="note">'+(visualStyle==='3d'?roadWorld.unavailable()?'Classic 3D · WebGL 2 unavailable':'WebGL 2':visualStyle)+(typeof activeCarLook==='function'?' · '+({original:'Original',legacy:'Early 3D',detail:'Detailed'})[activeCarLook()]:'')+(g.assist?' · Easy handling':' · Standard handling')+'</p>')+(g.tharRun?'<p>Thar challenge · Avoid contact and cover 400 m in 22s.</p>':g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+btn('resume','Resume',true)+
    (g.multi||typeof drivePhoto==='undefined'?'':btn('photo',icon('camera')+' Photo mode'))+
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+'</div>'+
    (typeof driverTalk==='undefined'||g.tharRun?'':btn('resetSlang',g.pursuit?'Reset Slang · End chase':'Reset Slang'))+
@@ -525,6 +528,7 @@ openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.laun
 if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.hidden&&mode==='home')watchGarage(selectedRoute())},60000);
 if(typeof commute!=='undefined'){
  const launch=new URL(window.location.href).searchParams;
+ if(['original','legacy','detail'].includes(launch.get('look')))prefs.carLook=launch.get('look');
  const requested=['3d','banter'].includes(launch.get('play'))?launch.get('car'):launch.get('play');
  if(!fromSetup&&!launch.has('room')&&['octavia','rapid','city'].includes(requested)){
    const index=cars.findIndex(c=>c.id===requested);

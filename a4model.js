@@ -9,7 +9,7 @@ const rushCar = (() => {
     a6: [4.93,1.46,0xae1926,'A6',7],
     q3: [4.39,1.59,0xfda823,'Q3',5],
     q5: [4.66,1.66,0x1956aa,'Q5',5],
-    q7: [5.05,1.74,0xe2ebf1,'Q7',6],
+    q7: [5.05,1.74,0xe2ebf1,'Q7',5],
     q7old: [5.09,1.74,0x22334b,'Q7',7],
     bmw: [4.71,1.44,0x1656d4,'330i',5],
     merc: [4.69,1.44,0xb9bfc9,'C 220 d',6],
@@ -27,7 +27,7 @@ const rushCar = (() => {
     const i=min(list.length-2,Math.floor(q*(list.length-1)));
     return mix(list[i],list[i+1],q*(list.length-1)-i);
   };
-  function build(T,car={}) {
+  function build(T,car={},reference=null) {
     const id=Object.hasOwn(spec,car.id)?car.id:'a4';
     const [length,height,paint,model,spokes]=spec[id];
     const jeep=id.startsWith('compass'), bmw=id==='bmw', benz=id==='merc',
@@ -39,17 +39,17 @@ const rushCar = (() => {
     // proportions even with a common wheel and paint pipeline.
     //           rear glass foot, top, roof half-width, arch centre, lip
     const [tail,header,roofWidth,axle,lip]=({
-      a4:      [1.692,.883,.625,1.407,.016],
-      a6:      [1.834,.936,.612,1.387,.020],
-      q3:      [2.113,1.494,.633,1.391,.020],
-      q5:      [2.147,1.581,.654,1.424,.017],
-      q7:      [2.196,1.805,.676,1.397,.012],
-      q7old:   [2.167,1.714,.647,1.392,.017],
+      a4:      [1.635,.851,.621,1.407,.016],
+      a6:      [1.826,.932,.615,1.387,.020],
+      q3:      [2.113,1.403,.613,1.391,.020],
+      q5:      [2.147,1.654,.681,1.424,.017],
+      q7:      [2.196,1.857,.729,1.397,.012],
+      q7old:   [2.167,1.714,.676,1.392,.017],
       bmw:     [1.659,.841,.610,1.423,.032],
       merc:    [1.701,.768,.598,1.428,.026],
-      macan:   [2.081,1.263,.602,1.403,.041],
-      cayenne: [2.132,1.488,.623,1.398,.023],
-      jeep:    [2.193,1.84,.679,1.372,.009],
+      macan:   [2.081,1.182,.583,1.403,.041],
+      cayenne: [2.132,1.485,.641,1.398,.023],
+      jeep:    [2.193,1.875,.715,1.372,.009],
       octavia: [1.984,.903,.642,1.359,.024],
       rapid:   [1.796,.939,.651,1.373,.013],
       city:    [1.642,.808,.626,1.396,.014]
@@ -69,7 +69,14 @@ const rushCar = (() => {
       const start=b.v.length/3;
       for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){
         const u=i/nu,v=j/nv,p=at(u,v,i,j);
-        b.v.push(...p); b.uv.push(u,v);
+        b.v.push(...p);
+        if(mat===finish?.panel){
+          const [U,V]=finish.paintUV(u,p[1],i,j);
+          b.uv.push(U,V);
+        }else if(finish&&mat===backGlass){
+          const [U,V]=finish.glassUV(u,v);
+          b.uv.push(U,V);
+        }else b.uv.push(u,v);
         if(i && j){
           const k=start+j*(nu+1)+i;
           b.i.push(k-nu-2,k-nu-1,k,k-nu-2,k,k-1);
@@ -83,11 +90,15 @@ const rushCar = (() => {
         if(node===body){
           for(let j=0;j<b.v.length;j+=3){
             const x=abs(b.v[j]),y=b.v[j+1],z=b.v[j+2];
-            if(z<1.79||y>.39)continue;
-            const k=sat((z-1.79)/.34)*sat((.39-y)/.148);
-            const outboard=sat((x-.688)/.138);
-            b.v[j+1]+=k*(.038+.022*outboard);
-            b.v[j+2]-=k*(.031+.018*outboard);
+            if(z<1.74||y>.46)continue;
+            // A short overhang clears the tyre and exposes the contact
+            // patch from chase height. Leave the outlet faces circular.
+            const low=sat((.4-y)/.205);
+            const k=sat((z-1.74)/.46);
+            const t=sat((x-(suv?.626:.547))/(suv?.239:.315));
+            const outboard=t*t*(3-2*t);
+            b.v[j+1]+=k*low*((suv?.056:.05)+(suv?.058:.079)*outboard);
+            b.v[j+2]-=k*low*(.057+.076*outboard);
           }
         }
         if(porsche && node===body){
@@ -110,10 +121,10 @@ const rushCar = (() => {
             const rear=sat((z-2.14)/.12), pocket=sat((.55-x)/.17)*sat(1-abs(y-.632)/.103);
             const crease=(p,r)=>sat(1-abs(y-p)/r);
             const shoulder=belt(z)-.051;
-            const shade=1-.48*sat((.51-y)/.32)-.035*sat((y-1.3)/.08)
+            const shade=1-.56*sat((.51-y)/.32)-.035*sat((y-1.3)/.08)
               +rear*(.12*crease(.468,.022)-.19*crease(.438,.023)-.50*pocket
                 -.34*crease(.685,.027)*sat((.554-x)/.183)+.09*crease(.729,.03))
-              +sat((x-.764)/.088)*(.13*crease(shoulder+.036,.05)-.19*crease(shoulder-.023,.087)
+              +sat((x-.764)/.088)*(.17*crease(shoulder+.036,.05)-.23*crease(shoulder-.023,.087)
                 -.14*crease(.344,.074));
             rgb.push(shade,shade,.025+shade*.975);
           }
@@ -122,7 +133,7 @@ const rushCar = (() => {
         geo.setIndex(b.i); geo.computeVertexNormals();
         const mesh=new T.Mesh(geo,mat);
         mesh.name=mat.name;
-        mesh.castShadow=mat===coat||mat===black||mat.name==='Rolling assembly';
+        mesh.castShadow=mat===coat||mat===finish?.panel||mat===black||mat.name==='Rolling assembly';
         mesh.receiveShadow=true;
         node.add(mesh);
       }
@@ -138,7 +149,9 @@ const rushCar = (() => {
     const frontMat=(color,roughness=.43,metalness=.14,options={})=>
       new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide,...options});
     const lit=(color,extra={})=>new T.MeshBasicMaterial({color,side:T.DoubleSide,...extra});
-    const coat=frontMat(paint,.186,.31,{name:'Pearl lacquer',vertexColors:true});
+    const coat=new T.MeshPhysicalMaterial({color:reference?.naturalWidth&&jeep?spec.compass[2]:paint,side:T.DoubleSide,vertexColors:true,
+      name:'Pearl lacquer',roughness:.26,metalness:a4||id==='q7'?.23:.38,
+      clearcoat:.84,clearcoatRoughness:.126});
     const chrome=frontMat(0xdde3ea,.152,.76,{name:'Polished aluminium',emissive:0x181b1d});
     const rubber=frontMat(0x17181a,.78,.01,{name:'Tyres'});
     const black=frontMat(0x0b0e12,.36,.06,{name:'Shadow trim'});
@@ -203,14 +216,75 @@ const rushCar = (() => {
     }
     const windowGlass=frontMat(0xffffff,.088,.22,{name:'Privacy glass',map:glassMap(true)});
     const backGlass=frontMat(suv?0xbec7cd:0xffffff,.097,.15,{name:'Heated glass',map:glassMap(false)});
+    // Project the retained rear artwork onto the actual panel and glass
+    // meshes. Each model has its own UV landmarks. The tyres, roof, deck,
+    // suspension and flanks remain independent pieces in the depth buffer.
+    function photographicFinish(image){
+      const key=jeep?'compass':id;
+      // Normalised top edge, lower lip, half-width of the panel at its
+      // shoulder and at its belt. Values are in image coordinates from top.
+      const [top,base,shoulder,hip]={
+        a4:[.271,.876,.398,.479],a6:[.312,.926,.397,.470],
+        q3:[.295,.912,.385,.458],q5:[.318,.914,.394,.451],
+        q7:[.304,.902,.406,.478],q7old:[.314,.881,.409,.466],
+        macan:[.286,.896,.399,.478],cayenne:[.275,.892,.353,.464],
+        merc:[.267,.882,.374,.467],bmw:[.311,.918,.391,.472],
+        octavia:[.261,.859,.386,.477],rapid:[.292,.869,.389,.468],
+        city:[.271,.883,.393,.467],compass:[.309,.885,.382,.477]
+      }[key];
+      const [gt,gb,gi,bi]=rearGlass[key];
+      const [,line]=rearLamps[key];
+      const tex=new T.Texture(image);
+      tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;
+      const panel=new T.MeshPhysicalMaterial({name:'Original rear finish',map:tex,
+        roughness:.34,metalness:.09,clearcoat:.51,clearcoatRoughness:.22,
+        side:T.DoubleSide});
+      backGlass.map.dispose();backGlass.map=tex;backGlass.color.setHex(0xc4d4e3);
+      backGlass.metalness=.09;
+      const stop={value:0},level={value:line},balance={value:new T.Vector2(1,1)};
+      panel.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,{stopLevel:stop,lensHeight:level,lampBalance:balance});
+        shader.fragmentShader='uniform float stopLevel,lensHeight; uniform vec2 lampBalance;\n'+shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          float across=abs(vMapUv.x-.5);
+          float bulb=smoothstep(.18,.27,across)*(1.-smoothstep(.046,.111,abs(vMapUv.y-lensHeight)));
+          float ruby=smoothstep(.015,.16,diffuseColor.r-max(diffuseColor.g,diffuseColor.b));
+          float core=exp(-pow(abs(vMapUv.y-lensHeight)*63.,2.));
+          float state=stopLevel*mix(lampBalance.x,lampBalance.y,step(.5,vMapUv.x));
+          totalEmissiveRadiance+=bulb*state*vec3(1.,.037,.009)*
+             (ruby*(.14+.48*core)+core*.28+smoothstep(.6,.93,diffuseColor.r)*.24);
+          `);
+      };
+      // Keep the plate horizontal even where the valance is curved, and
+      // register the lens with the brake emitter on the right and left.
+      function paintUV(u,y,i,j){
+        const t=j<rearLevels.length?y:.851+(.981-.851)*(j+1-rearLevels.length)/5;
+        const v=t<=.766?mix(1-base,line,sat((t-.178)/.588)):mix(line,1-top,sat((t-.766)/.215));
+        const half=hip-(hip-shoulder)*sat((t-.698)/.282)**2-.031*sat((.398-t)/.22)**2;
+        return [.5+(2*u-1)*half,v]
+      }
+      function glassUV(u,v){
+        const band=mix(bi+7,gi+6,v);
+        return [mix(band,300-band,u)/300,1-mix(gb-4,gt+3,v)/300]
+      }
+      function illuminate(g,brake){
+        stop.value=brake?1.31:g.night?.48:.038;
+        balance.value.set(1-.004*(g.damage?.left||0),1-.004*(g.damage?.right||0));
+      }
+      return {panel,paintUV,glassUV,illuminate};
+    }
+    const finish=reference?.naturalWidth?photographicFinish(reference):null;
     const tire=(suv?.332:.336)*min(1,1.142/sy);
     const L=2.35;
     const fall=(x,r)=>sat(1-abs(x)/r);
     // The crown peels down over the nose and lifts into a short boot lip.
     // Fenders pinch in at the waist between the wheel stations.
     const belt=z=>.84+(suv?.019:.026)*z-.067*sat((-z-1.12)/1.23)**1.57
-      +(suv?.021:.01)+.012*fall(abs(z)-axle,.81)**2;
-    const crown=z=>belt(z)+.072+.01*cos(z*1.85)+lip*sat((z-2.11)/.24)**2;
+      +(suv?.021:.01)+.012*fall(abs(z)-axle,.81)**2
+      -(jeep||q7?.037:id==='q5'?.018:0)*fall(z-1.2,1.4)
+      +(macan||benz?.021:0)*fall(z-1.64,1.44);
+    const crown=z=>belt(z)+.072+.01*cos(z*1.85)+lip*sat((z-2.11)/.24)**2
+      -(jeep||q7?.034:0)*sat((z-1.31)/.84);
     const span=z=>.885+(porsche?.041:bmw||benz?.031:.023)*sin(z*1.25)**2
       -.046*sat((abs(z)-1.86)/.49)**2;
     const edge=(z,f)=>z-Math.sign(z)*(.043*f*f+.169*f**8)*sat((abs(z)-1.71)/.64)**2;
@@ -239,7 +313,9 @@ const rushCar = (() => {
         const pocket=sat((.55-abs(x)+.45*(y-.598))/.197)*sat((y-.471)/.073)*sat((.712-y)/.029);
         const waist=.009*sat((.731-y)/.036);
         const bumper=.046*sat((.487-y)/.058)*sat((y-.213)/.145);
-        roll+=.052*pocket+waist-bumper+.02*(1-drop)**2-.02;
+        // The original finish already carries the plate recess and mouldings.
+        // A second deep crease here cuts across the registration on smaller cars.
+        roll+=(finish?.010:.052)*pocket+waist-bumper+.02*(1-drop)**2-.02;
       }else roll-=.011*drop;
       return [x+Math.sign(x)*(wallWidth(z,y)-w)*f**5,y,edge(z,f)+s*(d-roll*(1-f**5))];
     };
@@ -259,7 +335,7 @@ const rushCar = (() => {
     patch(coat,28,last,(u,v,i,j)=>deck(2*u-1,stations[j]));
     for(const s of [-1,1]){
       const n=s>0?rearLevels.length+4:26;
-      patch(coat,56,n,(u,v,i,j)=>{
+      patch(s>0&&finish?finish.panel:coat,56,n,(u,v,i,j)=>{
         const [x,top]=deck(2*u-1,s*L);
         const y=s<0?mix(.178,top,v):j<rearLevels.length?rearLevels[j]:mix(.851,top,(j+1-rearLevels.length)/5);
         return end(s,x,y);
@@ -298,7 +374,7 @@ const rushCar = (() => {
           const z=mix(top,bot,u)+(top>1?.051:.019)*sin(pi*u);
           const y=mix(belt(z),.246,u), surround=axle-sqrt(max(0,.412**2-max(0,y-tire)**2));
           const line=top>1?min(z,surround):z;
-          return wall(s,line+.014*(v-.5),y,.005);
+          return wall(s,line+.01*(v-.5),y,.005);
         });
       }
       for(const mid of [.073,1.034]){
@@ -314,9 +390,15 @@ const rushCar = (() => {
       patch(gap,24,1,(u,v)=>deck(s*(.644+.101*u+.008*v),mix(-2.32,-1.04,u),.004));
       patch(coat,23,2,(u,v)=>deck(s*(.584+.097*u+.045*v),mix(-2.32,-1.04,u),.01*sin(pi*v)*sin(pi*u)+.001));
     }
-    patch(black,1,1,(u,v)=>[mix(-.724,.724,u),.185,mix(-2.17,2.17,v)]);
+    patch(black,1,1,(u,v)=>[mix(-.724,.724,u),.185,mix(-2.17,1.74,v)]);
+    // Fold the lower valance into the floor pan. Its underside stays
+    // opaque all the way to the mudguards, including at low camera angles.
+    patch(black,56,3,(u,v)=>{
+      const f=2*u-1,[x,y,z]=end(1,span(L)*f,.178);
+      return [mix(x,.724*f,v),mix(y,.185,v),mix(z,1.74,v)];
+    });
     for(const s of [-1,1]){
-      patch(black,1,1,(u,v)=>[.712*s,mix(.178,.75,v),mix(-2.15,2.15,u)]);
+      patch(black,8,1,(u,v)=>[.712*s,mix(.186,.75,v),mix(-2.15,2.15,u)]);
     }
     // Greenhouse. Both front and rear windscreens curve into the pillars.
     const sideStation=(u,t)=>{
@@ -324,10 +406,13 @@ const rushCar = (() => {
       const back=mix(tail,header,t)+(suv?.055:.099)*sin(pi*t);
       return mix(front,back,u);
     };
+    // Upright, almost level cantrails on estates, a more pronounced
+    // roof arc and inward taper on the sports and fastback bodies.
+    const eave=jeep||id==='q7'?1.36:q7||id==='q5'?1.337:benz||macan?1.27:a4?1.301:1.322;
     const glassEdge=(u,t)=>{
       const z=sideStation(u,t);
       const w=mix(.815,roofWidth,t)+.024*sin(pi*t)-.018*(2*u-1)**2;
-      const y=mix(deck(w/span(z),z)[1]-.008,1.322+.058*sin(pi*u)**.68,t);
+      const y=mix(deck(w/span(z),z)[1]-.008,eave+(1.38-eave)*sin(pi*u)**.68,t);
       return [w,y,z];
     };
     const side=(s,u,t,d=0)=>{
@@ -353,7 +438,8 @@ const rushCar = (() => {
       patch(coat,28,12,(u,v)=>side(s,u,v));
       const sill=(u,v)=>{
         const t=mix(.072+.021*u,.926-.035*u,v);
-        const a=.018+.018*(1-v), b=1-(suv?.072:.106)-.045*v*v-.021*pow(1-v,4);
+        const a=.018+.018*(1-v), b=1-(jeep||q7?.057:suv?.072:.106)
+          -(jeep||q7?.018:.045)*v*v-.021*pow(1-v,4);
         return [mix(a,b,u),t];
       };
       function windowPatch(mat,from,to,base,top,off){
@@ -407,7 +493,7 @@ const rushCar = (() => {
         patch(black,12,1,(u,v)=>shield(1,s*(.938-.04*u+.049*v),u,.011));
       }
       patch(black,16,1,(u,v)=>shield(1,mix(-.59,.02,u),.135+.033*v+.009*sin(pi*u),.016));
-      patch(graphite,16,1,(u,v)=>shield(1,mix(-.59,.02,u),.154+.008*v+.009*sin(pi*u),.019));
+      patch(graphite,16,1,(u,v)=>shield(1,mix(-.59,.02,u),.158+.011*v+.009*sin(pi*u),.019));
       patch(black,14,1,(u,v)=>shield(1,mix(-.261,.035,u),.147+.054*v+.018*sin(pi*u),.021));
       patch(black,16,1,(u,v)=>shield(1,.039*v*cos(tau*u),.169+.065*v*sin(tau*u),.024));
     }else patch(centreStop,16,1,(u,v)=>shield(1,.471*(u-.5),.892+.025*v,.013));
@@ -438,6 +524,7 @@ const rushCar = (() => {
       }
     })});
     for(const s of [-1,1]){
+      if(s===1&&finish)continue;
       const y0=s>0?.597:.447;
       const plane=(w,h,d)=>(u,v)=>{
         const y=y0+(v-.5)*h;
@@ -460,6 +547,7 @@ const rushCar = (() => {
       patch(glyph,12,1,(u,v)=>end(side,x+side*(u-.5)*w,y+(v-.5)*h,d));
     };
     const engine=audi?(car.engine||'2.0 TDI'):skoda?id==='rapid'?'1.6 MPI':'L&K':city?'i-VTEC':jeep?'4x4':null;
+    if(!finish){
     if(porsche)script(model,0,.757,macan?.194:.239,.044,1,.016,true);
     else if(bmw||benz)script(model,bmw?.512:-.509,.906,.164,.049,1,.011);
     else{
@@ -467,6 +555,7 @@ const rushCar = (() => {
       script(model,-.489,y,jeep?.214:skoda?.197:.101,.052,1,.015);
       if(engine)script(engine,.468,y,jeep?.112:.189,.047,1,.015);
       if(q7||id==='q5')script('quattro',.52,y-.033,.115,.027,1,.014,true);
+    }
     }
     // Single-frame grille. Alternative cutouts and maker marks on the other
     // garage cars retain the dimensions, panel colour and orientation.
@@ -480,15 +569,16 @@ const rushCar = (() => {
       // The six-sided grille is a recess with a bevel and horizontal
       // satin slats. Taper the top back in towards the bonnet.
       const steps=[.252,.273,.312,.371,.47,.561,.643,.678,.716,.737];
-      const half=[.345,.369,.386,.404,.421,.421,.416,.393,.346,.321];
+      const half=id==='q7'?[.366,.388,.396,.411,.43,.448,.407,.386,.361,.344]:
+        [.345,.369,.386,.404,.421,.421,.416,.393,.346,.321];
       const mouth=(u,t,d,r=0)=>{
         const w=curve(half,t)+r,y=curve(steps,t)+(2*t-1)*r;
         return end(-1,(2*u-1)*w,y,d);
       };
       patch(black,24,18,(u,v)=>mouth(u,v,.007));
       for(const side of [0,1]){
-        patch(chrome,27,3,(u,v)=>mouth(side,u,.021+.004*sin(pi*v),.016*v));
-        patch(chrome,26,3,(u,v)=>mouth(u,side,.021+.004*sin(pi*v),.016*v));
+        patch(chrome,27,3,(u,v)=>mouth(side,u,.021+.004*sin(pi*v),(q7?.024:.016)*v));
+        patch(chrome,26,3,(u,v)=>mouth(u,side,.021+.004*sin(pi*v),(q7?.024:.016)*v));
         patch(graphite,27,1,(u,v)=>mouth(side,u,.006+.015*v));
       }
       for(let i=1;i<=8;i++)patch(graphite,3,20,(u,v)=>mouth(i/9+.008*u,v,.01));
@@ -500,7 +590,7 @@ const rushCar = (() => {
         const t=(row-1+(y-steps[row-1])/(steps[row]-steps[row-1]))/(steps.length-1);
         const w=curve(half,t)-.004;
         patch(graphite,22,2,(u,v)=>end(-1,(u*2-1)*w,y+.01*v,.013+.003*sin(pi*v)));
-        patch(chrome,22,1,(u,v)=>end(-1,(u*2-1)*w,y+.009+(suv?.009:.0065)*v,.017));
+        patch(chrome,22,1,(u,v)=>end(-1,(u*2-1)*w,y+.009+(q7?.014:suv?.009:.0065)*v,.019));
       }
     }else if(jeep){
       for(let i=-3;i<=3;i++)grille(i*.122,.598,.043,.117,.47);
@@ -522,6 +612,7 @@ const rushCar = (() => {
       }
     }
     for(const s of [-1,1]){
+      if(s===1&&finish)continue;
       const y=s>0?(porsche?.819:.809):jeep?.755:bmw?.731:porsche?.627:.618;
       const ring=(x,R,r)=>{
         patch(graphite,28,1,(u,v)=>{
@@ -553,11 +644,11 @@ const rushCar = (() => {
     // Wrap the lamps and lower reflectors round the quarter panel rather
     // than projecting a flat texture onto the back. A ruby outer lens,
     // smoked pockets, segmented optics and reverse lenses share one path.
-    const lens=frontMat(0xa1101e,.165,.24,{name:'Red reflector',emissive:0x460005});
+    const lens=frontMat(0x861321,.121,.24,{name:'Red reflector',emissive:0x460005});
     const clear=frontMat(0xb6c6d0,.13,.37,{name:'Headlamp'});
     const smoked=frontMat(0x400414,.13,.33,{name:'Lens housing'});
     const reverse=frontMat(0xa89388,.197,.48,{name:'Reverse lamps'});
-    const lightStart=macan?.325:porsche?.377:bmw?.28:city?.319:skoda?.482:benz?.458:jeep?.427:q7?.391:.403;
+    const lightStart=macan?.325:porsche?.377:bmw?.28:city?.319:skoda?.482:benz?.458:jeep?.427:q7?.391:a4?.419:.403;
     const lightEnd=jeep?.995:skoda?.907:benz?.976:suv?.914:.943;
     for(const s of [-1,1]){
       const wrap=(x,y,d=0)=>{
@@ -572,7 +663,7 @@ const rushCar = (() => {
         const bottom=macan?.739+.038*u:porsche?.705+.012*u:bmw||city?.769-.096*sat((u-.43)/.125):
           benz?.739-.069*sin(u*pi*.91):skoda?.653+.027*u:jeep?.714-.023*u:
           q7?.711+.006*u:id==='q3'?.741-.06*u:id==='q5'?.698+.021*u:
-          a6?.759-.077*sat(u/.6):.745-.072*sat(u/.539)+.005*sin(2*pi*u);
+          a6?.759-.077*sat(u/.6):.728-.066*sat(u/.55)+.005*sin(2*pi*u);
         const top=(macan?.832:porsche?.846:suv?.86:a6?.871:.854)+.008*u+.008*pow(u,4);
         const round=(benz?.064:porsche?.036:skoda||id==='q7'?.012:.028)*(1-sqrt(max(0,1-pow(2*u-1,benz?4:10))));
         return wrap(x,mix(bottom+round,top-round,v),d);
@@ -580,6 +671,7 @@ const rushCar = (() => {
       const strip=(mat,fn,u1,u2,v1,v2,w,d,steps=21)=>{
         patch(mat,steps,1,(u,v)=>fn(mix(u1,u2,u),mix(v1,v2,u)+(v-.5)*w,d));
       };
+      if(!finish){
       patch(black,36,4,(u,v)=>rear(u,v,.007));
       patch(red,36,4,(u,v)=>rear(.009+.982*u,.032+.93*v,.012));
       patch(smoked,30,3,(u,v)=>rear(.029+.947*u,.119+.736*v,.016));
@@ -641,7 +733,7 @@ const rushCar = (() => {
         return deck(s*(mix(.776,x0,u)+.007*(v-.5))/span(z),z,.0028);
       });
       const seam=(a,b,off=.008)=>{
-        const dx=b[0]-a[0],dy=b[1]-a[1], f=.00365/Math.hypot(dx,dy);
+        const dx=b[0]-a[0],dy=b[1]-a[1], f=.00283/Math.hypot(dx,dy);
         patch(gap,8,1,(u,v)=>end(1,s*(a[0]+dx*u-dy*f*(2*v-1)),a[1]+dy*u+dx*f*(2*v-1),off));
       };
       const cuts=suv?[[x0,lidHeight],[x0,.695],[.745,.52],[.729,.486],[.692,.475],[0,.475]]:
@@ -653,6 +745,8 @@ const rushCar = (() => {
       // Rear valance, scuff protector, ultrasonic sensors and reflectors.
       const valance=u=>(suv?.31:.236)+(porsche?.083:.041)*u**3;
       patch(black,32,5,(u,v)=>wrap(.955*u,mix(.177,valance(u),v),.012));
+      patch(black,16,3,(u,v)=>wall(s,mix(axle+.368,2.154,u),
+        .178+v*(suv?.069+.1*u:.016+.066*u),.004));
       patch(graphite,26,1,(u,v)=>wrap(.866*u,valance(.907*u)-.018+.012*v,.017));
       if(suv)patch(chrome,24,2,(u,v)=>end(1,s*.771*u,.182+.047*v+.02*u*u,.026));
       else{
@@ -675,17 +769,18 @@ const rushCar = (() => {
         patch(chrome,32,2,(u,v)=>tip(u,.832+.168*v,.04+.005*sin(pi*v)));
       }else if(s===-1||bmw||porsche||a6){
         for(const offset of (a4||porsche||id==='q3'?[-.047,.047]:[0])){
-          const r=bmw||a6?.054:.043;
-          const pipe=(u,r,z)=>[s*(.554+offset+r*cos(tau*u)),.187+.926*r*sin(tau*u),z];
+          const r=bmw||a6?.051:.04;
+          const pipe=(u,r,z)=>[s*(.554+offset+r*cos(tau*u)),.179+r*sin(tau*u),z];
           patch(graphite,24,1,(u,v)=>pipe(u,r,2.173+.194*v));
           patch(chrome,24,1,(u,v)=>pipe(u,r-.006+.006*v,2.367));
           patch(black,24,1,(u,v)=>pipe(u,(r-.006)*v,2.364));
         }
       }
+      }
       function front(u,v,d){
-        const x=.434+.398*u+.033*(1-v)*(1-u);
-        const lo=(id==='city'?.61:jeep?.557:.536)+.037*u+.024*pow(2*u-1,6);
-        const hi=.718-.009*u-.021*pow(2*u-1,8);
+        const x=(q7?.456:.434)+(q7?.389:.398)*u+(q7?.071:.033)*(1-v)*(1-u);
+        const lo=(id==='city'?.61:jeep?.557:q7?.548:.536)+.037*u+.024*pow(2*u-1,6);
+        const hi=(q7?.707:.718)-.009*u-.021*pow(2*u-1,8);
         return end(-1,s*x,mix(lo,hi,v),d);
       }
       if(porsche){
@@ -697,6 +792,19 @@ const rushCar = (() => {
           patch(beam,10,1,(u,v)=>deck(s*(.718+(j%2?.056:-.056)+.016*v*cos(u*tau)),
             -2.061+(j>1?.091:-.091)+.026*v*sin(u*tau),.035));
         }
+      }else if(id==='q7'){
+        // Angular headlight pods and discrete projector facets of the 4M.
+        patch(chrome,22,4,(u,v)=>front(u,v,.012));
+        patch(black,22,4,(u,v)=>front(.014+.968*u,.053+.889*v,.016));
+        for(const q of [.175,.402,.572,.744]){
+          patch(graphite,6,3,(u,v)=>front(q+.148*u,.274+.399*v,.018+.004*sin(pi*u)));
+          strip(clear,front,q+.008,q+.118,.421,.46,.131,.024,5);
+          strip(beam,front,q+.034,q+.107,.499,.522,.099,.025,5);
+        }
+        strip(beam,front,.067,.832,.172,.178,.068,.024);
+        patch(beam,2,3,(u,v)=>front(.06+.021*u,.141+.467*v,.024));
+        strip(beam,front,.81,.946,.179,.514,.058,.024);
+        strip(chrome,front,.07,.942,.734,.791,.07,.024);
       }else{
         patch(chrome,22,3,(u,v)=>front(u,v,.011));
         patch(black,22,3,(u,v)=>front(.012+.973*u,.046+.92*v,.014));
@@ -718,8 +826,19 @@ const rushCar = (() => {
           strip(beam,front,.104,.489,.145,.152,.072,.022);
         }
       }
-      patch(black,18,3,(u,v)=>end(-1,s*(.477+.317*u+.039*(1-v)),.309+.154*v+.011*u,.006));
-      for(let j=0;j<3;j++)patch(j===2?chrome:graphite,16,1,(u,v)=>end(-1,s*(.514+.274*u),.338+.038*j+.008*v+.008*u,.009));
+      if(id==='q7'){
+        // Uninterrupted satin surround of the outboard air inlet.
+        const inlet=(u,v,d)=>end(-1,s*(.483+.317*u+.026*v-.017*u*v),
+          .267+.157*v+.006*(1-u),d);
+        patch(black,20,5,(u,v)=>inlet(u,v,.011));
+        for(const h of [.126,.514,.889]){
+          patch(h===.889?chrome:graphite,20,1,(u,v)=>inlet(.034+.93*u,h+.052*v,.016));
+        }
+        patch(chrome,18,1,(u,v)=>end(-1,s*(.392+.392*u),.253+.015*v-.012*u,.019));
+      }else{
+        patch(black,18,3,(u,v)=>end(-1,s*(.477+.317*u+.039*(1-v)),.309+.154*v+.011*u,.006));
+        for(let j=0;j<3;j++)patch(j===2?chrome:graphite,16,1,(u,v)=>end(-1,s*(.514+.274*u),.338+.038*j+.008*v+.008*u,.009));
+      }
       patch(black,21,1,(u,v)=>end(-1,s*.812*u,.206+.039*v,.003));
     }
     flush(body);
@@ -776,20 +895,27 @@ const rushCar = (() => {
     for(let i=0;i<spokes;i++){
       const a=tau*i/spokes;
       for(const direction of [-1,1]){
-        const split=jeep?.322:porsche?.175:bmw?.291:.232;
+        const split=jeep?.322:porsche?.175:bmw?.291:q7?.279:.232;
         const spoke=x=>[
           radial(a+direction*.02,.046,x-.003),
           radial(a+direction*.23,.045,x),
           radial(a+direction*split,.218,x+.005),
-          radial(a+direction*(skoda||q7?.04:.098),.219,x+.005)
+          radial(a+direction*(q7?.134:skoda?.04:.098),.219,x+.005)
         ];
         const upper=spoke(.112),lower=spoke(.086);
         panel(direction>0&&(porsche||jeep||bmw)?graphite:chrome,upper);
         band(graphite,upper,lower,true);
       }
-      patch(black,8,1,(u,v)=>[.115,.046*sin(a)+v*.007*sin(tau*u),.046*cos(a)+v*.007*cos(tau*u)]);
     }
-    for(let j=-1;j<=1;j++)profileBand(gap,[[.3295,.045*j-.003],[.3295,.045*j+.003]]);
+    for(let j=-1;j<=1;j++)profileBand(black,[[.3295,.045*j-.003],[.3295,.045*j+.003]]);
+    // Embossed rim bead and inset five lug pattern. Welded into the wheel
+    // batch so additional brightwork does not cost another draw call.
+    profileBand(graphite,[[.232,.113],[.235,.113]]);
+    for(let j=0;j<5;j++){
+      const a=tau*j/5;
+      patch(black,8,1,(u,v)=>[.12,.046*sin(a)+v*.008*sin(tau*u),.046*cos(a)+v*.008*cos(tau*u)]);
+      patch(graphite,8,1,(u,v)=>[.122,.046*sin(a)+v*.004*sin(tau*u),.046*cos(a)+v*.004*cos(tau*u)]);
+    }
     // The stationary caliper and the moving wheel need distinct transforms.
     // Bake rolling parts into one vertex-coloured surface for all four corners.
     const rolling=frontMat(0xffffff,.403,.241,{vertexColors:true,name:'Rolling assembly'});
@@ -811,7 +937,7 @@ const rushCar = (() => {
     const wheels=[];
     for(const s of [-1,1])for(const e of [-1,1]){
       const knuckle=new T.Group(),spin=wheel.clone();
-      knuckle.position.set(s*(porsche?.795:.779),tire,e*axle);
+      knuckle.position.set(s*(porsche?.797:city||skoda?.772:.786),tire,e*axle);
       knuckle.scale.set(1,tire/.329,tire/.329*sy/sz);
       knuckle.add(spin,caliper.clone()); shell.add(knuckle);
       wheels.push({s,e,knuckle,spin});
@@ -832,9 +958,10 @@ const rushCar = (() => {
         spin.rotation.x=s*(g.photo?(-g.dist/(tire*sy))%tau:phase.rot);
       }
       centreStop.color.setHex(brake?0xff3435:0x370709);
-      lamp.color.setHex(brake?0xff7659:0xdd111c);
-      lens.emissive.setHex(brake?0xf61a0d:0x470006);
-      red.emissive.setHex(brake?0x850009:0x250007);
+      lamp.color.setHex(brake?0xff7556:g.night?0xff2831:0xad0b17);
+      lens.emissive.setHex(brake?0xf61a0d:g.night?0x5f0006:0x280005);
+      red.emissive.setHex(brake?0x850009:g.night?0x290007:0x140007);
+      finish?.illuminate(g,brake);
       deform(g.damage);
     }
     return {root,update,length,height};

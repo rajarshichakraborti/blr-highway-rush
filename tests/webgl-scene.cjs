@@ -26,6 +26,7 @@ function canvas(){
 }
 const canvases={};
 const query=s=>canvases[s]??=canvas();
+const artwork=new Set(), styles=new Set();
 let framed=0,frame=0,calls=0,cast=0,verges=0,orbits=0;const scenes=new Set();
 class Sink{
  constructor({canvas}){this.canvas=canvas;this.shadowMap={};this.debug={}}
@@ -40,6 +41,14 @@ class Sink{
    // in the distance, cropped tail lamps or a roof that hides the road.
    const car=scene.children.find(m=>m.name.startsWith('Rush • '));
    if(car?.visible&&camera.view?.enabled){
+     styles.add(car.userData.carLook);
+     const panel=(()=>{let panel;car.traverse(m=>{if(m.material?.name==='Original rear finish')panel=m});return panel})();
+     if(car.userData.carLook==='original'){
+       assert.ok(panel?.material.map.image?.naturalWidth,'missing car artwork '+car.name);
+       const uv=panel.geometry.getAttribute('uv');
+       assert.ok(uv.count>1000&&uv.array.every(x=>Number.isFinite(x)&&x>=0&&x<=1),'mapped rear finish');
+       artwork.add(car.userData.carId)
+     }else assert.ok(!panel,'appearance leaked between styles');
      const bounds=new T.Box3().setFromObject(car,true);
      const low=new T.Vector3(bounds.min.x,bounds.min.y,bounds.max.z).project(camera);
      const high=new T.Vector3(bounds.max.x,bounds.max.y,bounds.max.z).project(camera);
@@ -77,7 +86,7 @@ class Sink{
  }
 }
 const doc={addEventListener:empty,createElement:canvas,querySelector:query,getElementById:id=>query('#'+id)};
-const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','a4model','cityscape','roadcars','roadmesh','webgl','rewind'];
+const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','original','a4model','cityscape','roadcars','roadmesh','webgl','rewind'];
 const run=Function('THREE','document','Path2D','Image','assert',`
 const prefs={view:'chase',light:'dusk',density:'light',drive:1,hour:-1,tuner:'catalogue',rain:0,opponent:'club',bots:3};
 const storage={get:(k,d)=>d,set:()=>{}},$=document.querySelector,window={addEventListener:()=>{},devicePixelRatio:1,location:new URL('https://game.test/')};
@@ -91,9 +100,10 @@ function frame(){
 }
 for(const route of routes){
  ri=route.i;ci=ri%cars.length;
+ prefs.carLook=ri<cars.length?'original':ri%2?'legacy':'detail';
  prefs.light=['day','dusk','night'][ri%3];prefs.rain=Number(ri%4===0);
  const r=runRoute(ri,false,null,ri%2===1),car=cars[ci],stats=specs(car,0);
- g={route:r,car,stats,index:ri,path:course(r),dist:0,traffic:[],time:0,x:0,vx:0,yaw:0,night:isNight(r),v:0,steer:0,brake:false,flash:0,bump:0,sprite:art('a4'),sky:art('sky0'),checkpoint:0,hits:0};
+ g={route:r,car,stats,index:ri,path:course(r),dist:0,traffic:[],time:0,x:0,vx:0,yaw:0,night:isNight(r),v:0,steer:0,brake:false,flash:0,bump:0,sprite:art((car.sprite||car.id)+'-r'),sky:art('sky0'),checkpoint:0,hits:0};
  collisionDamage.setup(g);surfacePlan(g);planSignals(g);prepareWorld(g);
  innerWidth=ri%2?390:1360;innerHeight=ri%2?844:768;resizeWorld();
  prefs.view='chase';frame();
@@ -127,5 +137,7 @@ return routes.length
 `);
 const pathClass=bindings?.Path2D||class{constructor(){return new Proxy({},{get:()=>empty})}};
 const number=run({...T,WebGLRenderer:Sink},doc,pathClass,class{},assert);
+assert.deepEqual([...styles].sort(),['detail','legacy','original']);
+assert.equal(artwork.size,15,'exercise all garage choices');
 assert.ok(framed>=number*4);assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*4);assert.equal(scenes.size,number+1);
 console.log('PASS',number,'routes,',frame,'scene frames. Peak visible meshes',calls,'(GPU presentation stubbed)');

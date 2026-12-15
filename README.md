@@ -6,6 +6,8 @@ Easy handling helps slow the car for traffic, red lights and bends. Hold boost t
 
 **Solo challenge** · Clear 100 m, 250 m, then 500 m without hitting traffic, barriers, potholes or running a red. Your next target appears in the HUD. Under **Pause → Photo mode** you can replay your last few seconds of driving, drag the timeline and save a JPEG to your device. This viewer cannot change the result of your run.
 
+**Car style** · The default **Original** view uses the earlier artwork, traffic models and wide camera. Try the [A4](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4&look=original) or [Q7](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=q7&look=original). To compare looks on the same road, choose **Pause → Drive settings → Car style**. The game saves your choice on this device. Early 3D requires WebGL 2.
+
 [Launch the WebGL grid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4) for a sunset drive with light traffic. Pause shows which renderer is running. WebGL 2 draws the road, vehicles, bridges and much of the city. Signs, panoramas, some street details, instruments and cockpit art use 2D layers. These are custom parametric models, not scanned replicas.
 
 [Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)

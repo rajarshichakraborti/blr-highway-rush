@@ -140,6 +140,19 @@ function sweep(profile=1,density='live',assist=false,all=process.env.SWEEP==='al
 }
 const perf=()=>performance.now();
 const started=perf();
+test('artwork preference survives a saved drive and rejects unknown styles',()=>{
+ const b=createBrowser(),{a,key,wait,select}=b;
+ assert.equal(a.prefs.carLook,'original');
+ select({car:'4'});a.command('routes');select({choose:'13'});select({long:'1'});a.command('useRoute');
+ a.changePref('density','light');a.command('start');b.startLine();key('KeyW');wait(4200);
+ assert.ok(a.state.dist>=40);a.command('pause');a.command('quit');
+ a.changePref('carLook','legacy');assert.equal(a.prefs.carLook,'legacy');
+ a.changePref('carLook','detail');a.changePref('carLook','unknown');assert.equal(a.prefs.carLook,'detail');
+ const restored=createBrowser(b.store);
+ assert.equal(restored.a.prefs.carLook,'detail');
+ restored.a.command('continue');restored.startLine();
+ assert.equal(restored.a.car,4);assert.equal(restored.a.prefs.carLook,'detail');
+});
 test('adaptive traffic defaults, local clock, 10 am vs 10 pm, and time replay',()=>{
  const am=createBrowser(),pm=createBrowser(new Map(),22),cooke=indexOfRoute('cooke');
  const count=g=>g.traffic.filter(t=>t.z>0&&t.z<265).length;
