@@ -18,15 +18,25 @@ function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+rout
 function presets(name,choices,active){
  return '<div class="presets">'+choices.map(([v,t])=>'<button data-pref="'+name+'" data-value="'+v+'" aria-pressed="'+(String(active)===String(v))+'">'+t+'</button>').join('')+'</div>'
 }
+function steeringSettings(){
+ return '<div class="region">Steering sensitivity</div>'+
+   presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
+   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'
+}
+function graphicsSettings(){
+ return '<div class="region">Graphics</div>'+
+   presets('visualStyle',[['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
+   '<p class="note">Cinematic adds light bloom, reflections and deeper shadows. Choose Standard for a lighter load.</p>'
+}
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
+ if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+
  btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings','<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
-  '<p class="note">'+driveModes[prefs.drive].note+'</p><div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
+  '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+
   '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. You can pass through it. Missions and long drives are solo.</p>')+
@@ -39,6 +49,22 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='steeringFeel'||name==='visualStyle'){
+  if(name==='steeringFeel'){
+   if(!['classic','responsive','quick'].includes(value))return;
+   steeringFeel=value
+  }else{
+   if(!['cinematic','standard'].includes(value))return;
+   visualStyle=value;
+   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
+  }
+  storage.set(name,value);
+  if(panel==='settings'){
+   const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll;
+   $('[data-pref='+name+'][aria-pressed=true]')?.focus({preventScroll:true})
+  }
+  return
+ }
  if((g?.daily||g?.multi)&&name!=='view')return;
 
  prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi)storage.set('prefs',prefs);
@@ -189,7 +215,7 @@ function openChallenge(){
  prefs.longDrive=q.get('km')==='long';
  prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
- if(['clock','route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
+ if(['clock','route','night','day','dusk'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
  if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
  prefs.bots=clamp(Math.floor(+q.get('bots'))||1,1,3);

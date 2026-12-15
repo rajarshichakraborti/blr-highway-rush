@@ -4,6 +4,8 @@ A browser driving game for phones and laptops. Pick a used car and a tune, choos
 
 [Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
 
+[Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) shows the new lighting and car reflections. Use **Pause → Drive settings** to switch between Cinematic and Standard graphics, or to change steering sensitivity.
+
 [Race the Silk Board ghost](https://ring-rush-india.raj-chakraborti.chatgpt.site/?race=silk-board) · [Daily challenge](https://rajarshichakraborti.github.io/blr-highway-rush/?daily=today)
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
@@ -23,6 +25,7 @@ Open index.html from the extracted folder in a modern browser, or serve the fold
 - Tap the dial for Comfort, Auto or Dynamic, chase or cockpit view, lighting, weather, sprint difficulty, traffic and automatic acceleration. Select Monsoon for road reflections, rain and working cockpit wipers.
 - Start the drive and hold the accelerator after the countdown. Brake into turns. Clean overtakes recharge Speed Mode.
 - Press the map during a drive to pause and inspect upcoming checkpoints. The blue line shows completed distance.
+- [Steering sensitivity](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=steering) is available under Drive settings in the garage or while paused. Choose Responsive for everyday driving, Quick for faster direction changes or Classic for the original response. Your preference is saved on this device.
 - On a phone, hold Accelerator with your right thumb and drag the round joystick sideways with your left thumb. Drag farther to steer harder. Let go to centre it. Landscape gives the widest road view.
 
 | Action | Keyboard |
@@ -102,6 +105,7 @@ node tests/horn-traffic.cjs
 node tests/instruments.cjs
 node tests/fuel.cjs
 node tests/paint.cjs
+node tests/steering.cjs
 node tests/boards.cjs
 node tests/landmarks.cjs
 node tests/feed.cjs

@@ -18,6 +18,13 @@ function tunedForce(g,ratio){
  if(map?.stage===2)gain*=1+.06*ratio;
  return gain
 }
+// Local control sensitivity. Blend out the extra response on fast roads.
+// This leaves the maximum steering force and both tyre limits untouched.
+function steeringGain(g){
+ const feel=typeof steeringFeel==='undefined'?'responsive':steeringFeel;
+ const city=clamp((155-(g?.v||0))/55,0,1);
+ return city*(feel==='classic'?0:feel==='quick'?1.8:1)
+}
 function handleCar(g,dt,profile,ratio,input,throttle){
  const speed=g.v/3.6, i=Math.floor(g.dist), limit=gripLimit(g);
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
@@ -29,7 +36,10 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const bite=saloon?1-clamp((g.v-100)/65,0,1):0;
  const demand=cornerDemand(g,i)*speed*speed;
  const rate=clamp(g.v/45,0,1),sensitivity=profile.steering*(heavy?.92:1);
- const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1);
+ // Take up opposite lock promptly when the player changes direction.
+ const reversing=input*g.steer<0;
+ const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1)*
+   (1+steeringGain(g)*(reversing?.38:input?.20:.17));
  g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.45)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=g.steer*sensitivity*rate*(7.5+5.5*load);

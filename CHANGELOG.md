@@ -4,6 +4,23 @@
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
+## Cinematic graphics
+
+[Drive KIA Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) or choose **Dusk** in Drive settings on any route.
+
+- **Cinematic** adds moving skyline reflections on all 12 cars, warmer sunset tones, building shadows and a soft glow around bright lights.
+- **Standard** reduces graphics work on slower devices. Switch styles during a drive under **Pause → Drive settings**.
+- The original Canvas effects draw inspiration from [SkyGfx](https://github.com/aap/skygfx). This browser build includes no GTA assets or PC mod binaries.
+
+## Steering update
+
+[Adjust steering sensitivity](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=steering) in the garage or under **Pause → Drive settings**. The choice stays on your device, separate from the car and its drive mode.
+
+- **Responsive** is the new default. Less joystick travel is needed for the same steering command, and switching directions is quicker.
+- **Quick** reacts fastest for tight gaps. **Classic** restores the previous response.
+- Extra sensitivity fades between 100 and 155 km/h. Tyre grip, the centre dead zone and maximum lock are unchanged.
+- In a steady 80 km/h test, a stock A4 in Auto at half joystick travel first crossed the next lane centre in 2.29 seconds on Classic, 2.06 on Responsive and 1.91 on Quick. Tests covered 12 cars, three modes and three sensitivity settings. A 220 km/h bend still exceeded available grip in all three settings.
+
 ## Cars, streets and radio
 
 - Pick any of 12 used cars before driving. The direction screen shows the actual selection and lets you switch. Daily and shared challenges lock their setup for a fair race. Choose **Change car** to drive freely.

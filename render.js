@@ -107,8 +107,72 @@ function contactLight(c,g,cw,ch,spacing){
  }
  c.restore()
 }
+// Rear glass in the same 300-unit space as the paint layer. The two left
+// insets follow the pillars. Keep the spoiler, stop lamp and boot unmasked.
+// Each entry is [top, sill, upper inset, lower inset].
+const rearGlass={
+ a4:[17,72,64,47],q5:[53,97,64,44],a6:[30,87,72,47],
+ q3:[51,93,67,46],q7:[43,88,60,40],q7old:[42,91,62,52],
+ merc:[23,73,71,51],bmw:[31,82,66,49],macan:[43,82,60,51],
+ cayenne:[42,79,52,52],compass:[54,89,56,41]
+};
+function glassReflection(b,g){
+ const shape=rearGlass[g.car.sprite||g.car.id];
+ if(!shape||!g.sky?.naturalWidth||!g.districts)return;
+ const [top,sill,inset,base]=shape,depth=sill-top;
+ const {route,night,sky,dist}=g,wet=prefs.rain;
+ const light=lighting(),day=!night&&(light==='day'||light==='route'&&(route.art==='sky1'||route.art==='sky2'));
+ const palette=night?'night':day?'day':'dusk';
+ const bearing=(g.path.heading[Math.floor(dist)]||0)+(g.yaw||0)*1.6;
+ const travel=route.origin+(route.reverse?route.length-dist:dist);
+ const j=lastPassed(route.marks,dist);
+ const t=clamp(((dist-route.marks[j])/(route.marks[j+1]-route.marks[j])-.18)/.64,0,1);
+ const mix=g.districts[j]===g.districts[j+1]?0:t*t*(3-2*t);
+ b.save();
+ b.beginPath();b.moveTo(inset,top+4);
+ b.quadraticCurveTo(150,top-3,300-inset,top+4);
+ b.quadraticCurveTo(307-inset,top+9,300-base,sill);
+ b.quadraticCurveTo(150,sill-4,base,sill);
+ b.quadraticCurveTo(inset-7,top+9,inset,top+4);b.closePath();b.clip();
+ // Sample only the cloud band. A rearward reflection pans in opposition to
+ // the camera, with much stronger parallax on the nearby building faces.
+ const cloud=clamp(.48+.24*bearing+.13*Math.sin(travel*.0021+route.i),0,1);
+ b.globalAlpha=wet?.49:night?.58:.42;
+ b.drawImage(sky,sky.naturalWidth*(night?.17:day&&route.theme==='airport'?.15:0),0,
+   sky.naturalWidth*(night?.45:day&&route.theme==='airport'?.64:1),sky.naturalHeight*(night?.59:day?.37:.6),
+   -340*cloud,top,640,depth);
+ b.fillStyle=ramp(b,0,top,0,sill,[night?'#173d71':'#1d3046',night?'#4a79a9':day?'#9ad6ef':'#f99763','#071827']);
+ b.globalAlpha=wet?.46:.32;b.fillRect(0,top,300,depth);
+ const shift=travel*.64+bearing*158+route.i*61+g.x*4;
+ const offset=((shift%480)+480)%480;
+ b.save();b.translate(0,sill);b.transform(1,0,clamp(.32*bearing,-.21,.21),1,0,0);b.translate(0,-sill);
+ for(let k=0;k<=(mix?1:0);k++){
+   const weight=k?mix:1-mix;
+   if(weight<.002)continue;
+   // Reuse the route renderer's bounded tile cache. No per-frame readbacks
+   // or intermediate framebuffers, even while crossing between districts.
+   const tile=horizonTile(g.districts[j+k],palette,false);
+   b.globalAlpha=weight*(night?.56:wet?.54:.44);
+   for(let x=offset-480;x<300-base+16;x+=480){
+     if(x+480>base-16)b.drawImage(tile,x,sill-depth*1.14,480,depth*1.31)
+   }
+ }
+ b.restore();
+ // Glazing is darker at the lower edge, where the wiper sits.
+ b.globalAlpha=1;b.fillStyle=ramp(b,0,top,0,sill,['#00112840','#0c1f3100','#02132488']);b.fillRect(0,top,300,depth);
+ const gleam=150+Math.sin(dist*.087+bearing*2.3)*113;
+ b.globalAlpha=night?.52:wet?.47:.31;
+ b.fillStyle=ramp(b,gleam-35,top,gleam+26,sill,[ '#ecf8ff00',night?'#ffcf96':day?'#e8fcff':'#ffda97','#eef8ff00']);
+ b.fillRect(0,top,300,depth);b.restore();
+ // Narrow clear-coat glint across the sill, with the strongest highlight
+ // tracking the reflected street light rather than the centre of the car.
+ b.save();b.globalAlpha=wet?.81:night?.68:.47;
+ b.fillStyle=ramp(b,gleam-56,0,gleam+56,0,['#fff8e000',night?'#8fdfff':day?'#f1ffff':'#ffe0ae','#fff8e000']);
+ b.fillRect(base,sill+1,300-base*2,1.65);b.restore()
+}
 function bodyLight(c,g,car,cw,ch){
  const b=exposure.paint,d=g.dist,night=g.night;
+ const cinematic=typeof visualStyle!=='undefined'&&visualStyle==='cinematic';
  const fall=.5+.5*Math.sin(.168*d+.6*g.x);
  // Preserve every source pixel. Resize this single shared buffer only when
  // the selected model changes, keeping all material coordinates normalized.
@@ -124,14 +188,16 @@ function bodyLight(c,g,car,cw,ch){
  // Pass bands of warm street light and cool sky across the glass and paint.
  b.fillStyle=ramp(b,0,0,0,300,[night?'#9fcfff42':'#e2f2ff26','#bad8fa00','#00051100','#02081859']);b.fillRect(0,0,300,300);
  b.fillStyle=ramp(b,0,0,300,0,[night?'#72cbff5a':'#ccf3ff35','#e3f5ff00','#b3e2ff00','#ffe4bd00',night?'#ffba6842':'#ffdb9925']);
- b.fillRect(0,0,300,240);
+ b.fillRect(0,0,300,cinematic?300:240);
  b.save();b.translate((d%47)/47*650-150+g.steer*17,0);b.transform(1,0,-.38,1,0,0);
  b.globalAlpha=night?.37:.16;
  b.fillStyle=ramp(b,-80,0,80,0,['#e4eeff00',night?'#ffe4ac':'#f2faff','#ddf6ff00']);
  b.fillRect(-80,0,160,237);b.fillStyle='#fffae76b';b.fillRect(4,0,7,176);
  b.restore();
  b.fillStyle=night?'#b5d9ff':'#132235';b.globalAlpha=night?.03+fall*.06:(g.route.urban?.19:.07)*fall;b.fillRect(0,0,300,300);
- b.globalAlpha=1;b.globalCompositeOperation='source-over';
+ b.globalAlpha=1;
+ if(cinematic)glassReflection(b,g);
+ b.globalCompositeOperation='source-over';
  c.drawImage(b.canvas,-cw/2,-ch,cw,ch)
 }
 function rearLight(c,g,cw,ch,speed,anchors){
@@ -628,6 +694,7 @@ function drawHorizon(c,g,w,h,base,angle,day){
    c.drawImage(sky,(w-ww)*clamp((delhi?.74:airport?.24:.54)+angle*.24,0,1),0,ww,bottom+h*(airport?.035:.093))
   }
  }
+ if(visualStyle==='cinematic')cinema.sky(c,g,w,h,base,angle,day);
  const size=Math.max(h*.00099,w*.00033);
  for(const far of [true,false]){
   const width=Math.ceil(1280*size),height=220*size;
@@ -698,11 +765,15 @@ function drawFrame(g){
  const rows=stations.map(project),items=visibleItems(g,near,d+far);
  const roadColor=night?['#282e3a','#282d37']:day?['#54575b','#52555a']:['#454650','#43444e'];
  const paint=night?'#c3c8cb':'#f0eee5',railDark=night?'#202531':day?'#353639':'#292831',railGold=night?'#bf8835':day?'#efaf28':'#dc9226';
+ const film=visualStyle==='cinematic';
+ const cast=film&&renderScale>.72?cinema.shadows(g,items,day):[];
+ let distant=film;
  let ix=items.length-1;
  const workZones=g.works.filter(w=>w.end>=near&&w.start<=d+far);
  const nearby=path.features.filter(f=>f.to>=near&&f.from<d+far);
  for(let i=rows.length-2;i>=0;i--){
   const a=rows[i],b=rows[i+1],seq=Math.floor((a.z+.00001)/2),f=nearby.find(f=>a.z>=f.from&&a.z<f.to);
+  if(distant&&a.z-d<76){cinema.distance(c,g,w,h,hor,day);distant=false}
   const street=urban&&Math.abs(a.elev)<.24,land=local||street||a.elev<.05,cut=a.elev<-.1;
   const hosur=onHosur(g,a.z);
   if(b.y<h+5){
@@ -742,6 +813,7 @@ function drawFrame(g){
        for(const n of [-1,1])strip(a,tip,n*(half-.14),n*(half-.06),night?'#ffd44a88':'#ffdf6c55')
      }
    }
+   if(cast.length)cinema.shadowBand(g,a,b,cast,day);
    if(f&&(f.kind==='underpass'||f.kind==='crossing'||f.kind==='toll'||f.kind==='interchange')&&Math.abs(a.z-f.mid)<10)strip(a,b,-R,R,'#06081252');
    if(workZones.some(w=>a.z>=w.start&&a.z<w.end))gravel(c,a,b,R,seq,night);
    if(route.length>=a.z&&route.length<b.z){
@@ -843,6 +915,7 @@ function drawFrame(g){
    }
    c.restore()
  }
+ if(film)cinema.finish(c,g,w,h,day,renderScale);
  if(prefs.rain)drawMonsoon(c,w,h,g,hor,cabin);
  if(cabin)drawCockpit(c,w,h,g);
  if(g.flash>0){c.fillStyle='rgba(255,71,35,'+g.flash*.64+')';c.fillRect(0,0,w,h)}

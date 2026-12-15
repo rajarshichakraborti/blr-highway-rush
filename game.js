@@ -2,6 +2,10 @@
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
+// Keep personal controls independent of shared setups and race restores.
+let visualStyle=storage.get('visualStyle','cinematic')==='standard'?'standard':'cinematic';
+let steeringFeel=storage.get('steeringFeel','responsive');
+if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
 const storedPrefs=storage.get('prefs',{});
 const prefs={drive:1,view:'chase',light:'clock',density:'live',autoGas:0,rain:0,opponent:'club',longDrive:false,hour:-1,job:null,tuner:'catalogue',...storedPrefs};
 if(!('hour' in storedPrefs)){
@@ -99,7 +103,7 @@ function openPage(p){
  if(p==='help'){
   sheet('How to play','<p>Beat the blue-marked rival or choose Solo in Drive settings. Your rival is a ghost car. Traffic and barriers can slow you down. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
   [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Horn','H'],['Refuel on long drives','F'],['Drive mode / Camera','M','C'],['Radio / Next song','R','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
-  '<p>Hold Accelerator with your right thumb. Drag the round joystick left or right with your left thumb. Small movements steer gently. Release to centre. Tap Horn to ask for space. Riding the horn gets a reaction. On long drives, tap the pump prompt or press F to refuel. Ease off if high RPM makes the engine hot. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+  '<p>Hold Accelerator with your right thumb. Drag the round joystick left or right with your left thumb. Release to centre. Adjust steering sensitivity in Drive settings. Tap Horn to ask for space. Riding the horn gets a reaction. On long drives, tap the pump prompt or press F to refuel. Ease off if high RPM makes the engine hot. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Use the dial in the garage to change drive settings.</p><p class="note">Brake before bends. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
@@ -176,10 +180,18 @@ function held(k){for(const key of pressed)if(keymap[key]===k||key===k)return tru
 const pad=$('#steering'),thumb=$('#stickThumb');
 let stickId=null,stickAxis=0,stickCentre=0,stickRadius=1;
 function steeringInput(){
- return stickId!==null?stickAxis:Number(held('right'))-Number(held('left'))
+ if(stickId===null)return Number(held('right'))-Number(held('left'));
+ if(!stickAxis)return 0;
+ // Re-evaluate while the stick is held as speed changes. Small taps get
+ // more bite but the centre dead zone and full-lock positions stay fixed.
+ const t=Math.abs(stickAxis);
+ const gain=typeof steeringGain==='function'?steeringGain(g):0;
+ return stickAxis*(.68+.32*t+.22*gain*(1-t))
 }
+let lastStickPercent=null;
 function paintStick(){
  const axis=steeringInput(),amount=Math.round(axis*100);
+ lastStickPercent=amount;
  pad.classList.toggle('engaged',stickId!==null||!!axis);
  thumb.style.transform='translateX('+(axis*61)+'%)';
  pad.setAttribute('aria-valuenow',String(amount));
@@ -190,7 +202,7 @@ function moveStick(e){
  const x=clamp((e.clientX-stickCentre)/stickRadius,-1,1);
  // A central dead zone absorbs thumb jitter. Ease in before full lock.
  const t=Math.max(0,(Math.abs(x)-.09)/.91);
- stickAxis=t?Math.sign(x)*t*(.68+.32*t):0;
+ stickAxis=t?Math.sign(x)*t:0;
  paintStick()
 }
 function dropStick(){
@@ -364,6 +376,7 @@ function simulate(dt){
  return false
 }
 function updateHUD(){
+ if(stickId!==null&&Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
  driveConditions(g);if(g.daily)commute.hud(g);else if(!g.multi)rivalHUD(g);missionHUD();signalHUD(g);gripHUD(g);surfaceHUD(g);if(g.jam)jamHUD(g);else if($('#jamCue'))$('#jamCue').hidden=true;musicOverlay(g);
  if(g.motorState)powertrain.hud(g);
  if(typeof fuel!=='undefined')fuel.hud(g);
@@ -419,6 +432,12 @@ if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.h
 if(typeof commute!=='undefined'){
  const launch=new URL(window.location.href).searchParams;
  if(launch.has('room')&&typeof duel!=='undefined')duel.boot(launch.get('room'));
+ else if(launch.get('play')==='steering')openPage('settings');
+ else if(launch.get('play')==='sunset'&&typeof grid!=='undefined'){
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk'});
+   visualStyle='cinematic';
+   showRoute(routes.findIndex(r=>r.id==='airport'));grid.show()
+ }
  else if(launch.get('play')==='online'&&typeof grid!=='undefined')grid.show(true);
  else if(['boards','delhi'].includes(launch.get('play'))&&typeof grid!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,density:'live',view:'cockpit'});

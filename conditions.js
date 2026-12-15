@@ -19,7 +19,7 @@ function conditionsPanel(inRun){
  return (inRun?'':'<div class="region">Traffic</div>'+presets('density',missionOf(selectedRoute())?[['live','Adaptive'],['normal','Regular']]:[['live','Adaptive'],['empty','Clear'],['light','Light'],['normal','Regular'],['jam','Jam']],prefs.density))+
   '<label class="hourSelect">Time of day<select id="timeSelect" '+(inRun?'disabled':'')+'>'+opts.map(h=>'<option value="'+h+'" '+(h===(replayHour()??-1)?'selected':'')+'>'+(h===-1?'Device time · '+fmt(new Date().getHours())+':'+fmt(new Date().getMinutes()):fmt(h)+':00 · '+(h%12||12)+' '+(h<12?'am':'pm'))+'</option>').join('')+'</select></label>'+
   '<p id="flowReport" class="note"></p>'+
-  '<div class="region">Lighting</div>'+presets('light',[['clock','By time'],['route','Route'],['day','Day'],['night','Night']],prefs.light)
+  '<div class="region">Lighting</div>'+presets('light',[['clock','By time'],['route','Route'],['day','Day'],['dusk','Dusk'],['night','Night']],prefs.light)
 }
 document.addEventListener('change',e=>{
  if(e.target.id!=='timeSelect'||mode!=='home')return;
