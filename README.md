@@ -4,6 +4,8 @@ A browser driving game for phones and laptops. Choose **Quick drive** to start o
 
 Easy handling helps slow the car for traffic, red lights and bends. Hold boost to override it. For full manual braking choose Standard in the start menu or Drive settings. Your car and personal settings are remembered locally.
 
+**Solo challenge** · Clear 100 m, 250 m, then 500 m without hitting traffic, barriers, potholes or running a red. Your next target appears in the HUD. Under **Pause → Photo mode** you can frame the drive and save a JPEG to your device.
+
 [Launch the WebGL grid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4) for a sunset drive with light traffic. Pause shows which renderer is running. WebGL 2 draws the road, vehicles, bridges and much of the city. Signs, panoramas, some street details, instruments and cockpit art use 2D layers. These are custom parametric models, not scanned replicas.
 
 [Play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Traffic jam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=jam) · [Multiplayer](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [Release log](CHANGELOG.md)
@@ -181,3 +183,12 @@ node tests/feed.cjs
 ```
 
 The tests run the game scripts with a simulated clock, browser and inputs. They cover handling, route links, missions and daily replays. They do not contact the public counters or send invitations.
+
+
+## Render checks
+
+The release frames below use the game’s renderer with scripted traffic and no control overlays. They were rendered offscreen on Mesa. Run the [phone layout fixture](https://rajarshichakraborti.github.io/blr-highway-rush/tests/phones.html) to check both orientations in a desktop browser with play counting disabled.
+
+![Audi on ORR East in photo mode](release/a4-photo.jpg)
+
+![A4 cockpit at KR Puram](release/kr-puram.jpg)

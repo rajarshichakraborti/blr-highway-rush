@@ -22,23 +22,37 @@ function canvas(){
   },{get:(t,p)=>t[p]??empty});
   el.getContext=()=>c
  }
- return Object.assign(el,{dataset:{},style:{},addEventListener:empty})
+ return Object.assign(el,{dataset:{},style:{},events:{},addEventListener(k,fn){this.events[k]=fn}})
 }
 const canvases={};
 const query=s=>canvases[s]??=canvas();
-let frame=0,calls=0,cast=0;
+let frame=0,calls=0,cast=0,verges=0,orbits=0;
 class Sink{
  constructor({canvas}){this.canvas=canvas;this.shadowMap={};this.debug={}}
  setSize(w,h){this.canvas.width=w;this.canvas.height=h}
  setClearColor(){}
+ dispose(){}
  render(scene,camera){
    scene.updateMatrixWorld();camera.updateMatrixWorld();frame++;
    assert.ok(camera.projectionMatrix.elements.every(Number.isFinite),'finite projection');
    let count=0;
+   if(camera.view&&!camera.view.enabled){
+     orbits++;assert.ok(Math.abs(camera.position.length()-6.4)<1,'orbit radius')
+   }
    scene.traverseVisible(m=>{
      assert.ok(m.matrixWorld.elements.every(Number.isFinite),m.name+' transforms');
      if(m.isInstancedMesh){
        assert.ok(m.count<=m.instanceMatrix.count);
+       const a=m.instanceMatrix.array;
+       for(let k=0;k<m.count*16;k+=16){
+         if(Math.hypot(a[k],a[k+1],a[k+2])>66){
+           // Sloped or curving road segments must never roll a verge over the lanes.
+           verges++;
+           assert.equal(a[k+1],0,'banked verge');
+           assert.equal(a[k+2],0,'rotated verge');
+           assert.ok(a[k]>0&&a[k+5]>0&&a[k+10]>0,'inverted surface');
+         }
+       }
        assert.ok(m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite))
      }
      if(m.isMesh){count++;if(m.castShadow)cast++}
@@ -75,13 +89,26 @@ for(const route of routes){
  for(const z of [r.length*.27,r.length*.84,...g.path.features.slice(0,3).map(f=>Math.max(f.mid-23,0))]){
   g.dist=z;g.time+=.25;g.checkpoint=lastPassed(r.marks,z);frame()
  }
+ g.dist=Math.min(350,r.length-30);g.time+=.64;
+ for(const yaw of [325,90,145]){
+  g.photo={gl:true,yaw,elevation:yaw===90?.45:.19,zoom:yaw===145?1.8:1};frame()
+ }
+ delete g.photo;
  g.dist=r.length-8;g.time+=.64;frame();
 }
-const before=g.dist;visualStyle='standard';drawFrame(g);assert.equal(world.dataset.renderer,'standard');
+const before=g.dist;
+const events=document.getElementById('track3d').events;
+events.webglcontextlost({preventDefault(){}});
+drawFrame(g);
+assert.ok(roadWorld.unavailable());assert.equal(world.dataset.renderer,'classic');
+assert.equal(g.dist,before);
+events.webglcontextrestored();
+frame();assert.equal(g.dist,before);assert.ok(!roadWorld.unavailable());
+visualStyle='standard';drawFrame(g);assert.equal(world.dataset.renderer,'standard');
 assert.equal(g.dist,before);roadWorld.release();
 return routes.length
 `);
 const pathClass=bindings?.Path2D||class{constructor(){return new Proxy({},{get:()=>empty})}};
 const number=run({...T,WebGLRenderer:Sink},doc,pathClass,class{},assert);
-assert.ok(cast>0);
+assert.ok(cast>0&&verges>5000);assert.equal(orbits,number*3);
 console.log('PASS',number,'routes,',frame,'scene frames. Peak visible meshes',calls,'(GPU presentation stubbed)');

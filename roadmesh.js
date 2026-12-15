@@ -79,8 +79,16 @@ const rushRoad=(()=>{
     from.set(a.x+x,a.y+y,a.z);to.set(b.x+X,b.y+Y,b.z);
     dummy.position.lerpVectors(from,to,.5);to.sub(from);
     const length=to.length();if(length<.0001)return;
-    dummy.quaternion.setFromUnitVectors(axis,to.multiplyScalar(1/length));
-    dummy.scale.set(h[0],h[1],length+.015);dummy.updateMatrix();
+    if(X===x&&Y===y&&Math.abs(to.z)>.0001){
+      // Keep each cross section horizontal. Rotating a wide box from +Z
+      // to nearly -Z rolled entire verges and viaducts through the lane.
+      const sign=to.z<0?-1:1;
+      dummy.matrix.set(h[0],0,sign*to.x,dummy.position.x,
+        0,h[1],sign*to.y,dummy.position.y,0,0,sign*to.z,dummy.position.z,0,0,0,1)
+    }else{
+      dummy.quaternion.setFromUnitVectors(axis,to.multiplyScalar(1/length));
+      dummy.scale.set(h[0],h[1],length+.015);dummy.updateMatrix()
+    }
     batch.setMatrixAt(batch.count,dummy.matrix);batch.setColorAt(batch.count++,tint.setHex(color))
   }
   function block(batch,a,x,y,z,w,h,depth,color){
@@ -91,7 +99,7 @@ const rushRoad=(()=>{
   }
   function update(g,pos,far){
    roadEdge.count=bridge.count=0;
-   const start=Math.floor((g.dist-22)/span)*span,steps=Math.min(n,Math.ceil((g.dist+far-start)/span));
+   const start=Math.floor((g.dist-(g.photo?.gl?116:22))/span)*span,steps=Math.min(n,Math.ceil((g.dist+far-start)/span));
    const features=g.path.features.filter(f=>f.to>start-12&&f.from<g.dist+far);
    let a;
    for(let i=0;i<=steps;i++){

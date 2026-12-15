@@ -562,3 +562,13 @@
 @media(max-width:799px){
  #modal[data-panel=jobs]{width:525px}
 }
+
+#ignition{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:linear-gradient(#050c19ab,#050912f7),#070d14 url(art/blr.webp) center 60%/cover;color:#e4eaf0;font:700 14px Body,sans-serif;text-align:center}
+#ignition strong{display:block;font:700 italic clamp(35px,6vw,68px)/1 Race,sans-serif;color:#fff}
+#ignition em{color:#c1ff29}
+#ignition i{display:block;overflow:hidden;height:4px;background:#ffffff30;margin:20px 0;border-radius:4px}
+#ignition i:after{content:"";display:block;width:40%;background:#c1ff29;height:100%;animation:ignition 1.35s infinite ease-in-out alternate}
+#ignition a{position:absolute;bottom:15%;color:white;padding:15px;animation:ignitionRetry 16s steps(1) both}
+@keyframes ignition{to{transform:translateX(150%)}}
+@keyframes ignitionRetry{from{visibility:hidden}to{visibility:visible}}
+@media(prefers-reduced-motion:reduce){#ignition i:after{animation:none}}

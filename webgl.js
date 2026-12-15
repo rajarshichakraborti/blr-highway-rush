@@ -219,7 +219,7 @@ const roadWorld=(()=>{
     const dt=clamp(g.time-active.t,0,.2);active.t=g.time;
     tick++;for(const b of banks.values())b.used=0;
     tags.length=0;
-    const w=W,h=H,portrait=w<h,aspect=w/h,cabin=prefs.view==='cockpit';
+    const w=W,h=H,portrait=w<h,aspect=w/h,photo=g.photo?.gl?g.photo:null,cabin=!photo&&prefs.view==='cockpit';
     if(canvas.width!==w||canvas.height!==h){
      driver.setSize(w,h,false);skyCanvas.width=w;skyCanvas.height=h
     }
@@ -235,12 +235,25 @@ const roadWorld=(()=>{
     camera.fov=360/Math.PI*Math.atan(h/(2*F));camera.aspect=aspect;
     camera.position.set(camX,height,back);camera.rotation.set(0,0,0);
     camera.setViewOffset(w,h,0,h*.5-horizon,w,h);camera.updateProjectionMatrix();
+    let skyline=horizon+slope*F,pan=dir;
+    if(photo){
+      const angle=photo.yaw*Math.PI/180,elev=photo.elevation,r=6.4;
+      // Orbit in the rebased world with an uncropped perspective lens.
+      camera.clearViewOffset();camera.aspect=aspect;
+      const aperture=Math.max(.4,.52/aspect)/photo.zoom;
+      camera.fov=360/Math.PI*Math.atan(aperture);
+      camera.position.set(g.x+Math.sin(angle)*r*Math.cos(elev),.8+r*Math.sin(elev),Math.cos(angle)*r*Math.cos(elev));
+      camera.lookAt(g.x,.8,0);camera.updateProjectionMatrix();
+      skyline=clamp(h*.5*(1-Math.tan(elev)/aperture),.06*h,.8*h);
+      pan+=Math.sin(angle)*.85
+    }
     const sky=skyCanvas.getContext('2d');
     sky.save();sky.fillStyle=night?'#142139':day?'#a6c2db':'#ffab79';sky.fillRect(0,0,w,h);
-    drawHorizon(sky,g,w,h,horizon+slope*F,dir,day);sky.restore();
-    const far=renderScale<.76?146:quality>1?244:191;
+    if(photo){sky.fillStyle='#'+scene.fog.color.getHexString();sky.fillRect(0,skyline,w,h)}
+    drawHorizon(sky,g,w,h,skyline,pan,day);sky.restore();
+    const far=photo?175:renderScale<.76?146:quality>1?244:191;
     road.update(g,pos,far);
-    const items=visibleItems(g,g.dist-Math.max(10,back),g.dist+far,true);
+    const items=visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
     for(const o of items)props(o,pos,dt,far);
     player.root.visible=!cabin;
     const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
@@ -271,6 +284,7 @@ const roadWorld=(()=>{
     c.clearRect(0,0,w,h);c.save();
     try{
       c.fillStyle=shade;c.globalAlpha=.56;c.fillRect(0,0,w,h);c.globalAlpha=1;
+      if(photo)return;
       for(const {o,p,width,height} of tags){
         const scale=F/(back-p.z);
         if(scale>0)vehicleTag(c,g,o,w/2+(p.x-camX)*scale,horizon+(camera.position.y-p.y-height)*scale,width*scale)

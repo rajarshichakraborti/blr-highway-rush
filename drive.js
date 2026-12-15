@@ -38,7 +38,7 @@ function settingsSheet(){
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
- sheet('Drive settings',handlingOptions(inRun)+'<div class="region">Drive mode</div>'+
+ sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
   presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+(typeof driverTalk==='undefined'?'':driverTalk.settings())+graphicsSettings()+(typeof engineRoom==='undefined'?'':engineRoom.button())+

@@ -1,0 +1,4 @@
+body{font:14px system-ui;background:#182332;color:white;margin:0;padding:10px 20px}
+h1{font-size:19px;margin:0}h2{font-size:14px;font-weight:500}
+main{display:flex;gap:20px}
+iframe{border:1px solid #718197}

@@ -1,5 +1,16 @@
 # BLR Highway Rush · 15 December 2026
 
+## 17 · Clean streak and photo mode
+
+- Start a solo drive and go 100 m without a collision, pothole or red-light violation. Each target gets longer. Your best distance is saved on this device per route and traffic level. Switch the challenge off in Drive settings.
+- Open **Pause → Photo mode** during a local drive. Drag to orbit the car in WebGL, zoom in and save a JPEG with or without the caption. Classic graphics offer chase and cockpit framing. Return to exactly the point where you paused.
+- Fixed a terrain and viaduct rotation bug that could block the road on slopes, including the 350 m mark on ORR East.
+- Added an opening screen while the scripts load, a lost-context recovery test and small-screen layout checks.
+
+[View the A4](release/a4-photo.jpg) · [Cross KR Puram](release/kr-puram.jpg) · [KIA at dusk](release/airport.jpg) · [Monsoon](release/monsoon.jpg)
+
+These frames use the shipping scene renderer with scripted traffic and the HUD hidden, rendered offscreen with Mesa.
+
 ## 16 · Drive Bengaluru in WebGL
 
 [Choose how to play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [ORR East, sunset](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4)

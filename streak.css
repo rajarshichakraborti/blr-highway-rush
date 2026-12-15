@@ -1,0 +1,58 @@
+/* Use the rank slot on the race HUD. Preserve the radio and warnings below. */
+#cleanStreak{
+ position:relative;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ gap:.78em;
+ width:min(16em,100%);
+ max-width:100%;
+ height:24px;
+ margin:7px auto 0;
+ padding:0 .82em 2px;
+ overflow:hidden;
+ border-radius:5px;
+ background:#070f1be6;
+ font:700 clamp(14px,1.04vw,18px)/1 Cond,Arial,sans-serif;
+ color:white;
+ letter-spacing:.015em;
+ text-shadow:none;
+ white-space:nowrap;
+ pointer-events:none;
+ font-variant-numeric:tabular-nums;
+}
+#streakPasses{color:var(--lime);font-weight:700}
+#streakPasses:empty{display:none}
+#streakBar{
+ position:absolute;inset:auto 0 0;height:2px;
+ background:var(--lime);transform-origin:left;
+}
+#cleanStreak[data-status=reset]{color:#ffb692}
+#cleanStreak[data-status=pass]{color:var(--lime)}
+#cleanStreak[data-status=level]{background:var(--lime);color:#0a1510}
+#cleanStreak[data-status=level] #streakBar{background:#335600}
+@media(max-width:820px),(max-height:550px){
+ #cleanStreak{height:19px;font-size:12px;margin-top:5px;padding:0 .56em 2px}
+}
+@media(max-aspect-ratio:1/1){
+ #cleanStreak{
+  position:absolute;left:0;margin:0;
+  top:calc(41px + max(85px,clamp(67px,9dvh,126px) + 4px));
+  height:19px;max-width:42vw;font-size:12px;padding:0 .6em 2px;
+ }
+}
+@media(max-width:650px){#streakPasses{display:none}}
+.cleanRecap{
+ padding:11px 13px;margin:.8em 0;
+ color:#d7deea;border:1px solid #ffffff24;border-left:3px solid var(--lime);
+ border-radius:7px;background:#ffffff06;
+ font:400 13px/1.36 Body,Arial,sans-serif;
+ font-variant-numeric:tabular-nums;
+}
+.cleanRecap>div{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.cleanRecap>div:first-child{color:white;font:700 18px/1.1 Cond,Arial,sans-serif;margin-bottom:5px}
+.cleanRecap b{color:var(--lime)}
+@media(max-width:420px){
+ .cleanRecap{font-size:12px;padding:9px}
+ .cleanRecap>div:first-child{font-size:16px}
+}
