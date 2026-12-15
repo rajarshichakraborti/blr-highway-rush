@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const base=process.argv[2]||'.';
 const site=fs.existsSync(path.join(base,'../game.html'));
-const entries=site?['../game.html']:['index.html','silk-board.html'];
+const entries=site?['../game.html']:['game.html','index.html','silk-board.html'];
 for (const file of entries) {
  const s=fs.readFileSync(path.join(base,file),'utf8');
  const match=s.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i);
@@ -22,6 +22,6 @@ for (const file of entries) {
    assert.ok(src && fs.existsSync(path.join(base,src[1])));
    n++;
  }
- assert.ok(n>30);
+ if(file.endsWith('game.html'))assert.ok(n>30);else assert.equal(n,file==='index.html'?11:12);
  console.log('PASS',file,n,'local scripts, browser policy, audio, network and referrer checks');
 }

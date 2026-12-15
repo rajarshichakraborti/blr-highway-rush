@@ -1,5 +1,9 @@
 # BLR Highway Rush · 15 December 2026
 
+## 22 · Faster startup
+
+- Group the 62 scripts and 17 stylesheets into 12 browser requests. Keep Three.js separately cacheable. Check load order and generated content before release.
+
 ## 21 · Cinematic and Darshini
 
 - The earlier car artwork returns in the Cinematic chase view with richer shadows, reflective windows, body lean and traffic that signals its moves. WebGL remains available. Saved choices carry over.

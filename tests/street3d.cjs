@@ -2,7 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=process.argv[2]||'.';
-const html=['../game.html','index.html'].map(n=>path.join(root,n)).find(n=>fs.existsSync(n));
+const html=['game.html','../game.html','index.html'].map(n=>path.join(root,n)).find(n=>fs.existsSync(n));
 const page=fs.readFileSync(html,'utf8');
 const scripts=['data','bare3d','carprofile','coachwork','facades','street3d'];
 const loaded=Array.from(page.matchAll(/<script src="([^"?]+)\.js(?:\?[^"]*)?"><\/script>/g),m=>m[1]);

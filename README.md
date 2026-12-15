@@ -196,6 +196,8 @@ node tests/landmarks.cjs
 node tests/feed.cjs
 ```
 
+After editing the source files or the script order in `game.html`, run `node scripts/pack-browser.mjs` from the project root. Commit the generated rush bundles and both HTML entry points. Run `bash tests/check.sh` to check that the release matches the source.
+
 The tests run the game scripts with a simulated clock, browser and inputs. They cover handling, route links, missions and daily replays. They do not contact the public counters or send invitations.
 
 
