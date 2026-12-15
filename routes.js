@@ -1,0 +1,130 @@
+'use strict';
+// Hand-drawn, north-up game map. Local diagram coordinates are not GPS fixes.
+// Each landmark carries a driving feature and an optional scenery override.
+const sectors={
+ north:[
+ ['Hebbal',-1,-7,'interchange','lake'],['Kempapura',.2,-6.8],['Veerannapalya',1.2,-6.6,'flyover'],['Manyata Tech Park',2.1,-6.1,'','tech'],['Nagawara',2.7,-5.8,'flyover'],['HBR Layout',3.8,-5.1],['Hennur',4.7,-4.2,'underpass'],['Kalyan Nagar',5.6,-3.6],['Banaswadi',6.3,-2.8,'flyover'],['Horamavu',7.25,-2.1,'underpass'],['Ramamurthy Nagar',8.2,-1.3,'underpass'],['Kasturi Nagar',8.6,-.5],['Tin Factory',8.8,.35],['KR Puram',9.3,.9,'crossing']],
+ east:[
+ ['KR Puram',9.3,.9,'crossing'],['Mahadevapura',9.9,1.9,'flyover','tech'],['Doddanekundi',10.6,2.9,'flyover','tech'],['Marathahalli',11,4.8,'underpass'],['Kadubeesanahalli',10.6,6.6,'underpass','tech'],['Devarabisanahalli',9.4,7.2,'flyover','tech'],['Ecospace',8.3,8.1,'','tech'],['Bellandur',7,8.4,'flyover','lake'],['Iblur',6.1,8.7,'flyover'],['Agara Lake',5.15,8.9,'flyover','lake'],['HSR Layout',4.2,9.25,'flyover'],['Silk Board',2.8,9.2,'interchange']],
+ south:[
+ ['Silk Board',2.8,9.2,'interchange'],['BTM Layout',1.5,9.2],['Jayadeva',.05,9.2,'crossing'],['JP Nagar',-.1,10.8],['Puttenahalli',-1.4,10.8,'underpass'],['Sarakki',-2.9,10.2],['Kadirenahalli',-4.3,9.4,'underpass'],['Rani Chennamma Circle',-4.7,8.25,'flyover'],['Kamakya',-5.4,7.9],['Kathriguppe',-6.1,7.1],['Hosakerehalli',-7.2,6.9,'flyover'],['Nayandahalli',-8.7,6.1,'flyover']],
+ west:[
+ ['Nayandahalli',-8.7,6.1,'flyover'],['Nagarbhavi',-9.2,4.9,'underpass'],['Papareddypalya',-9.9,3.8],['BDA Complex',-9.8,2.8],['Sumanahalli',-9.3,1.6,'flyover'],['Chowdeshwari Nagar',-8.9,.55],['Kanteerava Studio',-8,-.8],['CMTI',-7.4,-3.5,'crossing'],['Goraguntepalya',-6.55,-4.2],['Muthyalanagar',-5.6,-4.45],['BEL Circle',-4.5,-5.3,'underpass'],['Kuvempu Circle',-3.1,-6.5],['Bhadrappa Layout',-2.2,-6.4,'flyover'],['Hebbal Lake',-1.65,-6.75,'','lake'],['Hebbal',-1,-7,'interchange','lake']],
+ kia:[
+ ['Hebbal',-1,-7,'interchange','lake'],['Esteem Mall',-.9,-7.6],['Kodigehalli',-.75,-8.8,'flyover'],['Byatarayanapura',-.64,-9.65],['Jakkur Cross',-.6,-10.7],['Yelahanka',-.58,-12.2,'flyover'],['Kogilu Cross',.8,-13.3,'flyover'],['Bagalur Cross',1.9,-14.7,'crossing'],['Hunasamaranahalli',2.6,-16.2],['Bettahalasuru',3.2,-17.7,'flyover'],['Chikkajala',4.3,-18.9],['Sadahalli Toll',5.2,-20.4,'toll'],['Trumpet Interchange',6.4,-22.2,'interchange'],['Airport City',8.7,-22.6,'','airport'],['KIA Terminal 2',11,-22.3,'','airport']],
+ strr:[
+ ['Dobbaspet',-42,-31],['Railway Overbridge',-38,-32,'flyover'],['Hulikunte Toll',-32,-33,'toll'],['Doddaballapur',-26,-34,'flyover'],['Bypass Junction',-19,-33,'interchange'],['Nandi Hills Road',-9,-32,'crossing'],['Devanahalli',4,-32,'flyover'],['NH 44 Junction',9,-30,'interchange'],['Vijayapura Road',15,-28,'crossing'],['Nalluru Toll',19,-22,'toll'],['Hoskote Bypass',22,-12,'flyover'],['Hoskote',23,-7,'interchange']],
+ future:[
+ ['Hoskote',23,-7,'interchange'],['Chennai Expressway',26,-3,'flyover'],['Malur',31,4,'flyover'],['Bagalur',30,16,'toll'],['Hosur',26,29,'interchange'],['NH 844',20,33,'crossing'],['Mudugadapalli',13,34,'flyover'],['Anekal',6,32],['Kanakapura Road',-17,36,'flyover'],['Ramanagara',-31,26,'interchange'],['Magadi Road',-43,11,'flyover'],['Kunigal Road',-49,-5,'toll'],['Obalapura',-43,-23,'flyover'],['Dobbaspet',-42,-31]],
+ nice:[
+ ['Hosur Road',6,15,'interchange'],['Bannerghatta Road',-.36,16.5,'toll'],['Kanakapura Road',-6.8,14.7,'flyover'],['NICE Cloverleaf',-11,11.8,'interchange'],['Mysuru Road',-14.3,9.2,'flyover'],['Magadi Road',-14.6,1,'toll'],['Tumakuru Road',-11.4,-6,'interchange']],
+ double:[
+ ['Ragigudda',-1.4,9.15],['Jayadeva',.05,9.2],['BTM Layout',1.5,9.2],['Silk Board',2.8,9.2]],
+ elevated:[
+ ['Silk Board',2.8,9.2],['Bommanahalli',3.35,10.2],['Garvebhavipalya',3.8,11.2],['Kudlu Gate',4.2,12.2],['Singasandra',5.1,13.7],['Hosa Road',5.9,14.9],['Electronic City',7.5,17.4]],
+ cable:[
+ ['Benniganahalli',7.1,.85],['Tin Factory',8.6,.55],['KR Puram Bridge',9.3,.65,'bridge'],['ITI Gate',10.3,.4],['Bhattarahalli',12.6,-.65]],
+ square:[
+ ['Chico Square',-.9,.1],['Canopy Lane',-.5,-.35],['Bakery Corner',.18,-.35],['Market Street',.38,.18],['Garden Cross',-.42,.42],['Chico Square',-.9,.1]],
+ delhi:[
+ ['Dhaula Kuan',-7,1,'interchange'],['Moti Bagh',-5.6,3,'flyover'],['AIIMS',-2.8,4,'interchange'],['South Extension',-.8,4.2,'','tech'],['Moolchand',.84,4.5,'underpass'],['Lajpat Nagar',2.68,4.2],['Ashram',4,3.25,'flyover'],['Maharani Bagh',4.6,2.1],['Sarai Kale Khan',5.6,1]],
+ delhiOuter:[
+ ['Munirka',-5.2,5.7,'flyover'],['JNU',-4.1,6],['IIT Delhi',-3,6.3,'flyover'],['Panchsheel Park',-.8,6.6,'underpass'],['Chirag Dilli',.6,6.8,'flyover'],['Savitri Cinema',1.9,6.9,'flyover'],['Nehru Place',3.5,6.7,'flyover','tech'],['Kalkaji',4.3,6.5],['Modi Mill',5.1,6.1,'flyover']]
+};
+const stitch=(...segments)=>segments.flatMap((s,j)=>j?s.slice(1):s);
+const orr=stitch(sectors.north,sectors.east,sectors.south,sectors.west);
+const featureNames={interchange:'Interchange',flyover:'Flyover',underpass:'Underpass',bridge:'Cable bridge',crossing:'Crossing',toll:'Toll plaza',double:'Double decker',elevated:'Elevated road'};
+const groups=['Ring roads','Flyovers','Highways','City drives','Delhi'];
+const routes=[];
+function defineRoute(id,name,group,points,km,longKm,tag,art,theme,about,settings={}){
+ const i=routes.length,city=group===4?'Delhi':'Bengaluru',stops=points.map(p=>p[0]);
+ const spans=points.map((p,j)=>j?Math.hypot(p[1]-points[j-1][1],p[2]-points[j-1][2]):0);
+ const sum=spans.reduce((a,b)=>a+b,0);
+ let fraction=0;
+ const at=spans.map((s,j)=>j?fraction+=.58*s/sum+.42/(spans.length-1):0);at[at.length-1]=1;
+ routes.push({id,name,group,city,points,stops,km,longKm,tag,art,theme,about,i,at,turns:1,traffic:124,lanes:3,...settings});
+}
+defineRoute('full','Outer Ring Road',0,orr,16,60,'ORR','sky0','city','Go clockwise from Hebbal through KR Puram, Silk Board and Nayandahalli. All four sectors in one lap.',{loop:true});
+defineRoute('north','ORR North',0,sectors.north,4.6,14.5,'ORR','sky0','tech','Run past Manyata, climb the split flyovers and dip under Hennur and Horamavu.');
+defineRoute('east','ORR East',0,sectors.east,4.2,17,'ORR','sky0','tech','Pass the tech parks and Agara Lake on the flyovers to Silk Board.',{traffic:108});
+defineRoute('south','ORR South',0,sectors.south,4.3,14,'ORR','sky0','city','Cross JP Nagar and the southern underpasses, then climb towards Mysuru Road.',{turns:1.13});
+defineRoute('west','ORR West',0,sectors.west,4.5,14.5,'ORR','sky0','city','From Nagarbhavi to the Sumanahalli flyover, then past BEL Circle to Hebbal Lake.');
+defineRoute('satellite','Satellite Ring Road',0,sectors.strr,8,80,'STRR','sky2','country','Northern arc via Doddaballapur and Devanahalli. Watch for trucks near the toll plazas.',{traffic:157,turns:.7,lanes:2});
+defineRoute('concept','STRR Future Loop',0,stitch(sectors.strr,sectors.future),24,288,'STRR','sky2','country','A fictional completion of the planned ring via Malur, Hosur and Ramanagara. Some sections are still being built.',{loop:true,concept:true,traffic:177,turns:.78,lanes:2});
+defineRoute('double','Silk Board Double Decker',1,sectors.double,2.2,3.5,'BLR','sky0','city','Climb the lower deck from Ragigudda with the Yellow Line overhead. Descend into Silk Board.',{deck:'double',lanes:2,traffic:140});
+defineRoute('fly','Electronic City Elevated',1,sectors.elevated,4.3,10,'NH 44','sky0','tech','Rise above Hosur Road for an open run beside the metro.',{deck:'elevated',lanes:2,traffic:149,turns:.68});
+defineRoute('bridge','KR Puram Bridge',1,sectors.cable,2.1,5,'OMR','sky0','city','Take the Old Madras Road approach and pass under the cable fans over the railway.',{lanes:2,turns:.82});
+defineRoute('hebbal','Hebbal Flyover',1,sectors.kia.slice(0,7),3.1,8.3,'NH 44','sky0','city','Join the northbound airport highway and climb the Yelahanka elevated stretch.',{deck:'airport',turns:.81});
+defineRoute('airport','KIA Airport Road',2,sectors.kia,6.5,30,'NH 44','sky1','airport','From the Hebbal interchange via Yelahanka and Sadahalli Toll to Terminal 2.',{deck:'airport',traffic:148,turns:.78});
+defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:2});
+defineRoute('square','Chico Square',3,sectors.square,1.4,2.7,'BLR','nightsky','local','A fictional neighborhood lap with shaded lanes, parked scooters and two dogs on the pavement.',{loop:true,lanes:2,traffic:174,turns:1.1});
+defineRoute('ring-del','Ring Road',4,sectors.delhi,3.9,17,'RR','delsky','city','The southern arc via AIIMS, Moolchand and Ashram.',{traffic:105,turns:1.17});
+defineRoute('outer-del','Outer Ring Road',4,sectors.delhiOuter,4.4,14,'ORR','delsky','city','A run across South Delhi from Munirka to Modi Mill.',{traffic:115,turns:1.04});
+function runRoute(index,longDrive,section=null){
+ const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
+ const last=route.points.length-1;
+ let from=section?.route===index?section.from:0,to=section?.route===index?section.to:last;
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to>last||from>=to){from=0;to=last}
+ const custom=from>0||to<last,origin=Math.round(route.at[from]*fullLength),length=Math.round(route.at[to]*fullLength)-origin;
+ const marks=route.at.slice(from,to+1).map(a=>Math.round(a*fullLength)-origin);
+ const span=route.at[to]-route.at[from];
+ const seg={...route,length,custom,longDrive,from,to,origin,marks};
+ if(custom)Object.assign(seg,{km:route.km*span,longKm:route.longKm*span,loop:false,
+  stops:route.stops.slice(from,to+1),points:route.points.slice(from,to+1),at:marks.map(z=>z/length)});
+ return seg
+}
+const kannada={
+ 'Hebbal':'ಹೆಬ್ಬಾಳ','Kempapura':'ಕೆಂಪಾಪುರ','Veerannapalya':'ವೀರಣ್ಣನಪಾಳ್ಯ','Manyata Tech Park':'ಮಾನ್ಯತಾ ಟೆಕ್ ಪಾರ್ಕ್','Nagawara':'ನಾಗವಾರ','HBR Layout':'ಎಚ್ ಬಿ ಆರ್ ಲೇಔಟ್','Hennur':'ಹೆಣ್ಣೂರು','Kalyan Nagar':'ಕಲ್ಯಾಣ ನಗರ','Banaswadi':'ಬಾಣಸವಾಡಿ','Horamavu':'ಹೊರಮಾವು','Ramamurthy Nagar':'ರಾಮಮೂರ್ತಿ ನಗರ','Kasturi Nagar':'ಕಸ್ತೂರಿ ನಗರ','Tin Factory':'ಟಿನ್ ಫ್ಯಾಕ್ಟರಿ','KR Puram':'ಕೆ ಆರ್ ಪುರಂ','Mahadevapura':'ಮಹದೇವಪುರ','Doddanekundi':'ದೊಡ್ಡನೆಕ್ಕುಂದಿ','Marathahalli':'ಮಾರತಹಳ್ಳಿ','Bellandur':'ಬೆಳ್ಳಂದೂರು','Iblur':'ಇಬ್ಬಲೂರು','Agara Lake':'ಅಗರ ಕೆರೆ','HSR Layout':'ಎಚ್ ಎಸ್ ಆರ್ ಲೇಔಟ್','Silk Board':'ಸಿಲ್ಕ್ ಬೋರ್ಡ್','BTM Layout':'ಬಿ ಟಿ ಎಂ ಲೇಔಟ್','Jayadeva':'ಜಯದೇವ','JP Nagar':'ಜೆ ಪಿ ನಗರ','Nayandahalli':'ನಾಯಂಡಹಳ್ಳಿ','Hebbal Lake':'ಹೆಬ್ಬಾಳ ಕೆರೆ','Yelahanka':'ಯಲಹಂಕ','Jakkur Cross':'ಜಕ್ಕೂರು ಕ್ರಾಸ್','Kodigehalli':'ಕೊಡಿಗೇಹಳ್ಳಿ','Hoskote':'ಹೊಸಕೋಟೆ','Devanahalli':'ದೇವನಹಳ್ಳಿ','Doddaballapur':'ದೊಡ್ಡಬಳ್ಳಾಪುರ','KIA Terminal 2':'ವಿಮಾನ ನಿಲ್ದಾಣ','Electronic City':'ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ','KR Puram Bridge':'ಕೆ ಆರ್ ಪುರಂ ಸೇತುವೆ','Bommanahalli':'ಬೊಮ್ಮನಹಳ್ಳಿ','Hosur Road':'ಹೊಸೂರು ರಸ್ತೆ','Mysuru Road':'ಮೈಸೂರು ರಸ್ತೆ'
+};
+// Continuous profiles for ramps, underpasses and long expressway decks.
+function course(route){
+ if(route.custom){
+  // Reuse the exact bends and inclines of the selected section.
+  const full=course(runRoute(route.i,route.longDrive)),start=route.origin,end=start+route.length+600;
+  const slice={};
+  for(const key of ['x','y','heading','curve','elev'])slice[key]=full[key].slice(start,end);
+  slice.features=full.features.filter(f=>f.from<end&&f.to>=start).map(f=>({...f,from:f.from-start,to:f.to-start,mid:f.mid-start}));
+  slice.landscape=full.landscape.slice(route.from,route.to+1).map(f=>({...f,z:f.z-start}));
+  return slice
+ }
+ const {length,turns,marks,points,deck}=route,n=length+600;
+ const x=new Float32Array(n),y=new Float32Array(n),heading=new Float32Array(n),curve=new Float32Array(n),elev=new Float32Array(n),features=[],landscape=[];
+ const phase=route.i*2.431, f=turns*(route.longDrive?.82:1);
+ function add(from,to,high,ramp,kind,title){
+  const z0=Math.max(0,Math.round(from)),z1=Math.min(n-1,Math.round(to)),r=Math.min((z1-z0)*.48,ramp);
+  features.push({from:z0,to:z1,high,kind,title,mid:(z0+z1)*.5});
+  if(high===0)return;
+  for(let z=z0;z<=z1;z++){
+    const u=clamp(Math.min(z-z0,z1-z)/r,0,1),v=high*u*u*(3-2*u);
+    if(Math.abs(v)>Math.abs(elev[z]))elev[z]=v
+  }
+ }
+ if(deck==='double'||deck==='elevated')add(20,length-45,deck==='double'?8.6:10,185,deck,route.name);
+ if(deck==='airport')add(marks[4]-100,Math.min(length-35,marks[6]+110),8.8,155,'elevated','Yelahanka elevated road');
+ for(let j=0;j<points.length;j++){
+   const [name,,,kind,theme]=points[j],z=marks[j],gap=Math.min(j>0?z-marks[j-1]:Infinity,j<points.length-1?marks[j+1]-z:Infinity);
+   landscape.push({z,theme:theme||route.theme});
+   if(!kind||deck==='airport'&&(j===5||j===6))continue;
+   let size=Math.min(kind==='bridge'?300:kind==='interchange'?245:route.longDrive?218:173,gap*.47);
+   const mid=j===0?Math.min(size+10,gap*.32):j===points.length-1?z-Math.min(size+10,gap*.32):z;
+   if(j===0||j===points.length-1)size=Math.min(size,gap*.31);
+   const h=kind==='underpass'?-Math.min(5.1,size*.043):kind==='bridge'?10:kind==='interchange'||kind==='flyover'?Math.min(8.3,size*.05):0;
+   add(mid-size,mid+size,h,size*(kind==='bridge'?.56:.8),kind,name)
+ }
+ // Interpolate gentle bends between the signed junctions.
+ for(let z=0;z<n;z++){
+   const a=z*f;
+   heading[z]=(.38*Math.sin(a/115+phase)+.208*Math.sin(a/65+.5*phase)+.09*Math.sin(a/37+1.1+phase))*Math.min(1,z/130);
+   x[z]=z?x[z-1]+heading[z]:0;
+   curve[z]=z?heading[z]-heading[z-1]:0;
+   y[z]=elev[z]+1.1*Math.sin(z/188+phase)+.71*Math.sin(z/73)+.35*Math.sin(z/48+phase)
+ }
+ features.sort((a,b)=>a.mid-b.mid);
+ return {x,y,heading,curve,elev,features,landscape}
+}
+function lastPassed(marks,d){
+ let i=0;while(i<marks.length-2&&marks[i+1]<=d)i++;return i
+}
+function featureAt(path,d){return path.features.find(f=>d>=f.from&&d<=f.to)}
+function formatDistance(m){return m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.ceil(m)+' m'}
+function kmLabel(km){return km.toLocaleString('en-IN',{maximumFractionDigits:km<1?2:1})+' km'}

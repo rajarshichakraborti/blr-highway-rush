@@ -1,0 +1,59 @@
+#race{touch-action:none;-webkit-touch-callout:none;background:#141a21}
+#world{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#hud{position:absolute;top:max(3.5dvh,env(safe-area-inset-top));left:var(--side);right:var(--side);justify-content:space-between;align-items:flex-start}
+#race:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#040912be,transparent 23%,transparent 72%,#05091292)}
+#location,#progress,#rush,#callout{text-shadow:0 2px 10px #0009}
+#trackName{font:700 clamp(21px,2.1vw,40px)/1 Race;text-transform:uppercase}
+#nextStop{font-size:clamp(13px,1vw,22px);font-weight:bold;margin-top:6px}
+#progress{position:absolute;top:0;left:50%;transform:translateX(-50%);width:32vw}
+#progress>div:first-child{display:flex;align-items:center;justify-content:space-between;font:700 clamp(20px,1.65vw,30px) Cond;letter-spacing:.035em}
+#line,.boost>div{height:7px;background:#0e1216ab;border-radius:5px;position:relative;margin-top:7px}
+#travel,#charge{background:var(--lime);height:100%;border-radius:5px;position:relative}
+#travel:after,.marker{content:"";position:absolute;background:white;right:-3px;top:-3px;width:6px;height:13px;border-radius:3px}
+.marker{background:#fff9;width:2px;top:0;height:100%}
+#charge{transition:width .1s;background:var(--lime)}
+#rush{position:absolute;right:var(--side);bottom:24%;text-align:right;font-family:Race;line-height:.95;font-weight:700;text-transform:uppercase;transform:skewX(-3deg);width:clamp(144px,14vw,220px);white-space:nowrap}
+#speed{font-size:clamp(60px,11vh,140px);letter-spacing:-.045em}
+#rush small{font-size:clamp(18px,2.4vh,36px)}
+.boost{color:var(--lime);gap:4px}.boost>div{width:100%;margin:0;height:9px;border:1px solid #ffffff52}
+.boosting #rush,.boosting .boost{color:#7fffff}.boosting #charge{background:#67f8ff}
+#callout{position:absolute;left:50%;transform:translate(-50%,-50%);top:25%;white-space:nowrap;font-size:clamp(24px,4.7vh,76px);color:white;line-height:1;filter:drop-shadow(0 3px 9px #000a)}
+#callout.count{top:38%;font-size:clamp(100px,19vh,220px)}
+#callout.go,#callout.bonus{color:var(--lime)}#callout.hit{color:#ffbb9b}
+#controls{position:absolute;left:var(--side);bottom:max(4.7vh,env(safe-area-inset-bottom));right:var(--side);display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.pair{gap:1.25vw}
+#controls button{pointer-events:auto;touch-action:none;border:1px solid #ffffff6b;background:#0b1118a8;color:#fff;border-radius:16px;backdrop-filter:blur(5px);width:clamp(70px,7.15vw,135px);height:clamp(65px,10.6dvh,120px);font-size:clamp(12px,1vw,19px);font-weight:bold;flex-direction:column;gap:.1em;position:relative}
+#controls button.active{background:#e3e9ecda;color:#131b23}
+#controls button[data-control=gas].active{background:var(--lime);color:#171e12}
+#controls button[data-control=brake].active{background:#ff634d;color:#1d0707}
+#controls button svg{width:2.1em;height:2em;stroke-width:2.5}
+#controls button[data-control=boost]{width:clamp(146px,14vw,225px);height:clamp(47px,6.3dvh,75px);color:var(--lime);font:700 clamp(19px,1.66vw,30px) Race;text-transform:uppercase;border-color:#c1ff2988;flex-direction:row;gap:.25em}
+#controls button[data-control=boost] svg{height:1.1em;width:1.1em}
+#controls button[data-control=boost].active{background:var(--lime);color:#0f1605}
+#controls kbd{position:absolute;top:-12px;right:-5px;color:white;background:#181d22;padding:.08em .48em;font-size:13px}
+#controls button[data-control=boost] kbd{font-size:11px;text-transform:none;letter-spacing:0;top:-13px}
+@media(pointer:coarse){#controls kbd{display:none}}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+#controls button{height:15.5dvh;width:10vw;border-radius:12px;font-size:11px}
+#controls button[data-control=boost]{height:12dvh;width:18vw;font-size:16px}
+#controls{bottom:max(3.6vh,env(safe-area-inset-bottom))}
+#rush{bottom:24%;width:117px}#speed{font-size:52px}#rush small{font-size:17px}
+#trackName{font-size:19px}#nextStop{font-size:12px;margin-top:2px}
+#callout{font-size:22px}#hud{top:max(4dvh,env(safe-area-inset-top))}
+}
+@media(max-aspect-ratio:1/1){
+#hud{top:max(env(safe-area-inset-top),3dvh)}
+#progress{width:100%;top:7.5dvh}
+#nextStop{font-size:13px}
+#trackName{font-size:23px}
+#rush{top:15.5dvh;bottom:auto;right:var(--side);width:106px}
+#speed{font-size:48px}
+#rush small{font-size:16px}
+.boost>div{height:7px}.boost svg{width:16px}
+#controls{bottom:max(6dvh,env(safe-area-inset-bottom))}
+#controls button{width:18vw;height:clamp(65px,10dvh,130px);border-radius:13px;font-size:13px}
+#controls .pair{gap:2vw}
+#controls button[data-control=boost]{position:absolute;right:0;bottom:calc(100% + 1.7dvh);height:clamp(42px,6dvh,65px);width:38vw}
+#callout{top:29%;font-size:6.5vw}
+}
+#race button{backdrop-filter:none}

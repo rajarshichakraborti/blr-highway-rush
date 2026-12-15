@@ -1,0 +1,179 @@
+'use strict';
+// Shared between the garage, the HUD and the pause screen.
+const driveModes=[
+ {name:'Comfort', response:.78, steering:.86, engine:.76, top:.89, note:'Softer inputs and a lower cruising speed.'},
+ {name:'Auto', response:1, steering:1, engine:1, top:1, note:'Balanced throttle and steering for traffic.'},
+ {name:'Dynamic', response:1.17, steering:1.14, engine:1.16, top:1, note:'Sharper turn-in, quicker launch and a stronger engine note.'}
+];
+let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null;
+const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section);
+const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection);
+function isNight(route){return prefs.light==='night'||(prefs.light==='route'&&route.theme==='local')}
+function skyName(route){return isNight(route)?'nightsky':prefs.light==='day'||route.theme==='local'?(route.theme==='country'?'sky2':route.theme==='airport'?'sky1':'sky2'):route.art}
+function recordKey(route){return [route.id+(route.custom?'_'+route.from+'_'+route.to:''),route.longDrive?'long':'short',prefs.density].join('-')}
+function presets(name,choices,active){
+ return '<div class="presets">'+choices.map(([v,t])=>'<button data-pref="'+name+'" data-value="'+v+'" aria-pressed="'+(String(active)===String(v))+'">'+t+'</button>').join('')+'</div>'
+}
+function settingsSheet(){
+ const inRun=mode==='paused';
+ sheet('Drive settings','<div class="region">Drive mode</div>'+
+  presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
+  '<p class="note">'+driveModes[prefs.drive].note+'</p><div class="region">Camera</div>'+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+
+  '<div class="region">Lighting</div>'+presets('light',[['route','Route default'],['day','Daylight'],['night','Night']],prefs.light)+
+  (inRun?'':'<div class="region">Traffic</div>'+presets('density',[['empty','Clear'],['light','Light'],['normal','Regular']],prefs.density))+
+  '<div class="region">Throttle</div>'+presets('autoGas',[[0,'Hold gas'],[1,'Auto accelerate']],prefs.autoGas)+
+  '<p class="note">Auto accelerate takes over after your first press of the gas pedal. Hold the brake to slow down.</p>'+
+  '<div class="aux">'+btn('audio',sound.enabled?'Mute engine':'Enable engine')+btn(inRun?'help':'records',inRun?'Controls':'Best times')+'</div>'+
+  btn('close',inRun?'Resume drive':'Done',true))
+}
+function changePref(name,value){
+ prefs[name]=['drive','autoGas'].includes(name)?Number(value):value;storage.set('prefs',prefs);
+ if(mode==='home')showRoute(ri);
+ else if(g){
+  if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
+  syncTools();drawFrame(g)
+ }
+ if(panel==='settings'){const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll}
+}
+function syncTools(){
+ const title=driveModes[prefs.drive].name;
+ $('#driveMode').textContent=title;
+ $('#driveLabel').textContent=title;
+ $('#race').classList.toggle('cockpit',prefs.view==='cockpit');
+ $('#driveMode').classList.toggle('dynamic',prefs.drive===2);
+ $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
+}
+function routePicker(){
+ mapRoute=ri;mapLong=prefs.longDrive;mapSection=prefs.section;mapFocus=-1;
+ sheet('Route maps','<div class="filters">'+groups.map((n,i)=>'<button data-group="'+i+'">'+n+'</button>').join('')+
+ '</div><div id="browser"><div id="choices"></div><div id="preview"></div></div>');
+ selectGroup(routes[ri].group,ri)
+}
+function selectGroup(group,selection){
+ for(const b of $$('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
+ const subset=routes.filter(r=>r.group===group);
+ $('#choices').innerHTML=subset.map(r=>'<button data-choose="'+r.i+'">'+scene(r.i)+'<span><strong>'+r.name+'</strong><small>'+r.stops[0]+(r.loop?' · Loop':' → '+r.stops.at(-1))+'</small></span>'+icon('check')+'</button>').join('');
+ showPreview(selection??subset[0].i)
+}
+function showPreview(i){
+ if(mapRoute!==i)mapSection=null;
+ mapRoute=i;mapFocus=-1;
+ const r=previewRoute(),box=$('#preview');
+ for(const b of $$('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
+ const chosen=$('[data-choose][aria-pressed=true]'),list=$('#choices');
+ if(chosen.offsetLeft<list.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>list.scrollLeft+list.offsetWidth)list.scrollLeft=chosen.offsetLeft-8;
+ if(chosen.offsetTop<list.scrollTop||chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chosen.offsetTop-5;
+ box.innerHTML='<div class="mapBox"><canvas id="atlas" aria-label="Map of '+r.name+'"></canvas></div><div class="mapWords"><h4>'+r.name+'</h4><button data-cmd="stops">'+r.points.length+' stops '+icon('next')+'</button></div><p>'+(r.custom?'Custom section · '+r.stops[0]+' → '+r.stops.at(-1)+(r.concept?' · Fictional route':''):r.about)+'</p>'+
+  endpoints(r)+
+ '<div class="presets lengths">'+[[0,'Sprint',r.km],[1,'Long drive',r.longKm]].map(([v,t,k])=>'<button data-long="'+v+'" aria-pressed="'+(mapLong==v)+'">'+t+' · '+kmLabel(k)+'</button>').join('')+'</div>'+
+ '<div class="goRow">'+btn('useRoute',icon('mapIcon')+'Select route',true)+'<button data-cmd="share" title="Copy setup link" aria-label="Copy setup link">'+icon('linkIcon')+'Copy link</button></div><p class="note">Illustrated routes and simulated distances for gameplay.</p>';
+ paintAtlas()
+}
+function endpoints(r){
+ const stops=routes[r.i].stops;
+ function select(which,caption){
+   const isStart=which==='from';
+   return '<label>'+caption+'<select aria-label="'+caption+'" data-end="'+which+'">'+stops.map((n,j)=>
+    (isStart?j<stops.length-1:j>0)?'<option value="'+j+'"'+(r[which]===j?' selected':'')+'>'+fmt(j+1)+' · '+n+'</option>':'').join('')+'</select></label>'
+ }
+ return '<div class="endpoints">'+select('from','From')+select('to','To')+'<button data-cmd="resetSection" title="Full route" aria-label="Full route" '+(r.custom?'':'disabled')+'>↺</button></div>'
+}
+document.addEventListener('change',e=>{
+ const side=e.target.dataset?.end;if(!side)return;
+ const r=previewRoute(),s={route:mapRoute,from:r.from,to:r.to};
+ s[side]=+e.target.value;
+ if(s.from>=s.to){if(side==='from')s.to=routes[mapRoute].points.length-1;else s.from=0}
+ mapSection=s;showPreview(mapRoute);$('[data-end='+side+']').focus({preventScroll:true})
+});
+function paintAtlas(){
+ const canvas=$('#atlas');if(!canvas||!modal.open)return;
+ const live=mode==='paused';
+ canvas.dataset.live=String(live);
+ drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus)
+}
+function stopSheet(){
+ const live=mode==='paused',r=live?g.route:previewRoute();
+ mapFocus=live?g.checkpoint+1:-1;
+ const title=live?'Route map':'Checkpoints';
+ sheet(title,'<div id="routeDetails"><div><div class="mapBox"><canvas id="atlas" aria-label="Route map"></canvas></div>'+
+ '<div class="mapWords"><h4>'+r.name+'</h4><b>'+kmLabel(r.length/1000)+'</b></div>'+
+ '<p id="mapNote">'+(live?'Next · '+r.stops[mapFocus]+' in '+formatDistance(r.marks[mapFocus]-g.dist):r.custom?r.stops[0]+' → '+r.stops.at(-1):r.about)+'</p></div>'+
+ '<div class="stopList">'+r.points.map(([name,,,type],i)=>'<button data-stop="'+i+'" class="'+(live&&i<=g.checkpoint?'past':'')+'" aria-pressed="'+(mapFocus===i)+'"><b>'+fmt(i+1)+'</b><span>'+name+(type?'<small>'+featureNames[type]+'</small>':'')+'</span><small>'+kmLabel(r.marks[i]/1000)+'</small></button>').join('')+'</div></div>'+
+ btn(live?'resume':'backToMap',live?'Resume drive':'Back to routes',true));
+ const list=$('.stopList'),active=$('[data-stop][aria-pressed=true]');
+ if(active)list.scrollTop=active.offsetTop-list.clientHeight*.36;
+ paintAtlas()
+}
+function driveActions(d){
+ if(d.pref!==undefined){changePref(d.pref,d.value);return true}
+ if(d.choose!==undefined){showPreview(+d.choose);return true}
+ if(d.group!==undefined){selectGroup(+d.group);return true}
+ if(d.long!==undefined){mapLong=!!+d.long;for(const b of $$('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
+ if(d.stop!==undefined){
+   mapFocus=+d.stop;
+   const live=mode==='paused',r=live?g.route:previewRoute();
+   const metres=r.marks[mapFocus]-(live?g.dist:0);
+   $('#mapNote').textContent=r.stops[mapFocus]+' · '+(metres<0?'Passed':formatDistance(metres)+(live?' ahead':' from start'));
+   for(const b of $$('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
+   paintAtlas();return true
+ }
+ return false
+}
+function restorePicker(){
+ const i=mapRoute,long=mapLong,sec=mapSection;
+ openPage('routes');mapRoute=i;mapSection=sec;mapLong=long;selectGroup(routes[i].group,i)
+}
+function setRoute(){
+ prefs.section=previewRoute().custom?mapSection:null;prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
+}
+function syncMap(force=false){
+ const now=performance.now();
+ if(force||!g.mapUpdate||now-g.mapUpdate>=130){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);g.mapUpdate=now}
+}
+function saveTrip(){
+ if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
+ storage.set('trip',{id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,x:g.x,hits:g.hits,passes:g.passes,peak:g.peak,charge:g.charge})
+}
+function savedTrip(){
+ const trip=storage.get('trip',null);
+ return trip&&routes.some(r=>r.id===trip.id)&&cars[trip.ci]?trip:null
+}
+function loadTrip(){
+ const t=savedTrip();if(!t)return;
+ Object.assign(prefs,t.prefs,{longDrive:true});storage.set('prefs',prefs);tune=t.tune;dealerPref=t.dealerPref;storage.set('dealerPref',dealerPref);
+ showCar(t.ci);showRoute(routes.findIndex(r=>r.id===t.id));start(t)
+}
+// A portable challenge contains only playable options. Music files, records and saved trips never leave this browser.
+function setupUrl(){
+ const r=panel==='routes'?previewRoute():selectedRoute(),url=new URL(window.location.href);
+ url.search='';url.hash=new URLSearchParams({route:r.id,from:r.from,to:r.to,km:r.longDrive?'long':'sprint',car:cars[ci].id,tune:tune?mapIndex():0,drive:prefs.drive,traffic:prefs.density,light:prefs.light,view:prefs.view}).toString();
+ return url.toString()
+}
+function openChallenge(){
+ if(!window.location?.hash)return;
+ const q=new URLSearchParams(window.location.hash.slice(1)),i=routes.findIndex(r=>r.id===q.get('route'));if(i<0)return;
+ const car=cars.findIndex(c=>c.id===q.get('car'));
+ if(car>=0)ci=car;ri=i;
+ if(q.has('tune')){tune=Number(q.get('tune'))>0?1:0;dealerPref=q.get('tune')==='2';storage.set('dealerPref',dealerPref)}
+ prefs.longDrive=q.get('km')==='long';
+ prefs.section={route:i,from:Number(q.get('from')),to:Number(q.get('to'))};
+ if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
+ if(['route','night','day'].includes(q.get('light')))prefs.light=q.get('light');
+ if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
+ if(['normal','light','empty'].includes(q.get('traffic')))prefs.density=q.get('traffic');
+ storage.set('prefs',prefs);
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+}
+async function copySetup(){
+ const b=$('#modal [data-cmd=share]'),url=setupUrl();if(!b)return;
+ const prev=b.innerHTML;
+ try{
+   await navigator.clipboard.writeText(url);
+   b.innerHTML=icon('check')+'Copied';b.title='Setup link copied';setTimeout(()=>{b.innerHTML=prev;b.title='Copy setup link'},2000)
+ }catch{
+   let field=$('#manualCopy');
+   if(!field){field=document.createElement('input');field.id='manualCopy';field.readOnly=true;field.setAttribute('aria-label','Copy this setup link');b.parentNode.after(field)}
+   field.value=url;field.focus();field.select();field.setSelectionRange(0,url.length)
+ }
+}

@@ -1,0 +1,343 @@
+'use strict';
+const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
+const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
+const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
+const prefs={drive:1,view:'chase',light:'route',density:'normal',autoGas:0,longDrive:false,...storage.get('prefs',{})};
+let ci=clamp(storage.get('car',0),0,cars.length-1),ri=clamp(storage.get('route',0),0,routes.length-1),tune=storage.get('stage',1)?1:0;
+let dealerPref=storage.get('dealerPref',false);
+const records=storage.get('records',{}),modal=$('#modal');
+let mode='home',panel='',g=null,frame=0,previous=0;
+const sound={
+ enabled:storage.get('sound',false),ctx:null,
+ init(){
+   if(!this.enabled)return;
+   if(!this.ctx){
+     const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+     try{this.ctx=new Audio()}catch{return}
+     const c=this.ctx;this.master=c.createGain();this.master.gain.value=.26;this.master.connect(c.destination);
+     this.gain=c.createGain();this.gain.gain.value=0;this.gain.connect(this.master);
+     this.filter=c.createBiquadFilter();this.filter.frequency.value=340;this.filter.connect(this.gain);
+     this.oscs=['sawtooth','triangle','triangle'].map(kind=>{const o=c.createOscillator();o.type=kind;o.connect(this.filter);o.start();return o});
+   }
+   if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
+   this.master.gain.value=.26;
+ },
+ tick(freq=660,len=.065,type='sine',vol=.24,end=freq){
+   if(!this.enabled||!this.ctx)return;
+   const c=this.ctx,t=c.currentTime,o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(end,t+len);
+   v.gain.value=vol;v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v);v.connect(this.master);o.start(t);o.stop(t+len);
+ },
+ drive(){
+   if(!this.ctx)return;const t=this.ctx.currentTime,active=this.enabled&&mode==='drive';
+   if(!active){this.gain.gain.setTargetAtTime(0,t,.03);return}
+   const v=g.v,gear=Math.min(6,Math.floor(v/41)),rpm=29*driveModes[prefs.drive].engine+Math.min(1,(v-gear*41)/44)*41+gear*5+(g.boost?13:0);
+   this.oscs.forEach((o,i)=>o.frequency.setTargetAtTime(rpm*[1,2.02,3.03][i],t,.037));
+   this.filter.frequency.setTargetAtTime(160+v*1.9*driveModes[prefs.drive].engine+(g.boost?560:0),t,.1);
+   this.gain.gain.setTargetAtTime(.03+v/2000+((held('gas')||prefs.autoGas&&g.time)?.066:0),t,.09)
+ },
+ toggle(){this.enabled=!this.enabled;storage.set('sound',this.enabled);if(this.enabled){this.init();this.tick(840,.15)}else if(this.ctx)this.master.gain.value=0;this.sync()},
+ sync(){for(let el of $$('[data-cmd=audio]')){el.innerHTML=icon(this.enabled?'sound':'mute');el.title=this.enabled?'Mute engine':'Enable engine';el.setAttribute('aria-label',el.title)}}
+};
+const images={};
+function art(k){if(!images[k]){const im=new Image();im.onload=()=>{if(g)g.repaint=true};im.src='art/'+k+'.webp';images[k]=im}return images[k]}
+function buildCars(){
+ $('#cars').innerHTML=cars.map((c,i)=>'<button class="car" data-car="'+i+'" aria-label="'+c.year+' '+c.name+'"><img src="art/'+c.id+'.webp" draggable="false" alt=""><span>'+c.name+'<small'+(c.name==='Audi Q7'?' class=showyear':'')+'>'+c.year+'</small></span><div class="tick">'+icon('check')+'</div></button>').join('');
+}
+function showCar(i,animate=false){
+ ci=(i+cars.length)%cars.length;const c=cars[ci],perf=specs(c,tune?mapIndex():0);
+ $('#variant').textContent=c.year+'  /  '+c.engine+(tune&&mapIndex()===2?'  /  TVS':'');
+ $('#name').textContent=c.name;$('#name').classList.toggle('long',c.name.length>8);
+ $('#price').textContent='₹'+c.price+' L';$('#km').textContent=c.km.toLocaleString('en-IN')+' km';
+ const car=$('#heroCar');car.src='art/'+c.id+'.webp';car.alt=c.year+' '+c.name;art(c.id+'-r');
+ if(animate){car.classList.remove('swap');void car.offsetWidth;car.classList.add('swap')}
+ $('#index').innerHTML='<b>'+fmt(ci+1)+'</b> / '+fmt(cars.length);
+ $('#performance').innerHTML=[['Top speed',perf.top,290,'km/h'],['Power',perf.hp,330,'hp'],['Torque',perf.nm,740,'Nm']].map(([n,v,max,u])=>'<div class="stat"><span>'+n+'</span><div class="meter"><i style="width:'+Math.min(100,100*v/max)+'%"></i></div><b>'+v+' '+u+'</b></div>').join('');
+ for(let el of $$('[data-tune]'))el.setAttribute('aria-pressed',+el.dataset.tune===tune);
+ for(let el of $$('.car'))el.setAttribute('aria-pressed',+el.dataset.car===ci);
+ revealCar(animate);storage.set('car',ci);storage.set('stage',tune)
+}
+function revealCar(smooth=false){
+ const rail=$('#cars'),cell=rail.children[ci];if(!cell||!rail.clientWidth)return;
+ const count=+getComputedStyle(rail).getPropertyValue('--count'),stride=rail.children[1].offsetLeft-rail.children[0].offsetLeft;
+ const left=ci*stride,right=left+cell.offsetWidth;
+ if(left<rail.scrollLeft-2||right>rail.scrollLeft+rail.clientWidth+2)
+ rail.scrollTo({left:clamp(ci-Math.floor((count-1)/2),0,cars.length-count)*stride,behavior:smooth?'smooth':'instant'});
+}
+function scene(i){const r=routes[i];return '<div class="scene" style="background-image:url(art/'+skyName(r)+'.webp);background-position:'+(r.group===4?'80%':'52%')+' center"></div>'}
+function showRoute(i){
+ ri=i;const r=selectedRoute(i);art(skyName(r));$('#setting').classList.toggle('delhi',r.group===4);$('#setting').classList.toggle('moon',isNight(r));
+ $('#route').innerHTML=scene(i)+'<span class="routeText"><strong>'+r.name+'</strong><small>'+(r.custom?'Custom':r.city)+' &nbsp; • &nbsp; '+kmLabel(r.length/1000)+'</small></span><span class="mapCta">'+icon('mapIcon')+'Maps</span>';
+ $('#route').setAttribute('aria-label','Route maps, '+r.name+', '+r.city);storage.set('route',i);syncTools();
+ $('#raceoptions .primary').innerHTML=icon('flag')+(prefs.longDrive?'Start drive':'Start race');
+ const old=$('#continueTrip');if(old)old.remove();
+ const saved=savedTrip();
+ if(saved){
+  const b=document.createElement('button');b.id='continueTrip';b.dataset.cmd='continue';
+  b.textContent='Resume · '+routes.find(r=>r.id===saved.id).name+' · '+kmLabel(saved.dist/1000);$('#home').append(b)
+ }
+}
+const btn=(cmd,label,primary=false)=>'<button class="'+(primary?'primary':'secondary')+'" data-cmd="'+cmd+'">'+label+'</button>';
+function sheet(title,html,close=true){
+ modal.dataset.panel=panel;
+ $('#modalInner').innerHTML='<div class="sheet-head"><h3 id="modalTitle">'+title+'</h3>'+(close?'<button class="close" aria-label="Close" data-cmd="close">'+icon('close')+'</button>':'')+'</div>'+html;
+ if(!modal.open)modal.showModal();modal.scrollTop=0
+}
+function openPage(p){
+ panel=p;
+ if(p==='tuning')return tuningSheet();
+ if(p==='routes')return routePicker();
+ if(p==='stops'||p==='map')return stopSheet();
+ if(p==='settings')return settingsSheet();
+ if(p==='radio')return radioSheet();
+ if(p==='help'){
+  sheet('How to play','<p>Follow the bends, pass traffic and beat your best time. Contact costs speed. A clean pass recharges Speed Mode.</p>'+
+  [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Drive mode / Camera','M','C'],['Radio / Next song','R','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
+  '<p>Hold a pedal and a steering button together on your phone. Tap the map to check the next stop. Use the dial in the garage to change drive settings.</p><p class="note">Choose Stock or Stage 1 in the garage. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+ }else if(p==='records'){
+  sheet('Best times','<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
+    const best=records[recordKey(selectedRoute(i))];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('close','Back to garage',true))
+ }else if(p==='detail'){
+  const c=cars[ci],a=specs(c,0),b=specs(c,mapIndex()),tv='https://tvsengineering.com/nl/tvs/dealers/';
+  sheet(c.year+' '+(c.id==='merc'?'Mercedes C 220d':c.name)+' · '+c.engine,
+   '<div class="region">Used car · OLX India</div><p>'+c.place+'<br>₹'+c.price+' lakh &nbsp;·&nbsp; '+c.km.toLocaleString('en-IN')+' km &nbsp;·&nbsp; Automatic</p>'+
+   '<p class="note">Listing snapshot, 15 Dec 2026. Paint and wheels are game artwork. Price and availability may change.</p>'+
+   '<a target="_blank" rel="noopener noreferrer" href="https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad+'">View OLX listing</a>'+
+   '<div class="region">Performance in BLR Highway Rush</div>'+
+   '<div class="lineItem">Setup<b>Stock</b><strong>Stage 1</strong></div>'+
+   [['Power','hp','hp'],['Torque','nm','Nm'],['Top speed','top','km/h']].map(r=>'<div class="lineItem">'+r[0]+'<b>'+a[r[1]]+' '+r[2]+'</b><strong>'+b[r[1]]+' '+r[2]+'</strong></div>').join('')+
+   '<p class="note">The game simulates a remap using power, torque and weight. The seller has not confirmed this upgrade. Figures are estimates for play.</p>'+
+   '<p class="note">Tuning references include <a target="_blank" rel="noopener noreferrer" href="https://www.quantumtuning.in/">Quantum Tuning India</a> and TVS Engineering, whose <a target="_blank" rel="noopener noreferrer" href="'+tv+'">dealer directory</a> lists Racetech Motorsports in Bengaluru and Autopsyche in Delhi. No affiliation or dealer test is implied.</p>'+btn('close','Back to garage',true))
+ }else if(p==='pause'){
+  sheet('Drive paused','<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+btn('resume','Resume',true)+
+   '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine':'Enable engine')+'</div>'+
+   btn('start','Restart')+btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage'),false)
+ }else if(p==='result'){
+  sheet(g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
+  '<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
+  btn('start','Drive again',true)+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
+ }
+}
+function dismiss(){if(modal.open)modal.close();panel=''}
+function back(){if(panel==='stops')restorePicker();else if(mode==='paused')resume();else if(mode==='done')quit();else dismiss()}
+modal.addEventListener('cancel',e=>{e.preventDefault();back()});
+modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')dismiss()});
+function command(action){
+ if(action!=='audio'){sound.init();sound.tick(640,.09,'sine',.19,910)}
+ switch(action){
+ case 'settings':case 'map':case 'radio':case 'stops':
+  if(['drive','count'].includes(mode))pause(action);else openPage(action);break;
+ case 'resetSection':mapSection=null;showPreview(mapRoute);break;
+ case 'useRoute':setRoute();break;
+ case 'backToMap':restorePicker();break;
+ case 'driveMode':changePref('drive',(prefs.drive+1)%3);if(mode==='drive'&&g.time)message(driveModes[prefs.drive].name,'bonus',.85);break;
+ case 'camera':changePref('view',prefs.view==='chase'?'cockpit':'chase');break;
+ case 'continue':loadTrip();break;
+ case 'prev':showCar(ci-1,true);break;
+ case 'next':showCar(ci+1,true);break;
+ case 'tuning':case 'help':case 'records':case 'routes':case 'detail':openPage(action);break;
+ case 'close':back();break;
+ case 'audio':sound.toggle();if(panel==='pause'||panel==='settings')openPage(panel);break;
+ case 'full':if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});break;
+ case 'share':copySetup();break;
+ case 'start':start();break;
+ case 'pause':pause();break;case 'resume':resume();break;
+ case 'quit':quit();break;
+ case 'nextRun':showRoute((ri+1)%routes.length);start();break;
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.cmd)return command(d.cmd);
+ if(d.control||d.fm!==undefined||b.closest?.('#fmDeck')?.id==='fmDeck'||driveActions(d))return;
+ sound.init();sound.tick(530,.1,'sine',.24,940);
+ if(d.map!==undefined){
+    if(+d.map){dealerPref=+d.map===2;storage.set('dealerPref',dealerPref)}
+    tune=+d.map?1:0;showCar(ci);dismiss()
+ }
+ if(d.car!==undefined)showCar(+d.car,true);
+ if(d.track!==undefined){showRoute(+d.track);dismiss()}
+ if(d.tune!==undefined){tune=+d.tune;showCar(ci);sound.tick(125,.32,'triangle',.24,tune?390:75)}
+});
+document.addEventListener('fullscreenchange',()=>{$('[data-cmd=full]').innerHTML=icon(document.fullscreenElement?'shrink':'expand')});
+if(!document.fullscreenEnabled)$('[data-cmd=full]').hidden=true;
+const keymap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'gas',ArrowDown:'brake',KeyW:'gas',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'boost',ShiftLeft:'boost',ShiftRight:'boost'};
+const pressed=new Set(),fingers=new Map();
+function held(k){for(const key of pressed)if(keymap[key]===k||key===k)return true;for(const v of fingers.values())if(v===k)return true;return false}
+function highlight(){for(const b of $$('[data-control]'))b.classList.toggle('active',held(b.dataset.control))}
+function release(){pressed.clear();fingers.clear();highlight()}
+window.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const key=e.code;
+ if(modal.open){
+   if(key==='KeyR'&&panel==='radio'&&!e.repeat){e.preventDefault();back();return}
+   if(key==='KeyN'&&panel==='radio'&&!e.repeat){radioNext();return}
+   if(key==='KeyP'&&mode==='paused'&&!e.repeat)resume();return}
+ if(key==='KeyN'){if(!e.repeat)radioNext();return}
+ if(key==='KeyR'){if(!e.repeat)command('radio');return}
+ if(mode==='home'){
+   if(e.repeat)return;
+   if(key==='ArrowLeft'||key==='ArrowRight'){e.preventDefault();command(key==='ArrowLeft'?'prev':'next')}
+   if(key==='Enter'&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();command('start')}
+   return
+ }
+ if(mode!=='drive'&&mode!=='count')return;
+ if(['KeyM','KeyC','Tab'].includes(key)){e.preventDefault();if(!e.repeat)command(({KeyM:'driveMode',KeyC:'camera',Tab:'map'})[key]);return}
+ if(key==='Escape'||key==='KeyP'){e.preventDefault();if(!e.repeat)pause();return}
+ if(keymap[key]){e.preventDefault();pressed.add(key);highlight()}
+});
+window.addEventListener('keyup',e=>{if(keymap[e.code]){pressed.delete(e.code);highlight()}});
+for(const b of $$('[data-control]')){
+ b.addEventListener('pointerdown',e=>{
+  e.preventDefault();b.setPointerCapture(e.pointerId);fingers.set(e.pointerId,b.dataset.control);highlight();if(sound.enabled)sound.init()
+ });
+ for(const evt of ['lostpointercapture','pointercancel','pointerup'])b.addEventListener(evt,e=>{fingers.delete(e.pointerId);highlight()});
+ b.oncontextmenu=e=>e.preventDefault()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('blur',()=>pause());
+window.addEventListener('resize',()=>{if(mode==='home')revealCar();else if(g){resizeWorld();drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
+function start(saved=null){
+ dismiss();document.activeElement?.blur();release();stopLoop();
+ const route=selectedRoute(),car=cars[ci],stats=specs(car,tune?mapIndex():0);
+ g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art(car.id+'-r'),message:0,checkpoint:0};
+ if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
+ g.lastSave=g.dist;
+ prepareTraffic(g,prefs.density);
+ $('#home').hidden=true;$('#race').hidden=false;$('#trackName').textContent=route.name;
+ $('#nextStop').textContent=route.stops[g.checkpoint]+'  ·  '+route.city;
+ $('#callout').className='count';$('#callout').textContent='3';$('#callout').hidden=false;
+ for(const el of $$('.marker'))el.remove();
+ route.stops.slice(1,-1).forEach((n,i)=>{const m=document.createElement('i');m.className='marker';m.style.left=route.at[i+1]*100+'%';$('#line').append(m)});
+ prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();sound.tick(430,.21);drawFrame(g);updateHUD();requestLoop()
+}
+let timerFrame=0;
+// A visible embedded browser may deliver animation frames at a very low rate.
+// While focused, a watchdog keeps controls and physics advancing in that case.
+function stopLoop(){cancelAnimationFrame(frame);clearTimeout(timerFrame)}
+function requestLoop(){stopLoop();previous=performance.now();queueLoop()}
+function queueLoop(){
+  frame=requestAnimationFrame(loop);
+  if(typeof window.setTimeout==='function')timerFrame=window.setTimeout(()=>{
+    cancelAnimationFrame(frame);
+    if(document.hidden)pause();else loop(performance.now())
+  },34)
+}
+function pause(next='pause'){
+ release();if(!['drive','count'].includes(mode))return;
+ stopLoop();saveTrip();mode='paused';sound.drive();openPage(next)
+}
+function resume(){dismiss();document.activeElement?.blur();mode=g.wait>0?'count':'drive';requestLoop()}
+function quit(){if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
+function finish(){
+ mode='done';const key=recordKey(g.route);g.record=!records[key]||records[key].time>g.time;
+ if(g.route.longDrive&&savedTrip()?.id===g.route.id)storage.set('trip',null);
+ if(g.record){records[key]={time:g.time,car:g.car.year+' '+g.car.name,tune:tuneName()};storage.set('records',records)}
+ release();sound.drive();sound.tick(524,.22);setTimeout(()=>sound.tick(657,.2),120);setTimeout(()=>sound.tick(785,.45),240);openPage('result')
+}
+function message(s,style='',duration=1.05){
+ const el=$('#callout');el.textContent=s;el.hidden=false;el.className=style;g.message=duration
+}
+function impact(f){
+ g.flash=.34;g.inv=1;g.hits++;g.v=Math.max(5,g.v*f);g.boost=false;
+ sound.tick(110,.34,'sawtooth',.5,22);message('Contact','hit',.68)
+}
+function simulate(dt){
+ const p=g.stats;
+ if(g.awaitThrottle&&!held('gas')&&!held('boost')){
+   g.message-=dt;
+   if(g.message<=0)message('Hold gas to start','bonus',.3);
+   return false
+ }
+ if(g.awaitThrottle&&$('#callout').textContent==='Hold gas to start')message('GO!','count go',.36);
+ g.awaitThrottle=false;g.time+=dt;g.flash=Math.max(0,g.flash-dt);g.inv=Math.max(0,g.inv-dt);g.message-=dt;
+ if(g.message<=0)$('#callout').hidden=true;
+ g.brake=held('brake');const boost=held('boost')&&!g.brake&&!g.empty&&g.charge>0;
+ if(boost&&!g.boost)sound.tick(115,.38,'triangle',.4,790);
+ g.boost=boost;
+ if(g.boost){g.charge=Math.max(0,g.charge-dt*.225);if(!g.charge)g.empty=true}
+ else if(g.v>22)g.charge=Math.min(1,g.charge+dt*.024);
+ if(!held('boost')&&g.charge>.13)g.empty=false;
+ const profile=driveModes[prefs.drive],target=boost?p.top+51:p.top*profile.top,ratio=g.v/p.top;
+ let accel=0;
+ if(g.brake)accel=-77*g.car.grip;
+ else if(g.v>target)accel=-29;
+ else if(held('gas')||boost||prefs.autoGas)accel=p.accel*profile.response*(1-.75*Math.pow(Math.min(1,ratio),1.65))+(boost?28:0);
+ else accel=-6.1-g.v*.022;
+ const grade=g.path.y[Math.floor(g.dist)+1]-g.path.y[Math.floor(g.dist)];
+ if(!g.brake&&g.v>5)accel-=grade*26;
+ g.v=clamp(g.v+accel*dt,0,Math.max(g.v>target?g.v:target,0));
+ const force=g.path.curve[Math.floor(g.dist)],rate=Math.min(1,g.v/47);
+ let steer=Number(held('right'))-Number(held('left'));
+ g.steer+=(steer-g.steer)*(1-Math.exp(-16*dt));
+ const lateral=rate*(g.steer*profile.steering*(6.3+ratio*2.7)*g.car.grip-clamp(force*178*ratio*ratio/g.car.grip,-3.6,3.6));
+ g.vx+=(lateral-g.vx)*(1-Math.exp(-(steer?12:16)*dt));g.x+=g.vx*dt;
+ const wall=g.route.lanes*1.825+.175-g.car.width/2;
+ if(Math.abs(g.x)>wall){
+  if(!g.wall&&g.v>30&&!g.inv)impact(.72);
+  g.wall=true;g.x=Math.sign(g.x)*wall;g.vx=0;g.v=Math.max(0,g.v-dt*Math.min(37,g.v*.23))
+ }else if(Math.abs(g.x)<wall-.09)g.wall=false;
+ g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
+ moveTraffic(g,dt);
+ if(g.route.longDrive&&g.dist-g.lastSave>=220){saveTrip();g.lastSave=g.dist}
+ const cp=lastPassed(g.route.marks,g.dist);
+ if(cp!==g.checkpoint&&cp<g.route.stops.length-1){
+   g.checkpoint=cp;message(g.route.stops[cp],'bonus',1);sound.tick(730,.18,'triangle',.18,1070)
+ }
+ if(g.dist>=g.route.length){g.dist=g.route.length;return true}
+ return false
+}
+function updateHUD(){
+ $('#speed').textContent=Math.round(g.v);
+ $('#clock').textContent=raceTime(g.time);
+ const dist=g.route.length-g.dist;$('#left').textContent=dist>=1000?(dist/1000).toFixed(2)+' km':Math.ceil(dist)+' m';
+ $('#travel').style.width=100*g.dist/g.route.length+'%';$('#charge').style.width=g.charge*100+'%';
+ $('#race').classList.toggle('boosting',g.boost);
+ if(g.wait<=0){
+  const j=g.checkpoint+1;
+  $('#nextStop').textContent=g.route.stops[j]+' · '+formatDistance(Math.max(0,g.route.marks[j]-g.dist))
+ }
+ syncMap()
+}
+function loop(t){
+ clearTimeout(timerFrame);
+ t=Math.max(t,previous);
+ let dt=clamp((t-previous)/1000,0,.6);previous=t;
+ if(mode==='drive'&&!g.awaitThrottle&&typeof renderScale!=='undefined'){
+   g.slowFrames=dt>.047&&dt<.078?(g.slowFrames||0)+1:Math.max(0,(g.slowFrames||0)-1);
+   if(g.slowFrames>9&&renderScale>.66){renderScale*=.82;resizeWorld();g.slowFrames=0}
+ }
+ if(!['count','drive'].includes(mode))return;
+ let done=false;
+ if(mode==='count'){
+   const old=Math.ceil(g.wait/.8);if(g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait-=dt;
+   if(g.wait<=0){mode='drive';g.repaint=true;message('GO!','count go',.52);sound.tick(880,.38)}
+   else if(old!==Math.ceil(g.wait/.8)){$('#callout').textContent=Math.ceil(g.wait/.8);sound.tick(430,.2)}
+   if(!g.sprite.naturalWidth&&g.sprite.complete||!g.sky.naturalWidth&&g.sky.complete){quit();sheet('Car art unavailable','<p>Check your connection, then reload the game.</p>'+btn('close','Back',true));return}
+ }else{
+   while(dt>0&&!done){const step=Math.min(dt,1/100);done=simulate(step);dt-=step}
+ }
+ if(!g.awaitThrottle||g.repaint||mode==='count'&&(!g.loaded||!g.sky.naturalWidth||!g.sprite.naturalWidth)){
+   drawFrame(g);g.repaint=false;g.loaded=g.sky.naturalWidth&&g.sprite.naturalWidth
+ }
+ updateHUD();sound.drive();
+ if(done){finish();return}
+ queueLoop()
+}
+window.addEventListener('pagehide',()=>{if(g)saveTrip()});
+document.fonts?.load('700 32px Kannada','ಬೆಂಗಳೂರು').catch(()=>{});
+if(!Number.isInteger(ci))ci=0;if(!Number.isInteger(ri))ri=0;
+if(![0,1,2].includes(prefs.drive))prefs.drive=1;
+if(!['empty','light','normal'].includes(prefs.density))prefs.density='normal';
+if(window.location?.hostname?.endsWith('.chatgpt.site'))document.documentElement.classList.add('hosted');
+openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();
+function tuneName(){return tune?(mapIndex()===2?'Stage 1 · TVS':'Stage 1 · Sport'):'Stock'}
+function mapIndex(){return dealerTunes[cars[ci].id]&&dealerPref?2:1}
+function tuningSheet(){
+ const c=cars[ci],ref=dealerTunes[c.id];
+ const choice=(i,name)=>'<button class="option '+(tune&&i===mapIndex()||!tune&&!i?'selected':'')+'" data-map="'+i+'"><span class="routeText"><strong>'+name+'</strong><small>'+c.hp[i]+' hp · '+c.nm[i]+' Nm · '+specs(c,i).top+' km/h</small></span>'+((!tune&&!i||tune&&mapIndex()===i)?icon('check'):'')+'</button>';
+ sheet('Tune setup','<div class="region">'+c.year+' '+c.name+' · '+c.engine+'</div>'+choice(0,'Stock')+choice(1,'Stage 1 · Sport')+(ref?choice(2,'Stage 1 · TVS'):'')+
+  '<p>Sport is the game’s performance tune. More torque improves launch, and extra power increases top speed.</p>'+
+  (ref?'<p class="note">The TVS option uses the <a href="https://tvsengineering.com/tuning/'+ref[2]+'/" target="_blank" rel="noopener noreferrer">published Stage 1 figures</a> for this engine family. <a href="https://tvsengineering.com/nl/tvs/dealers/" target="_blank" rel="noopener noreferrer">Local TVS dealers</a> include Racetech Motorsports in Bengaluru and Autopsyche in Delhi. These are simulated upgrades. No dealer has tested this listing for the game.</p>':'<p class="note">This car has a simulated Sport tune only. A TVS preset is available on the A4, A6, Q3, Q5 and 2012 Q7.</p>')+
+  btn('detail','See used car details'))
+}
