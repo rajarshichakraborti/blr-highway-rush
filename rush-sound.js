@@ -727,7 +727,8 @@ function presets(name,choices,active){
 function steeringSettings(){
  return '<div class="region">Steering sensitivity</div>'+
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
-   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'
+   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'+
+   (typeof gyroSteering==='undefined'?'':gyroSteering.settings())
 }
 function usesCarMesh(){
  return visualStyle==='3d'&&typeof roadWorld!=='undefined'&&!roadWorld.unavailable()
@@ -774,6 +775,7 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
  if(name==='assist'&&typeof setAssist==='function'){
    if(g?.daily||g?.multi||g?.tharRun)return;
    setAssist(value==='easy');
@@ -837,7 +839,7 @@ function pickRoute(i,section=null,reverse=section?.reverse??false,long=prefs.lon
  selectGroup(routes[i].group,i)
 }
 function selectGroup(group,selection){
- for(const b of $$('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
+ for(const b of $('[data-group]'))b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
  const subset=routes.filter(r=>r.group===group);
  $('#choices').innerHTML=subset.map(r=>'<button data-choose="'+r.i+'">'+scene(r.i)+'<span><strong>'+r.name+'</strong><small>'+r.stops[0]+(r.loop?' · Loop':' → '+r.stops.at(-1))+'</small></span>'+icon('check')+'</button>').join('');
  showPreview(selection??subset[0].i)
@@ -846,7 +848,7 @@ function showPreview(i){
  if(mapRoute!==i){mapSection=null;mapReverse=false}
  mapRoute=i;mapFocus=-1;
  const r=previewRoute(),box=$('#preview');
- for(const b of $$('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
+ for(const b of $('[data-choose]'))b.setAttribute('aria-pressed',Number(b.dataset.choose)===i);
  const chosen=$('[data-choose][aria-pressed=true]'),list=$('#choices');
  if(chosen.offsetLeft<list.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>list.scrollLeft+list.offsetWidth)list.scrollLeft=chosen.offsetLeft-8;
  if(chosen.offsetTop<list.scrollTop||chosen.offsetTop+chosen.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=chosen.offsetTop-5;
@@ -905,13 +907,13 @@ function driveActions(d){
  if(d.pref!==undefined){changePref(d.pref,d.value);return true}
  if(d.choose!==undefined){showPreview(+d.choose);return true}
  if(d.group!==undefined){selectGroup(+d.group);return true}
- if(d.long!==undefined){mapLong=!!+d.long;for(const b of $$('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
+ if(d.long!==undefined){mapLong=!!+d.long;for(const b of $('[data-long]'))b.setAttribute('aria-pressed',b.dataset.long===d.long);return true}
  if(d.stop!==undefined){
    mapFocus=+d.stop;
    const live=mode==='paused',r=live?g.route:previewRoute();
    const metres=r.marks[mapFocus]-(live?g.dist:0);
    $('#mapNote').textContent=r.stops[mapFocus]+' · '+(metres<0?'Passed':formatDistance(metres)+(live?' ahead':' from start'));
-   for(const b of $$('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
+   for(const b of $('[data-stop]'))b.setAttribute('aria-pressed',b.dataset.stop===d.stop);
    paintAtlas();return true
  }
  return false
@@ -2179,7 +2181,7 @@ function cornerDemand(g,i){
 // Arcade scaling retains short straight stops on the compressed courses.
 // Full braking and full cornering draw from the same grip ellipse. Asking
 // for more lock reserves lateral grip at the cost of stopping distance.
-function brakeCeiling(g){return gripLimit(g)*(52/9.81)}
+function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)}
 function steeringDemand(g,speed,profile){
  const load=clamp((speed-11)/22,0,1);
  return g.steer*profile.steering*(g.car.weight>=2000?.92:1)*clamp(g.v/45,0,1)*(7.5+5.5*load)
@@ -2195,6 +2197,42 @@ function brakeForce(g){
  // Remember exactly how much was applied before speed and steering change.
  g.brakeUse=brakeAllocation(g);
  return brakeCeiling(g)*g.brakeUse
+}
+// A4 road mode: front tyres share lateral and longitudinal demand. A
+// longitudinal load transfer calculation puts less weight on the driven axle
+// on launch, unlike an AWD car. Existing competition rules use the legacy map.
+function a4Traction(g,requested){
+ if(!g.a4Sim)return requested;
+ if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
+ const gravity=9.81,mu=gripLimit(g)/gravity;
+ const wheelbase=2.808,cg=.54,staticFront=.59;
+ const target=requested/3.6;
+ const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
+ const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*staticFront;
+ const combined=mu*gravity*frontLoad;
+ const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
+ // The small floor models controlled wheelspin/trailing throttle rather than
+ // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
+ const capped=Math.min(target,Math.max(.24,available));
+ g.a4TractionLoss=clamp(1-capped/Math.max(.01,target),0,1);
+ return capped*3.6
+}
+// Damped sprung-body motion in engine time, shared by chase and cockpit.
+// Pitch follows longitudinal load; roll follows actual axle grip, then settles.
+function a4Ride(g,dt){
+ if(!g.a4Sim)return;
+ const s=g.a4Ride??={pitch:0,roll:0,pitchV:0,rollV:0,heave:0};
+ const step=(name,target,k,damping)=>{
+   const v=name+'V';
+   s[v]+=dt*(k*(target-s[name])-damping*s[v]);
+   s[name]+=dt*s[v]
+ };
+ step('pitch',clamp((g.longG||0)*.033,-.039,.034),83,13);
+ step('roll',clamp((g.bodyRoll||0)*1.24,-.047,.047),74,11.5);
+ const rough=g.rough?Math.min(.015,(g.v/3.6)*.0008)*Math.sin(g.dist*2.8):0;
+ const bump=(g.bump||0)*.012*Math.sin(g.dist*5.2);
+ s.heave+=(rough+bump-s.heave)*(1-Math.exp(-dt*18));
 }
 function tunedForce(g,ratio){
  const map=g.stats.map;
@@ -2343,6 +2381,8 @@ function gripHUD(g){
   const next=cornerAhead(g,g.dist,g.v);
   if(g.slipUntil>g.time){
    s=g.slipType;kind='slip'
+  }else if(g.a4Sim&&g.a4TractionLoss>.24){
+   s='Front traction limited';kind='slip'
   }else if(next.best<g.v+4&&next.target<g.v-1){
    s=(next.dir<0?'Left':'Right')+' · Brake to '+next.target;kind='caution'
   }
