@@ -104,6 +104,10 @@ const roadWorld=(()=>{
   const artReady=look==='original'&&!!g.sprite?.naturalWidth;
   active={scene,look,artReady,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
   const night=g.night,wet=prefs.rain;
+  // Filmic highlight response for A4 road mode. Reapply on scene change,
+  // because one WebGLRenderer is reused when switching cars or routes.
+  driver.toneMapping=g.a4Sim?T.ACESFilmicToneMapping:T.NoToneMapping;
+  driver.toneMappingExposure=g.a4Sim?(night?1.08:wet?1.12:day?1.14:1.23):1;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.86:wet?.93:1.03;
   scene.fog=new T.FogExp2(night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898,night?.0108:wet?.012:.0089);
   scene.add(new T.HemisphereLight(night?0xa9bde2:wet?0xe1efff:day?0xe3f3ff:0xfff3ec,
