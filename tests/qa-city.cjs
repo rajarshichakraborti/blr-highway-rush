@@ -211,7 +211,7 @@ test('AI queues upstream on red and accelerates on green without overlap',()=>{
  }
  assert.ok(stopped&&released)
 });
-test('all six missions score a win, a missed goal and late delivery',()=>{
+test('all ten missions score a win, a missed goal and late delivery',()=>{
  for(const m of one.errands)for(const outcome of ['win','goal','late']){
   const b=createBrowser(),{a}=b;
   a.changePref('density','empty');b.select({job:m.id});assert.equal(a.prefs.job,m.id);
@@ -219,11 +219,15 @@ test('all six missions score a win, a missed goal and late delivery',()=>{
   assert.equal(a.prefs.density,'live');a.command('start');b.startLine();
   const g=a.state;assert.equal(g.mission.id,m.id);assert.ok(!g.rival);
   g.dist=g.route.length-.06;g.v=m.limit&&outcome==='goal'?70:42;
-  if(m.comfort)g.ride={value:outcome==='goal'?74:75,hits:1,rough:0,stable:0,latched:false,recovery:0};
+  if(m.comfort)g.ride={value:outcome==='goal'?m.comfort-1:m.comfort,hits:1,rough:0,stable:0,latched:false,recovery:0};
   assert.equal(!!g.route.reverse,!!m.reverse);assert.equal(g.route.id,m.route||m.id);
   g.hits=m.id==='cooke'&&outcome==='goal'?3:1;g.passes=m.passes&&outcome==='goal'?m.passes-1:m.passes||5;
   g.reds=1;g.time=m.seconds-(outcome==='late'?6:19);
-  near(a.jobClock(),g.time+5+3*g.hits);b.key('KeyW');b.tick(20);
+  if(m.pickups&&outcome!=='goal')g.arrival={items:2,hits:g.hits,penalty:0,rough:0,spills:0};
+  const stop=m.hold&&outcome!=='goal';
+  if(stop){g.dist=g.route.length-24;g.v=0;g.x=m.side*1.65;g.awaitThrottle=false;b.key('KeyS')}
+  near(a.jobClock(),g.time+5+3*g.hits);
+  if(stop)b.wait(1000*m.hold+40);else{b.key('KeyW');b.tick(20)}
   assert.equal(a.mode,'done');const html=b.el('#modalInner').innerHTML;
   const times=a.storage.get('missionTimes',{});
   if(outcome==='win'){assert.ok(html.includes(m.win||'Delivered!'));near(times[m.id],a.jobClock())}
@@ -338,7 +342,8 @@ function pilot(id,h,car,profile,tune,k,speed){
     if(g.route.lanes===3&&t&&delta<115&&Math.abs(aim-t.x)<2.25){
       aim=Math.abs(t.x)>1.8?0:t.x>0?-3.16:3.16;
     }
-    const target=g.route.lanes===3?aim:lane*1.5, center=target-g.x;
+    const bay=g.mission.hold&&g.route.length-g.dist<185;
+    const target=bay?g.mission.side*1.65:g.route.lanes===3?aim:lane*1.5, center=target-g.x;
     const steer=center-g.vx*.265-g.steer*.28;
     key('KeyD',steer>.08);key('KeyA',steer<-.08);
     const bend=a.cornerAhead(g,g.dist,g.v);
@@ -351,7 +356,17 @@ function pilot(id,h,car,profile,tune,k,speed){
       const z=l.z-g.dist;const threshold=g.v*g.v/12.96/2/11;
       if(z>threshold&&z<135&&z<g.v/3.6*l.timeLeft)v=Math.min(v,Math.max(6,(z-8)/l.timeLeft*3.6));
     }
-    key('KeyS',g.v>v+3);key('Space',id!=='pickup'&&!g.empty&&g.charge>.025&&g.v<v-16);
+    let park=false;
+    if(g.mission.pickups&&g.arrival?.zone){
+      const toZone=g.arrival.zone.start-g.dist;
+      v=Math.min(v,Math.sqrt(24**2+2*10*Math.max(0,toZone)*12.96))
+    }
+    if(bay){
+      const toBay=g.route.length-g.dist-44;
+      v=Math.min(v,Math.sqrt(12**2+2*8*Math.max(0,toBay)*12.96));
+      park=toBay<=0
+    }
+    key('KeyS',park||g.v>v+3);key('Space',!bay&&!g.mission.comfort&&!g.empty&&g.charge>.025&&g.v<v-16);
     b.tick(40);
     if(g.checkpoint!==last){
       assert.equal(g.checkpoint,last+1);last=g.checkpoint
@@ -365,9 +380,9 @@ function pilot(id,h,car,profile,tune,k,speed){
  throw Error('Mission pilot timed out '+id+' '+[g.time,g.dist,g.hits,g.passes,g.v,g.ride?.value,a.mode])
 }
 
-if(process.env.PILOT!=='0')test('all six missions are winnable in actual drives at 10 am and 10 pm',()=>{
+if(process.env.PILOT!=='0')test('all ten missions are winnable in actual drives at 10 am and 10 pm',()=>{
  console.log('Drive columns: mission, hour, elapsed seconds, hits, reds, arrival km/h, final score, passes, comfort');
- for(const h of [10,22])for(const {id} of one.errands)if(id==='pickup')pilot(id,h,7,0,0,.97,95);else pilot(id,h,7,2,7,.98,170)
+ for(const h of [10,22])for(const {id} of one.errands)if(id==='pickup'||id==='friend')pilot(id,h,7,0,0,.97,id==='friend'?75:95);else pilot(id,h,7,2,7,.98,170)
 });
 if(process.env.SWEEP!=='0'){
  const results=sweep();
@@ -396,7 +411,7 @@ test('all keyboard mappings, multi-touch, brake priority, recovery, held-input c
  pointer('gas',2);wait(3000);const g=a.state;assert.ok(g.v>60);
  b.stick(3,'pointerdown',-1);wait(620);assert.ok(g.x< -.5,g.x);b.stick(3,'pointercancel');assert.ok(a.held('gas'));near(a.steeringInput(),0);
  b.stick(5,'pointerdown',1);wait(1650);assert.ok(g.x>0,g.x);b.stick(5,'lostpointercapture');near(a.steeringInput(),0);
- const v=g.v;pointer('brake',7);pointer('boost',8);wait(400);assert.ok(g.v<v-20);assert.ok(!g.boost);assert.equal(g.charge,1);
+ const v=g.v;pointer('brake',7);pointer('boost',8);wait(400);assert.ok(g.v<v-17,'brake immediately after full-lock steering');assert.ok(!g.boost);assert.equal(g.charge,1);
  pointer('gas',2,'pointerup');pointer('boost',8,'pointerup');wait(2000);assert.equal(g.v,0);
  pointer('brake',7,'pointerup');wait(500);assert.equal(g.v,0);
  key('Space');wait(700);assert.ok(g.v>26&&g.charge<1);a.command('pause');

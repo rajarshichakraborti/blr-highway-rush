@@ -7,7 +7,7 @@ const root=process.argv[2]||path.resolve('.');
 const read=n=>fs.readFileSync(path.join(root,n),'utf8');
 const raw=read('music.js');
 const music=process.env.TEST_TAIL_FIX?raw.replace('if (k===size) k=0;','if (k===size) break;'):raw;
-const source=music+'\n;\n'+read('radio.js');
+const source=read('bengaluru-lofi.js')+'\n;\n'+music+'\n;\n'+read('radio.js');
 const sig=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,10);
 const rate=24000;
 console.log('Using',root,'source',sig(source));
@@ -93,7 +93,7 @@ function build({supported=true,wire=true,vol,store=new Map}={}){
  const window=new UI({AudioContext:supported?Ctx:undefined});
  const sheet=(title,txt)=>{assert.equal(title,'Highway radio');html=txt;if(deck)deck.isConnected=false;deck=new UI;doc.elements.set('fmDeck',deck);
  for(const [,id] of txt.matchAll(/data-fm-track="(\d+)"/g))deck.append(new UI({tag:'button',dataset:{fmTrack:id}}))};
- const a=new Function('window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying,drive:rushRadio.drive,control:rushRadio.control}')(window,document,Player,URL,localStorage,sheet,queue,cancel);
+ const a=new Function('window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying,drive:rushRadio.drive,control:rushRadio.control,duck:rushRadio.duck,sting:rushRadio.stinger}')(window,document,Player,URL,localStorage,sheet,queue,cancel);
  a.radioSheet();
  const el=k=>deck.querySelector(k);
  function advance(ms){
@@ -135,7 +135,7 @@ function measure(buffer,name){
  return sig(a)
 }
 (async()=>{
- const app=build(),titles=['Silk Board Sunset','Ulsoor After Dark','Runway 09','ಮಳೆ ಹನಿ · Male Hani','Dhol on 100 Feet','Indiranagar 2 AM'],signatures=new Set;
+ const app=build(),titles=['ಮಲ್ಲಿಗೆ · Mallige','Filter Coffee','ಮಳೆ ಹನಿ · Male Hani','Silk Board Sunset','Ulsoor After Dark','Runway 09','Dhol on 100 Feet','Indiranagar 2 AM'],signatures=new Set;
  assert.equal(app.state(),'Ready');assert.equal(app.nowPlaying(),'');assert.equal(app.ctxs.length,0);
  assert.equal(app.deck.children.length,titles.length);
  app.click('order-repeat'); // isolate the PCM and loop checks before testing automatic changes
@@ -185,9 +185,9 @@ function measure(buffer,name){
  app.click('clear');app.files({name:'refused.flac',type:'audio/flac',reject:true});await Promise.resolve();assert.equal(app.state(),'Paused');assert.match(app.el('.fm-error').textContent,/Tap Play/);app.click('clear');
  app.files({name:'refused.flac',type:'audio/flac',reject:true});app.select(0);await Promise.resolve();assert.equal(app.nowPlaying(),titles[0]);
  app.hide(true);assert.equal(ctx.state,'suspended');app.click('play');app.hide(false);assert.equal(ctx.state,'closed');assert.equal(app.urls.size,0);assert.equal(app.tasks.size,0);
- testQueue(titles);testShortcuts();testLocalQueue();
+ testQueue(titles);testShortcuts();testLocalQueue();testSessions(titles);
  const fallback=build({supported:false,vol:31});fallback.click('play');assert.match(fallback.el('.fm-error').textContent,/unavailable/);fallback.files(f1);assert.equal(fallback.nowPlaying(),'Drive 1');assert.equal(fallback.elements[0].volume,.31);fallback.level(40);assert.equal(fallback.elements[0].volume,.4);fallback.hide(false);assert.equal(fallback.urls.size,0);
- const throttled=build({vol:0});throttled.select(2);
+ const throttled=build({vol:0});throttled.select(5);
  const cc=throttled.installed().ctx,opening=cc.tracks[0];assert.equal(throttled.state(),'Muted');
  // Delayed JS on a busy mobile device. The pickup loops on the audio clock.
  cc.forward(8.714);throttled.click('mute');assert(cc.rms()>.005);throttled.advance(12000);
@@ -195,7 +195,7 @@ function measure(buffer,name){
  assert.ok(body.open>=8.714+.08);const bars=(body.open-opening.open)/opening.buffer.duration;
  assert.ok(Math.abs(Math.round(bars)-bars)<1e-8&&bars>=4);
  assert.equal(cc.active().length,1);throttled.hide(false);
- console.log('PASS six stereo PCM tracks, seamless loops, volume, automatic rotation, pause and fade scheduling, shuffle, local files, dashboard, shortcut validation, external handoff, errors, fallback and cleanup');
+ console.log('PASS eight stereo PCM tracks, seamless loops, volume, automatic rotation, pause and fade scheduling, shuffle, local files, dashboard, shortcut validation, external handoff, errors, fallback and cleanup');
 })().catch(e=>{console.error(e);process.exitCode=1})
 
 function testQueue(titles){
@@ -204,10 +204,10 @@ function testQueue(titles){
  assert.equal(app.nowPlaying(),'');
  app.drive();
  const ctx=app.installed().ctx;
- assert.equal(app.nowPlaying(),titles[3]);
- assert.equal(dash('.fm-caption b').textContent,titles[3]);
+ assert.equal(app.nowPlaying(),titles[0]);
+ assert.equal(dash('.fm-caption b').textContent,titles[0]);
  assert.equal(dash('.fm-taps [data-fm="play"]').attrs['aria-label'],'Pause music');
- assert.equal(app.el('.fm-queue').textContent,'Up next · '+titles[4]);
+ assert.equal(app.el('.fm-queue').textContent,'Up next · '+titles[1]);
  // Pause before the auto transition. A second drive should respect this.
  app.advance(10000);app.tap('play','touch');
  assert.equal(ctx.state,'suspended');
@@ -217,23 +217,23 @@ function testQueue(titles){
  app.tap('play');
  const old=ctx.active()[0];
  const msLeft=(old.open-old.offset+old.buffer.duration-ctx.currentTime)*1000;
- app.advance(msLeft-1100);assert.equal(app.nowPlaying(),titles[3]);
+ app.advance(msLeft-1100);assert.equal(app.nowPlaying(),titles[0]);
  app.advance(800);
- assert.equal(app.nowPlaying(),titles[4]);assert.equal(dash('.fm-caption b').textContent,titles[4]);
+ assert.equal(app.nowPlaying(),titles[1]);assert.equal(dash('.fm-caption b').textContent,titles[1]);
  const incoming=ctx.active()[0];
  assert.ok(incoming.open<old.until,'scheduled clips overlap during the crossfade');
  assert.ok(Math.abs(old.to.gain.rampEnd-incoming.to.gain.rampEnd)<.03);
  app.advance(1200);assert.ok(old.done);assert.equal(ctx.active().length,1);assert.ok(ctx.rms()>.01);
  // One physical touch should result in one skip. Switching before the
  // outgoing song's scheduled timer must not skip another song later.
- app.advance(25000);app.tap('next','touch',true);assert.equal(app.nowPlaying(),titles[5]);
- app.advance(15000);assert.equal(app.nowPlaying(),titles[5]);assert.equal(ctx.active().length,1);
- app.tap('prev');assert.equal(app.nowPlaying(),titles[4]);
- app.control('next');assert.equal(app.nowPlaying(),titles[5]);
+ app.advance(25000);app.tap('next','touch',true);assert.equal(app.nowPlaying(),titles[2]);
+ app.advance(15000);assert.equal(app.nowPlaying(),titles[2]);assert.equal(ctx.active().length,1);
+ app.tap('prev');assert.equal(app.nowPlaying(),titles[1]);
+ app.control('next');assert.equal(app.nowPlaying(),titles[2]);
  app.control('play');assert.equal(app.nowPlaying(),'');app.control('play');
  // The simulated audio clock can stop without a button press on mobile.
- ctx.suspend();app.advance(45000);assert.equal(app.nowPlaying(),titles[5]);
- ctx.resume();app.advance(32000);assert.equal(app.nowPlaying(),titles[0]);
+ ctx.suspend();app.advance(45000);assert.equal(app.nowPlaying(),titles[2]);
+ ctx.resume();app.advance(52000);assert.equal(app.nowPlaying(),titles[3]);
  // Shuffle cycles once through every track and has a reversible history.
  app.click('order-shuffle');
  const rotation=[app.nowPlaying()];
@@ -290,6 +290,7 @@ function testShortcuts(){
  app.save(album);assert.equal(app.el('.fm-url').attrs['aria-invalid'],'false');
  assert.equal(store.get('blr-fm-link-sp'),album);
  const restored=build({store});
+ assert.equal(restored.el(".fm-stream").hidden,false);
  assert.equal(restored.el('.fm-link-sp').querySelector('a').href,album);
  assert.equal(restored.el('.fm-link-yt').querySelector('a').href,yt);
  restored.drive();restored.external('yt');restored.advance(65000);
@@ -303,4 +304,46 @@ function testShortcuts(){
  restored.hide(false);
  store.set('blr-fm-link-yt',sp);store.set('blr-fm-link-sp','javascript:alert(1)');
  const invalid=build({store});assert.ok(invalid.el('.fm-link-sp').hidden&&invalid.el('.fm-link-yt').hidden);
+}
+
+function testSessions(titles){
+ const app=build();app.drive();
+ const {ctx}=app.installed();
+ assert.equal(app.nowPlaying(),titles[0]);
+ app.click('order-lofi');
+ assert.equal(app.store.get('blr-fm-order'),'lofi');
+ for(let i=0;i<3;i++){
+   app.advance(3500);
+   const previous=ctx.active()[0];
+   app.drive();
+   assert.equal(ctx.active()[0],previous,'a retry must preserve the current track');
+   app.advance((previous.open-previous.offset+previous.buffer.duration-ctx.currentTime)*1000+250);
+   assert.equal(app.nowPlaying(),titles[(i+1)%3]);
+ }
+ app.advance(3400);
+ const bed=ctx.active()[0].to.to;
+ app.duck();
+ assert.ok(Math.abs(bed.gain.rampEnd-ctx.currentTime-.82)<.001);
+ const before=ctx.tracks.length;
+ app.sting('stamp');app.sting('concert');
+ assert.equal(ctx.tracks.length,before+2);
+ const stamp=ctx.tracks[before],concert=ctx.tracks[before+1];
+ assert.equal(stamp.until,ctx.currentTime);
+ assert.ok(stamp.buffer.duration>1&&concert.buffer.duration>3);
+ for(const c of [stamp,concert]){
+  const pcm=c.buffer.getChannelData(0);
+  assert.ok(pcm.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+  assert.ok(pcm.some(v=>Math.abs(v)>.1));
+  assert.ok(Math.abs(pcm.at(-1))<.005);
+ }
+ app.click('mute');app.sting('stamp');assert.equal(ctx.tracks.length,before+2);
+ app.click('mute');app.external('sp');app.sting('concert');assert.equal(ctx.tracks.length,before+2);
+ app.hide(false);
+ const old=build({store:new Map([['blr-fm-pick','4']])});old.drive();
+ assert.equal(old.nowPlaying(),titles[6],'preserve station picked on v20');
+ old.click('order-lofi');assert.equal(old.nowPlaying(),titles[0]);
+ old.select(5);assert.equal(old.store.get('blr-fm-order'),'mix');
+ old.hide(false);
+ const muted=build({vol:0});muted.drive();assert.equal(muted.installed().ctx,undefined);
+ console.log('PASS new lo-fi rotation, music behind retry, warning ducking, two stingers, mute, external app handoff and v20 selection migration');
 }

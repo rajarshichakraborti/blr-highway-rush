@@ -45,18 +45,18 @@ const duel=(()=>{
  function lobby(s){
    const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=cars[d.car];
    panel='waiting';
-   sheet(d.size===4?'2 vs 2 · Team race':'1 vs 1 · Live race',
+   sheet(d.rematch?'Rematch · Same teams':d.size===4?'2 vs 2 · Team race':'1 vs 1 · Live race',
      '<div class="inviteSummary"><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+r.stops[0]+' → '+(r.loop?r.stops[1]:r.stops.at(-1))+'</b><small>'+c.name+' · Stock · '+kmLabel(r.km)+'<br>'+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+directionLabel(r,d.reverse)+'</small></div></div>'+
      '<div id="seats"></div><div id="sharing"><input type="text" id="inviteUrl" class="roomLink" readonly aria-label="Room link">'+
      '<div class="teamModes">'+btn('copyRoom','Copy link')+btn('sendRoom','Share invite')+'</div></div>'+
-     '<p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. Race through the other players. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Earn 100 pts to shave 1s off your time.</p>'+
+     '<p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. Race through the other players. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Lowest total time wins. Points are for bragging rights.</p>'+
      btn('ready','Ready',true)+btn('close','Leave room'),false);
    $('#inviteUrl').value=s.url;
    drawLobby(s)
  }
  function seats(d,finish=false){
    return d.players.map((p,i)=>'<div class="pitRow '+(i%2?'red':'blue')+'"><em>'+name(i)+(i===d.me?' · You':'')+'</em><span>'+
-    (!p?'Open seat':p.left&&!p.done?'Left':finish?p.points+' pts · +'+p.penalty+'s':p.ready?'Ready':'Joined')+'</span><b>'+
+    (!p?'Open seat':p.pending?'Awaiting reply':p.left&&!p.done?'Left':finish?p.points+' pts · +'+p.penalty+'s':p.ready?'Ready':'Joined')+'</span><b>'+
     (finish?(p.done?raceTime(total(p)):p.left?'DNF':Math.floor(100*p.z/d.metres)+'%'):(p?.ready?'✓':'–'))+'</b></div>').join('')
  }
  function drawLobby(s){
@@ -64,8 +64,8 @@ const duel=(()=>{
    if(!$('#seats')||panel!=='waiting')return;
    const list=seats(d);if(s.list!==list){$('#seats').innerHTML=list;s.list=list}
    $('#sharing').hidden=d.joined;
-   const n=d.players.filter(p=>!p).length;
-   $('#roomInfo').textContent=n?'Send this link to '+n+' more '+(n===1?'driver':'drivers')+'.':s.ready?'Waiting for everyone to tap Ready…':'Everyone is here. Tap Ready.';
+   const n=d.players.filter(p=>!p||p.pending).length;
+   $('#roomInfo').textContent=n&&d.rematch?'Waiting for '+n+' to choose Rematch. Same teams and conditions.':n?'Send this link to '+n+' more '+(n===1?'driver':'drivers')+'.':s.ready?'Waiting for everyone to tap Ready…':'Everyone is here. Tap Ready.';
    const b=$('[data-cmd=ready]');b.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
  }
  function schedule(s,ms){
@@ -143,7 +143,7 @@ const duel=(()=>{
    mark.hidden=!lead;if(lead)mark.style.left=clamp(lead.z/d.metres*100,0,100)+'%';
    $('#clock').textContent=raceTime(Math.max(0,-delay())+penalty(state))
  }
- const total=p=>Math.max(0,p.finish+p.penalty-Math.min(15,p.points/100));
+ const total=p=>Math.max(0,p.finish+p.penalty);
  function result(s){
    const d=s.d;
    const sums=[0,0],missing=[false,false];
@@ -152,11 +152,15 @@ const duel=(()=>{
    const margin=sums[0]-sums[1];
    const title=!s.complete?'Across the line':missing.some(Boolean)?'Race incomplete':Math.abs(margin)<.01?'Dead heat':(margin<0?'Blue':'Red')+' wins!';
    const summary=!s.complete?'Waiting for the remaining drivers…':missing.some(Boolean)?'A driver left before finishing.':d.size===4?'Combined time · Blue '+raceTime(sums[0])+' / Red '+raceTime(sums[1]):'Margin · '+Math.abs(margin).toFixed(2)+'s';
+   const rematch=s.complete&&!d.left;
    if(s.resultShown){
+     $('#rematchPanel').hidden=!rematch;
      $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=seats(d,true);return
    }
    s.resultShown=true;
-   sheet(title,'<div id="standings">'+seats(d,true)+'</div><p id="roomInfo" class="connect" role="status">'+summary+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties − '+Math.min(15,d.self.points/100).toFixed(2)+'s points bonus.</p>'+surfaceResult()+btn('quit','Back to garage',true),false)
+   sheet(title,'<div id="standings">'+seats(d,true)+'</div><p id="roomInfo" class="connect" role="status">'+summary+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Rematch',true)+'<p class="matchTip">Same car, same teams. Everyone taps Rematch, then Ready.</p></div>'+
+     btn('quit','Back to garage'),false)
  }
  function finish(){
    session.done=true;panel='result';
@@ -182,7 +186,12 @@ const duel=(()=>{
    catch{const field=$('#inviteUrl');field?.focus();field?.select()}
  }
  function action(cmd){
-   if(cmd==='joinRace')enter({op:'join',room:invite});
+   if(cmd==='rematch'&&session?.complete&&!session.d.left&&mode==='done'){
+     const {room,token}=session;
+     quit();
+     enter({op:'rematch',room,token})
+   }
+   else if(cmd==='joinRace')enter({op:'join',room:invite});
    else if(cmd==='copyRoom'||cmd==='sendRoom')share(cmd==='sendRoom');
    else if(cmd==='ready'&&session){rushRadio.drive();sound.init();session.ready=true;drawLobby(session);schedule(session,0)}
    else if(g?.multi&&cmd==='driveMode')message('Auto · fixed for this race','bonus',.9);

@@ -10,6 +10,26 @@ function cornerDemand(g,i){
  // while retaining the full curvature of short urban turns.
  return g.path.curve[i]*(g.route.urban||g.route.theme==='local'?1:g.route.theme==='country'?.54:.67)
 }
+// Arcade scaling retains short straight stops on the compressed courses.
+// Full braking and full cornering draw from the same grip ellipse. Asking
+// for more lock reserves lateral grip at the cost of stopping distance.
+function brakeCeiling(g){return gripLimit(g)*(52/9.81)}
+function steeringDemand(g,speed,profile){
+ const load=clamp((speed-11)/22,0,1);
+ return g.steer*profile.steering*(g.car.weight>=2000?.92:1)*clamp(g.v/45,0,1)*(7.5+5.5*load)
+}
+function brakeAllocation(g){
+ const speed=g.v/3.6,limit=gripLimit(g);
+ const lateral=cornerDemand(g,Math.floor(g.dist))*speed*speed+steeringDemand(g,speed,driveModes[prefs.drive]);
+ // Keep some lateral grip available for the next input even on a straight.
+ const reserve=clamp(.14+.94*Math.abs(lateral)/limit,.14,g.assist&&!g.brake?.85:.75);
+ return Math.sqrt(1-reserve*reserve)
+}
+function brakeForce(g){
+ // Remember exactly how much was applied before speed and steering change.
+ g.brakeUse=brakeAllocation(g);
+ return brakeCeiling(g)*g.brakeUse
+}
 function tunedForce(g,ratio){
  const map=g.stats.map;
  let gain=1;
@@ -58,31 +78,44 @@ function brakeSlide(g,dt,input,desired,cap,assist){
 function handleCar(g,dt,profile,ratio,input,throttle){
  const speed=g.v/3.6, i=Math.floor(g.dist), limit=gripLimit(g);
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
- const drive=throttle&&!g.brake, gain=g.boost?1.38:drive?1:0;
+ const drive=throttle&&!g.brake&&!g.assistBraking, gain=g.boost?1.38:drive?1:0;
  const load=clamp((speed-11)/22,0,1),power=clamp(g.stats.nm/460,.75,1.4);
  // Road tyres have grip to spare in a normal lane change. Ease front
  // saturation on lighter FWD saloons without changing high-speed corner demand.
  const saloon=!g.daily&&['a4','a6','octavia','rapid','city'].includes(g.car.id);
  const bite=saloon?1-clamp((g.v-100)/65,0,1):0;
  const demand=cornerDemand(g,i)*speed*speed;
- const rate=clamp(g.v/45,0,1),sensitivity=profile.steering*(heavy?.92:1);
+ // A heavy SUV takes a little longer to settle. An impact deflects the
+ // steering briefly with a capped pull that the player can counter at once.
+ if(g.wheelShock){
+   const recovery=clamp(g.v/48,0,1)*(g.assist?.48:1);
+   input=clamp(input+g.wheelShock*.145*recovery,-1,1);
+   g.wheelShock*=Math.exp(-dt*1.52);
+   if(Math.abs(g.wheelShock)<.035)g.wheelShock=0
+ }
  // Take up opposite lock promptly when the player changes direction.
  const reversing=input*g.steer<0;
  const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1)*
    (1+steeringGain(g)*(reversing?.38:input?.20:.17));
  g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.45)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
- const steerRequest=g.steer*sensitivity*rate*(7.5+5.5*load);
+ const steerRequest=steeringDemand(g,speed,profile);
  // Abrupt reversal and lift off transfer weight to the front axle.
  const lifting=(!drive&&g.wasDriving&&load>.4);
  g.transfer=clamp((g.transfer||0)*Math.exp(-dt*3)+(lifting?.38:0),0,1);
  g.wasDriving=drive;
- const brake=g.brake?.68:0;
- const frontUse=clamp(brake+(.55-.135*bite)*gain*(push?1:rear?.15:.48)*load*power,0,.86);
+ // Matching the brake allocation also keeps Easy from applying all of the
+ // throttle force while it is braking into a corner.
+ const brake=g.brake?(g.brakeUse??brakeAllocation(g)):g.assistBraking?g.assistBrakeUse||0:0;
+ g.brakeUse=null;
+ const frontUse=clamp(brake+(.55-.135*bite)*gain*(push?1:rear?.15:.48)*load*power,0,brake?.99:.86);
  const rearUse=clamp(.83*brake+.66*gain*(rear?1:push?.08:.57)*load*power,0,.9);
  const capF=limit*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
  const capR=limit*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
- const desired=demand+steerRequest;
+ // As the rear-drive car comes off power, the loaded front axle briefly
+ // tightens the line. This only acts while the driver is turning into a bend.
+ const trail=rear&&!drive&&input*demand>0?g.transfer*.22:0;
+ const desired=demand+steerRequest*(1+trail);
  const slide=brakeSlide(g,dt,input,desired,capR,assist);
  const rearLimit=capR*(1-.48*slide);
  const front=clamp(desired,-capF,capF), back=clamp(desired,-rearLimit,rearLimit);
@@ -100,6 +133,11 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  // The difference between the road's turn and the actual available lateral
  // acceleration pushes the car outwards, even at full steering lock.
  const actual=.59*front+.41*back;
+ // The sprung body rolls with corner acceleration even if the player is
+ // following the centreline with the stick released. Use seconds, not frames.
+ const lean=clamp(actual/limit,-1,1)*(heavy?.054:rear?.022:.031);
+ const settle=heavy?4.7:rear?10.5:8.1;
+ g.bodyRoll=lean+((g.bodyRoll||0)-lean)*Math.exp(-settle*dt);
  const force=clamp(actual-demand,-15,15);
  const resistance=(g.assist?(input?1.85:7.3):input?1.66:4.85)*(1-.46*g.over)*(1-.26*slide);
  const slipSide=g.yaw*load*22*(1-.78*slide);
@@ -115,16 +153,21 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  g.bendSpeed=curvature<.0001?999:Math.round(3.6*Math.sqrt(limit*.91/curvature));
 }
 function cornerAhead(g,from,v){
- const span=clamp(v*.79,40,185),cap=gripLimit(g);
- let best=999,dir=0,distance=0;
- for(let k=10;k<=span;k+=9){
+ const cap=gripLimit(g);
+ // Allow the driver time to react and assume some tyre grip has to be
+ // reserved during turn-in. Preview further on wet roads and in heavy cars.
+ const decel=brakeCeiling(g)/3.6*.59;
+ const margin=clamp(v/3.6*.42,8,30);
+ const span=clamp(margin+(v/3.6)**2/(2*decel),42,365);
+ let best=999,dir=0,distance=0,target=999;
+ for(let k=4;k<=span&&from+k<g.path.curve.length;k+=6){
    const curve=cornerDemand(g,Math.floor(from+k));
    if(Math.abs(curve)<.001)continue;
    const corner=3.6*Math.sqrt(cap*.84/Math.abs(curve));
-   const suggested=Math.sqrt(corner*corner+Math.max(0,k-12)*2*7*12.96);
-   if(suggested<best){best=suggested;dir=Math.sign(curve);distance=k}
+   const suggested=Math.sqrt(corner*corner+Math.max(0,k-margin)*2*decel*12.96);
+   if(suggested<best){best=suggested;dir=Math.sign(curve);distance=k;target=Math.round(corner)}
  }
- return {best,dir,distance}
+ return {best,dir,distance,target}
 }
 function gripHUD(g){
  const el=$('#gripCue');
@@ -134,8 +177,8 @@ function gripHUD(g){
   const next=cornerAhead(g,g.dist,g.v);
   if(g.slipUntil>g.time){
    s=g.slipType;kind='slip'
-  }else if(next.best<g.v+4){
-   s=(next.dir<0?'Left bend':'Right bend')+' · Brake';kind='caution'
+  }else if(next.best<g.v+4&&next.target<g.v-1){
+   s=(next.dir<0?'Left':'Right')+' · Brake to '+next.target;kind='caution'
   }
  }
  if(el.textContent!==s)el.textContent=s;
@@ -147,7 +190,7 @@ function gripHUD(g){
 // it more grip. Deliberate boost and manual braking have priority.
 function assistDriver(g,accel){
  let cap=cornerAhead(g,g.dist,g.v).best*.935;
- const wet=prefs.rain,slowing=wet?5.5:7.6;
+ const slowing=brakeCeiling(g)/3.6*.56;
  const follow=(gap,speed,clearance)=>{
    if(gap<=0||gap>210)return;
    const safe=Math.sqrt(speed*speed+2*slowing*Math.max(0,gap-clearance))*3.6;
@@ -165,7 +208,8 @@ function assistDriver(g,accel){
  }
  const light=typeof signalState==='function'&&signalState(g,g.checkpoint+1);
  if(light&&light.color==='red')follow(light.z-g.dist,0,5.9);
- const limit=clamp((cap-g.v)*5,-(wet?33:44),44);
+ const limit=clamp((cap-g.v)*5,-brakeForce(g),44);
+ g.assistBrakeUse=clamp(-limit/brakeCeiling(g),0,.99);
  g.assistBraking=limit<-2&&limit<accel;
  return Math.min(accel,limit)
 }

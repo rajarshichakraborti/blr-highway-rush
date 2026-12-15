@@ -38,7 +38,7 @@ const grid=(()=>{
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
    (online?'<p>Invite friends to race the full sprint. Everyone gets the same stock '+cars[ci].name+', time and weather. All players tap Ready to start together.</p>'+
      '<div class="teamModes">'+btn('make2','1 vs 1',true)+btn('make4','2 vs 2',true)+'</div>'+
-     '<p class="note">Teams alternate by join order. Lowest combined time wins. Each hit adds 3s and each red adds 5s. Every 100 points cuts 1s, up to 15s. A clean pass earns 10 points.</p>'+
+     '<p class="note">Teams alternate by join order. Lowest combined time wins. Each hit adds 3s and each red adds 5s. Arcade points are shown separately.</p>'+
      btn('practice','Practise with AI'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
      (density==='empty'&&!bots?'<p class="matchTip">Practise a drift. Build speed, steer and tap Brake. Release it and steer the other way to catch the slide.</p>':'')+

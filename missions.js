@@ -1,5 +1,13 @@
 'use strict';
 const errands=[
+ {id:'breakfast',route:'cooke',name:'Breakfast Run',venue:'Koramangala 5th Block',district:'Koramangala',seconds:214,photo:'canopy',stamp:'Breakfast',pickups:true,
+  story:'Collect pastries at Thom’s and coffee at Lucid Dreams.',goal:'Slow to 30 km/h in each pickup zone. Spills cost 4 s.',brief:'2 pickups ≤ 30 km/h',win:'Breakfast is here!'},
+ {id:'bar',route:'bsf',name:'Bar Pickup',venue:'Bar Spirit Forward',district:'Lavelle Road',seconds:144,photo:'night',stamp:'Lavelle',side:-1,hold:2,
+  story:'“I’m outside. Can you see my phone?”',goal:'Stop in the left pickup bay for two seconds before the line.',brief:'Stop left for 2 s',win:'Found your friend!'},
+ {id:'friend',route:'cooke',name:'Friend Drop',venue:'Gate 2 · Cooke Town',district:'Cooke Town',seconds:222,photo:'villa',stamp:'Cooke',side:1,hold:1,comfort:80,reverse:true,
+  story:'Your friend dozed off. Keep comfort at 80% or higher.',goal:'Stop at Gate 2 on the right for one second.',brief:'80% comfort · Stop right',win:'Home safe!'},
+ {id:'concert',route:'nice',name:'First Song',venue:'BIEC · Concert parking',district:'Madavara',seconds:262,photo:'nightsky',stamp:'First Song',side:-1,hold:1,
+  story:'Take NICE Road to a gig near BIEC before the opening song.',goal:'Keep left at the exit to skip the queue. Park left for one second.',brief:'Exit left · Park left',win:'You made the opening song!'},
  {id:'drop',route:'airport',name:'Airport Drop',venue:'KIA Terminal 2',district:'Departures',seconds:215,limit:50,
   story:'Your friend’s flight is boarding. Get from Hebbal to the departures lane.',goal:'Beat the clock and finish at 50 km/h or less.',brief:'Finish ≤ 50 km/h',win:'Made the flight!'},
  {id:'pickup',route:'airport',reverse:true,name:'Airport Pickup',venue:'Hebbal',district:'Hebbal',seconds:270,comfort:75,
@@ -16,16 +24,47 @@ function missionOf(r){
  const m=jobForRoute(prefs.job,r.id);
  return m&&!!r.reverse===!!m.reverse?m:null
 }
+const missionKm=(m,r)=>r.km+(m.id==='concert'?.35:0);
 function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
- sheet('Missions','<div class="progressText"><span>Choose a challenge</span><strong>'+cleared+' / '+errands.length+' cleared</strong></div>'+
+ const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
+ sheet('Missions','<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
-  const picture={drop:'departures',pickup:'arrivals',sapa:'mysuru'}[m.id];
-  return '<button class="venueCard v'+i%3+(picture?' photoCard '+picture:'')+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(r.km)+'</span><small>'+m.story+' '+m.goal+'</small>'+(best[m.id]?'<b class="missionBest">Best time · '+raceTime(best[m.id])+'</b>':'')+'</button>'
+  const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
+  return (i===4?'<div class="region">More drives</div>':'')+
+  '<button class="venueCard photoCard tourCard '+picture+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(missionKm(m,r))+'</span><small>'+m.story+' '+m.goal+'</small>'+(best[m.id]?'<b class="missionBest">✓ Stamp earned · '+raceTime(best[m.id])+'</b>':'')+'</button>'
  }).join('')+
- '<p class="note">Choose a mission, then pick your car. Each contact adds 3 seconds. Passing a red light adds 5. The venues are real and the missions are fictional.</p>'+
+ '<p class="note">Choose a mission, then pick your car. Each contact adds 3 seconds. Passing a red light adds 5. Stops and distances are simplified. All events are fictional.</p>'+
  (prefs.job?btn('free','Return to free drive'):'')+btn('close','Back to garage',true))
+}
+function missionStamps(r,box){
+ const best=storage.get('missionTimes',{});
+ const won=errands.filter(m=>(m.route||m.id)===r.id&&best[m.id]);
+ const line=box.querySelector?.('.mapWords');
+ if(!line||!won.length)return;
+ const tray=document.createElement('div');tray.className='routeStamps';
+ tray.innerHTML=won.map(m=>'<button data-job="'+m.id+'" title="Replay '+m.name+'">✓ '+(m.stamp||m.name)+'</button>').join('');
+ line.after(tray)
+}
+// Keep catalogue indices and shared setup links unchanged. Only the active
+// sprint gets the café pickups, home gate or simulated BIEC approach.
+function prepareMissionRoute(r){
+ const m=missionOf(r);
+ if(!m||(!m.pickups&&!m.hold))return;
+ r.stops=r.stops.slice();r.points=r.points.map(p=>p.slice());
+ const rename=(i,name)=>{r.stops[i]=name;r.points[i][0]=name};
+ if(m.pickups){
+   rename(1,'Thom’s Bakery');rename(r.stops.length-2,'Lucid Dreams');
+ }else if(m.id==='concert'){
+   r.name='NICE Road to BIEC';r.biecApproach=true;
+   r.length+=350;r.km=r.length/1000;
+   r.marks=r.marks.concat(r.length);r.at=r.marks.map(z=>z/r.length);
+   r.stops.push('BIEC parking');r.points.push(['BIEC parking',-12.63,-8.48,'','city']);
+   r.finishLabel='PARK LEFT';
+ }else if(m.id==='friend'){
+   rename(r.stops.length-1,'Gate 2 · Cooke Town');r.finishLabel='GATE 2  →';
+ }else r.finishLabel='←  PICKUP';
 }
 function setJob(id){
  const m=errands.find(m=>m.id===id);if(!m)return;
@@ -35,7 +74,7 @@ function setJob(id){
  storage.set('prefs',prefs);dismiss();showRoute(i)
 }
 function jobClock(){
- return g.time+g.reds*5+g.hits*3
+ return g.time+g.reds*5+g.hits*3+(g.arrival?.penalty||0)
 }
 // Passenger comfort uses elapsed simulation time. One continuous braking
 // or skid event must not charge once per frame. Smooth distance restores it.
@@ -65,8 +104,102 @@ function monitorRide(g,dt,progress){
  ride.value=Math.max(0,ride.value);
  if(reason)message(reason,'hit',1.1)
 }
+// Distances are measured in game metres. A stop must be continuous in
+// simulation time. The pause menu, frame rate and button repeats cannot
+// advance a pickup. Total comfort still comes from the passenger model.
+function nextZone(g,state){
+ const r=g.route;
+ if(g.mission.pickups){
+   if(state.items===2)return null;
+   const i=state.items?r.stops.length-2:1;
+   return {start:r.marks[i]-48,end:r.marks[i]+44,side:0,name:r.stops[i]}
+ }
+ return {start:r.length-65,end:r.length,side:g.mission.side,name:g.mission.side>0?'Gate 2':'Left bay'}
+}
+function missionStep(g,dt,prev){
+ const m=g.mission;
+ if(!m.hold&&!m.pickups)return false;
+ if(!g.arrival){
+   g.arrival={items:0,hold:0,penalty:0,spills:0};
+   g.arrival.zone=nextZone(g,g.arrival)
+ }
+ const s=g.arrival,z=s.zone;
+ if(m.id==='concert'){
+   const exit=g.route.length-350;
+   if(!s.approach&&g.dist>=exit-190){
+     s.approach=true;message('BIEC exit · Keep left','bonus',1.7)
+   }
+   if(prev<exit&&g.dist>=exit){
+     s.queue=g.x>=0;
+     if(s.queue)s.penalty+=8;
+     message(s.queue?'Queue  +8 s · Park left':'BIEC · Left parking',s.queue?'hit':'bonus',1.7)
+   }
+ }
+ if(m.pickups&&s.items===2){
+   const impact=g.hits>s.hits;
+   s.hits=g.hits;
+   const abrupt=g.brake&&g.longG<-.82&&g.v>40;
+   s.rough=abrupt?s.rough+dt:0;
+   if((impact||s.rough>=.27)&&!s.spilling){
+     s.spills++;s.penalty+=4;s.spilling=true;
+     message('Coffee spill  +4 s','hit',1.25)
+   }
+   if(!g.brake&&!impact)s.spilling=false
+ }
+ if(!z)return false;
+ const before=z.start-g.dist;
+ if(before<185&&!z.warned){
+   z.warned=true;
+   message(m.pickups?z.name+' · Slow to 30':m.id==='friend'?'Gate 2 · Keep right':m.id==='bar'?'Phone light · Left bay':'Parking · Keep left','bonus',1.55)
+ }
+ if(before>0)return false;
+ if(g.dist>=z.end){
+   s.missed=m.pickups?'Missed '+z.name+'. Slow to 30 km/h inside the marked zone.':'Passed the bay. Stop in the '+(z.side>0?'right':'left')+' lane before the line.';
+   return true
+ }
+ if(!z.entered){
+   z.entered=true;
+   message(m.pickups?'Pickup zone · 30 km/h':(z.side>0?'Stop right':'Stop left')+' · Hold '+m.hold+' s','bonus',1.3)
+ }
+ if(m.pickups){
+   if(g.v<=30){
+     s.items++;s.hits=g.hits;s.rough=0;
+     message(s.items===1?'Pastries collected':'Coffee onboard · Brake gently','bonus',1.65);
+     s.zone=nextZone(g,s)
+   }
+ }else{
+   const aligned=g.x*z.side>=.35;
+   s.hold=aligned&&g.v<=.15?s.hold+dt:0;
+   if(s.hold+1e-7>=m.hold){
+     s.parked=true;
+     return true
+   }
+ }
+ return false
+}
+// The same world-space bounds drive both parking paint and stop detection.
+function missionRoadPaint(g,a,b,seq){
+ const z=g.arrival.zone;
+ if(!z||a.z<z.start||a.z>=z.end)return;
+ const l=z.side>0?.20:-3.38,r=z.side<0?-.20:3.38;
+ const edge=z.side?'#cdff5a':'#ffe195';
+ strip(a,b,l,r,z.side?'#abef3828':'#febe442b');
+ strip(a,b,l,l+.11,edge);strip(a,b,r-.11,r,edge);
+ if(a.z<z.start+2||b.z>=z.end)strip(a,b,l,r,edge);
+ else if(seq%3===0){strip(a,b,l,l+.4,edge);strip(a,b,r-.4,r,edge)}
+}
 function jobGoal(g){
  const m=g.mission;
+ const s=g.arrival,z=s?.zone;
+ if(z&&g.dist>=z.start-185){
+   if(g.dist<z.start)return (m.pickups?'30 km/h':z.side>0?'Right':'Left')+' · '+Math.ceil(z.start-g.dist)+' m';
+   if(m.pickups)return 'Slow to 30';
+   if(s.hold>0)return 'Hold '+Math.max(0,m.hold-s.hold).toFixed(1)+' s';
+   return z.side>0?'Stop right':'Stop left'
+ }
+ if(m.pickups)return s?.items===2?(s.spills?'Spills · '+s.spills:'No spills'):(s?.items||0)+' / 2 pickups';
+ if(m.id==='concert')return s?.approach?'Keep left':'Exit left';
+ if(m.id==='bar')return 'Stop left · 2 s';
  if(m.id==='cooke')return g.hits+' / 2 contacts';
  if(m.passes)return Math.min(m.passes,g.passes)+' / '+m.passes+' passes';
  if(m.comfort)return (g.ride?.value??100)+'% · Need '+m.comfort+'%';
@@ -87,14 +220,25 @@ function missionHUD(){
 }
 function finishMission(){
  const m=g.mission,t=jobClock(),best=storage.get('missionTimes',{});
- const issue=t>m.seconds?'Over time by '+(t-m.seconds).toFixed(1)+' s':m.limit&&g.v>m.limit?'Arrival speed exceeded '+m.limit+' km/h':m.comfort&&(g.ride?.value??100)<m.comfort?'You needed '+m.comfort+'% comfort':m.id==='cooke'&&g.hits>2?'Too many contacts':m.passes&&g.passes<m.passes?'You needed '+m.passes+' clean passes':'';
- if(!issue){best[m.id]=Math.min(t,best[m.id]||Infinity);storage.set('missionTimes',best)}
+ const trip=g.arrival;
+ const missed=trip?.missed||(m.pickups&&trip?.items!==2?'Collect both orders':m.hold&&!trip?.parked?'Stop inside the marked bay':'');
+ const issue=t>m.seconds?'Over time by '+(t-m.seconds).toFixed(1)+' s':missed?missed:m.limit&&g.v>m.limit?'Arrival speed exceeded '+m.limit+' km/h':m.comfort&&(g.ride?.value??100)<m.comfort?'You needed '+m.comfort+'% comfort':m.id==='cooke'&&g.hits>2?'Too many contacts':m.passes&&g.passes<m.passes?'You needed '+m.passes+' clean passes':'';
+ const earned=!issue&&!best[m.id];
+ if(!issue){
+   best[m.id]=Math.min(t,best[m.id]||Infinity);storage.set('missionTimes',best);
+   if(typeof rushRadio!=='undefined'&&(earned||m.id==='concert'))rushRadio.stinger?.(m.id==='concert'?'concert':'stamp')
+ }
+ const extras=trip?.penalty?' · '+(m.pickups?'Spills':'Queue')+' +'+trip.penalty+' s':'';
  sheet(issue?'Try again':m.win||'Delivered!', '<div class="region">'+m.name+' · '+m.venue+'</div><div class="bigtime">'+raceTime(t)+'</div>'+
   '<p>'+(issue||'On time · '+(m.seconds-t).toFixed(1)+' seconds to spare')+'</p>'+
-  '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s</p>'+
+  (earned?'<span class="missionStamp">✓ New stamp · '+(m.stamp||m.name)+'</span>':'')+
+  (!issue&&m.pickups&&!trip?.spills?'<span class="missionStamp">Perfect delivery</span>':'')+
+  (!issue&&m.id==='concert'&&!g.hits&&!g.reds&&!trip?.queue?'<span class="missionStamp">Clean arrival</span>':'')+
+  (typeof timeLog==='undefined'?'':timeLog.result(g,t,!issue))+
+  '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+btn('otherJobs','More missions')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','More missions')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);
@@ -104,8 +248,73 @@ function annotateJobRoute(r){
  $('#jobStart').textContent=m.name+' · '+raceTime(m.seconds).slice(0,5)+' · '+m.brief;
  $('#raceoptions .primary').innerHTML=icon('flag')+'Start mission';
  $('#route .routeText strong').textContent=m.venue;
- $('#route .routeText small').textContent=kmLabel(r.km)+' · '+raceTime(m.seconds).slice(0,5)+' target'
+ $('#route .routeText small').textContent=kmLabel(missionKm(m,r))+' · '+raceTime(m.seconds).slice(0,5)+' target'
 }
 function clearJob(){
  prefs.job=null;storage.set('prefs',prefs);dismiss();showRoute(ri)
 }
+
+// Roadside clues use local artwork on the same scene list as the traffic.
+// Cache the two phone-light frames instead of uploading a texture each tick.
+const missionSigns=(()=>{
+ const art=new Map();
+ function board(title,sub,accent){
+   return makeTile(460,386,c=>{
+     for(const x of [63,378]){
+       c.fillStyle='#384044';c.fillRect(x,86,17,300);c.fillStyle='#8b938d';c.fillRect(x,86,5,300);
+       c.fillStyle='#191f2c';c.fillRect(x-10,351,37,35)
+     }
+     c.fillStyle='#10181e';c.fillRect(0,8,460,202);
+     c.fillStyle=accent;c.fillRect(0,154,460,49);c.fillRect(0,2,460,7);
+     c.strokeStyle='#f7f3df';c.lineWidth=2;c.strokeRect(8,17,444,129);
+     c.textAlign='center';c.fillStyle='#fff8e4';
+     c.font='bold 77px Cond,Arial';c.fillText(title,230,107,421);
+     c.fillStyle='#10181e';c.font='bold 33px Body,Arial';c.fillText(sub,230,192,440)
+   })
+ }
+ function phone(lit){
+   return makeTile(180,252,c=>{
+     const stroke=(color,w,...pts)=>{
+       c.beginPath();c.lineCap='round';c.strokeStyle=color;c.lineWidth=w;c.moveTo(pts[0],pts[1]);
+       for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke()
+     };
+     stroke('#282e45',18,64,133,58,230);stroke('#192239',18,77,133,89,229);
+     for(const offset of [0,30])stroke('#e7e1d4',11,53+offset,238,66+offset,238);
+     c.fillStyle='#bd7f55';c.beginPath();c.ellipse(69,57,16,22,0,0,Math.PI*2);c.fill();
+     stroke('#20181a',12,54,55,57,39,75,36,85,48);
+     stroke('#b77853',10,48,99,40,122,44,146);stroke('#bf8054',10,87,97,107,106,124,59);
+     stroke('#dfad47',18,55,89,47,106);stroke('#cd8833',18,84,90,99,100);
+     stroke('#e0a13e',43,69,101,69,121);stroke('#f1c166',3,65,80,68,138);
+     c.fillStyle='#1c253d';c.fillRect(117,39,17,30);c.fillStyle=lit?'#fff':'#55bacc';c.fillRect(119,42,13,23);
+     if(lit){
+       const glow=c.createRadialGradient(126,49,3,126,49,47);
+       glow.addColorStop(0,'#fff');glow.addColorStop(.2,'#d6ffffda');glow.addColorStop(1,'#56eaff00');
+       c.fillStyle=glow;c.fillRect(78,2,97,95)
+     }
+   })
+ }
+ return function(g,items,near,far){
+   const m=g.mission;
+   if(!m.pickups&&!m.hold)return;
+   const end=g.route.length,R=g.half;
+   function add(z,x,w,title,sub,lamp=false){
+     if(z<=near||z>=far)return;
+     const key=lamp?'phone-'+title:title;
+     if(!art.has(key))art.set(key,lamp?phone(title):board(title,sub,m.pickups?'#ffca6b':'#c7fa53'));
+     items.push({z,x,w,road:true,rise:.15,art:art.get(key)})
+   }
+   if(m.pickups){
+     add(g.route.marks[1]-38,-R-1.96,3.8,'THOM’S','PASTRIES   /   30 km/h');
+     add(g.route.marks.at(-2)-38,-R-1.96,3.8,'LUCID DREAMS','COFFEE   /   30 km/h')
+   }else if(m.id==='concert'){
+     add(end-396,-R-2.23,4.4,'BIEC','LEFT    /    FAST ENTRY');
+     add(end-56,-R-1.91,3.7,'FIRST SONG','PARK LEFT   /   1 s')
+   }else if(m.id==='friend'){
+     add(end-88,-R-1.9,3.7,'GATE 1','VISITORS');
+     add(end-55,R+1.91,3.7,'GATE 2','STOP RIGHT   /   1 s')
+   }else{
+     add(end-58,-R-1.91,3.7,'PICKUP','STOP LEFT   /   2 s');
+     add(end-36,-R-.94,1.52,Math.cos(g.time*5)>.1,'',true)
+   }
+ }
+})();

@@ -305,6 +305,8 @@ function moveTraffic(g,dt){
     t.z=road.world(t.q);
     t.speed=t.v*road.scale(t.q);
     if(t.hit)finishInterruptedMerge(g,t,lights);
+    if(t.type==='bus'||t.merge)trafficSoundCue(g,t);
+
     if(t.merge)mergeFromKerb(g,t,dt);
     if(t.pullOut)busPullOut(g,t,dt);
     else if(t.returnLane!==undefined)busReturn(g,t,dt);
@@ -402,12 +404,57 @@ function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
  }
 }
 
+// Predict the same distance threshold the solver uses. These cues are
+// cosmetic only. No RNG draws, changes to positions or replay clock events.
+function trafficIntent(g,t){
+ const m=t.pullOut||t.merge;
+ if(!m||t.hit||t.passed||t.speed<1)return;
+ const bus=!!t.pullOut,closing=Math.max(0,g.v/3.6-t.speed);
+ const trigger=Math.max(m.wait,closing*(m.seconds+(bus?1:.82)));
+ const gap=t.z-g.dist,returnAt=m.seconds+m.hold;
+ if(!m.elapsed&&(closing<.1||gap>trigger+closing*.95))return;
+ const returning=bus&&m.elapsed>=returnAt-.62;
+ if(bus&&!returning&&m.elapsed>m.seconds)return;
+ const dir=Math.sign(returning?m.home-m.to:m.to-m.from);
+ const until=returning?returnAt-m.elapsed:m.elapsed?-m.elapsed:(gap-trigger)/Math.max(closing,.1);
+ const check=clamp((.95-until)*2.4,0,1)*clamp((until+.22)*3.6,0,1);
+ return {dir,check,until}
+}
+const trafficAudioState=new WeakMap();
+function trafficSoundCue(g,t){
+ if(typeof sound==='undefined'||!sound.enabled||!sound.ctx||typeof sound.tick!=='function'||t.hit)return;
+ const gap=t.z-g.dist;
+ if(gap>110||gap<0)return;
+ let state=trafficAudioState.get(t)||0;
+ const bus=t.type==='bus';
+ if(bus&&gap<12&&!(state&2)&&g.v>35&&g.v/3.6>t.speed+2&&Math.abs(g.x-t.x)<6){
+   // A short falling pair of engine harmonics as the bus draws alongside.
+   sound.tick(112,.95,'triangle',.2,76);
+   sound.tick(168,.81,'sawtooth',.055,114);
+   state|=2
+ }
+ if(!(state&1)){
+   const cue=trafficIntent(g,t);
+   if(cue&&cue.until>0&&cue.until<=.82){
+     // One brief audible warning. Lights and shoulder checks work on mute.
+     const hz=bus?287:t.type==='auto'?453:542;
+     const gain=clamp(1-gap/143,.24,.7);
+     sound.tick(hz,.16,'triangle',gain*.27,hz*.96);
+     sound.tick(hz*1.26,.13,'sawtooth',gain*.073,hz*1.21);
+     if(typeof rushRadio!=='undefined')rushRadio.duck?.();
+     state|=1
+   }
+ }
+ if(state)trafficAudioState.set(t,state)
+}
+
 // Rowdy SUVs use the same longitudinal queue as other traffic. Their horns
 // are clocked in simulation time, so pausing a drive also pauses the pattern.
 function rowdyToot(g,t,type,pulse){
  const loud=type==='thar',last=pulse===2;
  t.hornUntil=g.trafficFlow.time+(last?.37:.23);
  if(typeof sound==='undefined'||!sound.enabled||typeof sound.tick!=='function')return;
+ if(typeof rushRadio!=='undefined')rushRadio.duck?.();
  const pitch=loud?299:409,near=clamp(1-(t.z-g.dist)/118,.32,1);
  const len=last?(loud?.31:.21):loud?.145:.098;
  sound.tick(pitch,len,'triangle',.32*near,pitch*.987);

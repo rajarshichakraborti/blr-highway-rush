@@ -34,12 +34,13 @@ const cinema=(()=>{
     const track=Math.abs((m-.49)%3.65-1.825);
     const wear=Math.max(0,1-Math.abs(track-.81)*1.86);
     const verge=Math.max(0,1-edge*.82);
-    const line=(rnd()-.5)*.053;
+    const line=(rnd()-.5)*.057;
+    const seam=Math.min(1,Math.abs((m-.49)%3.65)*14);
     let streak=0;
     for(let y=0;y<h;y++){
      streak=.904*streak+.096*(rnd()-.5);
      const scatter=grain?grain[y*w+x]*.029+(rnd()-.5)*.095:(rnd()-.5)*.28;
-     const level=scatter+streak*.54+line-wear*.148-verge*.26;
+     const level=scatter+streak*.59+line-wear*.162-verge*.31-(1-seam)*.19;
      const i=(y*w+x)*4;
      pixels[i]=level>0?163:7;pixels[i+1]=level>0?168:13;
      pixels[i+2]=level>0?172:25;pixels[i+3]=Math.abs(level)*255
@@ -90,7 +91,7 @@ const cinema=(()=>{
   // here would composite the translucent low beams twice at every join.
   const top=Math.round(b.y),bottom=Math.round(a.y),dh=bottom-top,m=b.z-g.dist;
   if(dh<1||top>=h||m>48)return;
-  const high=typeof visualStyle!=='undefined'&&visualStyle==='3d';
+  const high=typeof visualStyle!=='undefined'&&(visualStyle==='3d'||visualStyle==='cinematic');
   if(high&&!surface)loadSurface();
   const grain=high?aggregate:null;
   if(paving?.lanes!==g.route.lanes||paving.grain!==grain)paving={lanes:g.route.lanes,grain,tile:asphalt(g.route.lanes,grain)};
@@ -165,14 +166,112 @@ const cinema=(()=>{
   haze.addColorStop(.69,colour+(prefs.rain?'55':day?'36':'48'));haze.addColorStop(1,colour+'00');
   c.fillStyle=haze;c.fillRect(0,y,w,h*.435)
  }
+ // Both surfaces sample the same patch of shade in road coordinates. A tree
+ // stays fixed even when the car is stopped or creeping at a light.
+ let foliage;
+ function canopy(seed){
+  const rng=generator(seed);
+  return makeTile(384,240,(b,w,h)=>{
+   const base=b.createRadialGradient(192,120,4,192,120,118);
+   base.addColorStop(0,'#0b1c2fc0');base.addColorStop(.68,'#0b1c2f82');base.addColorStop(1,'#0b1c2f00');
+   b.save();b.translate(192,120);b.scale(1.52,1);b.translate(-192,-120);
+   b.fillStyle=base;b.fillRect(0,0,w,h);b.restore();
+   b.lineCap='round';b.strokeStyle='#0a192ac9';
+   for(let i=0;i<38;i++){
+    const a=i*2.39996,rad=.47+rng()*.48,x=192+Math.cos(a)*146*rad,y=120+Math.sin(a)*94*rad;
+    if(i%4===2){
+     b.lineWidth=1+rng()*3.2;b.beginPath();b.moveTo(110,131);b.quadraticCurveTo(172,113,x,y);b.stroke()
+    }
+    for(let j=0;j<40;j++){
+     b.fillStyle=j%4?'#0c203363':'#12233737';
+     b.beginPath();b.ellipse(x+(rng()-.5)*53,y+(rng()-.5)*31,3+rng()*11,2+rng()*6,rng()*3,0,Math.PI*2);b.fill()
+    }
+   }
+   b.globalCompositeOperation='destination-out';
+   for(let i=0;i<62;i++){
+    const x=rng()*w,y=rng()*h;
+    for(let j=0;j<12;j++){
+     b.fillStyle='#0000007f';b.beginPath();
+     b.ellipse(x+(rng()-.5)*41,y+(rng()-.5)*23,1+rng()*4,.5+rng()*2,rng()*2,0,Math.PI*2);b.fill()
+    }
+   }
+  })
+ }
+ function sunPatches(g,o,day,patches){
+  if(o.w<7||o.z>g.dist+65)return;
+  const side=Math.sign(o.x),span=o.w*.92;
+  // The longer crowns on Hosur Road lean over traffic. Pull the centre of
+  // their shadow in as well, leaving the opposite edge in sunlight.
+  const lean=(o.lean||0)*.39*o.w;
+  const left=o.x+lean-side*o.w*(day?.22:.36)-span*.5;
+  if(left>=g.half||left+span<=-g.half)return;
+  const depth=Math.min(14,o.w*.58),end=o.z+Math.min(1,depth*.1);
+  if(!foliage)foliage=[canopy(2643),canopy(8341)];
+  patches.push({left,span,end,depth,mask:foliage[Math.floor(o.z)&1],alpha:(o.squash?.34:.28)*clamp((g.dist+65-o.z)/24,0,1)})
+ }
+ // Divide close bands only. The far side of a patch may taper to a single
+ // screen row, and must never spend more work than the nearby foreground.
+ function leafBand(c,g,a,b,list){
+  if(!list?.length||Math.abs(a.elev)>.58)return;
+  const y=Math.round(b.y),dh=Math.round(a.y)-y,run=b.z-a.z;
+  if(dh<1||y>=H||run<=0)return;
+  const limit=Math.min(H-y,dh),count=Math.ceil(limit/10);
+  for(const s of list){
+   if(a.z>=s.end||b.z<=s.end-s.depth)continue;
+   const x0=Math.max(-g.half,s.left),x1=Math.min(g.half,s.left+s.span);
+   if(x1<=x0)continue;
+   c.globalAlpha=s.alpha;
+   const sx=(x0-s.left)*384/s.span,sw=(x1-x0)*384/s.span;
+   for(let j=0;j<count;j++){
+    const top=Math.round(j*limit/count),bottom=Math.round((j+1)*limit/count),t=(top+bottom)*.5/dh;
+    const u=b.u+(a.u-b.u)*t,x=b.x+(a.x-b.x)*t;
+    if(x+x0*u>=W||x+x1*u<=0)continue;
+    const start=top*a.u/(dh*b.u+(a.u-b.u)*top),finish=bottom*a.u/(dh*b.u+(a.u-b.u)*bottom);
+    const sy=(s.end-b.z+start*run)*240/s.depth,sh=(finish-start)*run*240/s.depth;
+    if(sy>=240||sy+sh<=0)continue;
+    c.drawImage(s.mask,sx,sy,sw,sh,x+x0*u,y+top,(x1-x0)*u,bottom-top)
+   }
+  }
+  c.globalAlpha=1
+ }
+ function bodyShade(c,g,cast){
+  if(!cast||g.night||prefs.rain)return;
+  const x=g.x,d=g.dist,unit=300/(g.car.width*1.04);
+  if(Math.abs(g.path.elev[Math.floor(d)]||0)<.58){
+   for(const s of cast.crowns||[]){
+    if(d>s.end||d+2.8<s.end-s.depth)continue;
+    c.globalAlpha=s.alpha*.94;
+    c.drawImage(s.mask,150+(s.left-x)*unit,300-(s.end-d)*110,s.span*unit,s.depth*110)
+   }
+  }
+  // Keep the leading edge of a flyover shadow moving from roof to bumper.
+  for(const f of cast.overhead||[]){
+   if(Math.abs(d-f.mid)>13)continue;
+   const y=300-(f.mid+10-d)*110;
+   c.globalAlpha=.30;
+   const edge=c.createLinearGradient(0,y,0,y+2200);
+   edge.addColorStop(0,'#09172e00');edge.addColorStop(.075,'#09172eff');
+   edge.addColorStop(.925,'#09172eff');edge.addColorStop(1,'#09172e00');
+   c.fillStyle=edge;c.fillRect(0,y,300,2200);
+   break
+  }
+  c.globalAlpha=1
+ }
  // Project a passing building's edge across the road in metres. Only the
  // sunward side casts a shadow. Tall sections are omitted on raised decks.
  function shadows(g,items,day){
   if(g.night||prefs.rain)return [];
   const dir=g.route.reverse?-1:1,extents=[];
+  const cinematic=typeof visualStyle!=='undefined'&&visualStyle==='cinematic';
+  if(cinematic)extents.crowns=[];
   for(const o of items){
    if(o.z>g.dist+104)break;
-   if(!o.art||o.x*dir<g.half||o.w<13||o.w>36||scenery.trees.includes(o.art))continue;
+   if(!o.art)continue;
+   if(scenery.trees.includes(o.art)){
+    if(cinematic)sunPatches(g,o,day,extents.crowns);
+    continue
+   }
+   if(o.x*dir<g.half||o.w<13||o.w>36)continue;
    const height=o.w*o.art.height/o.art.width;
    if(!Number.isFinite(height)||height<6)continue;
    const reach=height*(day?.68:1.65)-Math.max(0,Math.abs(o.x)-g.half-o.w*.5);
@@ -234,5 +333,5 @@ const cinema=(()=>{
   if(scale>.76)bloom(c,w,h,g.night,day,prefs.rain);
   c.restore()
  }
- return {sky,distance,shadows,shadowBand,pavement,finish}
+ return {sky,distance,shadows,shadowBand,leafBand,bodyShade,pavement,finish}
 })();

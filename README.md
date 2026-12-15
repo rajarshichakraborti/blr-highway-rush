@@ -1,12 +1,18 @@
 # BLR Highway Rush
 
+[Cinematic drive](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cinematic) · [Darshini](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=darshini) · [Missions](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=missions)
+
+**Darshini** is your filter coffee stop in the garage. After a drive, choose whether to log your time. Review your last 24 saved runs, check personal bests and pick a food run. Saved times are private to this browser and address. Public daily leaderboard submissions are a separate choice.
+
+**Auto** follows the device clock. A replay time or a fixed sky overrides it. **Radio** includes an original Bengaluru lo-fi rotation. Start by tapping Drive, or choose a mix in the radio panel.
+
 A browser driving game for phones and laptops. Choose **Quick drive** to start on ORR East, or open **Garage** to pick a used car, tune and route. Hold **W** or **Accelerator** to move, steer with A/D or the joystick, and brake with S or Brake.
 
 Easy handling helps slow the car for traffic, red lights and bends. Hold boost to override it. For full manual braking choose Standard in the start menu or Drive settings. Your car and personal settings are remembered locally.
 
 **Solo challenge** · Clear 100 m, 250 m, then 500 m without hitting traffic, barriers, potholes or running a red. Your next target appears in the HUD. Under **Pause → Photo mode** you can replay your last few seconds of driving, drag the timeline and save a JPEG to your device. This viewer cannot change the result of your run.
 
-**Car style** · The default **Original** view uses the earlier artwork, traffic models and wide camera. Try the [A4](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4&look=original) or [Q7](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=q7&look=original). To compare looks on the same road, choose **Pause → Drive settings → Car style**. The game saves your choice on this device. Early 3D requires WebGL 2.
+**Car style** · The default **Cinematic** renderer with **Original** cars uses the earlier artwork, traffic models and wide camera. Try the [A4](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4&look=original) or [Q7](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=q7&look=original). To compare looks on the same road, choose **Pause → Drive settings → Car style**. The game saves your choice on this device. Early 3D requires WebGL 2.
 
 [Launch the WebGL grid](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4) for a sunset drive with light traffic. Pause shows which renderer is running. WebGL 2 draws the road, vehicles, bridges and much of the city. Signs, panoramas, some street details, instruments and cockpit art use 2D layers. These are custom parametric models, not scanned replicas.
 
@@ -28,6 +34,10 @@ In the practice run you start with a BMW 330i in Dynamic mode, on an empty ORR E
 
 | Challenge | Route | Finish condition |
 | --- | --- | --- |
+| Breakfast Run | Thom’s and Lucid Dreams → Koramangala | Take both pickups at 30 km/h or less |
+| Bar Pickup | Cooke Town → Bar Spirit Forward | Stop in the left bay for 2 seconds |
+| Friend Drop | Koramangala → Cooke Town | Keep at least 80% comfort and stop at Gate 2 on the right |
+| [First Song](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=concert) | NICE Road → fictional BIEC gig | Take the left exit to save time and stop on the left |
 | [Airport Drop](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drop) | Hebbal → KIA Terminal 2 | 3 min 35 s, finish at 50 km/h or below |
 | [Airport Pickup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=pickup) | KIA Terminal 2 → Hebbal | 4 min 30 s, retain at least 75% comfort |
 | [SAPA Run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sapa) | Nayandahalli → Gokulam, Mysuru | 5 min 10 s and eight clean passes |
@@ -105,13 +115,15 @@ Drive from Cooke Town to Koramangala and continue along Hosur Road to Electronic
 
 Use my location offers a one-time local match to a public game checkpoint. The selection uses India time. Optional [Open-Meteo](https://open-meteo.com/) weather is a model snapshot for that checkpoint. Precipitation turns on the wet surface. If the request fails, the existing weather is kept. Other drives default to device time unless you select India time or a replay hour. When available, the browser requests [Reclaim City](https://api.reclaim.city/docs/#traffic) corridor bus speeds. Recent readings and seven-day hourly profiles inform traffic density. An offline estimate uses hour, day and junction. Signal locations draw on historic Bangalore Traffic Police data from OpenCity. Signal timings and vehicle movements are simulated. Daily races use fixed conditions.
 
+The [NICE Road trace](nice-road.json) uses OpenStreetMap data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under ODbL, routed via [OSRM](https://project-osrm.org/). The playable course smooths and compresses the trace. The concert parking spur is fictional. Other routes use game layouts. Check real-world directions opens approximate public checkpoints in Google Maps without passing device coordinates. The race uses simulated traffic, optionally informed by bus data. The optional Google Routes estimate requires a server key and is disabled by default.
+
 ## Sprint races
 
 Choose Solo or up to three AI opponents. Marked AI cars can now bump, sideswipe or block you. Shared replay ghosts and live online opponents remain non-contact. The gap display tracks the distance between you on the road. Long drives are always solo. The same route, weather, difficulty and car can be shared using Copy link. Race wins and personal bests stay on your device.
 
 ## Live multiplayer
 
-Pick 1 vs 1 or 2 vs 2, then share the room link. All drivers must tap Ready. The room shares game positions, penalties and times. The lowest adjusted team time wins. Each clean overtake earns 10 points. Every 100 points removes one second from the total, up to 15 seconds.
+Pick 1 vs 1 or 2 vs 2, then share the room link. All drivers must tap Ready. The room shares game positions, penalties and times. The lowest adjusted team time wins. Each clean overtake earns 10 points. Time penalties are 3 seconds per contact and 5 per red light. Points are tracked separately. Use Rematch to race the same lineup again.
 
 This repository contains the static client. The two official hosts use a shared room service. Self-hosted copies need a compatible room service at `/api/room` to play online. Solo, AI and shared ghost challenges work without it.
 
@@ -129,7 +141,7 @@ After a daily finish, drivers can explicitly post a nickname and their penalty-a
 
 ## Sound and saved games
 
-The six in-game tracks use original Web Audio compositions. Select Auto mix for continuous playback, Shuffle or Repeat one. Saved shortcuts hold one Spotify playlist or album and one YouTube Music playlist link in this browser. They open the service’s own player. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial songs are excluded from this distribution.
+The eight in-game tracks use original Web Audio compositions. Select Auto mix for continuous playback, Shuffle or Repeat one. Saved shortcuts hold one Spotify playlist or album and one YouTube Music playlist link in this browser. They open the service’s own player. You can play your own local files during a session. Streaming picks open the relevant service and may require a separate account. Commercial songs are excluded from this distribution.
 
 On the starting grid, choose **Engine sound** to rev each option, then **Use this sound** to save the selection. Factory is a simulation for the selected car. The other three choices are real, adapted exhaust recordings that follow the tachometer and accelerator. Their labels identify the recorded engines. They do not represent recordings of the classified cars. Serve over HTTP or HTTPS to load WAV files. If a bank is unavailable the simulated engine keeps running. [Recording credits and CC BY 3.0 attribution](audio/CREDITS.txt)
 

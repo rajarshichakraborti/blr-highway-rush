@@ -1,6 +1,74 @@
 'use strict';
 // Hand-drawn, north-up game map. Local diagram coordinates are not GPS fixes.
 // Each landmark carries a driving feature and an optional scenery override.
+// Bengaluru bypass. © OpenStreetMap contributors, ODbL 1.0, via OSRM.
+// The source, simplified track, metadata and licence are in nice-road.json.
+// Mainline samples use the road nearest each plaza, avoiding the access spurs.
+const niceRoad=(()=>{
+ const ll=[[12.858778,77.655885],[12.861708,77.649591],[12.864723,77.64359],[12.865869,77.640606],[12.866398,77.638511],[12.866724,77.636472],[12.866831,77.634352],[12.866669,77.63217],[12.865923,77.62923],[12.864775,77.626719],[12.861087,77.620857],[12.857007,77.615588],[12.856221,77.614195],[12.855501,77.612527],[12.855029,77.610926],[12.854487,77.607653],[12.853703,77.604429],[12.853343,77.59606],[12.853211,77.595121],[12.852626,77.593788],[12.851014,77.591941],[12.850551,77.591233],[12.850039,77.589755],[12.849937,77.588658],[12.850455,77.579532],[12.850176,77.577863],[12.848755,77.573406],[12.848298,77.570975],[12.848054,77.568837],[12.847977,77.566603],[12.848198,77.563585],[12.848805,77.560302],[12.850713,77.554138],[12.851508,77.549115],[12.851959,77.547072],[12.854119,77.539283],[12.857648,77.527842],[12.858815,77.524678],[12.861359,77.518708],[12.864388,77.511076],[12.8649,77.509997],[12.865864,77.508415],[12.871951,77.499445],[12.873162,77.497821],[12.873901,77.49717],[12.874889,77.496561],[12.87847,77.495048],[12.879595,77.494463],[12.880593,77.493554],[12.885992,77.486903],[12.889919,77.482915],[12.898351,77.473006],[12.899331,77.472111],[12.900935,77.471056],[12.903992,77.469827],[12.910076,77.467586],[12.911337,77.467302],[12.912964,77.467231],[12.914259,77.467411],[12.921954,77.46921],[12.938854,77.469404],[12.944205,77.469696],[12.946046,77.469901],[12.950163,77.470621],[12.956352,77.471304],[12.958032,77.471352],[12.974576,77.471231],[12.983205,77.47063],[12.984646,77.470826],[12.987635,77.471761],[12.990478,77.47236],[12.997537,77.473802],[13.006944,77.474466],[13.013259,77.475732],[13.016004,77.475981],[13.019038,77.47592],[13.02325,77.475381],[13.027945,77.475281],[13.029938,77.475323],[13.035622,77.475917],[13.036834,77.475935],[13.04047,77.475433],[13.042355,77.475038],[13.044944,77.475232],[13.054191,77.476735]];
+ const nodes=[0, 23, 36, 47, 54, 70, 84];
+ const xy=ll.map(([lat,lon])=>[(lon-77.599)*108.4,(12.980-lat)*111.2]);
+ const dist=[0],angle=[];
+ for(let i=1;i<xy.length;i++){
+   const dx=xy[i][0]-xy[i-1][0],dy=xy[i][1]-xy[i-1][1];
+   dist[i]=dist[i-1]+Math.hypot(dx,dy);
+   const a=Math.atan2(dy,dx),prev=angle.at(-1)??a;
+   angle.push(prev+Math.atan2(Math.sin(a-prev),Math.cos(a-prev)))
+ }
+ const at=nodes.map(i=>dist[i]/dist.at(-1));
+ const anchors=nodes.map(i=>ll[i]);
+ function fit(stops){
+   stops.forEach((p,j)=>{[p[1],p[2]]=xy[nodes[j]]});
+ }
+ // Sample equal fractions of each leg. Keeps the map cursor on the same
+ // bend as the car, even on the reverse route and custom sections.
+ function outline(r){
+   const line=[];
+   for(let j=0;j<r.points.length-1;j++){
+     const a=r.reverse?(r.to??nodes.length-1)-j:(r.from??0)+j,b=a+(r.reverse?-1:1);
+     if(b>=nodes.length){ // fictional parking spur
+       const from=r.points[j],to=r.points[j+1];
+       for(let t=0;t<32;t++)line.push([from[1]+(to[1]-from[1])*t/32,from[2]+(to[2]-from[2])*t/32]);
+       continue
+     }
+     for(let t=0;t<32;t++){
+       const d=dist[nodes[a]]+(dist[nodes[b]]-dist[nodes[a]])*t/32;
+       let i=Math.min(nodes[a],nodes[b]);
+       while(i<dist.length-2&&dist[i+1]<d)i++;
+       const u=(d-dist[i])/(dist[i+1]-dist[i]);
+       line.push(xy[i].map((v,k)=>v+(xy[i+1][k]-v)*u))
+     }
+   }
+   line.push(r.points.at(-1).slice(1,3));return line
+ }
+ // Follow changes in compass bearing through the long sweeps. The chase
+ // camera straightens broad curves and limits turn rate on the sprint.
+ function shape(r){
+   const last=r.marks[6],bearing=new Float64Array(last+1);
+   let idx=0;
+   for(let m=0;m<=last;m++){
+     const d=m/last*dist.at(-1);
+     while(idx<angle.length-1&&d>dist[idx+1])idx++;
+     bearing[m]=angle[idx]
+   }
+   const smooth=(values,span)=>{
+     const sum=new Float64Array(last+2);
+     for(let i=0;i<=last;i++)sum[i+1]=sum[i]+values[i];
+     return values.map((_,i)=>{
+       const a=Math.max(0,i-span),b=Math.min(last,i+span);
+       return (sum[b+1]-sum[a])/(b+1-a)
+     })
+   };
+   const span=r.longDrive?68:38;
+   const road=smooth(smooth(bearing,span),span),axis=smooth(road,r.longDrive?1340:505);
+   return (m,wave)=>{
+     const i=Math.min(last,m),turn=(road[i]-axis[i])*(r.longDrive?.96:.68);
+     const exit=r.biecApproach&&m>last ? -.29*Math.sin(Math.min(1,(m-last)/263)*Math.PI)**2 : 0;
+     return (turn+.33*wave+exit)*Math.min(1,m/130)
+   }
+ }
+ return {outline,shape,anchors,fit,at}
+})();
 const sectors={
  north:[
  ['Hebbal',-1,-7,'interchange','lake'],['Kempapura',.2,-6.8],['Veerannapalya',1.2,-6.6,'flyover'],['Manyata Tech Park',2.1,-6.1,'','tech'],['Nagawara',2.7,-5.8,'flyover'],['HBR Layout',3.8,-5.1],['Hennur',4.7,-4.2,'underpass'],['Kalyan Nagar',5.6,-3.6],['Banaswadi',6.3,-2.8,'flyover'],['Horamavu',7.25,-2.1,'underpass'],['Ramamurthy Nagar',8.2,-1.3,'underpass'],['Kasturi Nagar',8.6,-.5],['Tin Factory',8.8,.35],['KR Puram',9.3,.9,'crossing']],
@@ -31,6 +99,7 @@ const sectors={
  delhiOuter:[
  ['Munirka',-5.2,5.7,'flyover'],['JNU',-4.1,6],['IIT Delhi',-3,6.3,'flyover'],['Panchsheel Park',-.8,6.6,'underpass'],['Chirag Dilli',.6,6.8,'flyover'],['Savitri Cinema',1.9,6.9,'flyover'],['Nehru Place',3.5,6.7,'flyover','tech'],['Kalkaji',4.3,6.5],['Modi Mill',5.1,6.1,'flyover']]
 };
+niceRoad.fit(sectors.nice);
 const stitch=(...segments)=>segments.flatMap((s,j)=>j?s.slice(1):s);
 const orr=stitch(sectors.north,sectors.east,sectors.south,sectors.west);
 const featureNames={interchange:'Interchange',flyover:'Flyover',underpass:'Underpass',bridge:'Cable bridge',crossing:'Crossing',toll:'Toll plaza',double:'Double decker',elevated:'Elevated road'};
@@ -56,7 +125,7 @@ defineRoute('fly','Electronic City Elevated',1,sectors.elevated,4.3,10,'NH 44','
 defineRoute('bridge','KR Puram Bridge',1,sectors.cable,2.1,5,'OMR','sky0','city','Take the Old Madras Road approach and pass under the cable fans over the railway.',{lanes:2,turns:.82});
 defineRoute('hebbal','Hebbal Flyover',1,sectors.kia.slice(0,7),3.1,8.3,'NH 44','sky0','city','Join the northbound airport highway and climb the Yelahanka elevated stretch.',{deck:'airport',turns:.81});
 defineRoute('airport','KIA Airport Road',2,sectors.kia,6.5,30,'NH 44','sky1','airport','From the Hebbal interchange via Yelahanka and Sadahalli Toll to Terminal 2.',{deck:'airport',traffic:148,turns:.78});
-defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:2});
+defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:2,at:niceRoad.at});
 defineRoute('square','Chico Square',3,sectors.square,1.4,2.7,'BLR','nightsky','local','A fictional neighborhood lap with shaded lanes, parked scooters and two dogs on the pavement.',{loop:true,lanes:2,traffic:174,turns:1.1});
 defineRoute('ring-del','Ring Road',4,sectors.delhi,3.9,17,'RR','delsky','city','The southern arc via AIIMS, Moolchand and Ashram.',{traffic:105,turns:1.17});
 defineRoute('outer-del','Outer Ring Road',4,sectors.delhiOuter,4.4,14,'ORR','delsky','city','A run across South Delhi from Munirka to Modi Mill.',{traffic:115,turns:1.04});
@@ -186,10 +255,11 @@ function course(route){
  const bridge=features.find(a=>a.kind==='bridge');
  const tangent=z=>(.38*Math.sin(z/115+phase)+.208*Math.sin(z/65+.5*phase)+.09*Math.sin(z/37+1.1+phase));
  if(bridge)bridge.span=Math.min(112,(bridge.to-bridge.from)*.20);
+ const trace=route.id==='nice'?niceRoad.shape(route):null;
  // Interpolate gentle bends between the signed junctions.
  for(let z=0;z<n;z++){
    const a=z*f;
-   heading[z]=tangent(a)*Math.min(1,z/130);
+   heading[z]=trace?trace(z,tangent(a)):tangent(a)*Math.min(1,z/130);
    if(bridge){
      const k=clamp((Math.abs(z-bridge.mid)-bridge.span-12)/155,0,1);
      const bearing=tangent(bridge.mid*f);

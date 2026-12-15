@@ -128,13 +128,14 @@
     const off=document.createElement('canvas');off.width=canvas.width;off.height=canvas.height;
     const c=off.getContext('2d');c.scale(dpr,dpr);
     c.lineJoin='round';c.lineCap='round';
-    const xs=route.points.map(p=>p[1]),ys=route.points.map(p=>p[2]);
+    const trace=route.id==='nice'&&typeof niceRoad!=='undefined'?niceRoad.outline(route):null;
+    const xs=trace?trace.map(p=>p[0]):route.points.map(p=>p[1]),ys=trace?trace.map(p=>p[1]):route.points.map(p=>p[2]);
     const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
     const a=(w-(mini?24:Math.min(108,w*.24)))/Math.max(.05,x1-x0),b=(h-(mini?25:Math.min(69,h*.33)))/Math.max(.05,y1-y0);
     const sx=Math.max(.01,Math.min(a,b*1.37)), sy=Math.max(.01,Math.min(b,a*1.36));
     const xy=(x,y)=>[w/2+(x-(x0+x1)/2)*sx,h/2+(y-(y0+y1)/2)*sy+(mini?2:3)];
     backdrop(c,w,h,mini,route,xy,sx,sy);
-    const knots=route.points.map(p=>xy(p[1],p[2])),line=interpolate(knots);
+    const knots=route.points.map(p=>xy(p[1],p[2])),line=trace?trace.map(p=>xy(...p)):interpolate(knots);
     const lw=mini?2.6:4,last=knots.length-1;
     stroke(c,line,ink,lw+4);c.shadowColor='#a8ff1799';c.shadowBlur=mini?4:9;
     stroke(c,line,lime,lw);c.shadowBlur=0;
@@ -232,7 +233,13 @@
     c.fillText('N',northX,mini?8:14);
     const ny=mini?13:21,ns=mini?3.2:5;
     c.beginPath();c.moveTo(northX,ny);c.lineTo(northX+ns,ny+2*ns);c.lineTo(northX,ny+1.4*ns);c.lineTo(northX-ns,ny+2*ns);c.fill();
-    return {off,line,knots,w,h,dpr,mini,focus,route:route.points,font:document.fonts?.status};
+    if(trace&&!mini){
+      c.font='11px Arial,sans-serif';c.textAlign='right';c.textBaseline='bottom';
+      const credit='© OpenStreetMap contributors',cw=c.measureText(credit).width+10;
+      c.fillStyle='#07121deb';c.fillRect(w-cw,h-16,cw,16);
+      c.fillStyle='#fff';c.fillText(credit,w-5,h-1)
+    }
+    return {off,line,steps:trace?32:8,knots,w,h,dpr,mini,focus,route:route.points,font:document.fonts?.status};
   }
   // Driver-relative strip beside the north-up map. All markers use the same
   // metres as the collision model, including fractional lanes during a merge.
@@ -329,7 +336,7 @@
     const t=Math.max(0,Math.min(1,Number(fraction)||0)),marks=route.at;
     if(mini||t>0||canvas.dataset.live==='true'){
       let i=0;while(i<marks.length-2&&marks[i+1]<=t)i++;
-      const s=(i+(t-marks[i])/(marks[i+1]-marks[i]))*8;
+      const s=(i+(t-marks[i])/(marks[i+1]-marks[i]))*data.steps;
       const k=Math.min(line.length-2,Math.floor(s)),u=s-k;
       const [x,y]=line[k],[dx,dy]=[line[k+1][0]-x,line[k+1][1]-y];
       const pos=[x+dx*u,y+dy*u];

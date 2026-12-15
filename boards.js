@@ -148,6 +148,9 @@ const cityPosts=(()=>{
     if(!foreground||!sprite.art)continue;
     const lamp=typeof lamps!=='undefined'&&lamps.includes(sprite.art);
     const canopy=scenery.trees?.includes(sprite.art);
+    // Leave a clear read of the post for the final 46 m. Before that, a
+    // player should still pass through Hosur Road's continuous rain trees.
+    if(canopy&&sprite.squash&&sprite.z<z-46&&typeof visualStyle!=='undefined'&&visualStyle==='cinematic')continue;
     if(lamp||canopy||(!sprite.road&&sprite.z>=z-46))block.splice(j,1)
    }
    if(z<start||z>=start+120)continue;

@@ -10,7 +10,7 @@ const welcome=(()=>{
  const preferences={
   handling:[['easy','Easy'],['standard','Standard']],
   traffic:[['empty','Clear'],['light','Light'],['normal','Regular'],['live','Adaptive'],['jam','Jam']],
-  weather:[['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
+  weather:[['clock','Auto'],['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
  };
  const assisted=()=>assist??=storage.get('assist',true)!==false;
  function setAssisted(value){
@@ -19,7 +19,7 @@ const welcome=(()=>{
   if(screen)screen.querySelector('#quickHandling').value=assist?'easy':'standard'
  }
  function choice(name,label){
-  return '<label>'+label+'<select id="quick'+label+'" name="'+name+'" aria-label="'+label+'">'+
+  return '<label>'+(name==='weather'?'<span id="dayLabel">Lighting</span>':label)+'<select id="quick'+label+'" name="'+name+'" aria-label="'+label+'">'+
     preferences[name].map(([id,text])=>'<option value="'+id+'">'+text+'</option>').join('')+
     '</select>'+icon('down')+'</label>'
  }
@@ -36,6 +36,7 @@ const welcome=(()=>{
      '<div class="startMark"><i class="stripes"></i>Bengaluru<span lang="kn">ಬೆಂಗಳೂರು</span></div>'+
      '<nav aria-label="Game options">'+
        '<button data-launch="daily" aria-label="Daily challenge">'+icon('timer')+'Daily<span> challenge</span></button>'+
+       '<button data-cmd="radio" title="Choose music" aria-label="Choose music">'+icon('radioIcon')+'<span>Radio</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>How to play</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
      '</nav>'+
@@ -51,8 +52,8 @@ const welcome=(()=>{
    '</section>'+
    '<section class="startModes" aria-label="More ways to play">'+
       tile('jobs',icon('timer'),'Missions',errands.length+' timed challenges')+
-      tile('nearby',locateIcon,'Use my location','Local weather & traffic')+
-      tile('garage',garageIcon,'Garage',cars.length+' cars · '+routes.length+' routes')+
+      tile('nearby',locateIcon,'Use my location','Weather & nearby routes')+
+      tile('garage',garageIcon,'Garage',cars.length+' cars · '+routes.length+' routes · Darshini')+
    '</section>'+
   '</div>'
  }
@@ -64,14 +65,24 @@ const welcome=(()=>{
   const quick=storage.get('quickDrive',{});
   for(const name of ['traffic','weather']){
    const input=screen.querySelector('[name='+name+']');
-   input.value=preferences[name].some(([id])=>id===quick[name])?quick[name]:name==='traffic'?'light':'dusk'
+   input.value=preferences[name].some(([id])=>id===quick[name])?quick[name]:name==='traffic'?'live':'clock'
   }
   screen.querySelector('#quickHandling').value=assisted()?'easy':'standard';
   $('#home').hidden=true;
   sound.sync();
   screen.hidden=false;
+  if(typeof timeLog!=='undefined')timeLog.welcome(screen);
+  paintTime();
   screen.scrollTop=0;
   if(focus)screen.querySelector('#quickDrive').focus({preventScroll:true})
+ }
+ function paintTime(){
+  if(!screen||screen.hidden)return;
+  const weather=$('#quickWeather').value,now=new Date(),h=now.getHours();
+  const clock=String(h).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const tag=$('#dayLabel');
+  if(tag)tag.textContent=weather==='clock'?'Sky · '+clock:'Sky';
+  screen.dataset.sky=weather==='clock'?(h>=19||h<6?'night':h>=17||h===6?'dusk':'day'):weather
  }
  function garage(){
   screen.hidden=true;
@@ -126,6 +137,7 @@ const welcome=(()=>{
    if(button){event.stopPropagation();launch(button.dataset.launch)}
   });
   screen.addEventListener('change',event=>{
+   paintTime();
    if(event.target.name==='handling')setAssisted(event.target.value==='easy');
    else storage.set('quickDrive',{traffic:$('#quickTraffic').value,weather:$('#quickWeather').value})
   });
@@ -133,6 +145,10 @@ const welcome=(()=>{
   window.addEventListener('hashchange',()=>{
    if(!screen.hidden&&/ghost=|daily=/.test(window.location.hash))garage()
   });
+  const refresh=()=>{if(!document.hidden&&mode==='home')paintTime()};
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('pageshow',refresh);
+  if(typeof window.setInterval==='function')window.setInterval(refresh,10000);
   const url=new URL(window.location.href);
   if(!fromSetup&&!['play','car','fm','sponsor','room','daily','race'].some(key=>url.searchParams.has(key))
    &&!/ghost=|daily=|route=/.test(url.hash))show()

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css?v=322428e1a4">
 <link rel="stylesheet" href="race.css?v=791b9cf594">
 <link rel="stylesheet" href="drive.css?v=f3c52f2d7b">
-<link rel="stylesheet" href="radio.css?v=66161ce4cb">
+<link rel="stylesheet" href="radio.css?v=1463f638be">
 <meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css?v=aff53930c5">
 <link rel="stylesheet" href="city.css?v=773846a0b3">
@@ -27,6 +27,9 @@
 <link rel="stylesheet" href="welcome.css?v=c3adab00d0">
 <link rel="stylesheet" href="photo.css?v=1125f84252">
 <link rel="stylesheet" href="streak.css?v=3404450c28">
+<link rel="stylesheet" href="missions21.css?v=7f5521d7c6">
+<link rel="stylesheet" href="timelog.css?v=472b853fbe">
+<link rel="stylesheet" href="weekend.css?v=c4f6a510dc">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BLR Highway Rush">
 <meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
@@ -64,6 +67,7 @@
 <symbol id="mapIcon" viewBox="0 0 24 24"><path d="M2 5.5 9 3l6 2.5 7-2.5v15.5L15 21l-6-2.5L2 21Zm7-2.5v15.5m6-13V21"/></symbol>
 <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="radioIcon" viewBox="0 0 24 24"><path d="M4 7 19 2M3 7h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Zm10 5h5m-5 4h4"/><circle cx="7.5" cy="14" r="2.65"/></symbol>
+<symbol id="kaapi" viewBox="0 0 24 24"><path d="M2 17h20l-3 3H5zM5 8h14l-1.8 9H6.8zM9 5c-2-1 2-2 0-4m6 4c-2-1 2-2 0-4"/></symbol>
 <symbol id="linkIcon" viewBox="0 0 24 24"><path d="M10 14l4-4m-6 1L5 14a4 4 0 0 0 5.65 5.66L14 16m2-3 3-3a4 4 0 0 0-5.65-5.66L10 8"/></symbol></defs></svg>
 <main id="home">
   <div id="setting"></div><div id="shade"></div>
@@ -75,7 +79,7 @@
       <button data-cmd="settings" class="how driveSet" title="Drive settings" aria-label="Drive settings"><svg><use href="#dial"/></svg><span id="driveLabel">Drive mode</span></button>
       <button data-cmd="radio" class="how" title="Radio" aria-label="Radio"><svg><use href="#radioIcon"/></svg><span>Radio</span></button>
       <button data-cmd="help" class="how" aria-label="How to play"><svg><use href="#gamepad"/></svg><span>How to play</span></button>
-      <button data-cmd="records" title="Best times" aria-label="Best times"><svg><use href="#trophy"/></svg></button>
+      <button data-cmd="darshini" title="Darshini · Save a drive and view best times" aria-label="Darshini and best times"><svg><use href="#trophy"/></svg></button>
       <button data-cmd="audio" title="Enable sound" aria-label="Enable sound"><svg><use href="#mute"/></svg></button>
       <button data-cmd="full" title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
     </nav>
@@ -162,24 +166,25 @@
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
 <script src="data.js?v=8c6f565941"></script>
-<script src="damage.js?v=c61bddf10b"></script>
-<script src="routes.js?v=7a415b9382"></script>
-<script src="traffic.js?v=99c08cd26e"></script>
-<script src="trafficflow.js?v=9b09377e1c"></script>
-<script src="streetscape.js?v=c0472862c6"></script>
-<script src="music.js?v=8a73aac25c"></script>
-<script src="maps.js?v=90c348c1df"></script>
+<script src="damage.js?v=a1a8c9acbe"></script>
+<script src="routes.js?v=e56619b320"></script>
+<script src="traffic.js?v=c4f3d6d6e7"></script>
+<script src="trafficflow.js?v=5a18f60733"></script>
+<script src="streetscape.js?v=4754adf02d"></script>
+<script src="music.js?v=7a39dcc22d"></script>
+<script src="maps.js?v=24cd5647d0"></script>
 <script src="cockpit.js?v=0c9f521f8c"></script>
-<script src="cinema.js?v=38b91eeb29"></script>
+<script src="cinema.js?v=7160794751"></script>
 <script src="damageart.js?v=394989ae39"></script>
 <script src="bare3d.js?v=1ccd1fcbab"></script>
 <script src="carprofile.js?v=6f7fa56a1f"></script>
 <script src="coachwork.js?v=a2058c3c48"></script>
 <script src="facades.js?v=3e717c92f7"></script>
 <script src="street3d.js?v=8766627ad2"></script>
-<script src="render.js?v=a6561589ba"></script>
-<script src="radio.js?v=2910ddf821"></script>
-<script src="drive.js?v=45e4da1f59"></script>
+<script src="render.js?v=5df04b9836"></script>
+<script src="bengaluru-lofi.js?v=1fba73d583"></script>
+<script src="radio.js?v=7a4c62a20d"></script>
+<script src="drive.js?v=42d45453eb"></script>
 <script src="rival.js?v=54fbb64b74"></script>
 <script src="motorbank.js?v=dd773bba32"></script>
 <script src="engine.js?v=52599aea05"></script>
@@ -187,24 +192,24 @@
 <script src="challenge.js?v=c314410688"></script>
 <script src="counter.js?v=8bacfa3421"></script>
 <script src="tuning.js?v=503165c729"></script>
-<script src="handling.js?v=30376e3a21"></script>
-<script src="adaptive.js?v=5829943c1b"></script>
+<script src="handling.js?v=4e0105bc13"></script>
+<script src="adaptive.js?v=d0faa0fb5c"></script>
 <script src="conditions.js?v=b62382bf0e"></script>
-<script src="missions.js?v=43ee5f03ce"></script>
-<script src="cityart.js?v=0401fa8474"></script>
+<script src="missions.js?v=76097b0a4e"></script>
+<script src="cityart.js?v=5421a48bab"></script>
 <script src="hazards.js?v=898392ea1d"></script>
 <script src="works.js?v=1013ab8a18"></script>
 <script src="ghost.js?v=edfe94453d"></script>
 <script src="leaderboard.js?v=e05f50e367"></script>
-<script src="daily.js?v=836312586f"></script>
+<script src="daily.js?v=0351a39585"></script>
 <script src="nearby.js?v=e640b637a6"></script>
-<script src="grid.js?v=bd1b78e043"></script>
-<script src="duel.js?v=5c42881181"></script>
+<script src="grid.js?v=4326df59d8"></script>
+<script src="duel.js?v=784ca0ec22"></script>
 <script src="jam.js?v=d3f1095491"></script>
 <script src="crossings.js?v=dfd6a0ca36"></script>
-<script src="boards.js?v=3e0375e906"></script>
+<script src="boards.js?v=70b2b2128d"></script>
 <script src="food.js?v=f3020d0198"></script>
-<script src="instruments.js?v=4bef65638f"></script>
+<script src="instruments.js?v=5b12ab6c42"></script>
 <script src="fuel.js?v=767d08afd1"></script>
 <script src="pursuit.js?v=9c308382f4"></script>
 <script src="banter.js?v=33087cf8d7"></script>
@@ -215,9 +220,11 @@
 <script src="roadcars.js?v=6129cc889d"></script>
 <script src="roadmesh.js?v=9e112dc158"></script>
 <script src="webgl.js?v=c2b46617be"></script>
-<script src="welcome.js?v=611daa8c9f"></script>
-<script src="rewind.js?v=0a33a02fad"></script>
+<script src="welcome.js?v=5293e81514"></script>
+<script src="rewind.js?v=3add66547b"></script>
 <script src="photo.js?v=0f292ff80d"></script>
 <script src="streak.js?v=a8afe946d9"></script>
-<script src="game.js?v=d456487982"></script>
+<script src="weekend.js?v=148070867c"></script>
+<script src="timelog.js?v=3bb951f2f4"></script>
+<script src="game.js?v=ea5b4c80f2"></script>
 </body></html>

@@ -1,0 +1,55 @@
+.startTools nav [data-cmd=radio]{gap:.15em}
+#dayLabel{font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.055em}
+#welcome[data-sky=night] .startStage:before{filter:brightness(.61) saturate(.57) hue-rotate(202deg)}
+#welcome[data-sky=rain] .startStage:before{filter:brightness(.72) saturate(.42)}
+#welcome[data-sky=day] .startStage:before{filter:saturate(.86) brightness(1.08)}
+#welcome[data-sky=night] .startMotor img{filter:drop-shadow(0 .5em .35em #01050a9c) brightness(.89)}
+#home .coffeeTab{width:auto;aspect-ratio:auto;gap:.63em;padding:0 .8em;height:clamp(42px,3.4vw,59px);font:700 clamp(13px,1vw,18px)/1 Body,sans-serif}
+.coffeeTab svg{color:#ffcb80}
+#modal[data-panel=darshini]{max-width:min(520px,95vw)}
+.coffeeWindow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 15px;border-radius:12px;
+ background:linear-gradient(108deg,#342219,#683921 72%,#342017);border:1px solid #c3824b6b;position:relative;color:#fff0d2;padding:20px 5%}
+.coffeeWindow:after{content:"";position:absolute;bottom:0;left:5%;width:90%;height:5px;
+ background:repeating-linear-gradient(60deg,#e6ae64 0 7px,transparent 7px 12px)}
+.coffeeWindow small{font:700 19px/1.45 Kannada,sans-serif;color:#ffcb80}
+.coffeeWindow h4{font:700 clamp(26px,4.5vw,35px)/.98 Race,sans-serif;text-transform:uppercase;margin:5px 0 7px}
+.coffeeWindow span{font:700 12px/1.4 Body,sans-serif;color:#ffdbac}
+.coffeeWindow svg{width:25%;max-width:100px;height:auto;flex:none;stroke:none;fill:none}
+.coffeeLinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0}
+#modal .coffeeLinks button{justify-content:center;font-size:14px;gap:.43em;padding-inline:3px;margin:0}
+@media(max-width:1540px),(max-height:550px){
+ #home .coffeeTab{padding:0;aspect-ratio:1;width:auto}
+ #home .coffeeTab span{display:none}
+}
+@media(max-width:930px),(max-height:550px){
+ #home .coffeeTab{width:clamp(32px,8.6vw,42px);height:clamp(32px,8.6vw,42px)}
+ .startTools nav [data-cmd=radio]{padding:0;width:var(--size)}
+ .startTools nav [data-cmd=radio] svg{margin:0}
+ .startTools nav [data-cmd=radio] span{display:none}
+}
+@media(max-width:740px),(max-aspect-ratio:4/5){
+ #home header nav [data-cmd=help]{display:none}
+ #home .coffeeTab{height:clamp(32px,8.6vw,44px);width:clamp(32px,8.6vw,44px)}
+}
+@media(max-width:390px){
+ .startMark{letter-spacing:.04em}
+ .startMark i{margin-left:0;margin-right:5px}
+ #welcome .startTools nav{gap:4px}
+ #dayLabel{letter-spacing:0}
+ .startOptions label{padding-inline:.65em}
+}
+@media(max-width:354px){
+ #welcome .startTools nav button[data-launch=daily]{padding:0 6px}
+ #welcome .startTools nav button[data-launch=daily] svg{display:none}
+ .startOptions select{font-size:12px}
+ .startOptions label svg{right:.48em}
+}
+#preview .realTrip,.tripOut{display:flex;gap:9px;justify-content:center;align-items:center;width:100%;padding:12px 3px;
+ font:700 13px Body,sans-serif;color:#c3e1ff;border-radius:8px;background:#17263b;margin:12px auto 4px;text-decoration:none}
+#preview .realTrip svg{width:17px;height:17px}
+#modal .tripOut{color:#121a05;background:var(--lime);padding-block:15px;font-size:16px}
+#tripReadout article{margin-top:18px;border:1px solid #ffffff47;border-radius:9px;padding:16px}
+#tripReadout small{font:500 14px/1.4 Arial,sans-serif;color:white;letter-spacing:normal}
+#tripReadout h4{font:700 23px Body,sans-serif;margin:.3em 0}
+#tripReadout p{font-size:13px}
+#preview .mapCredit{font:400 12px/1.6 Body,sans-serif;text-align:center;margin-top:9px}#preview .mapCredit a{color:#bdcfde}

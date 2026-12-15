@@ -374,6 +374,8 @@ function hosurRails(a,b,R,seq,night,street){
   side(a,b,R,0,.86,seq%2?black:gold);
   side(a,b,R,0,.12,'#222128');
   side(a,b,R,.77,.85,'#161b2435');
+  const photo=typeof visualStyle!=='undefined'&&visualStyle==='cinematic';
+  if(photo&&a.u>10)kerbWear(a,b,R,.86,seq);
   if(a.u>8&&seq%4===0){
     ctx.fillStyle='#fff1a2';
     ctx.fillRect(a.x+(R-.05)*a.u,a.y-.69*a.u,.09*a.u,.09*a.u)
@@ -386,7 +388,7 @@ function hosurRails(a,b,R,seq,night,street){
   side(a,b,R+8.35,0,.2,'#928e88');
   const x=-R-3.16;
   const blue=night?'#284678':seq%3?'#26689e':'#295e90';
-  const white=night?'#888fa6':seq%5?'#ecebdc':'#dcded8';
+  const white=night?'#888fa6':photo?seq%5?'#d6d6ce':'#c8c9c4':seq%5?'#ecebdc':'#dcded8';
   side(a,b,x,0,2.13,blue);
   if(a.u<3)return;
   const ax=a.x+x*a.u,bx=b.x+x*b.u,mx=(ax+bx)*.5,my=(a.y+b.y)*.5;
@@ -396,6 +398,20 @@ function hosurRails(a,b,R,seq,night,street){
   side(a,b,x,.12,.2,'#242433a5');
   if(a.u>11){
     strip(a,b,x-.15,x,night?'#6e7380':'#b9b5a0',2.13);
+    if(photo){
+      side(a,b,x,.24,.43,'#58443448');
+      side(a,b,x,1.98,2.1,'#2117082c');
+      const u=a.u;
+      ctx.fillStyle='#433b3441';
+      ctx.fillRect(ax-.09*u,a.y-2.04*u,.12*u,(seq%3*.17+.42)*u);
+      ctx.fillStyle='#413d3430';
+      ctx.fillRect(ax+.05*u,a.y-1.97*u,.08*u,(seq%4*.12+.25)*u);
+      if(seq%7===0){
+        const end={x:a.x*.67+b.x*.33,y:a.y*.67+b.y*.33,u:a.u*.67+b.u*.33};
+        strip(a,end,-R-.51,-R-.08,'#4d4943',.149);
+        for(let k=0;k<4;k++)strip(a,end,-R-.46+k*.09,-R-.414+k*.09,'#131620',.151)
+      }
+    }
     if(seq%3===0){
       ctx.fillStyle=night?'#363e4f':'#90938d';
       ctx.fillRect(ax-.025*a.u,a.y-2.17*a.u,.07*a.u,2.05*a.u)
@@ -448,8 +464,12 @@ function cityBlock(g,k){
         // On ramps the road climbs through canopy height. Keep the trees
         // planted at street level and outside the full width of the deck.
         const lift=Math.min(1,Math.abs(g.path.elev[at]||0)*.58);
+        const cinemaMode=typeof visualStyle!=='undefined'&&visualStyle==='cinematic';
+        const salt=(at*37)%23,shape=cinemaMode?.59+salt*.0045:.61;
+        const scale=cinemaMode&&x>0&&salt<15?1.13:1;
+        const tilt=cinemaMode?lean*(1.1+salt*.014):lean;
         list.push({art:scenery.trees[pick([0,0,0,1,3])],z:at,x:x+Math.sign(x)*lift*8,
-          w:w*(1-lift*.28),lean:lean*(1-lift),squash:.61,rise:x<0&&!lift?.87:0})
+          w:w*(1-lift*.28)*scale,lean:tilt*(1-lift),squash:shape,rise:x<0&&!lift?.87:0})
       };
       if(b%7!==5)tree(z+7,-R-4.5-rnd(),22+rnd()*6,.3+rnd()*.21);
       if(b%3!==2)tree(z+3,R+10+rnd(),23+rnd()*8,-.36);
@@ -462,6 +482,13 @@ function cityBlock(g,k){
       if(b%19===4)add(pick(scenery.billboards),z+5,-R-8,9);
       if(b%4===0)add(lamps[1],z+1,R-.56,2.45,true,0);
       if(!level)continue;
+      // Keep the back of the verge green where large crowns give way to
+      // the building banners. This planting uses a separate fixed sequence.
+      if(typeof visualStyle!=='undefined'&&visualStyle==='cinematic'&&Math.abs(g.path.elev[z+6]||0)<.24){
+        add(scenery.shrubs[b%3],z+5,-R-10.9,10.3);
+        add(scenery.shrubs[(b+1)%3],z+4,R+14.3,12.6);
+        if(b%4===1)add(scenery.trees[b%3===2?3:1],z+1,R+17,13.6)
+      }
       if(b%5===0)add(lamps[0],z+3,-R-1.24,2.2,true,0);
       if(b%17===7)add(art('scooter'),z+4,-R-1.34,1.18,true,.14);
       continue

@@ -5,7 +5,7 @@ function paintHoarding(c,x,y,w,h,index,night){
  c.fillStyle='#08131d88';c.fillRect(-6,-3,498,158);
  c.fillStyle='#121b27';c.fillRect(-6,-6,492,152);
  const [base,ink,accent,head,foot]=[
-  ['#132437','#fcfcf4','#cffb36','YOUR BRAND','SPONSOR THIS STRETCH'],
+  ['#12343a','#fcfcf4','#ffe09a','ಬೆಂಗಳೂರು','BENGALURU    /    560 001'],
   ['#642650','#fff6dd','#ffae68','BLR RADIO','KANNADA LO-FI   /   76 BPM'],
   ['#153043','#ffffff','#61eeed','SILK BOARD','BEAT   00:58.34']
  ][index];
@@ -22,7 +22,7 @@ function paintHoarding(c,x,y,w,h,index,night){
      c.moveTo(a,-1);c.lineTo(a+35,-1);c.lineTo(a+74,70);c.lineTo(a+35,141);c.lineTo(a,141);c.lineTo(a+39,70);c.fill()
    }
  }
- c.fillStyle=ink;c.font='italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
+ c.fillStyle=ink;c.font=index===0?'700 51px Kannada,Arial':'italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
  c.fillStyle=accent;c.font='bold 22px Arial,sans-serif';c.fillText(foot,23,104,294);
  c.fillStyle='#fff3';c.fillRect(0,0,480,3);
  if(night){c.fillStyle='#fff1';c.fillRect(0,0,480,140)}
@@ -30,7 +30,7 @@ function paintHoarding(c,x,y,w,h,index,night){
 }
 function sponsorSheet(){
  sheet('Tech park hoardings',
-  '<canvas id="sponsorView" width="900" height="418" style="width:100%;border-radius:10px" aria-label="Sample Your Brand hoarding on a tech park building"></canvas>'+
+  '<canvas id="sponsorView" width="900" height="418" style="width:100%;border-radius:10px" aria-label="Sample Bengaluru hoarding on a tech park building"></canvas>'+
   '<div class="region">ORR East · Bengaluru</div><p>See your brand on a tech park as players drive from KR Puram towards Mahadevapura. The sample hoardings stay on the buildings and leave the road clear.</p>'+
   btn('boardRun',icon('flag')+'Drive ORR East',true)+
   '<p class="note">Interested in a pilot? Reply to your invitation or <a target="_blank" rel="noopener noreferrer" href="https://github.com/rajarshichakraborti/blr-highway-rush/issues/new?title=Tech%20park%20hoarding%20enquiry">start a public enquiry on GitHub</a>. Keep private details out of public posts.</p>');

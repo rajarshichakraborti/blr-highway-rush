@@ -1,10 +1,11 @@
-// BLR Highway Rush • six original stereo instrumentals.
+// BLR Highway Rush • eight original stereo instrumentals.
 // Generate a short pickup immediately, then mix the remaining score in small
 // jobs. Once prepared, Web Audio loops a single buffer without a JS clock.
 function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
   'use strict';
-  const ac = audioContext, song = [0, 1, 2, 3, 4, 5].includes(trackIndex) ? trackIndex : 0;
-  const bpm = [116, 82, 136, 76, 100, 124][song], rate = 24000;
+  const session = typeof BengaluruSessions!=='undefined' && BengaluruSessions.sessions.find(s=>s.id===trackIndex);
+  const ac = audioContext, song = (session || [0,1,2,3,4,5].includes(trackIndex)) ? trackIndex : 0;
+  const bpm = session ? session.bpm : [116,82,136,76,100,124][song], rate = 24000;
   const bar = Math.round(rate * 240 / bpm), step = bar / 16, size = bar * 16;
   const disco = song === 0, jazz = song === 1, rush = song === 2, rain = song === 3;
   const dhol = song === 4, house = song === 5;
@@ -269,7 +270,7 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
   }
   drum('kick',.48);drum('snare',.42);drum('tom',.41);
   drum('hat',.09);drum('open',.32);drum('wash',1.08);
-  if(dhol){drum('dagga',.43);drum('tilli',.21)}
+  if(dhol||session){drum('dagga',.43);drum('tilli',.21)}
   function hit(type, start, level, pan=0, speed=1) {
     const data = kit[type], wet = type==='snare'?.37:type==='kick'?.014:.13;
     let k = start;
@@ -296,8 +297,8 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
     const decay = Math.exp(-(ep?2.2:bite?9:isBass?1.34:.18)/rate);
     const attackColor = Math.exp(-(isBass?20:ep?8:bite?23:4)/rate);
     const wav = isBass?bass:pad?string:sax?reed:ep?keys:bite?bright:rush?bright:mellow;
-    const vibrato = sax?.0095:lead?.0045:.00065;
-    const lfo = period*(sax?5.24:lead?5.1:1.27)/rate;
+    const vibrato = sax?.0095:lead?.0045:session&&ep?.0032:.00065;
+    const lfo = period*(sax?5.24:lead?5.1:session?.83:1.27)/rate;
     const initialBend = sax?-.048-random()*.034:lead?-.021:isBass?.022:0;
     const bendFade = Math.exp(-(isBass?95:sax?31:42)/rate);
     const spread = pad?.005:lead?.0035:ep?.0012:0;
@@ -498,10 +499,9 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
   }
   let rainL=0,rainR=0;
   function writeBar(b) {
-    const chord=harmony[b], root=chord[0], next=harmony[(b+1)%16][0];
     const turn=b%4===3, lift=b>=8, sparse=b===7||b===15;
     function time(s) {
-      const swing = s%2===1?(jazz?.113:disco?.072:dhol?.109:house?.076:.014):0;
+      const swing = s%2===1?(session?.155:jazz?.113:disco?.072:dhol?.109:house?.076:.014):0;
       return b*bar+Math.round((s+swing)*step);
     }
     function voice(kind,s,p,n,v,pan=0) {
@@ -509,6 +509,13 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
       if(jobs)jobs.push(() => note(kind,p,start,n,level,pan));
       else note(kind,p,start,n,level,pan);
     }
+    if(session){
+      function lead(...args){
+        if(jobs)jobs.push(()=>monsoonVoice(...args));else monsoonVoice(...args);
+      }
+      return BengaluruSessions.arrangement(session,b,{voice,time,hit,lead,random});
+    }
+    const chord=harmony[b], root=chord[0], next=harmony[(b+1)%16][0];
     if(dhol)return dholBar(b,chord,root,turn,sparse,voice,time);
     if(house)return clubBar(b,chord,root,turn,sparse,voice,time);
     if(rain)return monsoonBar(b,chord,root,turn,sparse,voice,time);
@@ -575,6 +582,11 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
   }
   const taps=[887,1103,1319,1549].map(n=>new Float32Array(n));
   let delayLeft=0,delayRight=0,lowL=0,lowR=0;
+  let tapeSeed=91273,tapeL=0,tapeR=0;
+  function tapeNoise(){
+    tapeSeed=(Math.imul(tapeSeed,1664525)+1013904223)>>>0;
+    return tapeSeed/2147483648-1;
+  }
   const echoL=Math.round(step*3),echoR=Math.round(step*5);
   function mixBar(b,from=b*bar,end=(b+1)*bar) {
     for(let i=from;i<end;i++){
@@ -594,9 +606,16 @@ function createRushMusic(audioContext, destinationNode, trackIndex, fadeIn) {
       const r=R[i]+.77*delayRight+.13*delayLeft+wetR;
       // Short seam fades and gentle saturation leave room for engine sounds.
       const edge=Math.min(1,i/69,(size-i)/450,Math.abs(i-bar)/64);
-      const vol=rain?1.58:jazz?1.41:rush?1.18:1.26;
-      const cutoff=rain?.54:.82;
+      const vol=session?1.65:rain?1.58:jazz?1.41:rush?1.18:1.26;
+      const cutoff=session?.49:rain?.54:.82;
       lowL+=cutoff*(l-lowL);lowR+=cutoff*(r-lowR);
+      // Low stereo noise floor for these two sessions, kept below quiet
+      // notes and inside the seam fade. Use a separate seed from the score.
+      if(session){
+        tapeL+=.28*(tapeNoise()-tapeL);
+        tapeR+=.28*(tapeNoise()-tapeR);
+        lowL+=.003*tapeL;lowR+=.003*tapeR;
+      }
       L[i]=edge*.89*Math.tanh(vol*lowL);
       R[i]=edge*.89*Math.tanh(vol*lowR);
     }

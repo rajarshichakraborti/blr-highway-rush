@@ -5,7 +5,7 @@ const collisionDamage=(()=>{
  const zones=['front','rear','left','right'];
  const percent=n=>Number.isFinite(n)?clamp(n,0,100):0;
  function setup(g,saved){
-   g.damage={};
+   g.damage={};g.wheelShock=0;
    for(const key of ['total',...zones])g.damage[key]=percent(saved?.damage?.[key]);
  }
  function wear(g,{zone,loss=0,side=0,mass=1600,kind}){
@@ -31,27 +31,44 @@ const collisionDamage=(()=>{
  }
  function add(g,event){
    if(!wear(g,event))return;
+   // A side impact can kick the wheels out of alignment for a moment. An
+   // ordinary brush or a bike contact should leave only panel marks.
+   if((event.zone==='left'||event.zone==='right')&&(event.mass??1600)>=800){
+     const impulse=Math.hypot(event.loss||0,(event.side||0)*4.8);
+     const strength=clamp((impulse-17)/30,0,1);
+     if(strength>Math.abs(g.wheelShock||0))g.wheelShock=(event.zone==='left'?-1:1)*strength
+   }
    if(event.kind==='thar'&&g.pursuit){
      const kg=g.car.weight||1650,ratio=kg/event.mass;
      vehicle(g.pursuit,event.zone,event.loss*ratio,event.side*ratio,kg,true)
    }
    if(typeof driverTalk!=='undefined')driverTalk.clearMeter(g)
  }
- function power(g){return 1-.0028*g.damage.total}
- function speed(g){return 1-.0022*g.damage.total}
+ // An intact radiator and drivetrain shrug off a few parking scrapes.
+ // Scale mechanical loss above that band to keep the original worst case.
+ const wearLoad=g=>clamp((g.damage.total-6)/94,0,1);
+ function power(g){return 1-.28*wearLoad(g)}
+ function speed(g){return 1-.22*wearLoad(g)}
+ function cooling(g){return 1-.48*clamp((percent(g.damage.front)-24)/76,0,1)}
+ function hotRisk(g){return !g.daily&&!g.mission&&!g.multi&&cooling(g)<.96}
  function summary(g){
    if(!g.damage?.total)return '';
-   return '<p class="wearNote">Damage '+Math.round(g.damage.total)+'% · Acceleration −'+Math.round((1-power(g))*100)+'% · Top speed −'+Math.round((1-speed(g))*100)+'%</p>'
+   let details=wearLoad(g)?' · Acceleration −'+Math.round((1-power(g))*100)+'% · Top speed −'+Math.round((1-speed(g))*100)+'%':' · Cosmetic only';
+   if(hotRisk(g))details+=' · Cooling −'+Math.round((1-cooling(g))*100)+'%';
+   if(Math.abs(g.wheelShock||0)>.1)details+=' · Steering recovering';
+   return '<p class="wearNote">Damage '+Math.round(g.damage.total)+'%'+details+'</p>'
  }
  function hud(g){
    const meter=$('#damage');
    if(!meter)return;
    const value=Math.round(g.damage.total);
-   if(meter.dataset.value===String(value))return;
-   meter.dataset.value=String(value);
+   const label=Math.abs(g.wheelShock||0)>.1?'Wheel hit':hotRisk(g)?'Radiator hit':'Damage';
+   const key=label+value;
+   if(meter.dataset.value===key)return;
+   meter.dataset.value=key;
    meter.hidden=!value;
    meter.classList.toggle('severe',value>=60);
-   meter.textContent='Damage '+value+'%'
+   meter.textContent=value+'% · '+label
  }
- return {setup,add,vehicle,power,speed,summary,hud}
+ return {setup,add,vehicle,power,speed,cooling,summary,hud}
 })();

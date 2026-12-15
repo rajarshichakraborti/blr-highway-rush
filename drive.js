@@ -6,7 +6,7 @@ const driveModes=[
  {name:'Dynamic', response:1.25, steering:1.16, engine:1.19, top:1, note:'S mode · Faster launch, higher revs and sharper turn-in. Watch the heat.'}
 ];
 let mapRoute=0, mapLong=false, mapFocus=-1,mapSection=null,mapReverse=false;
-const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,(prefs.job?prefs.job==='pickup':prefs.reverse));
+const selectedRoute=(i=ri)=>runRoute(i,prefs.longDrive,prefs.section,(prefs.job?['pickup','friend'].includes(prefs.job):prefs.reverse));
 const previewRoute=()=>runRoute(mapRoute,mapLong,mapSection,mapReverse);
 function directionLabel(r,reverse){
  if(r.loop)return reverse?'Anticlockwise':'Clockwise';
@@ -37,10 +37,10 @@ function graphicsSettings(){
    look==='original'?(mesh?'Original car artwork on 3D bodywork.':'Original car artwork and traffic.'):
    mesh?'Sculpted bodywork, custom wheels and reflections.':'Enhanced glass, mirrors and brake lights.';
  return '<div class="region">Car style</div>'+presets('carLook',looks,look)+
-   '<p class="note">'+note+' All styles use the same wide view.</p>'+
+   '<p class="note">'+note+' Switch graphics below to change the camera framing.</p>'+
    '<div class="region">Graphics</div>'+
-   presets('visualStyle',[['3d','WebGL 3D'],['cinematic','Cinematic'],['standard','Standard']],visualStyle)+
-   '<p class="note">'+(typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'WebGL 3D renders cars and roads in real time. Cinematic and Standard use less power.')+'</p>'
+   presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
+   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -122,7 +122,7 @@ function syncTools(){
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }
 function routePicker(){
- pickRoute(ri,prefs.section,(prefs.job?prefs.job==='pickup':prefs.reverse))
+ pickRoute(ri,prefs.section,(prefs.job?['pickup','friend'].includes(prefs.job):prefs.reverse))
 }
 function pickRoute(i,section=null,reverse=section?.reverse??false,long=prefs.longDrive){
  panel='routes';mapRoute=i;mapLong=long;mapSection=section;mapFocus=-1;mapReverse=!!reverse;
@@ -150,6 +150,8 @@ function showPreview(i){
   endpoints(r)+
  '<div class="presets lengths">'+[[0,'Sprint',r.km],[1,'Long drive',r.longKm]].map(([v,t,k])=>'<button data-long="'+v+'" aria-pressed="'+(mapLong==v)+'">'+t+' · '+kmLabel(k)+'</button>').join('')+'</div>'+
  '<div class="goRow">'+btn('useRoute',icon('mapIcon')+'Select route',true)+'<button data-cmd="share" title="Copy setup link" aria-label="Copy setup link">'+icon('linkIcon')+'Copy link</button></div><p class="note">Illustrated routes and simulated distances for gameplay.</p>';
+ if(typeof missionStamps==='function')missionStamps(r,box);
+ if(typeof routeCheck!=='undefined')routeCheck.attach(r,box);
  paintAtlas()
 }
 function endpoints(r){

@@ -98,7 +98,9 @@ const powertrain=(()=>{
   const load=pedal&&!g.brake&&s.rpm>=heatPoint;
   const severity=clamp((s.rpm-heatPoint)/1000,0,1);
   const rise=(.067+.135*severity)*(s.petrol?.66:1)*(g.boost?1.46:1);
-  const cool=pedal&&!g.brake?.105:.21;
+  // Front-end damage reduces heat rejection. Lifting off always cools the engine.
+  const cooling=g.damage&&typeof collisionDamage!=='undefined'?collisionDamage.cooling?.(g)??1:1;
+  const cool=(pedal&&!g.brake?.105:.21)*cooling;
   s.heat=clamp(s.heat+dt*(load?rise:-cool),0,1);
   if(!s.hot&&s.heat>=.92){
     s.hot=true;message('Engine hot · Lift off','hit',1.65)

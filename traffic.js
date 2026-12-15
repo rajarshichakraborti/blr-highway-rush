@@ -45,6 +45,29 @@ function makeTraffic() {
       box(0,y,400,3,0,'#fff8d492');
     });
   }
+  // Paint the interior under the reflected sky. Cache the details in the
+  // sprite, including the subtle, seeded grit thrown up by the rear tyres.
+  function passenger(x,y,r,coat){
+    box(x-r*.47,y+r*.42,.94*r,1.26*r,1,'#111a23');
+    g.save();g.translate(x,y);g.scale(r,r);
+    path('M-.97 .07C-.98 -.79 -.59 -1.07 .14 -1.08C.78 -1.04 .96 -.47 .88 -.14L1.02 .06L.94 .42L.8 .43Q.68 .97 .34 1.07L-.36 1.04L-.8 .49L-.92 .51L-1 .23Z','#0a111a');
+    g.restore();
+    g.save();g.translate(x,y);g.scale(r,r);
+    path('M-1.89 4V2.2Q-1.85 1.74 -1.22 1.51L-.51 1.17Q-.12 1.42 .51 1.14L1.44 1.53Q1.85 1.71 1.92 2.45V4Z',coat);
+    g.restore();
+    line('M'+(x-r*.83)+' '+(y-r*.44)+'q'+(r*.53)+' '+(-r*.88)+' '+(r*1.27)+' '+(-r*.37),'#ffffff21',1.8)
+  }
+  function grit(y,h){
+    g.save();g.globalCompositeOperation='source-atop';
+    box(0,y,400,h,0,v(y,h,'#94683a00','#ad78441a','#d5ad8144'));
+    let n=569;const rand=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296);
+    for(let i=0;i<370;i++){
+      const px=rand()*400,py=y+h*(1-rand()**2);
+      g.fillStyle=rand()>.46?'#59442d44':'#e5cea953';
+      g.fillRect(px,py,.7+rand()*2.3,.4+rand()**4*3.6)
+    }
+    g.restore()
+  }
   function tire(x,y,w,h) {
     box(x,y,w,h,8,u(x,w,'#242738','#070810','#131726','#0a0b10','#292937'),'#04070b',2);
     for(let i=1;i<5;i++)box(x+w*i/5,y+2,1.8,h-4,1,'#050509');
@@ -90,6 +113,13 @@ function makeTraffic() {
   });
   box(75,77,250,117,39,'#ca7803','#ffde83',3);
   glass('M117 87H283Q314 87 314 117V153Q314 182 283 182H117Q86 182 86 153V117Q86 87 117 87Z',87,95);
+  clip('M117 87H283Q314 87 314 117V153Q314 182 283 182H117Q86 182 86 153V117Q86 87 117 87Z',()=>{
+    path('M99 109L173 115L177 163H108Z M302 106L220 114L219 168H286Z',v(102,66,'#688b91','#b8b597','#524132'));
+    line('M98 94L139 175M303 95L267 177M102 113H299','#131b1b',6);
+    passenger(202,134,19,'#55473a');
+    passenger(126,156,20,'#1b242e');
+    path('M86 85H314V176L276 172L251 158L155 152L86 165Z',v(87,88,'#9daeb896','#34435a66','#13212c35'))
+  });
   // Reflective strips along the hood and yellow commercial number panel.
   pair(()=>{
     path('M32 209H121L132 224H40Z','#de291f','#a94b14',2);
@@ -117,6 +147,8 @@ function makeTraffic() {
   box(25,413,350,18,8,v(413,18,'#0d1017','#444e57','#080b10','#0f0e10'),black,3);
   box(63,435,274,7,3,metal(),'#16171b',1.5);
 
+  line('M85 252L84 205M320 249L321 201','#422e2240',2);
+  grit(330,109);
   // Bengaluru BMTC. Keep the blue roof, waistband and large fleet lettering
   // visible at a distance so it reads differently from the yellow school coach.
   start('bus',485);
@@ -133,15 +165,45 @@ function makeTraffic() {
   pair(()=>{
     lamp(22,26,37,14);
     line('M32 69L367 69','#4e6471',1);
-    box(52,155,81,40,11,'#101f32aa');
-    box(79,175,31,39,6,'#101e3088');
+    path('M30 82L146 119V157L30 191Z',v(83,108,'#9bb6c6','#596976','#9d9475'));
+    line('M33 109L150 132 M67 90V185M112 101V177','#101c26',5);
+    line('M78 221V81M107 79L158 118','#d1cb9b',3);
+    line('M127 123V203','#4f5251',3);
+    line('M82 100H49V185','#263442',5);
+    box(45,167,80,40,10,'#152435');
+    line('M47 175Q49 167 58 167H108','#42505e',2);
+
+  });
+  clip('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',()=>{
+  path('M94 75H306L247 124H154Z',v(75,49,'#203040','#38414a','#262a31'));
+  path('M121 75L161 110H167L143 75Z M263 75L229 110H235L282 75Z','#f8f4bb96');
+  box(154,121,92,25,2,'#8494a2');
+  passenger(232,143,12,'#2a3946');passenger(174,145,13,'#192537');
+  passenger(99,156,23,'#383842');passenger(264,161,19,'#463a38');passenger(325,174,19,'#101a26');
+  box(31,191,338,9,1,'#0d1520');
+  line('M31 192H369','#9bacb54a',2);
+  path('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',v(75,151,'#a4b8ce8a','#4b648668','#18203526','#08101a5a'));
+  path('M32 75H164L69 213H32Z M208 75H244L173 222H143Z','#b2d8f826');
+  line('M34 76H366','#fff4bfcc',2);
   });
   box(3,247,394,161,1,v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
   path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#f4faff');
   box(3,248,394,160,0,contour());
   box(63,289,274,117,6,v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
   line('M70 292H330','#4b9aff',2);
-  word('BMTC',200,350,63,'#ffffff',230);
+  word('BMTC',200,343,48,'#ffffff',195);
+  pair(()=>{
+    box(75,315,15,3,1,metal());
+    line('M11 283H389 M7 405H393','#012358',1.1);
+    for(let y=0;y<3;y++)box(105,295+y*4,93,2.1,1,'#0f306a');
+    box(21,274,56,5,1,'#f1f7ff94');
+    box(27,49,28,7,3,'#d78b26');
+    box(40,447,73,31,2,'#121318a1');
+    line('M15 88V242 M17 266V293','#91c6ff63',2)
+  });
+  word('KA 57     •     1046',200,284,11,'#e0eaff',96);
+  box(243,401,33,4,1,steel);
+
   for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
   box(2,410,396,35,10,v(410,35,'#3279ef','#063988','#03286e','#0f1625'),black,2);
   plate(147,414,106,'KA 57 F 1046');
@@ -153,6 +215,7 @@ function makeTraffic() {
     dot(75,328,3,metal());
   });
 
+  grit(346,99);
   // Local school coach with a split rear door, warning lamps and safety grille.
   start('school',508);
   base(40,428,55,79);
@@ -267,6 +330,16 @@ function makeTraffic() {
   path(body,contour());
   glass('M62 99L98 34Q103 24 119 24Q200 19 281 24Q297 24 302 34L338 99Q339 106 329 106H71Q61 106 62 99Z',21,88);
   clip('M62 99L98 34H302L338 99Z',()=>{
+    path('M101 44L288 44L316 80L86 80Z',v(44,39,'#72929e','#bdc9c5','#76684c'));
+    line('M134 35L116 86M258 32L283 93M112 45H294','#141f2b',8);
+    box(186,48,28,8,3,'#16202c');
+    passenger(248,65,14,'#353238');
+    pair(()=>{
+      box(92,70,52,31,11,'#202530');
+      line('M97 77Q100 71 108 71H137','#526272',1.7)
+    });
+    path('M62 24H339V106H62Z',v(22,83,'#aabbccbf','#3c4e6188','#10213658','#09152487'));
+    path('M99 21H269L194 78L84 94Z','#b8d7ea30');
     for(let y=41;y<102;y+=9)box(50,y,300,.9,0,'#b4846d60');
     pair(()=>box(92,78,62,35,15,'#111b2a'));
     box(169,90,62,11,3,'#571b26');
@@ -292,6 +365,14 @@ function makeTraffic() {
   line('M42 238L88 237L117 244H283L312 237L358 238','#929ba0',2.5);
   box(295,245,40,14,7,'#111b27','#b6bcc2',2);
 
+  pair(()=>{
+    line('M37 141L74 144 M41 147L67 151 M54 169L81 165','#ffc4a4ac',1.5);
+    line('M54 171L54 176L117 166','#20273075',2);
+    line('M26 215Q130 201 199 207','#6d76865c',1.5);
+    line('M75 195H90M77 199H90','#414546',1.4);
+    dot(93,213,2.8,'#69707a')
+  });
+  grit(196,59);
   // Silver compact van
   start('van',423);
   base(46,347,48,75);
@@ -576,13 +657,162 @@ function busLights(c,g,o,x,y,w){
     c.fillStyle='#ffc354';c.fillText(busDestination(g.route,o.z),200,46,224)
   }
   const b=o.boarding,m=o.pullOut;
+  const cue=typeof trafficIntent==='function'&&trafficIntent(g,o);
   let direction=0;
   if(b&&b.q-o.q<42)direction=b.left<.65?1:-1;
+  else if(cue)direction=cue.dir;
   else if(m&&m.elapsed>0)direction=Math.sign((m.elapsed>m.seconds+m.hold?m.home:m.to)-o.x);
   if(direction&&Math.floor(g.time*3)%2===0){
     const left=direction<0?20:354;
-    c.fillStyle='#ff9400';c.fillRect(left-4,299,34,29);
+    c.fillStyle='#ffa014';c.fillRect(left-4,299,34,29);
+    c.fillRect(left-4,43,35,16);
+    c.fillStyle='#ffeb9f';c.fillRect(left-1,46,29,10);
+    c.fillStyle='#ff901535';c.fillRect(left-9,294,44,39);
     c.fillStyle='#ffed96';c.fillRect(left,304,26,18)
   }
   c.restore()
+}
+
+// Near-lane coachwork. Each side projects from the matching rear sprite to
+// a point farther along the same road, even on a bend or climbing a flyover.
+// Work is proportional to visible vehicles. There are no per-frame textures.
+function localTrafficSide(c,g,o,x,y,w,h,project){
+ const bus=o.type==='bus',taxi=o.type==='cab',auto=o.type==='auto';
+ if(!(bus||taxi||auto)||o.z-g.dist>62||o.opposing)return;
+ const dir=x<W/2?1:-1, radius=bus?.478:taxi?.412:.443;
+ if(Math.abs(x-W/2)<w*radius)return;
+ const length=bus?10.7:taxi?3.98:2.56;
+ const nose=project(o.z+length),s=nose.u*widths[o.type]/w;
+ const a=x+dir*w*radius,b=nose.x+(o.x+dir*radius*widths[o.type])*nose.u;
+ const delta=dir*(b-a);
+ if(!(s>0&&s<1.01&&delta>1.2&&delta<w*2.8)||Math.min(a,b)>W||Math.max(a,b)<0)return;
+ const height=nose.y-y;
+ const t=q=>q/(s+(1-s)*q),scale=r=>1+(s-1)*r;
+ function vertex(q,v,init=false){
+   const r=t(q),bh=h*v*scale(r),xx=a+(b-a)*r+bh*(o.lean||0),yy=y+height*r-bh;
+   if(init)c.moveTo(xx,yy);else c.lineTo(xx,yy)
+ }
+ function panel(paint,...p){
+   c.beginPath();for(let j=0;j<p.length;j+=2)vertex(p[j],p[j+1],!j);
+   c.closePath();c.fillStyle=paint;c.fill()
+ }
+ const band=(color,from,to,low,high)=>panel(color,from,low,to,low,to,high,from,high);
+ c.save();
+ c.globalAlpha*=Math.min(1,(delta-1.2)/4,(w-18)*.125,(62-o.z+g.dist)/14);
+ // The roadway shows through below the sill, except beneath the tyres.
+ panel('#10121c63',0,.008,1,.008,1,.077,0,.082);
+ // The roof and underbody run across the full width. Their rear ends
+ // disappear naturally behind the original rear sprite.
+ const shade=g.night;
+ const across=(p,q,v1,v2,rear,front,color)=>{
+   c.fillStyle=color;c.beginPath();
+   for(const [depth,high,edge] of [[p,v1,rear],[q,v2,front],[q,v2,1-front],[p,v1,1-rear]]){
+     const r=t(depth),taper=scale(r);
+     c.lineTo(a+(b-a)*r-dir*w*radius*2*edge*taper+h*high*taper*(o.lean||0),y+height*r-h*high*taper)
+   }
+   c.closePath();c.fill()
+ };
+ across(0,.997,.008,.016,.04,.05,'#10131a6a');
+ across(0,.99,.104,.10,0,.02,'#141925');
+ if(taxi){
+   // Draw front-to-back so that a high camera sees the roof over the windscreen.
+   across(.765,.975,.59,.524,.015,.055,shade?'#717f90':'#c2caca');
+   across(.579,.765,.898,.59,.034,.02,'#556576');
+   across(.25,.59,.921,.898,.007,.028,shade?'#a1aec7':'#ebece6');
+   across(.25,.59,.921,.898,.053,.084,shade?'#9dacc2':'#f6f6f1');
+   across(0,.29,.604,.92,.028,.006,shade?'#8896ab':'#b3bcca');
+   across(.049,.262,.643,.9,.065,.062,shade?'#27374d':'#657789')
+ }else if(bus)across(0,.954,.965,.97,.015,.016,g.night?'#254582':'#5186c8');
+ else across(0,.795,.953,.947,.045,.025,g.night?'#b99537':'#f1c34c');
+ const trim=shade?'#556483':'#85949b';
+ const dark='#101b29', pane=shade?'#232f4b':'#34485b';
+ if(bus){
+   panel(shade?'#153975':'#1050a0',0,.092,.986,.092,1,.3,.997,.88,.954,.973,0,.966);
+   band('#172235',0,1,.086,.148);
+   band('#09336c',0,.994,.165,.291);
+   band(shade?'#a6bbc9':'#e5e6d7',0,.99,.438,.472);
+   band('#101924',0,.989,.49,.895);
+   for(let i=0;i<8;i++){
+      const q=i*.12+.011,u=q+.109;
+      band(pane,q,u,.527,.87);
+      band(trim,q,u,.821,.863);
+      panel('#b4d4e833',q,.85,u,.87,q+.074,.74,q,.68);
+      band(dark,q,u,.73,.75);
+      band('#1c2a3a',q+.018,u-.023,.522,.602+(i%3)*.028);
+      band('#17202a73',q,u,.317,.325)
+   }
+   band('#6ba2cf',0,.954,.94,.966);
+   for(const q of [.08,.48,.91])band('#ed9337',q,q+.022,.212,.242)
+ }else if(taxi){
+   panel(shade?'#8693a9':'#c6ccd0',-.02,.158,.977,.158,1,.452,.95,.535,.765,.594,.581,.894,.278,.92,.055,.617,-.01,.587);
+   panel(pane,.105,.605,.301,.88,.56,.855,.724,.594);
+   panel('#839bb2',.165,.685,.301,.88,.56,.855,.59,.797);
+   panel(dark,.38,.606,.421,.871,.45,.868,.417,.596);
+   band('#586370',0,.943,.167,.215);
+   band('#73818e',.05,.941,.542,.56);
+   band('#ffffffa6',0,.928,.56,.583);
+   for(const q of [.22,.46])band('#65707c',q,q+.077,.48,.498);
+   band('#394151',.644,.746,.603,.673)
+ }else{
+   panel('#036449',0,.16,.85,.178,1,.399,.97,.55,0,.55);
+   panel('#101e21',0,.51,1,.506,.855,.868,0,.857);
+   panel(shade?'#b58929':'#dea52d',0,.49,.235,.509,.303,.842,.91,.852,.794,.952,0,.953);
+   band('#17191c',.162,.223,.516,.931);
+   band('#7e8880',.734,.756,.512,.884);
+   band('#acb4a9',.372,.676,.608,.79);
+   band('#394444',.4,.618,.53,.702);
+   band('#bc9c38',0,.904,.402,.433)
+ }
+ // The fore and aft hubs share the front/rear projection, so their lowest
+ // points stay on the road surface as the vehicle pulls away from the camera.
+ for(const q of (bus?[.223,.78]:taxi?[.19,.802]:[.24])){
+   const r=t(q),ry=h*scale(r)*(bus?.145:taxi?.205:.13),rx=delta*(t(q+.05)-t(q-.05))*(bus?.49:taxi?.76:.87);
+   if(rx<.8)continue;
+   c.save();c.translate(a+(b-a)*r,y+height*r-ry);c.scale(rx,ry);
+   c.fillStyle='#101219';c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();
+   c.fillStyle=trim;c.beginPath();c.arc(0,0,.59,0,Math.PI*2);c.fill();
+   c.fillStyle='#252f3b';c.beginPath();c.arc(0,0,.36,0,Math.PI*2);c.fill();
+   if(rx>4){c.rotate(o.z/(bus?.46:.32));c.fillStyle='#b6bbc0';for(let j=0;j<5;j++){c.rotate(Math.PI*.4);c.fillRect(-.067,.112,.134,.371)}}
+   c.restore()
+ }
+ c.restore()
+}
+
+// Reflections slide across the glass with travel, not elapsed time. Keep all
+// motion signals visible when the player has switched the sound off.
+function localTrafficDetail(c,g,o,x,y,w,h,img){
+ const bus=o.type==='bus',auto=o.type==='auto',cab=o.type==='cab';
+ const cue=o.merge&&typeof trafficIntent==='function'&&trafficIntent(g,o);
+ if(!(bus||cab||auto||cue))return;
+ c.save();c.translate(x,y);c.transform(1,0,-(o.lean||0),1,0,0);
+ c.scale(w/400,w/400);c.translate(-200,-img.height*200/img.width);
+ if((bus||auto||cab)&&w>45){
+   c.save();c.globalAlpha*=Math.min((w-45)/16,1);
+   const a=bus?42:auto?118:108,b=bus?82:auto?98:31;
+   const span=400-2*a,phase=.5+.5*Math.sin(o.z*.071+(o.phase||0)+o.x*.19);
+   const px=a+(.26+.54*phase)*span,base=b+(bus?122:auto?65:52);
+   c.fillStyle=g.night?'#d7def923':'#dbe9ec2a';
+   c.beginPath();c.moveTo(px,b);c.lineTo(px+span*.17,b);
+   c.lineTo(px-span*.03,base);c.lineTo(px-span*.2,base);c.fill();c.restore()
+ }
+ if(cue&&cue.dir){
+   c.translate(200,0);c.scale(cue.dir,1);
+   if(!auto&&cue.check>.02){
+     // A glimpse of visor as the rider looks towards the new lane.
+     c.save();c.globalAlpha*=cue.check;
+     c.translate(0,143);c.rotate(.21*cue.check);c.translate(-200,-143);
+     c.drawImage(img,244,0,313,300,122,0,156.5,150);
+     c.fillStyle='#102233';c.beginPath();c.moveTo(267,28);c.quadraticCurveTo(295,42,285,103);
+     c.lineTo(237,111);c.lineTo(224,59);c.closePath();c.fill();
+     c.fillStyle='#a0c6de';c.fillRect(230,57,53,7);
+     c.restore()
+   }
+   if(Math.floor(g.time*4)%2===0){
+     const ax=auto?152:87,ay=auto?315:515;
+     c.fillStyle='#ff9e0954';c.beginPath();c.arc(ax,ay,auto?39:63,0,Math.PI*2);c.fill();
+     c.fillStyle='#ffae17';c.fillRect(ax-24,ay-18,48,36);
+     c.fillStyle='#fff097';c.fillRect(ax-17,ay-11,34,22)
+   }
+ }
+ c.restore()
 }

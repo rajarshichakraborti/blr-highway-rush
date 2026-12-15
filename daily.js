@@ -119,15 +119,18 @@ const commute=(()=>{
    if(best)storage.set(bestKey(d),result);
    const showBoard=typeof dailyBoard!=='undefined'&&dailyBoard.enabled&&d.key===today();
    const centis=Math.round(total*100);
+   const canRaceBest=best?!!record:!!ghostTape.decode(saved?.code,g.route.length);
    const verdict=diff===0?'Dead heat':diff<0?'You beat '+(d.demo?'the ghost':d.friend?'your friend':d.tape?'your ghost':'the target')+' by '+Math.abs(diff).toFixed(2)+'s':'Missed by '+diff.toFixed(2)+'s';
    sheet(diff<0?'You did it!':diff===0?'Photo finish':'Go again?',
      '<div class="region">'+title(d)+'</div><div class="bigtime">'+time(total)+'</div>'+
      '<p class="outcome">'+verdict+'</p>'+
+     (typeof timeLog==='undefined'?'':timeLog.result(g,total,true,best))+
+     (canRaceBest?btn('raceBest',icon('timer')+'Race my best ghost',true):'')+
      '<div class="resultRow"><span>Drive<strong>'+time(g.time)+'</strong></span><span>'+g.hits+' hit'+(g.hits===1?'':'s')+'<strong>+'+3*g.hits+'s</strong></span><span>'+g.reds+' red light'+(g.reds===1?'':'s')+'<strong>+'+5*g.reds+'s</strong></span></div>'+
      surfaceResult()+'<p class="note">'+(best?'New personal best':'Best '+time(saved.total))+' · '+d.label+' '+time(d.target)+'<br>'+(record?'Share your ghost. Friends get your car, route, traffic and weather.':'Share your time. This run has no replay.')+'</p>'+
      (showBoard?dailyBoard.markup(centis,false):'')+
-     btn('dailySend',icon('linkIcon')+'Challenge a friend',true)+
-     '<div class="dailyExtras">'+btn('start','Retry')+btn('dailyCopy','Copy link')+'</div>'+btn('quit','Back to garage'),false);
+     btn('dailySend',icon('linkIcon')+'Challenge a friend',!canRaceBest)+
+     '<div class="dailyExtras">'+btn('start','Retry')+btn('dailyCopy','Copy link')+'</div>'+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee & times'))+btn('quit','Back to garage'),false);
    if(showBoard)dailyBoard.mount(d.key,centis)
  }
  function invite(){
@@ -168,6 +171,13 @@ const commute=(()=>{
      showRoute(briefing.i);grid.pick()
    }
    else if(cmd==='goDaily')go();
+   else if(cmd==='raceBest'&&active&&mode==='done'){
+     const saved=previous(active),candidate=saved&&saved.total<=result.total?saved:result;
+     const tape=ghostTape.decode(candidate?.code,active.route.length);
+     // Keep the fixed daily grid and the player's pre-challenge garage intact.
+     if(tape)active={...active,tape,sharedCode:candidate.code,target:score(tape.total),demo:false,friend:false,label:'Personal best'};
+     start()
+   }
    else if(cmd==='dailyCopy'||cmd==='dailySend')share(cmd==='dailySend');
    else if(cmd==='driveMode'&&g?.daily)message('Auto · fixed for this race','bonus',.9);
    else return false;

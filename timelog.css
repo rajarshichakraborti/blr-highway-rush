@@ -1,0 +1,60 @@
+/* A save offer stays within the current sheet or beside Quick Drive.
+   Native details keep the sector breakdown accessible without another modal. */
+.logAsk,.logCoach,#driveLog{
+ margin:12px 0;
+ padding:13px 15px;
+ border:1px solid #ffffff25;
+ border-radius:10px;
+ background:#111b26;
+ text-align:left;
+ font:400 14px/1.42 Body,Arial,sans-serif;
+ color:#d3dce5;
+ font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
+.logAsk{background:linear-gradient(118deg,#212f25,#111c20 92%);border-color:#d3ff6d50}
+.logAsk>b,#driveLog>b{display:block;font:700 21px/1.18 Cond,Arial,sans-serif;color:#fff}
+.logAsk>span,#driveLog>span{display:block;font-size:13px;margin-top:4px}
+.logActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.logActions button{
+ flex:1 1 auto;
+ min-height:43px;
+ padding:6px 10px;
+ color:#e8edf2;
+ border-radius:7px;
+ border:1px solid #ffffff40;
+ background:#111a21;
+ font:700 13px/1.2 Body,Arial,sans-serif;
+}
+.logActions button[data-cmd=timeSave]{background:var(--lime);color:#162206;border-color:var(--lime)}
+.logActions button[data-cmd=timeConfirm]{color:#ffb799}
+.logAsk>[data-launch]{gap:5px;min-height:35px;font-weight:bold;color:#8deaff;margin:5px 0 -7px}
+.logAsk>[data-launch] svg{width:12px;height:12px}
+.logCoach{font-size:13px;background:#090f16;border-color:#ffffff12}
+.logCoach>strong{display:block;color:var(--lime);margin-bottom:4px}
+.logSplits{margin-top:4px}
+.logSplits summary{padding:9px 0 5px;cursor:pointer;color:#8deaff;font-weight:700}
+.logSplits summary:focus-visible{outline:2px solid white;outline-offset:3px}
+.logSplits>div{display:flex;gap:8px;align-items:center;padding:7px 0 4px;border-top:1px solid #ffffff20}
+.logSplits span{flex:1}
+.logSplits b{color:white}
+.logSplits small{font-size:12px;min-width:52px;text-align:right}
+.logSplits .faster{color:var(--lime)}
+.logSplits .slower{color:#ffc493}
+#driveLog .lineItem{font-size:14px;flex-wrap:nowrap}
+#driveLog .lineItem strong{white-space:nowrap}
+#homeLogAsk{margin:0 0 12px;background:#101d23f2;padding:10px 12px;box-shadow:0 5px 18px #0004}
+#homeLogAsk>b{font-size:19px}
+#homeLogAsk>span{font-size:12px;margin-top:2px}
+#homeLogAsk .logActions{margin-top:8px;gap:6px}
+#homeLogAsk .logActions button{padding:4px 7px;min-height:40px;font-size:12px}
+@media(max-height:550px) and (orientation:landscape){
+ #homeLogAsk{padding:7px 8px;margin-bottom:9px}
+ #homeLogAsk .logActions button{font-size:11px;min-height:34px}
+}
+@media(max-width:380px){
+ .logAsk,.logCoach,#driveLog{padding:10px 11px}
+ .logActions button{font-size:12px;padding:4px 7px}
+}
+#driveLog summary{cursor:pointer;padding-top:12px;color:#8deaff;font:700 13px Body,Arial,sans-serif}
+#driveLog summary:focus-visible{outline:2px solid white;outline-offset:3px}

@@ -1,5 +1,15 @@
 # BLR Highway Rush · 15 December 2026
 
+## 21 · Cinematic and Darshini
+
+- The earlier car artwork returns in the Cinematic chase view with richer shadows, reflective windows, body lean and traffic that signals its moves. WebGL remains available. Saved choices carry over.
+- Visit Darshini from the garage for filter coffee, private driving history, personal bests and a shortcut to the food run. The optional save prompt appears after a run or when you return. Daily submissions stay separate.
+- Choose Breakfast Run, Bar Pickup, Friend Drop or First Song on NICE Road. Each checks how you arrive. The concert is fictional.
+- NICE Road follows a simplified [OpenStreetMap trace](nice-road.json) in both directions. The maps offer real-world directions separately. Auto lighting follows the device clock.
+- The original radio adds Mallige and Filter Coffee alongside Male Hani. Music dips for warnings. Saved Spotify and YouTube Music links open the respective service.
+- Three clean passes refill 35% boost in regular solo driving. A hit or red light resets the chain. Steering, braking, wet grip and impact feedback vary by car and condition.
+- Daily runs add sector feedback and a personal ghost retry. Multiplayer offers rematches. Scoring keeps points separate from contact and red-light time penalties.
+
 ## 20 · Original cars and wider traffic view
 
 - **Original** is the default across all 15 garage choices. It brings back the earlier rear glass, badges, lights and bumper artwork. In WebGL the artwork follows the 3D body when the car turns, brakes or takes damage. The two Jeep Compass engines share one finish.
