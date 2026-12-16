@@ -6,7 +6,12 @@ function createDriveAudio(ctx, master) {
   const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
   const eight = [0,.112,.203,.326,.449,.585,.725,.863,1.08];
   const manual = [0,.164,.302,.486,.664,.833,1.08]; // Compass MultiJet, auto-shifted
-  const cache = new Map();
+  const cache = new Map(), recordings=new Map(), recordingJobs=new Map();
+  function recording(id){
+    if(recordingJobs.has(id))return recordingJobs.get(id);
+    const job=fetch('audio/'+id+'.wav').then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(b=>{recordings.set(id,b);return b}).catch(()=>null);
+    recordingJobs.set(id,job);return job
+  }
   let seed = 1733, scene = null, side = 1;
   const unit = v => Math.max(0, Math.min(1, v));
   function random() {
@@ -120,17 +125,34 @@ function createDriveAudio(ctx, master) {
     src.start(ctx.currentTime,offset);
     return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
   }
+  // Game sound design. Resonance, load gain and intake rise are tuned
+  // by model rather than changing the actual firing rate from the tach.
+  const resonance={
+    a4:[205,.39,.57],q5:[177,.32,.53],a6:[161,.31,.44],q3:[221,.36,.64],
+    q7:[128,.47,.45],q7old:[137,.57,.51],merc:[181,.3,.55],bmw:[266,.53,1.04],
+    macan:[230,.56,.94],cayenne:[149,.55,.57],compasspetrol:[323,.44,.86],
+    compass:[240,.46,.42],octavia:[216,.43,.67],rapid:[307,.49,.91],city:[373,.51,1.17]
+  };
   function begin(type,wet,pack){
     const output=gain(master), env=texture(false);
     const motor=layer(output,exhaust(type),'lowpass',440,-1);
+    // Parallel bandpass branch taps the existing source, adding no extra
+    // sampler, network requests or idle/background audio.
+    const intake=gain(output),resonator=band(intake,'bandpass',250,1.8);
+    motor.src.connect(resonator);
     const cleanMotor=motor.src.onended;
-    motor.src.onended=()=>{cleanMotor();output.disconnect()};
+    motor.src.onended=()=>{cleanMotor();resonator.disconnect();intake.disconnect();output.disconnect()};
     const air=layer(output,env,'lowpass',390,-2,.32);
     const tires=layer(output,env,'bandpass',680,.88,1.42);
     const rain=wet ? layer(output,texture(true),'lowpass',4800,-2) : null;
     output.gain.setTargetAtTime(1,ctx.currentTime,.018);
     const turbo=layer(output,env,'bandpass',1600,4.7,.73);
-    const s={type,pack,output,motor,air,tires,rain,turbo,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    const s={type,pack,output,motor,air,tires,rain,turbo,resonator,intake,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    if(pack==='factory'){
+      const id=['petrol','macan','compasspetrol'].includes(type)?'petrol-idle':'diesel-idle';
+      recording(id).then(buffer=>{if(scene===s&&buffer&&ctx.state!=='closed')s.recorded=layer(output,buffer,'lowpass',850,.2)});
+      recording('bus-idle');recording('petrol-idle');
+    }
     if(pack!=='factory'&&typeof engineBanks!=='undefined'){
      engineBanks.load(ctx,pack).then(bank=>{
        if(scene===s&&bank&&ctx.state!=='closed')s.samples=engineBanks.attach(ctx,output,bank)
@@ -146,7 +168,7 @@ function createDriveAudio(ctx, master) {
     s.output.gain.cancelScheduledValues(t);
     s.output.gain.setTargetAtTime(0,t,.013);
     s.samples?.close();
-    for(const layer of [s.motor,s.air,s.tires,s.rain,s.turbo]){
+    for(const layer of [s.motor,s.air,s.tires,s.rain,s.turbo,s.recorded]){
       if(layer)layer.src.stop(t+.09);
     }
   }
@@ -190,7 +212,20 @@ function createDriveAudio(ctx, master) {
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
     target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
     const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
-    target(s.motor.level,amount*(s.samples?.09:1),after<.11?.019:.052);
+    const [fundamental,pressure,rise]=resonance[id]||resonance.a4;
+    const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
+    const highLift=id==='city'?unit((rpm-4450)/750):0;
+    const cracked=unit(((g.damage?.front||0)-34)/66);
+    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift);
+    target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
+    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked)*(s.samples?.15:1),.034);
+    const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
+    target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
+    if(s.recorded){
+      target(s.recorded.rate,Math.max(.72,Math.min(2.1,rpm/850)),.085);
+      target(s.recorded.hz,muffle*(850+load*700+rpm*.16),.08);
+      target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
+    }
     // Spool rises with manifold pressure, then hisses briefly on lift.
     target(s.turbo.hz,820+spool*1210+rev*940,.055);
     target(s.turbo.level,muffle*spool*(.082+.11*rev+(gas?0:.29))*(s.samples?.42:1),.046);
@@ -206,11 +241,11 @@ function createDriveAudio(ctx, master) {
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }
   // A passing car sweeps from near the centre of the windscreen to one side.
-  function pass(close){
+  function pass(close,type,lateral){
     const s=scene,t=ctx.currentTime;
     if(!s||s.ratio<.12||t-s.passTime<.14||ctx.state==='closed')return;
     s.passTime=t;
-    side=-side;
+    side=Number.isFinite(lateral)&&Math.abs(lateral)>.05?Math.sign(lateral):-side;
     const amount=unit(s.ratio), len=.49-.20*amount;
     const level=gain(s.output), eq=band(level,'bandpass',close?1350:950,.81);
     const source=ctx.createBufferSource();
@@ -233,6 +268,15 @@ function createDriveAudio(ctx, master) {
       source.disconnect();eq.disconnect();level.disconnect();if(pan)pan.disconnect();
     };
     source.start(t,random());source.stop(t+len+.018);
+    const buffer=recordings.get(['bus','school','truck'].includes(type)?'bus-idle':'petrol-idle');
+    if(buffer){
+      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600,.2);
+      motor.buffer=buffer;motor.connect(eq);let stereo=null;
+      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.value=side*.65}
+      motor.playbackRate.setValueAtTime(1.55,t);motor.playbackRate.linearRampToValueAtTime(.82,t+len);
+      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime(close?.18:.09,t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
+      motor.onended=()=>{motor.disconnect();eq.disconnect();level.disconnect();stereo?.disconnect()};motor.start(t);motor.stop(t+len+.018)
+    }
   }
   return {update,stop,pass};
 }

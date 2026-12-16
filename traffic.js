@@ -151,11 +151,13 @@ function makeTraffic() {
   grit(330,109);
   // Bengaluru BMTC. Keep the blue roof, waistband and large fleet lettering
   // visible at a distance so it reads differently from the yellow school coach.
-  start('bus',485);
+  // Shared structure and lamps, distinct local paint, fleet markings and plates.
+  for(const del of [false,true]){
+  start(del?'delbus':'bus',485);
   base(46,404,52,80);
-  box(2,2,396,445,31,v(2,445,'#499cff',[.08,'#1161d7'],[.46,'#0043b3'],[.59,'#1a7bf1'],[.85,'#0647ca'],'#022866'),steel,3);
+  box(2,2,396,445,31,del?v(2,445,'#ffd7b9','#e7342f','#862120','#a11d20'):v(2,445,'#499cff',[.08,'#1161d7'],[.46,'#0043b3'],[.59,'#1a7bf1'],[.85,'#0647ca'],'#022866'),steel,3);
   box(2,5,396,441,28,contour());
-  line('M32 10Q200 4 368 10','#86c2ff',4);
+  line('M32 10Q200 4 368 10',del?'#ffcdad':'#86c2ff',4);
   box(17,19,366,222,19,'#0a1c33','#00276d',4);
   glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
   box(93,27,214,37,3,'#110f12','#445260',2);
@@ -186,12 +188,12 @@ function makeTraffic() {
   path('M32 75H164L69 213H32Z M208 75H244L173 222H143Z','#b2d8f826');
   line('M34 76H366','#fff4bfcc',2);
   });
-  box(3,247,394,161,1,v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
+  box(3,247,394,161,1,del?v(247,161,'#f75943','#d43130','#bd2526','#7c141a'):v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
   path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#f4faff');
   box(3,248,394,160,0,contour());
-  box(63,289,274,117,6,v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
+  box(63,289,274,117,6,del?v(289,117,'#c42325','#9d1920','#71121a'):v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
   line('M70 292H330','#4b9aff',2);
-  word('BMTC',200,343,48,'#ffffff',195);
+  word(del?'DTC':'BMTC',200,343,48,'#ffffff',195);
   pair(()=>{
     box(75,315,15,3,1,metal());
     line('M11 283H389 M7 405H393','#012358',1.1);
@@ -201,12 +203,79 @@ function makeTraffic() {
     box(40,447,73,31,2,'#121318a1');
     line('M15 88V242 M17 266V293','#91c6ff63',2)
   });
-  word('KA 57     •     1046',200,284,11,'#e0eaff',96);
+  word(del?'DL 1P     •     1046':'KA 57     •     1046',200,284,11,'#e0eaff',96);
   box(243,401,33,4,1,steel);
 
   for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
   box(2,410,396,35,10,v(410,35,'#3279ef','#063988','#03286e','#0f1625'),black,2);
-  plate(147,414,106,'KA 57 F 1046');
+  plate(147,414,106,del?'DL 1P C 1046':'KA 57 F 1046');
+  pair(()=>{
+    box(16,297,35,103,14,'#151925','#67788c',2);
+    lamp(21,303,25,21,'#ff8a00');lamp(21,328,25,32);
+    box(21,365,25,13,3,'#d5e0d9');lamp(21,383,25,11);
+    box(23,419,95,10,2,'#dd3236',black,2);
+    dot(75,328,3,metal());
+  });
+
+  grit(346,99);
+  }
+  // Kolkata blue-and-yellow city bus, with fictional destination boards.
+  start('kolbus',485);
+  base(46,404,52,80);
+  box(2,2,396,445,31,v(2,445,'#ffdf81',[.08,'#d4a23a'],[.46,'#c59b38'],[.59,'#edc054'],[.85,'#d1a844'],'#765822'),steel,3);
+  box(2,5,396,441,28,contour());
+  line('M32 10Q200 4 368 10','#fff0b2',4);
+  box(17,19,366,222,19,'#0a1c33','#00276d',4);
+  glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
+  box(93,27,214,37,3,'#110f12','#445260',2);
+  word('KOLKATA',200,54,25,'#ffb838',192);
+  for(let x=96;x<306;x+=4)box(x,30,1,31,0,'#15160955');
+  for(let y=201;y<228;y+=10)box(33,y,334,4,1,'#02090e88');
+  pair(()=>{
+    lamp(22,26,37,14);
+    line('M32 69L367 69','#4e6471',1);
+    path('M30 82L146 119V157L30 191Z',v(83,108,'#9bb6c6','#596976','#9d9475'));
+    line('M33 109L150 132 M67 90V185M112 101V177','#101c26',5);
+    line('M78 221V81M107 79L158 118','#d1cb9b',3);
+    line('M127 123V203','#4f5251',3);
+    line('M82 100H49V185','#263442',5);
+    box(45,167,80,40,10,'#152435');
+    line('M47 175Q49 167 58 167H108','#42505e',2);
+
+  });
+  clip('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',()=>{
+  path('M94 75H306L247 124H154Z',v(75,49,'#203040','#38414a','#262a31'));
+  path('M121 75L161 110H167L143 75Z M263 75L229 110H235L282 75Z','#f8f4bb96');
+  box(154,121,92,25,2,'#8494a2');
+  passenger(232,143,12,'#2a3946');passenger(174,145,13,'#192537');
+  passenger(99,156,23,'#383842');passenger(264,161,19,'#463a38');passenger(325,174,19,'#101a26');
+  box(31,191,338,9,1,'#0d1520');
+  line('M31 192H369','#9bacb54a',2);
+  path('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',v(75,151,'#a4b8ce8a','#4b648668','#18203526','#08101a5a'));
+  path('M32 75H164L69 213H32Z M208 75H244L173 222H143Z','#b2d8f826');
+  line('M34 76H366','#fff4bfcc',2);
+  });
+  box(3,247,394,161,1,v(247,161,'#2b6fa4','#1f5f98','#245b8b','#1d385b'));
+  path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#edc34b');
+  box(3,248,394,160,0,contour());
+  box(63,289,274,117,6,v(289,117,'#245e94','#194a78','#173a61'),'#05286e',2);
+  line('M70 292H330','#7fa2c5',2);
+  word('KOLKATA',200,343,33,'#ffffff',195);
+  pair(()=>{
+    box(75,315,15,3,1,metal());
+    line('M11 283H389 M7 405H393','#012358',1.1);
+    for(let y=0;y<3;y++)box(105,295+y*4,93,2.1,1,'#0f306a');
+    box(21,274,56,5,1,'#f1f7ff94');
+    box(27,49,28,7,3,'#d78b26');
+    box(40,447,73,31,2,'#121318a1');
+    line('M15 88V242 M17 266V293','#91c6ff63',2)
+  });
+  word('WB 04     •     1046',200,284,11,'#e0eaff',96);
+  box(243,401,33,4,1,steel);
+
+  for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
+  box(2,410,396,35,10,v(410,35,'#d3a547','#af7d23','#7a5119','#0f1625'),black,2);
+  plate(147,414,106,'WB 04 F 1046');
   pair(()=>{
     box(16,297,35,103,14,'#151925','#67788c',2);
     lamp(21,303,25,21,'#ff8a00');lamp(21,328,25,32);
@@ -373,6 +442,36 @@ function makeTraffic() {
     dot(93,213,2.8,'#69707a')
   });
   grit(196,59);
+  // Kolkata's rounded yellow taxi. The headroom, wide arches and chrome
+  // bumper fit the cab's standard footprint and retain the common lamp anchors.
+  start('kolcab',292);
+  base(33,215,46,76);
+  g.save();g.translate(0,76);mirrors();g.restore();
+  const shell='M22 219L24 148Q26 119 55 105L74 54Q87 14 136 10Q200 5 264 10Q313 14 326 54L345 105Q374 119 376 148L378 219Q379 253 337 258H63Q21 253 22 219Z';
+  path(shell,v(8,250,'#fff1a4','#ffcd35','#ec9c07','#ffd135','#dc870c','#814009'),steel,3);
+  path(shell,contour());
+  glass('M78 97L98 53Q105 32 132 32Q200 27 268 32Q295 32 302 53L322 97Q327 110 310 110H90Q73 110 78 97Z',33,77);
+  passenger(155,72,16,'#374658');passenger(246,75,14,'#6e5741');
+  path('M98 57Q106 31 143 33H272L202 79L77 102Z','#dbeefa32');
+  box(152,1,96,23,5,'#192435','#ffd550',2);
+  word('TAXI',200,19,20,'#ffdf54',78);
+  line('M57 111Q200 122 343 111','#fffaca',3);
+  path('M63 155Q85 123 149 122H251Q315 123 337 155L325 223Q302 241 98 241L75 223Z',v(122,118,'#ffec87','#eda20b','#ffc026','#e29102'),'#81520d',2);
+  pair(()=>{
+    path('M24 215Q11 118 61 111Q99 116 86 225Z',v(114,111,'#fff08c','#f2ba18','#de8b03','#944909'),'#87540b',2);
+    line('M24 127Q48 113 80 135','#1e466a',9);
+    box(37,139,32,72,14,metal(),steel,2);
+    lamp(41,144,24,17,'#ff8b11');lamp(41,163,24,26);
+    box(42,192,22,12,5,'#e8e9dd');
+    box(84,200,26,9,4,'#ac2724',steel,1);
+  });
+  box(117,149,166,43,6,'#252929',metal(),3);
+  plate(137,155,126,'WB 04 D 2876');
+  box(166,136,68,6,3,metal(),steel,1);
+  word('NO REFUSAL',200,214,15,'#20334b',136);
+  box(20,227,360,29,12,v(227,29,'#eeeeda','#9baab2','#233242','#c2c7c0'),steel,2);
+  pair(()=>box(79,218,19,44,6,metal(),steel,2));
+  grit(205,57);
   // Silver compact van
   start('van',423);
   base(46,347,48,75);
@@ -627,9 +726,24 @@ function makeTraffic() {
 // Destination pairs informed by historical BMTC route directories (not a
 // timetable). See github.com/openbangalore/bmtc, data/2014/routes_2014.csv
 // and data/misc/bmtc_{big_10,vaayu_vajra}_routes_details_2012.csv.
+function localTrafficSprite(art,city,type){
+  if(city==='Kolkata'){
+    if(type==='cab')return art.kolcab||art.cab;
+    if(type==='bus')return art.kolbus||art.bus;
+  }
+  return city==='Delhi'&&type==='bus'?(art.delbus||art.bus):art[type]
+}
 function busDestination(r,z){
   const back=r.reverse;
   switch(r.id){
+    case 'ring-del':return back?'DHAULA KUAN':'SARAI KALE KHAN';
+    case 'outer-del':return back?'MUNIRKA':'MODI MILL';
+    case 'kol-howrah':return back?'HOWRAH':'PARK STREET';
+    case 'kol-north':return back?'SHOBHABAZAR':'ESPLANADE';
+    case 'kol-newtown':return back?'SECTOR V':'NEW TOWN';
+    case 'kol-south':return back?'EM BYPASS':'GARIAHAT';
+    case 'kol-vip':return back?'ULTADANGA':'HALDIRAM';
+    case 'kol-saltlake':return back?'STADIUM':'SECTOR V';
     case 'airport':case 'hebbal':return back?'8   E-CITY':'8   AIRPORT';
     case 'north':return back?'500D  HEBBAL':'500D  SILK BOARD';
     case 'east':return back?'500C  KR PURAM':'500C  SILK BOARD';
@@ -703,7 +817,7 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
  panel('#10121c63',0,.008,1,.008,1,.077,0,.082);
  // The roof and underbody run across the full width. Their rear ends
  // disappear naturally behind the original rear sprite.
- const shade=g.night;
+ const shade=g.night,kol=g.route?.city==='Kolkata',del=g.route?.city==='Delhi';
  const across=(p,q,v1,v2,rear,front,color)=>{
    c.fillStyle=color;c.beginPath();
    for(const [depth,high,edge] of [[p,v1,rear],[q,v2,front],[q,v2,1-front],[p,v1,1-rear]]){
@@ -716,21 +830,21 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
  across(0,.99,.104,.10,0,.02,'#141925');
  if(taxi){
    // Draw front-to-back so that a high camera sees the roof over the windscreen.
-   across(.765,.975,.59,.524,.015,.055,shade?'#717f90':'#c2caca');
+   across(.765,.975,.59,.524,.015,.055,kol?(shade?'#ad7320':'#e5a521'):shade?'#717f90':'#c2caca');
    across(.579,.765,.898,.59,.034,.02,'#556576');
-   across(.25,.59,.921,.898,.007,.028,shade?'#a1aec7':'#ebece6');
-   across(.25,.59,.921,.898,.053,.084,shade?'#9dacc2':'#f6f6f1');
-   across(0,.29,.604,.92,.028,.006,shade?'#8896ab':'#b3bcca');
+   across(.25,.59,.921,.898,.007,.028,kol?(shade?'#ba8228':'#ffd849'):shade?'#a1aec7':'#ebece6');
+   across(.25,.59,.921,.898,.053,.084,kol?(shade?'#cd9534':'#ffe179'):shade?'#9dacc2':'#f6f6f1');
+   across(0,.29,.604,.92,.028,.006,kol?(shade?'#9b6320':'#e2a215'):shade?'#8896ab':'#b3bcca');
    across(.049,.262,.643,.9,.065,.062,shade?'#27374d':'#657789')
- }else if(bus)across(0,.954,.965,.97,.015,.016,g.night?'#254582':'#5186c8');
+ }else if(bus)across(0,.954,.965,.97,.015,.016,kol?(shade?'#96722b':'#e1bc65'):del?(shade?'#b65b51':'#f18673'):(shade?'#254582':'#5186c8'));
  else across(0,.795,.953,.947,.045,.025,g.night?'#b99537':'#f1c34c');
  const trim=shade?'#556483':'#85949b';
  const dark='#101b29', pane=shade?'#232f4b':'#34485b';
  if(bus){
-   panel(shade?'#153975':'#1050a0',0,.092,.986,.092,1,.3,.997,.88,.954,.973,0,.966);
+   panel(del?(shade?'#851819':'#cf2926'):shade?'#153975':'#1050a0',0,.092,.986,.092,1,.3,.997,.88,.954,.973,0,.966);
    band('#172235',0,1,.086,.148);
-   band('#09336c',0,.994,.165,.291);
-   band(shade?'#a6bbc9':'#e5e6d7',0,.99,.438,.472);
+   band(del?'#841519':'#09336c',0,.994,.165,.291);
+   band(kol?'#e6bb4a':shade?'#a6bbc9':'#e5e6d7',0,.99,.438,.472);
    band('#101924',0,.989,.49,.895);
    for(let i=0;i<8;i++){
       const q=i*.12+.011,u=q+.109;
@@ -741,15 +855,15 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
       band('#1c2a3a',q+.018,u-.023,.522,.602+(i%3)*.028);
       band('#17202a73',q,u,.317,.325)
    }
-   band('#6ba2cf',0,.954,.94,.966);
+   band(kol?'#eec34f':del?'#e44135':'#6ba2cf',0,.954,.94,.966);
    for(const q of [.08,.48,.91])band('#ed9337',q,q+.022,.212,.242)
  }else if(taxi){
-   panel(shade?'#8693a9':'#c6ccd0',-.02,.158,.977,.158,1,.452,.95,.535,.765,.594,.581,.894,.278,.92,.055,.617,-.01,.587);
+   panel(kol?(shade?'#af741b':'#efb115'):shade?'#8693a9':'#c6ccd0',-.02,.158,.977,.158,1,.452,.95,.535,.765,.594,.581,.894,.278,.92,.055,.617,-.01,.587);
    panel(pane,.105,.605,.301,.88,.56,.855,.724,.594);
    panel('#839bb2',.165,.685,.301,.88,.56,.855,.59,.797);
    panel(dark,.38,.606,.421,.871,.45,.868,.417,.596);
    band('#586370',0,.943,.167,.215);
-   band('#73818e',.05,.941,.542,.56);
+   band(kol?'#16426b':'#73818e',.05,.941,kol?.504:.542,.56);
    band('#ffffffa6',0,.928,.56,.583);
    for(const q of [.22,.46])band('#65707c',q,q+.077,.48,.498);
    band('#394151',.644,.746,.603,.673)
@@ -782,7 +896,7 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
 // motion signals visible when the player has switched the sound off.
 function localTrafficDetail(c,g,o,x,y,w,h,img){
  const bus=o.type==='bus',auto=o.type==='auto',cab=o.type==='cab';
- const cue=o.merge&&typeof trafficIntent==='function'&&trafficIntent(g,o);
+ const cue=typeof trafficIntent==='function'&&trafficIntent(g,o);
  if(!(bus||cab||auto||cue))return;
  c.save();c.translate(x,y);c.transform(1,0,-(o.lean||0),1,0,0);
  c.scale(w/400,w/400);c.translate(-200,-img.height*200/img.width);
@@ -794,6 +908,14 @@ function localTrafficDetail(c,g,o,x,y,w,h,img){
    c.fillStyle=g.night?'#d7def923':'#dbe9ec2a';
    c.beginPath();c.moveTo(px,b);c.lineTo(px+span*.17,b);
    c.lineTo(px-span*.03,base);c.lineTo(px-span*.2,base);c.fill();c.restore()
+ }
+ if(cab&&g.route?.city==='Kolkata'&&o.pickup&&o.boarding&&o.boarding.q-o.q<42&&Math.floor(g.time*4)%2===0){
+   // Amber indicator and stop lamps while a taxi collects a fare.
+   const dir=o.boarding.left<.65?1:-1;
+   c.fillStyle='#ffad22';c.fillRect(200+dir*147-12,144,24,17);
+   if(o.speed<.5){
+     c.fillStyle='#ff4d3d';c.fillRect(41,163,24,26);c.fillRect(335,163,24,26);
+   }
  }
  if(cue&&cue.dir){
    c.translate(200,0);c.scale(cue.dir,1);

@@ -1,0 +1,253 @@
+'use strict';
+// Joining consents to sharing subsequent City Cup results with the active
+// league only. Neither existing bests nor private ghost recordings are sent.
+const officeLeague=(()=>{
+ const key='officeLeague1',cities=['Bengaluru','Kolkata','Delhi'];
+ const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/leagues';
+ const hex=v=>typeof v==='string'&&/^[0-9a-f]{32}$/.test(v);
+ const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ const stamp=w=>new Date(Date.UTC(2026,11,14)+w*604800000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+ const time=cs=>raceTime(cs/100+.00001);
+ const read=()=>{
+   const d=storage.get(key,null);
+   if(!d||!hex(d.invite)||!hex(d.token))return null;
+   const pending=Array.isArray(d.pending)?d.pending.slice(0,3).filter(s=>s&&Number.isInteger(s.week)&&[0,1,2].includes(s.stage)&&Number.isSafeInteger(s.cs)&&s.cs>0).map(({stage,week,metres,cs,hits,reds})=>({stage,week,metres,cs,hits,reds})):[];
+   return {...d,pending}
+ };
+ let epoch=0,poll=null,invite='',draft=null,busy=false,lastMessage='',flushing=false;
+ function status(text){const node=$('#leagueStatus');if(node)node.textContent=text}
+ function stop(){clearTimeout(poll);epoch++;busy=false}
+ function clearLink(){
+   const q=new URL(location.href).searchParams;
+   if(q.has('league')||q.get('play')==='league')history.replaceState(null,'',location.pathname)
+ }
+ function close(){stop();clearLink();invite='';draft=null;dismiss();welcome.show(true)}
+ async function call(op,member,extra={}){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8500);
+   try{
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
+     const body=await res.json();
+     if(!res.ok)throw Object.assign(Error(body.error||'Please try again shortly.'),{status:res.status});
+     return body
+   }finally{clearTimeout(timer)}
+ }
+ const error=e=>e.status?e.message:'Connection interrupted. Try again when online.';
+ // Most cities finished first, then lowest combined time. Equal totals share rank.
+ function ranked(d,w){
+   const rows=d.members.map(p=>{
+     const scores=p.weeks[w]||[0,0,0];
+     return {...p,scores,count:scores.filter(Boolean).length,total:scores.reduce((a,b)=>a+b,0)}
+   }).sort((a,b)=>b.count-a.count||a.total-b.total||a.seat-b.seat);
+   rows.forEach((r,i)=>{const prev=rows[i-1];r.rank=prev&&r.total===prev.total&&r.count===prev.count?prev.rank:i+1});
+   return rows
+ }
+ function champions(d){
+   const list=[];
+   for(let n=1;n<=8;n++){
+     const winners=ranked(d,d.week-n).filter(p=>p.count===3&&p.rank===1);
+     if(winners.length)list.push('<div class="lgPair"><span>'+stamp(d.week-n)+'</span><b>'+winners.map(p=>esc(p.name)).join(' &amp; ')+'</b><span>'+time(winners[0].total)+'</span></div>')
+   }
+   return list.join('')||'<p>Winners appear here on Monday. Finish all three cities to qualify.</p>'
+ }
+ function rivals(d){
+   const me=d.members.find(p=>p.seat===d.me);
+   const rows=d.members.filter(p=>p!==me).map(p=>{
+     let wins=0,losses=0,ties=0;
+     for(let w=d.week-8;w<=d.week;w++){
+       const mine=me.weeks[w],theirs=p.weeks[w];
+       if(mine&&theirs)mine.forEach((v,i)=>{if(v&&theirs[i]){if(v<theirs[i])wins++;else if(v===theirs[i])ties++;else losses++}})
+     }
+     return '<div class="lgPair"><b>'+esc(p.name)+'</b><span>'+wins+' W · '+losses+' L · '+ties+' D</span></div>'
+   });
+   return rows.length?'<p>Your stage wins, losses and draws on cities both of you finished this week and in the previous eight weeks.</p>'+rows.join(''):'<p>Invite a colleague to start a rivalry.</p>'
+ }
+ function standings(d){
+   const rows=ranked(d,d.week),me=rows.find(r=>r.seat===d.me);
+   const leaders=cities.map((_,i)=>Math.min(...rows.map(r=>r.scores[i]||Infinity)));
+   const title=me.count?me.count===3?'#'+me.rank+' · '+time(me.total):me.count+' of 3 complete':'Set your first time';
+   return '<div class="lgHero">'+icon('trophy')+'<div><small>Week of '+stamp(d.week)+' · '+rows.length+' / 16 drivers</small><b>'+title+'</b></div></div>'+
+     '<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
+       '<div class="lgDriver'+(r.seat===d.me?' mine':'')+'"><div><strong>'+(r.count?'#'+r.rank:'–')+'</strong><b>'+esc(r.name)+(r.seat===d.me?' · You':'')+'</b><em>'+(r.count===3?time(r.total):r.count+' / 3')+'</em></div>'+
+       '<div class="lgTimes">'+r.scores.map((t,i)=>'<span'+(leaders[i]===t?' class="lgFast"':'')+'>'+cities[i]+'<b>'+(t?time(t):'—')+'</b></span>').join('')+'</div></div>').join('')+'</div>'
+ }
+ function refresh(d){
+   if(panel!=='league'||!$('#leagueScores'))return;
+   const sig=d.week+'-'+d.revision;
+   if($('#leagueScores').dataset.revision!==sig){
+     $('#leagueScores').dataset.revision=sig;
+     $('#leagueScores').innerHTML=standings(d);
+     $('#leagueRivals').innerHTML=rivals(d);
+     $('#leagueTitles').innerHTML=champions(d)
+   }
+ }
+ function landing(join=false){
+   stop();panel='league';
+   const m=read();
+   if(m)return board(m);
+   sheet(join?'Join league':'Office league',
+     '<div class="lgBanner"><b>Three cities. One champion.</b><span>Race your colleagues on your own schedule.</span></div>'+
+     (join?'<label class="lgField">Invite link or code<input id="leagueInvite" autocomplete="off" maxlength="512" spellcheck="false" placeholder="Paste the private link" value="'+esc(invite)+'"></label>':
+       '<label class="lgField">League name<input id="leagueTitle" maxlength="28" placeholder="Friday Drivers" autocomplete="off"></label>')+
+     '<label class="lgField">Your nickname<input id="leagueAlias" maxlength="18" placeholder="Driver name" autocomplete="off"></label>'+
+     '<p>Anyone with the link can join. Up to 16 drivers can see your nickname and future City Cup bests. No live location or replays are shared.</p>'+
+     '<p class="note">Your membership is saved in this browser. Leaving deletes your league results. One league at a time.</p>'+
+     '<div role="status" id="leagueStatus"></div>'+
+     btn(join?'lgJoin':'lgCreate',join?'Join & share future times':'Create & share future times',true)+
+     btn(join?'lgNew':'lgCode',join?'Create a league':'I have an invite'))
+ }
+ function parse(v){
+   if(hex(v))return v;
+   try{const s=new URL(v).searchParams.get('league');return hex(s)?s:''}catch{return ''}
+ }
+ async function enter(join){
+   if(busy||read())return;
+   const name=$('#leagueAlias').value.trim(),title=join?'':$('#leagueTitle').value.trim();
+   const id=join?parse($('#leagueInvite').value.trim()):'';
+   if(join&&!id)return status('Paste the full invitation link or code.');
+   if(!name||(!join&&!title))return status('Fill in both fields to continue.');
+   // A retried request reuses the same secrets in case the reply was lost.
+   if(!draft||draft.id!==id)draft={id,invite:id||secret(),token:secret()};
+   const check=Date.now();storage.set('leagueWriteCheck',check);
+   if(storage.get('leagueWriteCheck','')!==check)return status('Allow browser storage to save your league membership.');
+   const joining=draft,ticket=epoch;busy=true;status('Connecting…');
+   try{
+     const d=await call(join?'join':'create',joining,{name,title});
+     const member={invite:joining.invite,token:joining.token,title:d.title,name:d.members.find(p=>p.seat===d.me).name,pending:[]};
+     if(ticket!==epoch||panel!=='league'||read()){void call('leave',member).catch(()=>{});return}
+     storage.set(key,member);
+     if(read()?.token!==member.token){void call('leave',member).catch(()=>{});return status('Enable browser storage and try again.')}
+     draft=null;invite='';clearLink();board(member,d)
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
+ function board(m,data){
+   stop();panel='league';
+   const other=invite&&invite!==m.invite;
+   sheet(esc(m.title),
+     (other?'<p>You have an invite to another league. Leave this league first to switch.</p>':'')+
+     '<div id="leagueScores"></div><div id="leagueStatus" role="status"></div>'+
+     btn('lgRace',icon('flag')+'Race City Cup',true)+
+     '<div class="lgButtons">'+btn('lgInvite',icon('linkIcon')+'Invite')+btn('lgLive','Live room')+'</div>'+
+     '<input id="lgCopy" hidden readonly aria-label="League invite">'+
+     '<p>Lowest three-city total wins on Monday at 00:00 IST. Green times lead each stage. Only the best run per city counts.</p>'+
+     '<details><summary>Head-to-head</summary><div id="leagueRivals"></div></details>'+
+     '<details><summary>Weekly champions</summary><div id="leagueTitles"></div></details>'+
+     '<p class="note">New City Cup times sync automatically. Live races are separate. Boards show this week and eight previous weeks. Times are player-reported.</p>'+
+     '<div class="lgButtons">'+btn('lgRefresh','Refresh')+btn('lgLeave','Leave league')+'</div>');
+   const ticket=epoch;
+   async function update(first){
+     if(ticket!==epoch||panel!=='league'||read()?.token!==m.token)return;
+     if(!document.hidden){
+       try{
+         const d=first||await call('read',m);
+         if(ticket!==epoch||panel!=='league')return;
+         refresh(d);status(read()?.pending?.length?'Time queued · retrying…':'Live standings · refreshes every 12s');
+         void flush()
+       }catch(e){if(ticket===epoch)status(error(e))}
+     }
+     if(ticket===epoch&&panel==='league')poll=setTimeout(()=>update(),12000)
+   }
+   status('Loading standings…');void update(data)
+ }
+ function open(){
+   if(mode!=='home')return;
+   const m=read();
+   if(m)board(m);else landing(!!invite)
+ }
+ function boot(params){
+   invite=parse(params.get('league')||'');
+   if(!invite){landing(true);status('Incomplete link. Paste the private invitation.');return}
+   open()
+ }
+ async function share(m){
+   const url=new URL(location.pathname,location.href);url.searchParams.set('league',m.invite);
+   if(navigator.share)try{await navigator.share({title:'Highway Rush · Office league',text:'Race in my private City Cup league.',url:url.href});return}catch(e){if(e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(url.href);status('Private link copied. Anyone with the link can join.')}
+   catch{const field=$('#lgCopy');if(!field)return;field.hidden=false;field.value=url.href;field.focus();field.select();status('Copy the selected invitation link.')}
+ }
+ function leavePrompt(m){
+   stop();
+   sheet('Leave league?', '<p>Delete your nickname and all your scores from '+esc(m.title)+'? Other drivers will no longer see your entries. You’ll need an invite to rejoin.</p><div role="status" id="leagueStatus"></div>'+btn('lgRefresh','Stay in league',true)+btn('lgDelete','Leave & delete my scores'))
+ }
+ async function leave(m){
+   if(busy)return;busy=true;const ticket=epoch;
+   try{
+     try{await call('leave',m)}catch(e){if(e.status!==403&&e.status!==404)throw e}
+     if(read()?.token===m.token)storage.set(key,null);
+     if(ticket!==epoch||panel!=='league')return;
+     if(invite===m.invite)invite='';
+     clearLink();open()
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
+ function report(msg){
+   lastMessage=msg;
+   const note=$('#lgResult');if(note)note.textContent=msg
+ }
+ // Keep at most one best pending score per stage. A slower retry cannot
+ // erase a faster result, even if the network replies arrive out of order.
+ async function flush(){
+   if(flushing)return;
+   flushing=true;
+   try{
+     for(let i=0;i<6;i++){
+       const m=read(),score=m?.pending?.[0];if(!score)return;
+       let data;
+       try{
+         data=await call('score',m,score);
+       }catch(e){
+         if(![400,403,404,409].includes(e.status)){report('League time queued · open League to retry');return}
+         report(error(e))
+       }
+       const latest=read();
+       if(latest?.token!==m.token)return;
+       latest.pending=latest.pending.filter(s=>s.week!==score.week||s.stage!==score.stage||s.cs<score.cs);
+       storage.set(key,latest);
+       if(data){
+         const me=ranked(data,data.week).find(p=>p.seat===data.me);
+         report(data.title+' · #'+me.rank+' of '+data.members.length+' · '+me.count+'/3 cities');
+         refresh(data);if(panel==='league'&&!latest.pending.length)status('Live standings · refreshes every 12s')
+       }
+     }
+   }finally{flushing=false}
+ }
+ function finish(run){
+   lastMessage='';
+   const d=run.daily,m=read();
+   if(!m||!d?.cup||d.week!==cityCup.weekAt())return;
+   const encoded=ghostTape.encode(run),tape=ghostTape.decode(encoded,run.route.length);
+   const cs=Math.round(100*(tape?.total??(run.time+run.hits*3+run.reds*5)));
+   const score={stage:d.k,week:d.week,metres:run.route.length,cs,hits:run.hits,reds:run.reds};
+   const pending=m.pending;
+   const same=pending.find(s=>s.week===score.week&&s.stage===score.stage);
+   m.pending=pending.filter(s=>s.week===score.week&&s.stage!==score.stage);
+   m.pending.push(same&&same.cs<cs?same:score);storage.set(key,m);
+   report('Updating league…');void flush()
+ }
+ function result(){
+   return lastMessage?'<button class="lgResult" data-cmd="lgStandings">'+icon('trophy')+'<b id="lgResult">'+esc(lastMessage)+'</b>'+icon('next')+'</button>':''
+ }
+ function action(cmd){
+   if(cmd==='league'){open();return true}
+   if(cmd==='lgStandings'&&panel==='cupResult'){quit();open();return true}
+   if(panel!=='league')return false;
+   const m=read();
+   if(cmd==='close')close();
+   else if(cmd==='lgCode')landing(true);
+   else if(cmd==='lgNew')landing();
+   else if(cmd==='lgCreate'||cmd==='lgJoin')void enter(cmd==='lgJoin');
+   else if(cmd==='lgRefresh')open();
+   else if(cmd==='lgInvite'&&m)void share(m);
+   else if(cmd==='lgLeave'&&m)leavePrompt(m);
+   else if(cmd==='lgDelete'&&m)void leave(m);
+   else if(cmd==='lgRace'||cmd==='lgLive'){
+     stop();clearLink();invite='';dismiss();
+     if(cmd==='lgRace')cityCup.open();
+     else{$('#welcome').hidden=true;$('#home').hidden=false;grid.show(true)}
+   }else return false;
+   return true
+ }
+ if(typeof window!=='undefined')window.addEventListener('online',()=>void flush());
+ return {open,action,finish,result,boot,close}
+})();

@@ -1,0 +1,68 @@
+#modal:is([data-panel=festival],[data-panel=festivalResult]){width:606px;max-width:95vw;max-height:94dvh;background:linear-gradient(152deg,#172636,#0c1119 78%);font-variant-numeric:tabular-nums}
+#modal:is([data-panel=festival],[data-panel=festivalResult]) #modalInner{padding:clamp(13px,2.8vmin,24px)}
+#modal:is([data-panel=festival],[data-panel=festivalResult]) .sheet-head{margin:0 0 7px}
+.festRecord,.festRecord b,.festCosts,.festGarage{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.festRecord,.festCosts{font:700 13px/1.3 Body,Arial;color:#cfdbeb;flex-wrap:wrap}
+.festRecord b,.festMeta b,.festBest{color:var(--lime)}
+.festTabs,.festLegs,.festActions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin-top:11px}
+.festTabs{background:#090f18;padding:3px;border-radius:10px}
+.festPicks{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 12px}
+.festPicks button,.festTabs button,.festLegs button{border-radius:8px;color:#c3d2e6;font:700 13px/1.22 Body,Arial;min-height:37px;padding:6px 9px}
+.festTabs button{padding:3px 0}
+.festTabs [aria-pressed=true]{background:#334558;color:white}
+.festPicks button,.festLegs button{background:#192536;border:1px solid #375068;flex:1 1 auto}
+.festPicks [aria-pressed=true],.festLegs [aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:#242f24}
+.festLegs button{display:grid;gap:3px}
+.festLegs button:disabled{opacity:.6;cursor:default}
+.festLegs small{font-size:11px}
+.festRoute{position:relative;display:grid;grid-template-columns:62% 38%;align-items:center;min-height:130px;border-radius:12px;overflow:hidden;background:linear-gradient(100deg,#070e18f5 5%,#0d131ec9 50%,#1123382b),var(--scene) center 55%/cover}
+.festRoute>div{padding:14px 0 14px 16px;display:grid;gap:8px;text-shadow:0 1px 2px #040a10}
+.festRoute span,.festRoute small{font:700 13px/1.4 Body,Arial}
+.festRoute small{color:#b6eaff}
+.festRoute b{font:700 clamp(28px,6vw,37px)/.99 Race,Impact,sans-serif;text-transform:uppercase}
+.festRoute img{width:110%;margin-left:-10%;filter:drop-shadow(0 3px 6px #000b);max-height:120px;object-fit:contain;align-self:end;padding-bottom:8px}
+.festGarage{margin-top:10px;gap:10px;font-size:13px}
+.festGarage select{flex:1;min-width:0;background:#0c141f;color:#eaf4ff;border:1px solid #7487a1;border-radius:7px;padding:9px;font:700 14px Body,Arial}
+.festPath{font:700 15px/1.36 Body,Arial;margin-top:13px}
+#modal p.festStory,#modal p.festMeta{margin:6px 0 0;font-size:13px;line-height:1.45;color:#c2cfe1}
+#modal p.festMeta{margin-top:12px;font-size:12px;color:#afc1d9}
+.festRules{display:flex;gap:4px 12px;flex-wrap:wrap;font:700 13px/1.38 Body,Arial;margin-top:9px}
+.festRules span::before{content:"";display:inline-block;background:var(--lime);height:10px;width:4px;margin-right:7px;transform:skew(-18deg)}
+.festBest{text-align:center;font-size:13px;margin-top:10px}
+.festResult{display:grid;justify-items:center;gap:6px;background:linear-gradient(90deg,#0f1822a8,#21344e,#0f1822a8);border-block:1px solid #304558;padding:18px 8px;margin:18px 0 11px}
+.festResult strong{font:700 52px/1 Race,Impact,sans-serif;color:white}
+.festResult small{font-size:13px;color:#cbe8fd}
+.festCosts{gap:12px;justify-content:center}
+#modal .festOutcome{text-align:center;margin:15px 0 0}
+.festActions button.secondary{font-size:18px;padding:5px;line-height:1.15;min-height:46px;margin-top:0}
+@media(hover:hover){
+ .festPicks button:hover,.festTabs button:hover,.festLegs button:enabled:hover{background:#344459;color:white}
+}
+@media(max-width:520px),(max-height:640px){
+ .festRoute{min-height:94px}
+ .festRoute>div{padding:10px 0 10px 10px;gap:5px}
+ .festRoute span,.festRoute small{font-size:11px}
+ .festRoute b{font-size:26px}
+ .festPicks button,.festTabs button,.festLegs button,.festCosts,.festRules,.festRecord{font-size:12px}
+ .festPicks button{padding:5px 8px;min-height:35px}
+ .festPicks{gap:5px;margin:8px 0}
+ .festPath{font-size:14px;margin-top:10px}
+ .festActions button.secondary{font-size:16px}
+ #modal p.festStory,#modal p.festMeta{font-size:12px}
+}
+@media(max-width:380px){
+ .festTabs button,.festLegs button{font-size:11px}
+ .festRoute b{font-size:24px}
+ .festLegs button{padding:4px}
+}
+@media(max-height:520px) and (min-width:650px){
+ #modal[data-panel=festival]{width:900px}
+ #modal[data-panel=festival] #modalInner{display:grid;grid-template-columns:42% minmax(0,1fr);column-gap:14px;align-content:start}
+ #modal[data-panel=festival] .sheet-head{grid-column:1;grid-row:1}
+ .festRecord{grid-column:1;grid-row:2}
+ .festTabs{grid-column:1;grid-row:3}
+ .festPicks{grid-column:1;grid-row:4/8;align-content:start}
+ .festRoute{grid-column:2;grid-row:1/4}
+ .festLegs,.festGarage,.festPath,#modal .festStory,.festRules,#modal[data-panel=festival] .primary,.festBest{grid-column:2}
+ #modal .festMeta{grid-column:1/-1}
+}

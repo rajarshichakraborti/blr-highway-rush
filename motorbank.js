@@ -108,7 +108,7 @@ const engineRoom=(()=>{
     Object.entries(engineBanks.names).map(([key,title])=>
      '<button type="button" class="voicePick" data-cmd="listen-'+key+'" aria-pressed="'+(key===choice)+'">'+
      '<span class="listenIcon" aria-hidden="true"></span><span><b>'+(key==='factory'?c.name+' · '+c.engine:title)+'</b><small>'+
-       (key==='factory'?'Simulated for this car':notes[key])+'</small></span><em>'+(key==='factory'?'Modelled':'Recorded')+'</em></button>').join('')+
+       (key==='factory'?'Real engine-family recording + RPM model':notes[key])+'</small></span><em>'+(key==='factory'?'Hybrid':'Recorded')+'</em></button>').join('')+
     '<p class="note">Recordings replace the exhaust note at your car’s RPM. Power and handling stay the same. <a href="audio/CREDITS.txt" target="_blank" rel="noopener">Audio credits</a></p>'+
     btn('useEngine','Use this sound',true))
  }

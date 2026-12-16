@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node scripts/pack-browser.mjs --check
+node scripts/sync-pages.mjs --check
 for script in ./*.js; do node --check "$script"; done
 for suite in tests/*.cjs; do
   # The manual driving pilot is separate from regression tests.

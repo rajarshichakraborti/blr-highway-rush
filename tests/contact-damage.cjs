@@ -48,7 +48,17 @@ function hit(v,kg){
 assert.ok(hit(190,1500)>hit(90,1500));
 assert.ok(hit(130,1500)>hit(130,2350));
 d.setup(g,{damage:{total:-4,left:405,right:'NaN',front:NaN}});
-assert.deepEqual(g.damage,{total:0,left:100,right:0,front:0,rear:0});
+assert.deepEqual(g.damage,{total:0,left:100,right:0,front:0,rear:0,tyre:0,alignment:0});
+d.add(g,{zone:'right',loss:60,side:3,mass:1800});
+assert.ok(g.damage.tyre>0&&g.damage.alignment>0&&g.wheelShock>0);
+const grip=d.grip(g);
+assert.ok(grip<1&&grip>=.68);
+const wear={...g.damage};
+d.setup(g,{damage:wear});
+assert.deepEqual(g.damage,wear);
+assert.equal(d.grip(g),grip);assert.equal(g.wheelShock,0);
+assert.equal(d.repair(g),wear.total);
+assert.equal(d.grip(g),1);assert.equal(g.damage.tyre,0);assert.equal(g.damage.alignment,0);
 for(let i=0;i<15;i++)d.add(g,{zone:'rear',loss:95,mass:2200});
 assert.equal(g.damage.total,100);assert.equal(g.damage.rear,100);
 assert.ok(d.power(g)>.5&&d.power(g)<.8&&d.speed(g)>.5&&d.speed(g)<.8);

@@ -1,0 +1,15 @@
+#modal.showingReel::backdrop{background:linear-gradient(150deg,#132030,#060a11 65%);backdrop-filter:none;-webkit-backdrop-filter:none}
+#modal .rushReel{
+ position:relative;display:block;width:100%;height:clamp(126px,21dvh,212px);overflow:hidden;
+ border:1px solid #a8bdd84a;background:#081019;border-radius:11px;margin:10px 0 12px;
+ color:white;font:700 12px/1.2 Body,Arial,sans-serif;text-shadow:0 2px 4px #05090f;
+ text-align:left;isolation:isolate;touch-action:manipulation
+}
+.rushReel canvas,.rushReel:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.rushReel:before{content:'';z-index:-1;background:linear-gradient(112deg,#050916b8,transparent 47%),linear-gradient(0deg,#0408129c,transparent 25%)}
+.reelTitle,.reelSpeed,.reelControl{position:absolute;left:12px}
+.reelTitle{top:9px;font:700 23px/1 Race,Impact,sans-serif;text-transform:uppercase}
+.reelSpeed{top:36px;color:var(--lime);font-variant-numeric:tabular-nums}
+.reelControl{left:auto;bottom:11px;right:10px;min-width:66px;padding:7px 10px;text-align:center;background:#050b15c4;border:1px solid #ffffff60;border-radius:7px}
+.rushReel i{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--lime);transform-origin:left;transform:scaleX(0)}
+@media(max-height:555px){#modal .rushReel{height:108px}.reelTitle{font-size:20px}}

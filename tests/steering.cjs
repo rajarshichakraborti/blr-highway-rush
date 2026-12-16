@@ -44,8 +44,10 @@ function trial(api,speed,{dx=19.8,car=api.cars[0],drive=1,curve=0,rain=false}={}
  api.release();assert.equal(api.steeringInput(),0);return result
 }
 const api=load(process.argv[2]||'.');
-// Prior half-travel times at a fixed speed, stock A4 in Auto, straight dry road.
-const previous=[[50,2.69],[80,2.29],[120,1.97]];
+// The current thumb radius is 35% of 120 px. Pin both the original 19.8 px
+// drag and true half travel to catch input and lateral response regressions.
+const radius=120*.35;
+const previous=[[50,2.95,2.76],[80,2.50,2.35],[120,2.13,2.01]];
 const feels=['classic','responsive','quick'];
 const choose=feel=>{
  api.changePref('steeringFeel',feel);
@@ -56,22 +58,25 @@ assert.equal(api.feel(),'responsive');
 api.changePref('steeringFeel','bogus');
 assert.equal(api.feel(),'responsive');
 
-for(const [v,before] of previous){
+for(const [v,before,half] of previous){
  const sample=feels.map(f=>{choose(f);return trial(api,v)});
  const [classic,normal,quick]=sample;
  const {crossed,peak,axis}=normal;
  assert.equal(classic.crossed,before);
+ choose('classic');
+ assert.equal(trial(api,v,{dx:radius/2}).crossed,half);
+ assert.ok(trial(api,v,{dx:40}).axis<1,'Full lock before the edge');
  assert.ok(quick.crossed<crossed&&quick.crossed>0);
  assert.ok(quick.mid>normal.mid&&normal.mid>classic.mid);
 
- assert.ok(crossed>0&&crossed<before,'Half-travel response regressed at '+v+' km/h');
+ assert.ok(crossed>0&&crossed<before,'Responsive steering regressed at '+v+' km/h');
  assert.ok(axis>0&&axis<1&&peak<.1);
  console.log(v+' km/h, 3.65 m at 19.8 px on a 120 px stick, Classic/Responsive/Quick',sample.map(s=>s.crossed+'s').join(' / '));
 }
 for(const car of api.cars)for(const drive of [0,1,2])for(const feel of feels){
  choose(feel);
  const a=trial(api,80,{car,drive,dx:19.8}),b=trial(api,80,{car,drive,dx:-19.8});
- const lock=trial(api,80,{car,drive,dx:40});
+ const lock=trial(api,80,{car,drive,dx:radius});
  assert.ok(a.crossed&&a.crossed===b.crossed&&Math.abs(a.x+b.x)<1e-6);
  assert.ok(lock.crossed>0&&lock.crossed<a.crossed&&lock.axis===1);
  const g=api.setup(car,80,0);
@@ -88,7 +93,7 @@ for(const car of api.cars)for(const drive of [0,1,2])for(const feel of feels){
  for(let n=0;n<175;n++)api.step();
  assert.ok(Math.abs(g.vx)<.02&&Math.abs(g.steer)<.001,'Steering did not settle for '+car.id);
 }
-const bend=rain=>trial(api,220,{dx:39.6,curve:1/180,rain});
+const bend=rain=>trial(api,220,{dx:radius,curve:1/180,rain});
 const dry=bend(false),wet=bend(true);
 const highway=trial(api,220);
 for(const feel of feels){

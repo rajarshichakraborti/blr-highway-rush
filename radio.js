@@ -12,7 +12,12 @@ const rushRadio = (() => {
     {title:'Indiranagar 2 AM', style:'Deep house', bpm:124}
   ].map((song,id)=>({...song,id}));
   const sessions=typeof BengaluruSessions!=='undefined'?BengaluruSessions.sessions:[];
-  const stations=sessions.length?[...sessions,catalogue[3],...catalogue.filter(s=>s.id!==3)]:catalogue;
+  const studio=[
+    {id:9,title:'Hooghly After Hours',style:'Kolkata jazz lo-fi',bpm:86,file:'hooghly-after-hours.mp3',backup:7},
+    {id:8,title:'NICE Night Run',style:'Deep house',bpm:122,file:'nice-night-run.mp3',backup:5},
+    {id:10,title:'Airport Express',style:'Synthwave',bpm:132,file:'airport-express.mp3',backup:2}
+  ];
+  const stations=[...studio,...sessions,catalogue[3],...catalogue.filter(s=>s.id!==3)];
   const loFiIndexes=stations.flatMap((s,i)=>s.style.endsWith('lo-fi')?[i]:[]);
   const defaultStation=loFiIndexes[0];
   const songs = [
@@ -42,7 +47,8 @@ const rushRadio = (() => {
   const controls = (key,label,g)=>'<button type="button" data-fm="'+key+'" aria-label="'+label+'" title="'+label+'">'+glyph(g)+'</button>';
   const q = (box, selector)=>box.querySelector(selector);
   let ctx, bus, bed, synth, audio, localSource, objectUrl, view, cue;
-  let deviceTracks=[], selection=defaultStation, level=56, lastLevel=56, playing=false, ticket=0, problem='';
+  let deviceTracks=[], selection=defaultStation, level=48, lastLevel=48, playing=false, ticket=0, problem='', loading=false;
+  const studioBuffers=new Map();
   let playOnDrive=true,firstDrive=true;
   try {
     const pick=localStorage.getItem('blr-fm-pick');
@@ -55,6 +61,31 @@ const rushRadio = (() => {
   const isLocal = ()=>selection>=stations.length;
   const current = ()=>isLocal()?deviceTracks[selection-stations.length]:stations[selection];
   const title = ()=>playing?current().title:'';
+  // Prerendered masters avoid generating a whole song on the driving thread.
+  function studioBuffer(song){
+    if(!song?.file||!ctx)return Promise.resolve(null);
+    if(studioBuffers.has(song.id))return studioBuffers.get(song.id);
+    const req=fetch('audio/'+song.file,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Radio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{studioBuffers.delete(song.id);return null});
+    studioBuffers.set(song.id,req);return req
+  }
+  function makeStudio(buffer,fade){
+    const levelNode=ctx.createGain(),source=ctx.createBufferSource(),when=ctx.currentTime+.04;
+    source.buffer=buffer;source.loop=true;source.connect(levelNode);levelNode.connect(bed);
+    levelNode.gain.setValueAtTime(fade?0:1,ctx.currentTime);
+    if(fade)levelNode.gain.linearRampToValueAtTime(1,when+fade);
+    source.start(when);
+    source.onended=()=>{source.disconnect();levelNode.disconnect()};
+    return {startedAt:when,duration:buffer.duration,stop(seconds=.10){
+      const t=ctx.currentTime;levelNode.gain.cancelScheduledValues(t);levelNode.gain.setValueAtTime(levelNode.gain.value,t);levelNode.gain.linearRampToValueAtTime(0,t+seconds);
+      try{source.stop(t+seconds+.02)}catch{}
+    }}
+  }
+  function syncWelcome(){
+    const el=byId('startRadioTrack'),b=byId('startRadioPlay');if(!el||!b)return;
+    el.textContent=outside?outside+' · external':loading?'Loading '+current().title:current().title;
+    b.innerHTML=glyph(playing?'pause':'play');b.setAttribute('aria-label',playing?'Pause music':'Play music');
+    b.title=playing?'Pause music':'Play music';b.setAttribute('aria-pressed',String(playing));
+  }
   // Use the audio clock, so an interrupted AudioContext or a pause never
   // consumes the next track. Buffer looping covers delayed JS on busy phones.
   const fadeTime=.95;
@@ -240,7 +271,7 @@ const rushRadio = (() => {
       b.title=playing?'Radio · '+label:'Radio';
       b.setAttribute('aria-label',b.title);
     }
-    syncDash(song);
+    syncDash(song);syncWelcome();
     if(!view?.isConnected)return;
     for(const key of Object.keys(orders))q(view,'[data-fm="order-'+key+'"]').setAttribute('aria-pressed',String(key===playOrder));
     const next=isLocal()?deviceTracks[upcoming()-stations.length]:stations[upcoming()];
@@ -250,7 +281,7 @@ const rushRadio = (() => {
     q(view,'[data-fm="drive"]').setAttribute('aria-pressed',String(playOnDrive));
     q(view,'[data-fm="drive"] b').textContent=playOnDrive?'On':'Off';
     view.dataset.art=isLocal()?'local':String(song.id);
-    q(view,'.fm-status').textContent=outside?'Game radio paused':playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
+    q(view,'.fm-status').textContent=outside?'Game radio paused':loading?'Loading track':playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
     q(view,'.fm-title').textContent=song.title;
     q(view,'.fm-style').textContent=isLocal()?'On this device · '+(selection-stations.length+1)+' / '+deviceTracks.length:song.style+' · '+song.bpm+' BPM';
     const play=q(view,'[data-fm="play"]');
@@ -285,7 +316,7 @@ const rushRadio = (() => {
     if(manual)firstDrive=false;
     clearTimeout(changeTimer);
     ticket++;
-    playing=false;
+    playing=false;loading=false;
     if(audio)audio.pause();
     if(ctx && ctx.state!=='closed')ctx.suspend().catch(()=>{});
     sync();
@@ -293,7 +324,7 @@ const rushRadio = (() => {
   function unload(fade){
     clearTimeout(changeTimer);
     ticket++;
-    playing=false;
+    playing=false;loading=false;
     if(synth){synth.stop(fade);synth=null}
     if(objectUrl){
       audio.pause();
@@ -309,7 +340,10 @@ const rushRadio = (() => {
       ctx=new Engine();
       bus=ctx.createGain();
       bus.gain.value=level/100;
-      bus.connect(ctx.destination);
+      if(typeof ctx.createDynamicsCompressor==='function'){
+        const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-13;limiter.knee.value=18;limiter.ratio.value=2.8;limiter.attack.value=.009;limiter.release.value=.24;
+        bus.connect(limiter);limiter.connect(ctx.destination)
+      }else bus.connect(ctx.destination);
       bed=ctx.createGain();
       bed.connect(bus);
     }
@@ -383,8 +417,22 @@ const rushRadio = (() => {
         audio.play()?.catch(e=>fail(request,e.name==='NotAllowedError'?'Tap Play to start your song.':'This file could not play. Try MP3, M4A or WAV.'));
       }else{
         if(!ctx)throw new Error('No Web Audio');
-        if(!synth)synth=createRushMusic(ctx,bed,current().id,fade);
-        planChange();
+        const song=current();
+        if(!synth&&song.file){
+          loading=true;sync();
+          studioBuffer(song).then(buffer=>{
+            if(request!==ticket||!playing||isLocal()||current()!==song)return;
+            loading=false;
+            try{synth=buffer?makeStudio(buffer,fade):createRushMusic(ctx,bed,song.backup,fade)}
+            catch{fail(request,'Music unavailable. Try another station.');return}
+            planChange();sync();
+            const next=stations[upcoming()];if(next?.file)void studioBuffer(next)
+          });
+        }else{
+          if(!synth)synth=createRushMusic(ctx,bed,song.id,fade);
+          planChange();
+          const next=stations[upcoming()];if(next?.file)void studioBuffer(next)
+        }
       }
     }catch{
       fail(request,'Audio is unavailable. Try another browser or play a song externally.');
@@ -467,8 +515,8 @@ const rushRadio = (() => {
       '<div class="fm-queue" aria-live="polite"></div>'+
       '<div class="fm-order" role="group" aria-label="Playback order">'+Object.entries(orders).map(([k,label])=>'<button type="button" data-fm="order-'+k+'">'+label+'</button>').join('')+'</div>'+
       '<button type="button" class="fm-auto" data-fm="drive">Play on first drive <b></b></button>'+
-      '<div class="fm-section"><strong>BLR originals</strong><span>'+stations.length+' tracks</span></div>'+
-      '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+s.id+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
+      '<div class="fm-section"><strong>Highway FM originals</strong><span>'+stations.length+' tracks</span></div>'+
+      '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+s.id+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+(s.file?' · Studio master':'')+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
       '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Local files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
       '<div class="fm-files" hidden></div></div>'+
       '<div class="fm-stream" hidden>'+apps()+
@@ -529,7 +577,7 @@ const rushRadio = (() => {
   }
   function kannada(){if(!playing){unload();selection=stations.findIndex(s=>s.id===3);outside='';orderReset()}show()}
   orderReset();setupDash();syncDash(current());
-  return {show, drive, kannada, control, duck, stinger, next:()=>playing?step(1):start(), title};
+  return {show, drive, kannada, control, duck, stinger, next:()=>playing?step(1):start(), title, syncWelcome};
 })();
 function radioSheet(){rushRadio.show()}
 function radioNext(){rushRadio.next()}

@@ -127,20 +127,20 @@ var drawCockpit = (() => {
     }
     c.shadowBlur=0;
     label(c, rpm ? '× 1000' : 'km/h', 0, 18, 7.5, '#c1cdda', 32);
-    // Under-arc auxiliary fuel and temperature scales.
+    // Under-arc auxiliary boost and temperature scales.
     circle(c,0,0,49,null,'#454b56',4,.307*pi,.693*pi);
     circle(c,0,0,49,null,accent,3,(rpm ? .50 : .39)*pi,.693*pi);
     for(let i=0;i<=8;i++){
       const a = (.307 + .386*i/8)*pi;
       line(c,46*Math.cos(a),46*Math.sin(a),51*Math.cos(a),51*Math.sin(a),'#0a0e14',1.25);
     }
-    label(c,rpm?'°C':'F',0,36,7.2,'#cbd1d5');
+    label(c,rpm?'°C':'BOOST',0,36,7.2,'#cbd1d5');
     c.restore();
   }
   // The Macan has a three-pod cluster. The Cayenne flanks it with two auxiliary dials.
   function porscheDial(c,x,y,r,style,s) {
     c.save();c.translate(x,y); c.scale(r/70,r/70);
-    const tach=style==='tach', nav=style==='nav', aux=style==='oil'||style==='fuel';
+    const tach=style==='tach', nav=style==='nav', aux=style==='oil'||style==='boost';
     const silver=tach&&!s.cayenne, ink=silver?'#14191e':'#f6f6f6';
     circle(c,0,0,71,'#050609','#030405',5);
     circle(c,0,0,69,null,gradient(c,-32,-55,53,59,'#30343a','#d2d7d9','#6f767b','#dfe2e5','#202326','#9ea1a4'),3.5);
@@ -172,7 +172,7 @@ var drawCockpit = (() => {
         rect(c,-28,16,56,28,4,'#10161a','#83878b',1.2);
         label(c,'km/h',0,51,8.5,ink);
       }else if(aux){
-        label(c,style==='oil'?'°C':'FUEL',0,25,14,ink);
+        label(c,style==='oil'?'°C':'BOOST',0,25,14,ink);
       }else{
         label(c,'km/h',0,-19,9,ink);label(c,'TRIP',0,21,8.5,'#bbbfc0');
       }
@@ -193,7 +193,7 @@ var drawCockpit = (() => {
   function porscheDials(c,s){
     const {side,small,cayenne}=s;
     if(cayenne){
-      porscheDial(c,-163,12,small,'oil',s);porscheDial(c,163,12,small,'fuel',s);
+      porscheDial(c,-163,12,small,'oil',s);porscheDial(c,163,12,small,'boost',s);
 
     }
     porscheDial(c,-side,2,s.sideR,'speed',s);
@@ -204,7 +204,7 @@ var drawCockpit = (() => {
     const {side,sideR}=s;
     if(s.cayenne){
       porscheNeedle(c,-163,12,s.small,.46+.48*(g.motorState?.heat||0));
-      porscheNeedle(c,163,12,s.small,g.fuel?fuel.level(g):.8);
+      porscheNeedle(c,163,12,s.small,limit(g.charge??1,0,1));
     }
     porscheNeedle(c,-side,2,sideR,speed/280);
     porscheNeedle(c,0,-6,72,rev);
@@ -215,7 +215,7 @@ var drawCockpit = (() => {
     const now=new Date();if(typeof replayHour==='function'&&replayHour()!==null)now.setHours(replayHour(),0,0,0);
     const clock=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     label(c,clock,side,2-sideR*.49,sideR*.19,'#ebedef',sideR*.85);
-    const gearLetter=g.boost||prefs.drive===2?'S':'D';
+    const gearLetter=g.motorState?.manual?'M':g.boost||prefs.drive===2?'S':'D';
     label(c,gearLetter+gear,side,2,sideR*.41,ink,sideR);
     label(c,g.boost?'BOOST':['COMFORT','AUTO','SPORT'][prefs.drive],side,2+sideR*.48,sideR*.17,g.boost?ink:'#fbb375',sideR*.92);
   }
@@ -683,15 +683,15 @@ var drawCockpit = (() => {
       circle(c,-109,0,49,null,'#454b56',4,.307*pi,.693*pi);
       circle(c,-109,0,49,null,heat>.65?'#ff653d':s.accent,3,(.54-.224*heat)*pi,.693*pi);
     }
-    if(g.fuel){
-      const level=fuel.level(g);
+    if(Number.isFinite(g.charge)){
+      const level=limit(g.charge,0,1);
       circle(c,109,0,49,null,'#454b56',4,.307*pi,.693*pi);
       circle(c,109,0,49,null,level<.22?'#ff9737':s.accent,3,(.693-.385*level)*pi,.693*pi);
     }
     const needleColor=s.rapid?'#ff573e':s.city?'#ff7a45':s.octavia?'#f7fcfa':s.accent;
     needle(c,-109,rev,needleColor);
     needle(c,109,speed/s.speedScale,needleColor);
-    label(c,(s.five?'M':boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
+    label(c,(g.motorState?.manual||s.five?'M':boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
     label(c,boosting?'BOOST':['COMFORT','AUTO','DYNAMIC'][prefs.drive],18,-39,9,boosting?ink:'#a8c8dc',38);
     label(c,Math.round(speed),0,-5,35,ink,75);
     c.restore();
@@ -726,8 +726,7 @@ var drawCockpit = (() => {
   // A shallow, rear-facing projection. Lane, bend and vehicle coordinates are the
   // same ones used for passing and collisions. Never reveal cars still in front.
   function mirror(c,s,g){
-    if(s.span<1260||s.w<840)return;
-    const k=Math.min(1.16,s.span*.00054);
+    const k=Math.min(1.16,Math.max(.45,s.span*.00054));
     c.save();c.translate(.295*s.span,Math.min(182,Math.max(132,91000/s.h)));c.scale(k,k);
     paint(c,'M-23 -525 L23 -525 L19 -84 L12 -36 L-12 -36 L-19 -84Z',
       gradient(c,-17,0,17,0,'#030405','#191a1f','#101115','#06070a'));
@@ -769,7 +768,7 @@ var drawCockpit = (() => {
     }
     const behind=[];
     for(const t of g.traffic||[])if(t.z<d-1&&t.z>d-90)behind.push(t);
-    if(g.rival&&g.rival.z<d-1&&g.rival.z>d-90)behind.push(g.rival);
+    for(const peer of [g.rival,...(g.extraRivals||[]),g.police])if(peer&&!peer.hidden&&!peer.finishTime&&peer.z<d-1&&peer.z>d-90)behind.push(peer);
     if(behind.length)behind.sort((a,b)=>a.z-b.z);
     for(const t of behind){
       const [x,y,a]=project(d-t.z,t.x);
@@ -792,12 +791,13 @@ var drawCockpit = (() => {
         for(const side of [-1,1])circle(c,.42*side,-.56,.11,'#fff4c2');
         c.restore();continue
       }
-      const col=t.rival?'#31849a':t.type==='thar'?'#ca2f27':t.type==='creta'?'#fdfaf3':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
+      const col=t.police?'#eeeeee':t.rival?(t.colour||'#31849a'):t.type==='thar'?'#ca2f27':t.type==='creta'?'#fdfaf3':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
       rect(c,-.93,tall?-2.7:-1.44,1.86,tall?2.68:1.44,.24,col);
       rect(c,-.78,tall?-2.52:-1.34,1.56,tall?1.45:.52,.1,'#0d1c28');
       if(t.type==='bus')line(c,-.91,-.95,.91,-.95,'#f2f8ff',.09);
       rect(c,-.94,-.62,1.88,.58,.17,'#131e26');
       for(const side of [-1,1])circle(c,.67*side,-.57,.174,'#fff5d4');
+      if(t.police){rect(c,-.45,-1.66,.9,.18,.03,Math.floor(g.time*6)%2?'#ff3040':'#288fff')}
       if(t.rival)paint(c,'M-.37 -1.94L.37 -1.94L0 -1.62Z','#57eaff');
       c.restore();
     }
@@ -815,6 +815,7 @@ var drawCockpit = (() => {
     mirror(ctx,s,g);
     ctx.drawImage(s.dash,0,660,s.span,340);
     readouts(ctx,s,g);
+    if(g.indicator&&Math.floor(g.time*2)%2===0){const x=s.cx+g.indicator*110*s.scl;ctx.fillStyle='#5dff81';ctx.font='bold 31px Arial';ctx.fillText(g.indicator<0?'◀':'▶',x,715)}
     if(s.nav)guidance(ctx,s.nav,g);
     ctx.translate(s.cx,s.cy+(s.porsche?127:111)*s.scl);ctx.scale(s.scl,.84*s.scl);
     ctx.rotate(limit(g.steer||0,-1,1)*.515);

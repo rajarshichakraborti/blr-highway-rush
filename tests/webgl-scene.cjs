@@ -86,7 +86,7 @@ class Sink{
  }
 }
 const doc={addEventListener:empty,createElement:canvas,querySelector:query,getElementById:id=>query('#'+id)};
-const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','fuel','pursuit','jam','monsoon','original','a4model','cityscape','roadcars','roadmesh','webgl','rewind'];
+const scripts=['data','damage','routes','traffic','trafficflow','streetscape','maps','cockpit','cinema','damageart','bare3d','carprofile','coachwork','facades','street3d','render','drive','rival','tuning','handling','adaptive','conditions','missions','cityart','hazards','works','crossings','boards','food','instruments','service','pursuit','jam','monsoon','original','a4model','cityscape','roadcars','roadmesh','webgl','rewind'];
 const run=Function('THREE','document','Path2D','Image','assert',`
 const prefs={view:'chase',light:'dusk',density:'light',drive:1,hour:-1,tuner:'catalogue',rain:0,opponent:'club',bots:3};
 const storage={get:(k,d)=>d,set:()=>{}},$=document.querySelector,window={addEventListener:()=>{},devicePixelRatio:1,location:new URL('https://game.test/')};

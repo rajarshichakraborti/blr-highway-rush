@@ -101,9 +101,14 @@ verify('invalid calendar, injection and oversized fragment',()=>{
 verify('alternate settings restore and retained saved preferences',()=>{
  const storedPrefs={drive:2,density:'live',opponent:'pro',rain:1,light:'night',tuner:'wolf',longDrive:true,section:{route:3,from:2,to:4},hour:16,autoGas:1,view:'cockpit',job:null};
  const store=new Map([['blrhr1-prefs',JSON.stringify(storedPrefs)],['blrhr1-car','8'],['blrhr1-stage','2'],['blrhr1-route','3']]);
- const b=createBrowser(store,10,{day:4}),before=snapshot(b);act(b,'goDaily');b.startLine();b.key('KeyC');b.key('KeyC',false);
+ const b=createBrowser(store,10,{day:4}),before=snapshot(b);
+ // Older saved drives gain weather fields on boot. The chosen hour and
+ // rain must stay manual, and the temporary challenge may not overwrite them.
+ const migrated={...storedPrefs,weatherMode:'manual',clockZone:'IST'};
+ assert.deepEqual(JSON.parse(b.store.get('blrhr1-prefs')),migrated);
+ act(b,'goDaily');b.startLine();b.key('KeyC');b.key('KeyC',false);
  assert.equal(b.a.prefs.view,'cockpit');act(b,'pause');act(b,'quit');
- assert.deepEqual(JSON.parse(b.store.get('blrhr1-prefs')),storedPrefs);
+ assert.deepEqual(JSON.parse(b.store.get('blrhr1-prefs')),migrated);
  assert.deepEqual(JSON.parse(snapshot(b)),JSON.parse(before))
 });
 verify('full drive with real contact and red light, then faster and slower friends',()=>{

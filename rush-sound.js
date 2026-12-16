@@ -179,7 +179,12 @@ const rushRadio = (() => {
     {title:'Indiranagar 2 AM', style:'Deep house', bpm:124}
   ].map((song,id)=>({...song,id}));
   const sessions=typeof BengaluruSessions!=='undefined'?BengaluruSessions.sessions:[];
-  const stations=sessions.length?[...sessions,catalogue[3],...catalogue.filter(s=>s.id!==3)]:catalogue;
+  const studio=[
+    {id:9,title:'Hooghly After Hours',style:'Kolkata jazz lo-fi',bpm:86,file:'hooghly-after-hours.mp3',backup:7},
+    {id:8,title:'NICE Night Run',style:'Deep house',bpm:122,file:'nice-night-run.mp3',backup:5},
+    {id:10,title:'Airport Express',style:'Synthwave',bpm:132,file:'airport-express.mp3',backup:2}
+  ];
+  const stations=[...studio,...sessions,catalogue[3],...catalogue.filter(s=>s.id!==3)];
   const loFiIndexes=stations.flatMap((s,i)=>s.style.endsWith('lo-fi')?[i]:[]);
   const defaultStation=loFiIndexes[0];
   const songs = [
@@ -209,7 +214,8 @@ const rushRadio = (() => {
   const controls = (key,label,g)=>'<button type="button" data-fm="'+key+'" aria-label="'+label+'" title="'+label+'">'+glyph(g)+'</button>';
   const q = (box, selector)=>box.querySelector(selector);
   let ctx, bus, bed, synth, audio, localSource, objectUrl, view, cue;
-  let deviceTracks=[], selection=defaultStation, level=56, lastLevel=56, playing=false, ticket=0, problem='';
+  let deviceTracks=[], selection=defaultStation, level=48, lastLevel=48, playing=false, ticket=0, problem='', loading=false;
+  const studioBuffers=new Map();
   let playOnDrive=true,firstDrive=true;
   try {
     const pick=localStorage.getItem('blr-fm-pick');
@@ -222,6 +228,31 @@ const rushRadio = (() => {
   const isLocal = ()=>selection>=stations.length;
   const current = ()=>isLocal()?deviceTracks[selection-stations.length]:stations[selection];
   const title = ()=>playing?current().title:'';
+  // Prerendered masters avoid generating a whole song on the driving thread.
+  function studioBuffer(song){
+    if(!song?.file||!ctx)return Promise.resolve(null);
+    if(studioBuffers.has(song.id))return studioBuffers.get(song.id);
+    const req=fetch('audio/'+song.file,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Radio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{studioBuffers.delete(song.id);return null});
+    studioBuffers.set(song.id,req);return req
+  }
+  function makeStudio(buffer,fade){
+    const levelNode=ctx.createGain(),source=ctx.createBufferSource(),when=ctx.currentTime+.04;
+    source.buffer=buffer;source.loop=true;source.connect(levelNode);levelNode.connect(bed);
+    levelNode.gain.setValueAtTime(fade?0:1,ctx.currentTime);
+    if(fade)levelNode.gain.linearRampToValueAtTime(1,when+fade);
+    source.start(when);
+    source.onended=()=>{source.disconnect();levelNode.disconnect()};
+    return {startedAt:when,duration:buffer.duration,stop(seconds=.10){
+      const t=ctx.currentTime;levelNode.gain.cancelScheduledValues(t);levelNode.gain.setValueAtTime(levelNode.gain.value,t);levelNode.gain.linearRampToValueAtTime(0,t+seconds);
+      try{source.stop(t+seconds+.02)}catch{}
+    }}
+  }
+  function syncWelcome(){
+    const el=byId('startRadioTrack'),b=byId('startRadioPlay');if(!el||!b)return;
+    el.textContent=outside?outside+' · external':loading?'Loading '+current().title:current().title;
+    b.innerHTML=glyph(playing?'pause':'play');b.setAttribute('aria-label',playing?'Pause music':'Play music');
+    b.title=playing?'Pause music':'Play music';b.setAttribute('aria-pressed',String(playing));
+  }
   // Use the audio clock, so an interrupted AudioContext or a pause never
   // consumes the next track. Buffer looping covers delayed JS on busy phones.
   const fadeTime=.95;
@@ -407,7 +438,7 @@ const rushRadio = (() => {
       b.title=playing?'Radio · '+label:'Radio';
       b.setAttribute('aria-label',b.title);
     }
-    syncDash(song);
+    syncDash(song);syncWelcome();
     if(!view?.isConnected)return;
     for(const key of Object.keys(orders))q(view,'[data-fm="order-'+key+'"]').setAttribute('aria-pressed',String(key===playOrder));
     const next=isLocal()?deviceTracks[upcoming()-stations.length]:stations[upcoming()];
@@ -417,7 +448,7 @@ const rushRadio = (() => {
     q(view,'[data-fm="drive"]').setAttribute('aria-pressed',String(playOnDrive));
     q(view,'[data-fm="drive"] b').textContent=playOnDrive?'On':'Off';
     view.dataset.art=isLocal()?'local':String(song.id);
-    q(view,'.fm-status').textContent=outside?'Game radio paused':playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
+    q(view,'.fm-status').textContent=outside?'Game radio paused':loading?'Loading track':playing?(level?'On air':'Muted'):(synth||objectUrl?'Paused':'Ready');
     q(view,'.fm-title').textContent=song.title;
     q(view,'.fm-style').textContent=isLocal()?'On this device · '+(selection-stations.length+1)+' / '+deviceTracks.length:song.style+' · '+song.bpm+' BPM';
     const play=q(view,'[data-fm="play"]');
@@ -452,7 +483,7 @@ const rushRadio = (() => {
     if(manual)firstDrive=false;
     clearTimeout(changeTimer);
     ticket++;
-    playing=false;
+    playing=false;loading=false;
     if(audio)audio.pause();
     if(ctx && ctx.state!=='closed')ctx.suspend().catch(()=>{});
     sync();
@@ -460,7 +491,7 @@ const rushRadio = (() => {
   function unload(fade){
     clearTimeout(changeTimer);
     ticket++;
-    playing=false;
+    playing=false;loading=false;
     if(synth){synth.stop(fade);synth=null}
     if(objectUrl){
       audio.pause();
@@ -476,7 +507,10 @@ const rushRadio = (() => {
       ctx=new Engine();
       bus=ctx.createGain();
       bus.gain.value=level/100;
-      bus.connect(ctx.destination);
+      if(typeof ctx.createDynamicsCompressor==='function'){
+        const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-13;limiter.knee.value=18;limiter.ratio.value=2.8;limiter.attack.value=.009;limiter.release.value=.24;
+        bus.connect(limiter);limiter.connect(ctx.destination)
+      }else bus.connect(ctx.destination);
       bed=ctx.createGain();
       bed.connect(bus);
     }
@@ -550,8 +584,22 @@ const rushRadio = (() => {
         audio.play()?.catch(e=>fail(request,e.name==='NotAllowedError'?'Tap Play to start your song.':'This file could not play. Try MP3, M4A or WAV.'));
       }else{
         if(!ctx)throw new Error('No Web Audio');
-        if(!synth)synth=createRushMusic(ctx,bed,current().id,fade);
-        planChange();
+        const song=current();
+        if(!synth&&song.file){
+          loading=true;sync();
+          studioBuffer(song).then(buffer=>{
+            if(request!==ticket||!playing||isLocal()||current()!==song)return;
+            loading=false;
+            try{synth=buffer?makeStudio(buffer,fade):createRushMusic(ctx,bed,song.backup,fade)}
+            catch{fail(request,'Music unavailable. Try another station.');return}
+            planChange();sync();
+            const next=stations[upcoming()];if(next?.file)void studioBuffer(next)
+          });
+        }else{
+          if(!synth)synth=createRushMusic(ctx,bed,song.id,fade);
+          planChange();
+          const next=stations[upcoming()];if(next?.file)void studioBuffer(next)
+        }
       }
     }catch{
       fail(request,'Audio is unavailable. Try another browser or play a song externally.');
@@ -634,8 +682,8 @@ const rushRadio = (() => {
       '<div class="fm-queue" aria-live="polite"></div>'+
       '<div class="fm-order" role="group" aria-label="Playback order">'+Object.entries(orders).map(([k,label])=>'<button type="button" data-fm="order-'+k+'">'+label+'</button>').join('')+'</div>'+
       '<button type="button" class="fm-auto" data-fm="drive">Play on first drive <b></b></button>'+
-      '<div class="fm-section"><strong>BLR originals</strong><span>'+stations.length+' tracks</span></div>'+
-      '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+s.id+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
+      '<div class="fm-section"><strong>Highway FM originals</strong><span>'+stations.length+' tracks</span></div>'+
+      '<div class="fm-stations">'+stations.map((s,i)=>'<button type="button" data-fm-track="'+i+'"><span class="fm-sleeve" data-art="'+s.id+'">'+glyph('music')+'</span><span class="fm-name"><b>'+s.title+'</b><small>'+s.style+(s.file?' · Studio master':'')+'</small></span><span class="fm-action"></span></button>').join('')+'</div>'+
       '<div class="fm-own"><button type="button" data-fm="files">'+glyph('add')+'Add songs</button><button type="button" data-fm="clear" hidden>Clear</button><small>Local files stay on this device.</small><input type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.aac,.ogg" multiple hidden></div>'+
       '<div class="fm-files" hidden></div></div>'+
       '<div class="fm-stream" hidden>'+apps()+
@@ -696,7 +744,7 @@ const rushRadio = (() => {
   }
   function kannada(){if(!playing){unload();selection=stations.findIndex(s=>s.id===3);outside='';orderReset()}show()}
   orderReset();setupDash();syncDash(current());
-  return {show, drive, kannada, control, duck, stinger, next:()=>playing?step(1):start(), title};
+  return {show, drive, kannada, control, duck, stinger, next:()=>playing?step(1):start(), title, syncWelcome};
 })();
 function radioSheet(){rushRadio.show()}
 function radioNext(){rushRadio.next()}
@@ -748,6 +796,7 @@ function graphicsSettings(){
    '<div class="region">Graphics</div>'+
    presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
    '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
+   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
    (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
 }
 function handlingOptions(inRun){
@@ -758,13 +807,15 @@ function handlingOptions(inRun){
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
-  '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+  (inRun?'':'<div class="region">City weather</div>'+presets('weatherMode',[['live','Live city'],['manual','Manual']],prefs.weatherMode||'manual')+
+   '<p class="note"><span id="weatherInfo">'+(typeof cityWeather!=='undefined'?cityWeather.status(cityWeather.cityOf(routes[ri])):'Local weather')+'</span> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo</a></p>')+
+  '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+(!inRun?'<div class="region">Dynamic weather</div>'+presets('weatherCycle',[['off','Fixed'],['on','Changing showers']],prefs.weatherCycle||'off'):'')+'<div class="region">Transmission</div>'+presets('gearbox',[['auto','Automatic'],['manual','Manual / paddles']],prefs.gearbox||'auto')+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. Avoid contact. A hit costs speed and can damage your car. Missions and long drives are solo.</p>')+
   (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
@@ -776,6 +827,14 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if((name==='rushMotion'||name==='rushPulse')&&typeof rushFeel!=='undefined')return rushFeel.set(name,value);
+ if(name==='weatherMode'&&mode==='home'&&typeof cityWeather!=='undefined'){
+  cityWeather.setMode(value);showRoute(ri);
+  if(panel==='settings'){const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll}return
+ }
+
+ if(name==='roomContact'){prefs.roomContact=value==='on'?'on':'off';storage.set('prefs',prefs);if(panel==='online')grid.paint();return}
+ if(name==='hornStyle'){if(['city','sport','truck'].includes(value)){prefs.hornStyle=value;storage.set('prefs',prefs);if(panel==='settings')settingsSheet()}return}
  if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
  if(name==='hudStyle'&&typeof hudStyle!=='undefined'){
    if(!['full','immersive'].includes(value))return;
@@ -819,7 +878,13 @@ function changePref(name,value){
  }
  if((g?.daily||g?.multi)&&name!=='view')return;
 
- prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi&&!g?.tharRun)storage.set('prefs',prefs);
+ if(['rain','light','hour','weatherCycle'].includes(name)){
+  prefs.weatherMode='manual';
+  if(g?.liveWeather){g.liveWeather=false;delete g.wetness}
+ }
+ if(name==='rain'&&g?.weather){g.weather=null;delete g.wetness}
+ if(name==='gearbox'&&g?.motorState)g.motorState.manual=value==='manual';
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi&&!g?.tharRun)storage.set('prefs',g?.weather?{...prefs,rain:g.weather.base}:prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
@@ -890,7 +955,7 @@ function paintAtlas(){
  const canvas=$('#atlas');if(!canvas||!modal.open)return;
  const live=mode==='paused';
  canvas.dataset.live=String(live);
- drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus);if(live)window.drawTraffic?.($('#flowAtlas'),g)
+ drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus,live&&g.multi?duel.mapPeers():[]);if(live)window.drawTraffic?.($('#flowAtlas'),g)
 }
 function stopSheet(){
  const live=mode==='paused',r=live?g.route:previewRoute();
@@ -935,11 +1000,11 @@ function setRoute(){
 }
 function syncMap(force=false){
  const now=performance.now();
- if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
+ if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true,-1,g.multi?duel.mapPeers():[]);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{...(g.service?repairService.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,weather:g.weather?{base:g.weather.base}:null,id:g.route.id,ci,tune,dealerPref,prefs:g.weather?{...prefs,rain:g.weather.base}:prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);
@@ -975,7 +1040,7 @@ function openChallenge(){
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
  if(['clock','route','night','day','dusk'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
- if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
+ if(['0','1'].includes(q.get('rain'))){prefs.rain=Number(q.get('rain'));prefs.weatherMode='manual'}
  prefs.bots=clamp(Math.floor(+q.get('bots'))||1,1,3);
  if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
  if(['live','normal','light','empty','jam'].includes(q.get('traffic')))prefs.density=q.get('traffic');
@@ -1186,6 +1251,7 @@ function fieldContact(g,o,t,dt){
 
 function moveBot(g,o,dt,field){
   if(o.finishTime)return;
+  const wear=o.damage?.total||0;
   const left=g.route.length-o.z;
   const i=Math.floor(o.z);
   // Read the road ahead, lift into bends and carry speed down the straights.
@@ -1202,9 +1268,9 @@ function moveBot(g,o,dt,field){
   const red=junction&&junction.color!=='green'&&junction.z-o.z<225;
   const stop=red?Math.sqrt(Math.max(0,junction.z-o.z-3)*2*10*12.96):999;
   const bendSpeed=cornerAhead(g,o.z,o.v).best;
-  const flow=1-(g.trafficFlow?.pressure||0)*(o.pro?.09:.17);
+  const flow=(1-(g.trafficFlow?.pressure||0)*(o.pro?.09:.17))*(wear>=60?.85:1);
   let speed=Math.max(0,Math.min(target*flow+draft*(o.pro?17:24),bendSpeed*(o.pro?1.01:.88),stop));
-  const accel=o.launch*(1-.74*Math.pow(Math.min(1,o.v/o.top),1.65))*(o.damage?collisionDamage.power(o):1);
+  const accel=o.launch*(1-.74*Math.pow(Math.min(1,o.v/o.top),1.65))*(o.damage?collisionDamage.power(o):1)*(wear>=60?.84:1);
   // Scan past adjacent cars. Choose an open lane before braking, then
   // respect the leader's stopping distance until physically clear of it.
   const range=clamp(o.v/3.6*1.3,23,88);
@@ -1352,7 +1418,7 @@ const engineRoom=(()=>{
     Object.entries(engineBanks.names).map(([key,title])=>
      '<button type="button" class="voicePick" data-cmd="listen-'+key+'" aria-pressed="'+(key===choice)+'">'+
      '<span class="listenIcon" aria-hidden="true"></span><span><b>'+(key==='factory'?c.name+' · '+c.engine:title)+'</b><small>'+
-       (key==='factory'?'Simulated for this car':notes[key])+'</small></span><em>'+(key==='factory'?'Modelled':'Recorded')+'</em></button>').join('')+
+       (key==='factory'?'Real engine-family recording + RPM model':notes[key])+'</small></span><em>'+(key==='factory'?'Hybrid':'Recorded')+'</em></button>').join('')+
     '<p class="note">Recordings replace the exhaust note at your car’s RPM. Power and handling stay the same. <a href="audio/CREDITS.txt" target="_blank" rel="noopener">Audio credits</a></p>'+
     btn('useEngine','Use this sound',true))
  }
@@ -1437,7 +1503,12 @@ function createDriveAudio(ctx, master) {
   const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
   const eight = [0,.112,.203,.326,.449,.585,.725,.863,1.08];
   const manual = [0,.164,.302,.486,.664,.833,1.08]; // Compass MultiJet, auto-shifted
-  const cache = new Map();
+  const cache = new Map(), recordings=new Map(), recordingJobs=new Map();
+  function recording(id){
+    if(recordingJobs.has(id))return recordingJobs.get(id);
+    const job=fetch('audio/'+id+'.wav').then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(b=>{recordings.set(id,b);return b}).catch(()=>null);
+    recordingJobs.set(id,job);return job
+  }
   let seed = 1733, scene = null, side = 1;
   const unit = v => Math.max(0, Math.min(1, v));
   function random() {
@@ -1551,17 +1622,34 @@ function createDriveAudio(ctx, master) {
     src.start(ctx.currentTime,offset);
     return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
   }
+  // Game sound design. Resonance, load gain and intake rise are tuned
+  // by model rather than changing the actual firing rate from the tach.
+  const resonance={
+    a4:[205,.39,.57],q5:[177,.32,.53],a6:[161,.31,.44],q3:[221,.36,.64],
+    q7:[128,.47,.45],q7old:[137,.57,.51],merc:[181,.3,.55],bmw:[266,.53,1.04],
+    macan:[230,.56,.94],cayenne:[149,.55,.57],compasspetrol:[323,.44,.86],
+    compass:[240,.46,.42],octavia:[216,.43,.67],rapid:[307,.49,.91],city:[373,.51,1.17]
+  };
   function begin(type,wet,pack){
     const output=gain(master), env=texture(false);
     const motor=layer(output,exhaust(type),'lowpass',440,-1);
+    // Parallel bandpass branch taps the existing source, adding no extra
+    // sampler, network requests or idle/background audio.
+    const intake=gain(output),resonator=band(intake,'bandpass',250,1.8);
+    motor.src.connect(resonator);
     const cleanMotor=motor.src.onended;
-    motor.src.onended=()=>{cleanMotor();output.disconnect()};
+    motor.src.onended=()=>{cleanMotor();resonator.disconnect();intake.disconnect();output.disconnect()};
     const air=layer(output,env,'lowpass',390,-2,.32);
     const tires=layer(output,env,'bandpass',680,.88,1.42);
     const rain=wet ? layer(output,texture(true),'lowpass',4800,-2) : null;
     output.gain.setTargetAtTime(1,ctx.currentTime,.018);
     const turbo=layer(output,env,'bandpass',1600,4.7,.73);
-    const s={type,pack,output,motor,air,tires,rain,turbo,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    const s={type,pack,output,motor,air,tires,rain,turbo,resonator,intake,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    if(pack==='factory'){
+      const id=['petrol','macan','compasspetrol'].includes(type)?'petrol-idle':'diesel-idle';
+      recording(id).then(buffer=>{if(scene===s&&buffer&&ctx.state!=='closed')s.recorded=layer(output,buffer,'lowpass',850,.2)});
+      recording('bus-idle');recording('petrol-idle');
+    }
     if(pack!=='factory'&&typeof engineBanks!=='undefined'){
      engineBanks.load(ctx,pack).then(bank=>{
        if(scene===s&&bank&&ctx.state!=='closed')s.samples=engineBanks.attach(ctx,output,bank)
@@ -1577,7 +1665,7 @@ function createDriveAudio(ctx, master) {
     s.output.gain.cancelScheduledValues(t);
     s.output.gain.setTargetAtTime(0,t,.013);
     s.samples?.close();
-    for(const layer of [s.motor,s.air,s.tires,s.rain,s.turbo]){
+    for(const layer of [s.motor,s.air,s.tires,s.rain,s.turbo,s.recorded]){
       if(layer)layer.src.stop(t+.09);
     }
   }
@@ -1621,7 +1709,20 @@ function createDriveAudio(ctx, master) {
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
     target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
     const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
-    target(s.motor.level,amount*(s.samples?.09:1),after<.11?.019:.052);
+    const [fundamental,pressure,rise]=resonance[id]||resonance.a4;
+    const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
+    const highLift=id==='city'?unit((rpm-4450)/750):0;
+    const cracked=unit(((g.damage?.front||0)-34)/66);
+    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift);
+    target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
+    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked)*(s.samples?.15:1),.034);
+    const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
+    target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
+    if(s.recorded){
+      target(s.recorded.rate,Math.max(.72,Math.min(2.1,rpm/850)),.085);
+      target(s.recorded.hz,muffle*(850+load*700+rpm*.16),.08);
+      target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
+    }
     // Spool rises with manifold pressure, then hisses briefly on lift.
     target(s.turbo.hz,820+spool*1210+rev*940,.055);
     target(s.turbo.level,muffle*spool*(.082+.11*rev+(gas?0:.29))*(s.samples?.42:1),.046);
@@ -1637,11 +1738,11 @@ function createDriveAudio(ctx, master) {
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }
   // A passing car sweeps from near the centre of the windscreen to one side.
-  function pass(close){
+  function pass(close,type,lateral){
     const s=scene,t=ctx.currentTime;
     if(!s||s.ratio<.12||t-s.passTime<.14||ctx.state==='closed')return;
     s.passTime=t;
-    side=-side;
+    side=Number.isFinite(lateral)&&Math.abs(lateral)>.05?Math.sign(lateral):-side;
     const amount=unit(s.ratio), len=.49-.20*amount;
     const level=gain(s.output), eq=band(level,'bandpass',close?1350:950,.81);
     const source=ctx.createBufferSource();
@@ -1664,6 +1765,15 @@ function createDriveAudio(ctx, master) {
       source.disconnect();eq.disconnect();level.disconnect();if(pan)pan.disconnect();
     };
     source.start(t,random());source.stop(t+len+.018);
+    const buffer=recordings.get(['bus','school','truck'].includes(type)?'bus-idle':'petrol-idle');
+    if(buffer){
+      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600,.2);
+      motor.buffer=buffer;motor.connect(eq);let stereo=null;
+      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.value=side*.65}
+      motor.playbackRate.setValueAtTime(1.55,t);motor.playbackRate.linearRampToValueAtTime(.82,t+len);
+      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime(close?.18:.09,t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
+      motor.onended=()=>{motor.disconnect();eq.disconnect();level.disconnect();stereo?.disconnect()};motor.start(t);motor.stop(t+len+.018)
+    }
   }
   return {update,stop,pass};
 }
@@ -1744,6 +1854,15 @@ var {drawWetRoad, drawMonsoon} = (() => {
     wash.addColorStop(1,'#03132669');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
 
+    // Shallow puddles follow world coordinates instead of the screen.
+    for(let k=Math.floor(d/13);k<=(d+42)/13;k++){
+      const q=field[((k%field.length)+field.length)%field.length],z=k*13+q.start*10;
+      if(z<near||q.speed<.27)continue;
+      const p=project(z),b=project(z+1.2+q.size*2),x=p.x+(q.x*2-1)*(R-.9)*p.u;
+      const rx=Math.max(1,p.u*(.25+q.size*.85)),ry=Math.max(.5,(p.y-b.y)*.6);
+      c.globalAlpha=night?.24:.30;c.fillStyle=night?'#101c2a':'#354f65';c.beginPath();c.ellipse(x,(p.y+b.y)/2,rx,ry,0,0,pi*2);c.fill();
+      c.globalAlpha=.16;c.strokeStyle='#b6d7e9';c.lineWidth=Math.max(.5,Math.min(1.5,p.u*.02));c.stroke();
+    }
     // Broken longitudinal highlights, locked to the asphalt as it scrolls.
     for(let k=Math.floor(near*.5);k<=(d+29)*.5;k++){
       const q=field[(k+field.length)%field.length],z=k*2+q.start*1.9;
@@ -1882,7 +2001,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       }
       c.stroke();
     }
-    const phase=(time/1.55+.845)%1;
+    const off=g.wiper===0,phase=off?.845:((g.wipeClock??time)/(g.wiper===2?.75:1.55)+.845)%1;
     const s=cabin?windscreen(w,h):null;
     const n=cabin?(size<520?99:148):58;
     for(let i=0;i<n;i++){
@@ -1892,7 +2011,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       if(!cabin && edge<.74)continue;
       const age=(q.start+time*(.35+q.speed*.15))%1;
       let opacity=unit(age*12)*unit((1-age)*6);
-      if(cabin){
+      if(cabin&&!off){
         for(const at of drop.crossings){
           const elapsed=(phase-at+1)%1;
           opacity*=unit((elapsed-.08-q.size*.28)*4);
@@ -1965,11 +2084,12 @@ function finishRival(g,dt){
 }
 function rivalResult(){
  if(!g.rival)return '';
+ const damage=' <div class="rivalWear">'+[g.rival,...(g.extraRivals||[])].filter(b=>!b.ghost).map(b=>'<span>'+b.car.name+' · '+Math.round(b.damage?.total||0)+'% damage</span>').join('')+'</div>';
  if(g.extraRivals?.length&&!g.multi){
    return '<p class="outcome">P'+g.rank+' / '+g.fieldSize+' · '+(g.rival.pro?'Pro':'Club')+
-     ' · '+g.margin+(g.victory?' ahead of ':' behind ')+g.bestBot.car.name+(g.record?' · New best time':'')+'</p>'
+     ' · '+g.margin+(g.victory?' ahead of ':' behind ')+g.bestBot.car.name+(g.record?' · New best time':'')+'</p>'+damage
  }
- return '<p class="outcome">'+(g.victory?'Beat the ':'Finished behind the ')+g.rival.car.name+' by '+g.margin+' · '+(g.rival.pro?'Pro':'Club')+(g.record?' · New best time':'')+'</p>'
+ return '<p class="outcome">'+(g.victory?'Beat the ':'Finished behind the ')+g.rival.car.name+' by '+g.margin+' · '+(g.rival.pro?'Pro':'Club')+(g.record?' · New best time':'')+'</p>'+damage
 }
 function rivalTag(c,g,o,x,y,sw){
  const gap=o.z-g.dist;
@@ -1978,13 +2098,13 @@ function rivalTag(c,g,o,x,y,sw){
  c.save();
  c.globalAlpha*=clamp((134-gap)/35,0,1);
  c.translate(x,y-size*.45);
- c.fillStyle=o.tag?.startsWith('RED ')?'#ff7781':'#5aeaff';c.strokeStyle='#071421';c.lineWidth=size*.16;
+ c.fillStyle=o.colour||(o.tag?.startsWith('RED ')?'#ff7781':'#5aeaff');c.strokeStyle='#071421';c.lineWidth=size*.16;
  c.beginPath();c.moveTo(-size*.51,-size*.67);c.lineTo(0,0);c.lineTo(size*.51,-size*.67);c.closePath();c.stroke();c.fill();
  if(gap<46 && sw>size*1.5){
    c.font='700 '+size+'px Body, sans-serif';c.textAlign='center';
-   const text=o.tag||(o.ghost?'GHOST':'RIVAL'),width=c.measureText(text).width+size*1.1;
+   const wear=Math.round(o.damage?.total||0),text=(o.tag||(o.ghost?'GHOST':'RIVAL'))+(wear?' · '+wear+'% DMG':''),width=c.measureText(text).width+size*1.1;
    c.beginPath();c.roundRect(-width/2,-size*2.55,width,size*1.62,size*.3);
-   c.fill();c.fillStyle='#031725';c.fillText(text,0,-size*1.38)
+   if(wear>=35)c.fillStyle=wear>=60?'#ff9970':'#ffd36b';c.fill();c.fillStyle='#031725';c.fillText(text,0,-size*1.38)
  }
  c.restore()
 }
@@ -2010,6 +2130,10 @@ const activity = (() => {
    records.map(({car:c,total:n},i)=>'<div class="usageRow"><span>'+(1+records.findIndex(r=>r.total===n))+'</span><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+c.year+' '+c.name+(c.tile?' · '+c.engine:'')+'</b><div><i style="width:'+100*n/records[0].total+'%"></i></div></div><strong>'+n.toLocaleString('en-IN')+'</strong></div>').join('')
  }
  const label=(n,s)=>n.toLocaleString('en-IN')+' '+s+(n===1?'':'s');
+ function cupStats(){
+   const n=k=>(recent['cup-'+k]||0).toLocaleString('en-IN');
+   return '<div class="region">City Cup</div><p class="note">'+n('starts')+' stage starts · '+n('finishes')+' stage finishes · '+n('retries')+' retries · '+n('cups')+' completed cups</p>'
+ }
  function populate(){
    if(!supported)return;
    const b=$('#plays');
@@ -2018,19 +2142,22 @@ const activity = (() => {
    $('#plays b').textContent=recent?label(recent.plays,'play'):'';
    if(panel!=='activity'||!$('#totals'))return;
    $('#totals').innerHTML=recent?'<div class="resultRow">'+
-    [['Visits','visits'],['Plays','plays'],['Finishes','finishes']].map(([n,key])=>'<span>'+n+'<strong>'+recent[key].toLocaleString('en-IN')+'</strong></span>').join('')+'</div>'+ranking():'';
+    [['Visits','visits'],['Plays','plays'],['Finishes','finishes']].map(([n,key])=>'<span>'+n+'<strong>'+recent[key].toLocaleString('en-IN')+'</strong></span>').join('')+'</div>'+cupStats()+ranking():'';
    $('#statusText').textContent=failed?(recent?'Showing the last available totals.':'Totals could not be loaded. Try again shortly.'):recent?'Across both public game links since 15 Dec 2026.':'Loading game totals…'
  }
- async function send(event,car){
+ async function send(event,car,cupEvent){
    if(qa&&event)return;
    if(!supported)return;
    try {
-     const r=await fetch(endpoint+(event?'?event='+event+(event==='plays'&&car?'&car='+encodeURIComponent(car):''):''),{method:event?'POST':'GET',credentials:'omit',referrerPolicy:'strict-origin',cache:'no-store',keepalive:!!event});
+     const r=await fetch(endpoint+(event?'?event='+event+(cupEvent?'&cup='+cupEvent:'')+(event==='plays'&&car?'&car='+encodeURIComponent(car):''):''),{method:event?'POST':'GET',credentials:'omit',referrerPolicy:'strict-origin',cache:'no-store',keepalive:!!event});
      if(!r.ok)throw Error('Unavailable');
      const data=await r.json();
      for(const k of ['visits','plays','finishes']){
        if(!Number.isSafeInteger(data[k])||data[k]<0)throw Error('Unexpected response');
        data[k]=Math.max(recent?.[k]||0,data[k])
+     }
+     for(const key of ['cup-starts','cup-finishes','cup-retries','cup-cups']){
+       data[key]=Math.max(recent?.[key]||0,Number.isSafeInteger(data[key])?data[key]:0)
      }
      for(const c of cars){
        const k='car-'+c.id;
@@ -2045,7 +2172,7 @@ const activity = (() => {
    loaded=true;send('visits')
  }
  function open(){
-   sheet('Game activity','<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">Repeat plays count. A saved drive counts once, even if you resume it. Only aggregate counts are stored here. Daily leaderboard names are separate and optional.</p>'+btn('leaderboard','Daily leaderboard')+btn('activity','Refresh totals')+btn('close','Back to garage',true));
+   sheet('Game activity','<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">A retry starts a stage you’ve already finished in this cup. Repeat plays count. A saved drive counts once, even if you resume it. Only aggregate counts are stored here. Daily leaderboard names are separate and optional.</p>'+btn('leaderboard','Daily leaderboard')+btn('activity','Refresh totals')+btn('close','Back to garage',true));
    $('#modalInner').insertAdjacentHTML('beforeend',btn('sponsor','Sponsor a tech park hoarding'));
    populate();send()
  }
@@ -2163,9 +2290,9 @@ function tuningSheet(){
 function usedDetails(){
  const c=cars[ci], current=mapIndex()||2, p=specs(c,current),stock=specs(c,0),[axle,gear,count]=transmission[c.id];
  sheet(c.year+' '+c.name+' · '+c.engine,
-   '<div class="region">OLX India · Used car</div><p>'+c.place+'<br>₹'+c.price+' lakh · '+c.km.toLocaleString('en-IN')+' km<br>'+axle+' · '+(gear.includes('CVT')?'':count+'-speed ')+gear+'</p>'+
-   (typeof engineRoom==='undefined'?'':engineRoom.button())+sourceLink('View OLX listing','https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad)+
-   '<p class="note">Listing snapshot, 15 Dec 2026. Availability and prices can change. Paint, equipment and modifications are simulated.'+(c.na?' Stock reference · '+sourceLink('Factory brochure',factoryReference[c.id])+'. All tune figures are game estimates.':'')+(c.id==='octavia'?' Stock reference · '+sourceLink('Škoda India','https://www.skoda-auto.co.in/news/news-detail/new-skoda-octavia-launch')+'.':'')+(c.id.startsWith('compass')?' Both Compass variants use the 4×4 body artwork.':'')+'</p>'+
+   '<div class="region">OLX India · Asking price reference</div><p>'+c.place+'<br>₹'+c.price+' lakh · '+c.km.toLocaleString('en-IN')+' km<br>'+axle+' · '+(gear.includes('CVT')?'':count+'-speed ')+gear+'</p>'+
+   (c.engineSpec?'<p class="matchTip">'+c.engineSpec.cc+' cc · '+c.engineSpec.cylinders+' cylinders · '+c.engineSpec.aspiration+' '+c.engineSpec.fuel_type+'<br>Torque band (simulated): '+c.engineSpec.torqueStart+'–'+c.engineSpec.torqueEnd+' RPM · '+c.engineSpec.nm+' Nm stock</p>':'')+(typeof engineRoom==='undefined'?'':engineRoom.button())+sourceLink('View OLX listing','https://www.olx.in/'+(ci===1?'en-in/':'')+'item/cars-c84-used-'+c.ad)+
+   '<p class="note">Listing snapshot, 15 Dec 2026. Prices shown are seller asking prices, not a live valuation or career credits. Availability and prices can change. Paint, equipment and modifications are simulated.'+(c.na?' Stock reference · '+sourceLink('Factory brochure',factoryReference[c.id])+'. All tune figures are game estimates.':'')+(c.id==='octavia'?' Stock reference · '+sourceLink('Škoda India','https://www.skoda-auto.co.in/news/news-detail/new-skoda-octavia-launch')+'.':'')+(c.id.startsWith('compass')?' Both Compass variants use the 4×4 body artwork.':'')+'</p>'+
    '<div class="lineItem">Setup<b>Stock</b><strong>'+p.map.brand+' · S'+p.map.stage+'</strong></div>'+
    [['Power','hp','hp'],['Torque','nm','Nm'],['Top speed','top','km/h']].map(([name,k,u])=>'<div class="lineItem">'+name+'<b>'+stock[k]+' '+(k==='hp'?stock.map.unit:u)+'</b><strong>'+p[k]+' '+(k==='hp'?p.map.unit:u)+'</strong></div>').join('')+
    '<p class="note">'+(axle==='FWD'?'Front-wheel drive can run wide when accelerating through a bend.':axle==='RWD'?'Rear-wheel drive can slide under power. Ease off and countersteer to settle the rear.':'All-wheel drive shares power across both axles. Heavy SUVs still push wide in fast bends.')+'</p>'+btn('tuning','Compare tunes',true))
@@ -2178,7 +2305,7 @@ function usedDetails(){
 // centreline. Steering requests lateral acceleration in addition to bend demand.
 // Grip is shared with braking/drive, and slip carries across input changes.
 function gripLimit(g){
- return 9.81*(g.rough?.71:1)*(g.car.grip||1)*(prefs.rain?.73:1)*(g.car.weight>2000?.94:1)
+ return 9.81*(g.rough?.71:1)*(g.car.grip||1)*(g.wetness!=null?1-.27*g.wetness:prefs.rain?.73:1)*(g.car.weight>2000?.94:1)*(typeof collisionDamage!=='undefined'&&g.damage?collisionDamage.grip(g):1)*(1+.035*(g.upgrades?.tyres||0))
 }
 function cornerDemand(g,i){
  // Arcade roads compress the highway distances. Account for that compression
@@ -2188,7 +2315,7 @@ function cornerDemand(g,i){
 // Arcade scaling retains short straight stops on the compressed courses.
 // Full braking and full cornering draw from the same grip ellipse. Asking
 // for more lock reserves lateral grip at the cost of stopping distance.
-function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)}
+function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)*(1+.045*(g.upgrades?.brakes||0))}
 function steeringDemand(g,speed,profile){
  const load=clamp((speed-11)/22,0,1);
  return g.steer*profile.steering*(g.car.weight>=2000?.92:1)*clamp(g.v/45,0,1)*(7.5+5.5*load)
@@ -2209,15 +2336,16 @@ function brakeForce(g){
 // longitudinal load transfer calculation puts less weight on the driven axle
 // on launch, unlike an AWD car. Existing competition rules use the legacy map.
 function a4Traction(g,requested){
- if(!g.a4Sim)return requested;
+ if(!g.a4Sim&&!g.roadSim)return requested;
  if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
  const gravity=9.81,mu=gripLimit(g)/gravity;
- const wheelbase=2.808,cg=.54,staticFront=.59;
+ const wheelbase=2.808,cg=g.car.weight>2000?.69:.54,staticFront=g.car.axle==='RWD'?.50:g.car.axle==='AWD'?.54:.59;
  const target=requested/3.6;
  const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
  const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
-   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*staticFront;
- const combined=mu*gravity*frontLoad;
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-staticFront:staticFront);
+ const driven=g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
+ const combined=mu*gravity*driven;
  const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
  // The small floor models controlled wheelspin/trailing throttle rather than
  // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
@@ -2228,15 +2356,16 @@ function a4Traction(g,requested){
 // Damped sprung-body motion in engine time, shared by chase and cockpit.
 // Pitch follows longitudinal load; roll follows actual axle grip, then settles.
 function a4Ride(g,dt){
- if(!g.a4Sim)return;
+ if(!g.a4Sim&&!g.roadSim)return;
  const s=g.a4Ride??={pitch:0,roll:0,pitchV:0,rollV:0,heave:0};
  const step=(name,target,k,damping)=>{
    const v=name+'V';
    s[v]+=dt*(k*(target-s[name])-damping*s[v]);
    s[name]+=dt*s[v]
  };
- step('pitch',clamp((g.longG||0)*.033,-.039,.034),83,13);
- step('roll',clamp((g.bodyRoll||0)*1.24,-.047,.047),74,11.5);
+ const stiffness=(g.car?clamp(1+(1700-g.car.weight)/3000,.8,1.25):1)+.17*(g.upgrades?.suspension||0);
+ step('pitch',clamp((g.longG||0)*.033/stiffness,-.039,.034),83*stiffness,13);
+ step('roll',clamp((g.bodyRoll||0)*1.24/stiffness,-.047,.047),74*stiffness,11.5);
  const rough=g.rough?Math.min(.015,(g.v/3.6)*.0008)*Math.sin(g.dist*2.8):0;
  const bump=(g.bump||0)*.012*Math.sin(g.dist*5.2);
  s.heave+=(rough+bump-s.heave)*(1-Math.exp(-dt*18));
@@ -2251,6 +2380,11 @@ function tunedForce(g,ratio){
 }
 // Local control sensitivity. Blend out the extra response on fast roads.
 // This leaves the maximum steering force and both tyre limits untouched.
+function cityShoulder(g){
+ const r=g.route;if(!r||g.daily||g.tharRun||r.deck||!(r.urban||r.theme==='local'))return 0;
+ if(g.path?.features?.some(f=>g.dist>f.from-8&&g.dist<f.to+8)||g.works?.some(w=>g.dist>w.start-10&&g.dist<w.end+10))return 0;
+ return .86;
+}
 function steeringGain(g){
  const feel=typeof steeringFeel==='undefined'?'responsive':steeringFeel;
  const city=clamp((155-(g?.v||0))/55,0,1);
@@ -2306,9 +2440,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  }
  // Take up opposite lock promptly when the player changes direction.
  const reversing=input*g.steer<0;
- const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1)*
-   (1+steeringGain(g)*(reversing?.38:input?.20:.17));
- g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.45)*dt));
+ const response=(9.6+2.1*bite)/(1+ratio*.93)*(heavy?.89:1)*
+   (1+steeringGain(g)*(reversing?.48:input?.24:.23));
+ g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=steeringDemand(g,speed,profile);
  // Abrupt reversal and lift off transfer weight to the front axle.

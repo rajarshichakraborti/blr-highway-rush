@@ -88,14 +88,14 @@ const street3D=(()=>{
        wall(c,o.art,lb,rb,F/lb.z,F/rb.z,x,true);
        c.restore();return
      }
-     const id=style+'/'+light+'/'+index;
+     const id=style+'/'+light+'/'+index+'/'+g.route.city;
      if(!fronts.has(id)){
        const image=facades.wall(style,light,'front');
        // The original hoardings remain on the new buildings.
        const art=makeTile(image.width,image.height,b=>{
          b.drawImage(image,0,0);
          const pw=image.width*.61;
-         paintHoarding(b,(image.width-pw)*.5,image.height*.53,pw,pw*140/480,index,g.night)
+         paintHoarding(b,(image.width-pw)*.5,image.height*.53,pw,pw*140/480,index,g.night,g.route.city)
        });
        if(fronts.size>=12)fronts.delete(fronts.keys().next().value);
        fronts.set(id,art)
@@ -167,7 +167,7 @@ const street3D=(()=>{
      }
    }
    if(side&&show>.75){
-     const tex=car?carProfile.side(id,g.night,side>0):coachwork.side(id,g.night,g.route.city==='Delhi',side>0);
+     const tex=car?carProfile.side(id,g.night,side>0):coachwork.side(id,g.night,g.route.city==='Delhi',side>0,g.route.city==='Kolkata');
      const A=side<0?d:b,B=side<0?a:e;
      wall(c,tex,A,B,height*frame.focal/A.z,height*frame.focal/B.z,x,false,car?-side*(S-K)/height:0);
    }

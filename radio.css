@@ -215,3 +215,6 @@
   .fm-link a,.fm-link button{font-size:13px;padding:5px 8px}
   #modal[data-panel=radio] #modalInner{padding:15px}
 }
+#fmDeck [data-art="8"],#fmDeck[data-art="8"]{--fm-g1:#b8ff55;--fm-g2:#207d84;--fm-g3:#143a4d}
+#fmDeck [data-art="9"],#fmDeck[data-art="9"]{--fm-g1:#ffcfa0;--fm-g2:#985b62;--fm-g3:#452c39}
+#fmDeck [data-art="10"],#fmDeck[data-art="10"]{--fm-g1:#8adaff;--fm-g2:#5b65da;--fm-g3:#241e58}

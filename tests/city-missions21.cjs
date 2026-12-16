@@ -16,7 +16,7 @@ function begin(id,store){
  const b=createBrowser(),{a}=b;
  a.command('jobs');
  const menu=b.el('#modalInner').innerHTML;
- assert.equal(a.errands.length,10);assert.equal(menu.match(/data-job="/g).length,10);
+ assert.equal(a.errands.length,15);assert.equal(menu.match(/data-job="/g).length,15);
  assert.match(menu,/City stamps/);
  for(const m of a.errands)assert.ok(menu.includes(m.name))
 }
@@ -89,4 +89,4 @@ for(const id of ['bar','friend','concert','breakfast']){
  b.wait(350);assert.equal(a.mode,'done');
  assert.match(b.el('#modalInner').innerHTML,/Found your friend/)
 }
-console.log('PASS 10 mission cards, stop side/hold/reset at 30/60/120 Hz, queue, two pickups, spills, map stamps, pause and retries.');
+console.log('PASS 15 mission cards, stop side/hold/reset at 30/60/120 Hz, queue, two pickups, spills, map stamps, pause and retries.');

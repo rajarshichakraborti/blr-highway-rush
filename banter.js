@@ -1,7 +1,7 @@
 'use strict';
 // Scripted exchanges only. No network, driver names, microphones or chat.
 const driverTalk=(()=>{
- const modes=[['mix','Mix'],['kn','Kannada'],['hi','Hinglish'],['en','English'],['ta','Tamil'],['off','Off']];
+ const modes=[['mix','Mix'],['kn','Kannada'],['hi','Hinglish'],['bn','Bangla'],['en','English'],['ta','Tamil'],['off','Off']];
  const lines={
   kn:{
    auto:[['Guru, meter haakthira?','Ninge one and half!'],['Anna, side kodi!','Meter mele eshtu?']],
@@ -19,6 +19,14 @@ const driverTalk=(()=>{
    car:[['Indicator Diwali pe jalega?','Tu patakhe la!'],['Bhai, so gaya kya?','Tera wait kar raha tha!'],['Abe, chal na!','Dhakka de na!'],['Gaadi hai ya bailgaadi?','Phir bhi tu peeche tha!']],
    incoming:[['Bhai, picnic pe hai?','Tu jaa, signal pe mil!'],['Gaadi dhakka maang rahi?','Tu utar, laga de!'],['Race karega, hero?','Pehle EMI bhar le!']]
   },
+  bn:{
+   auto:[['দাদা, মিটারে যাবেন?','না দাদা, ডবল লাগবে!'],['একটু সাইড দিন না!','আগে ভাড়া বলুন!']],
+   bus:[['দাদা, পুরো রাস্তাটা কি আপনার?','টিকিটটা দেখান!'],['বাস না লোকাল ট্রেন?','পিছনে আরও দুটো আসছে!']],
+   suv:[['কি দাদা, হর্নটা কি গিফট পেয়েছেন?','ফ্রি ছিল, তাই বাজাচ্ছি!'],['রাস্তাটা কেনা নাকি?','না, ভাড়া নিয়েছি!']],
+   bike:[['ও দাদা, গ্যাপটা কোথায়?','এই তো বানিয়ে নিলাম!'],['রকেট নাকি?','তোমার খাবার ঠান্ডা হয়ে যাবে!']],
+   car:[['ইন্ডিকেটরটা পুজোয় জ্বালাবেন?','সারপ্রাইজ, দাদা!'],['কি রে, ঘুমিয়ে পড়ছিস?','তোর জন্যই দাঁড়িয়ে আছি!'],['দাদা, একটু সাইড দিন!','কাল বেরোলেই হতো!'],['রেস করবি নাকি?','সিগন্যালে দেখা হবে!']],
+   incoming:[['ও দাদা, পিকনিক করছেন নাকি?','সিগন্যালে দেখা হবে!'],['গাড়িটা ঠেলা লাগবে?','তুমি নেমে ঠেলো!'],['কি রে, এখনও ফার্স্ট গিয়ার?','পেট্রোলের দাম দেখেছিস?']]
+  },
   ta:{
    auto:[['Anna, meter poduveengala?','Unakku double, pa!'],['Anna, konjam vazhi!','Extra ambadhu kudu!']],
    bus:[['Anna, ella lane-um ungalukka?','Ticket eduthiya, thambi?'],['Bus ah, train ah?','Pinnaadi innum rendu irukku!']],
@@ -34,6 +42,35 @@ const driverTalk=(()=>{
    bike:[['That gap was imaginary!','So was your indicator!'],['Who ordered a rocket?','You ordered hot dosas!']],
    car:[['Saving that blinker for Diwali?','Saving it for you!'],['Wake up, sleeping beauty!','You were in my blind spot.'],['Is that thing pedal powered?','Still made you work for it!'],['Nice parking, genius.','Thanks. Yours is next!']],
    incoming:[['Need a push, boss?','See you at the next red!'],['Did you leave the brake on?','Just admiring the view!'],['Enjoying the walking tour?','You missed your turn!']]
+  }
+ };
+ // Place-specific replies are deliberately short enough for a passing car.
+ const local={
+  Bengaluru:{
+   kn:{
+    bus:[['Anna, Silk Board ge?','Traffic bittre hogona!'],['Guru, swalpa side!','Next stop alli, maga!']],
+    auto:[['Indiranagar ge barthira?','Return khaali, guru!'],['Meter haaki, anna!','Meter ge break, saar!']],
+    car:[['Silk Board daatbitra?','Innu alle iddini!']]
+   },
+   en:{bus:[['Does this go to Silk Board?','Eventually.']],auto:[['Straight to Koramangala?','Via three shortcuts, boss!']]}
+  },
+  Kolkata:{
+   bn:{
+    cab:[['দাদা, হাওড়া যাবেন?','ব্রিজ পেরোলেই তো!'],['মিটারে যাবেন তো?','আগে জ্যামটা কাটুক!'],['দাদা, সল্টলেক যাবেন?','কোন ব্লক বলুন!']],
+    bus:[['দাদা, নামব কোথায়?','ধর্মতলায় নামিয়ে দেব!'],['বাসটা একটু থামবে?','আস্তে, লেডিস নামবে!']],
+    auto:[['করুণাময়ী যাবেন?','আর একজন হলেই ছাড়ব!']],
+    car:[['পুজোর ভিড় নাকি?','এ তো রোজকার জ্যাম!']]
+   },
+   en:{cab:[['Howrah before my train?','Depends on the bridge!']],bus:[['Room for one more?','Move inside, dada!']]}
+  },
+  Delhi:{
+   hi:{
+    bus:[['Bhai, AIIMS kab aayega?','Pehle jam toh khulega!'],['DTC hai ya express?','Ticket toh le, boss!']],
+    auto:[['Bhaiya, Munirka chaloge?','U-turn ka extra lagega!']],
+    car:[['Ring Road pe race?','Ashram pe milte hain!'],['Flyover se chalein?','Neeche bhi jam hai!']],
+    suv:[['Bhai, dikh raha hai!','High beam band karun?']]
+   },
+   en:{bus:[['Does this stop at AIIMS?','At every red on the way!']],car:[['Another flyover?','Welcome to Ring Road!']]}
   }
  };
  const names={auto:'Auto',bus:'BMTC',school:'Bus',van:'Van',truck:'Truck',cab:'Cab',bike:'Bike',thar:'Thar',creta:'Creta',swiggy:'Swiggy',blinkit:'Blinkit',zepto:'Zepto',zomato:'Zomato'};
@@ -57,12 +94,19 @@ const driverTalk=(()=>{
  }
  function dialogue(game,t,incoming){
   const kind=t.rival?'rival':t.type;
-  const label=t.rival?'AI rival':kind==='bus'&&game.route.city==='Delhi'?'Bus':names[kind]||'Driver';
+  const city=game.route.city;
+  const label=t.rival?'AI rival':kind==='bus'&&city==='Kolkata'?'City bus':kind==='bus'&&city==='Delhi'?'DTC':kind==='cab'&&city==='Kolkata'?'Taxi':names[kind]||'Driver';
   const group=incoming?'incoming':kind==='auto'?'auto':['bus','school'].includes(kind)?'bus':['thar','creta'].includes(kind)?'suv':
     ['swiggy','blinkit','zomato','zepto','bike'].includes(kind)?'bike':'car';
-  const cycle=language()!=='mix'?[choice]:game.route.city==='Delhi'?['hi','en']:['kn','hi','en','ta'];
-  const lang=cycle[serial%cycle.length],menu=lines[lang][group];
-  const [first,second]=menu[Math.floor(serial++/cycle.length)%menu.length];
+  const cycle=language()!=='mix'?[choice]:city==='Kolkata'?['bn','bn','hi','en']:city==='Delhi'?['hi','hi','en']:['kn','hi','en','ta'];
+  const lang=cycle[serial++%cycle.length],extra=incoming?null:local[city]?.[lang]?.[kind==='cab'?'cab':group];
+  const menu=extra?extra.concat(lines[lang][group]):lines[lang][group];
+  // Advance by speaker and language. Two Bangla slots in Mix give two
+  // exchanges, even when the same taxi is still the nearest vehicle.
+  const s=state(game),key=lang+'/'+(kind==='cab'&&!incoming?'cab':group);
+  const turns=s.turns??=new Map(),index=turns.get(key)||0;
+  turns.set(key,index+1);
+  const [first,second]=menu[index%menu.length];
   return {label,lang,first,second,otherFirst:incoming}
  }
  function clear(game,t){
@@ -111,7 +155,7 @@ const driverTalk=(()=>{
   const msg=dialogue(game,target||{type:'car'},false);
   s.next=null;s.live={...msg,manual:true,until:now+3.15};s.cool=now+7;
   if(canChase(game)){
-   s.meter=Math.min(4,s.meter+1);s.decay=now+10;
+   s.meter=Math.min(4,s.meter+1);s.decay=now+12;
    if(s.meter===4&&typeof pursuit!=='undefined'&&pursuit.start(game)){
     s.meter=0;s.live=null;
     if(typeof message==='function'&&game.message<=0)message('Thar chase · Dodge for 22s','hit',1.5)
@@ -119,7 +163,7 @@ const driverTalk=(()=>{
   }
  }
  function cool(s,now){
-  while(s.meter&&now>=s.decay){s.meter--;s.decay+=4}
+  if(s.meter&&now>=s.decay){s.meter=0;s.live=null;s.next=null;}
  }
  function step(game,blocked){
   const s=state(game),now=game.time;
@@ -141,11 +185,14 @@ const driverTalk=(()=>{
  }
  function settings(preview=false){
   return (preview?'':'<div class="region">Driver banter</div>')+'<div class="talkModes">'+presets('banter',modes,language())+'</div>'+
-    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
+    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. The meter resets after 12 seconds without Slang. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
  }
+ const previewCar={route:{}};
  function sample(){
-  const text=language()==='off'?null:dialogue({route:{city:'Bengaluru'}},{type:'thar'},false);
-  return text?'<div class="talkSample"><p><b>You</b>'+text.first+'</p><p><b>Thar</b>'+text.second+'</p></div>':'<p>Driver banter and the Slang button are off.</p>'
+  const city=typeof routes!=='undefined'&&typeof ri!=='undefined'?routes[ri]?.city:'Bengaluru';
+  previewCar.route.city=city;
+  const text=language()==='off'?null:dialogue(previewCar,{type:city==='Kolkata'?'cab':'bus'},false);
+  return text?'<div class="talkSample"><p><b>You</b>'+text.first+'</p><p><b>'+text.label+'</b>'+text.second+'</p></div>':'<p>Driver banter and the Slang button are off.</p>'
  }
  function open(){
   panel='banter';

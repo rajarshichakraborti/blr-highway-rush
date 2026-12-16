@@ -10,6 +10,8 @@ const music=process.env.TEST_TAIL_FIX?raw.replace('if (k===size) k=0;','if (k===
 const source=read('bengaluru-lofi.js')+'\n;\n'+music+'\n;\n'+read('radio.js');
 const sig=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,10);
 const rate=24000;
+const studio=['Hooghly After Hours','NICE Night Run','Airport Express'];
+const settle=()=>new Promise(done=>setImmediate(done));
 console.log('Using',root,'source',sig(source));
 class UI{
   constructor(opts={}){this.children=[];this.elements=new Map;this.handlers={};this.dataset={};this.attrs={};this.isConnected=true;this.classList={toggle:(k,v)=>this.attrs[k]=!!v};Object.assign(this,opts)}
@@ -45,7 +47,16 @@ class Clip extends Link {
   active(t){return this.open<=t&&this.until>t}
   idx(t){return Math.round((t-this.open+this.offset)*this.buffer.sampleRate)%this.buffer.length}
 }
-function build({supported=true,wire=true,vol,store=new Map}={}){
+function build({supported=true,wire=true,vol,store=new Map,offline=false}={}){
+ const requests=[];
+ // Read only local masters. Test their identity, isolation and scheduling.
+ // The decoder below is a test double, not an MP3 codec.
+ async function fetch(file){
+  requests.push(file);
+  if(offline)return {ok:false};
+  const bytes=fs.readFileSync(path.join(root,file));
+  return {ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)}
+ }
  const doc=new UI,tasks=new Map,ctxs=[],elements=[],urls=new Map,nav=[new UI,new UI];
  const document={getElementById:id=>doc.querySelector(id),querySelectorAll:()=>nav,createElement:tag=>new UI({tag})};
  const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k)};
@@ -59,6 +70,14 @@ function build({supported=true,wire=true,vol,store=new Map}={}){
  }
  class Ctx{
   constructor(){ctxs.push(this);this.currentTime=0;this.state='suspended';this.tracks=[];this.destination={};this.media=[];if(!wire)this.createMediaElementSource=undefined}
+  async decodeAudioData(data){
+   const bytes=Buffer.from(data);
+   if(bytes.length<500000||bytes.toString('ascii',0,3)!=='ID3')throw Error('Invalid studio audio');
+   const buffer=new BufferData(2,rate*48,rate);
+   buffer.signature=sig(bytes);
+   for(let i=0;i<2;i++)buffer.channels[i].fill(.16);
+   return buffer
+  }
   createBufferSource(){return new Clip(this)}
   createBuffer(ch,len,r){return new BufferData(ch,len,r)}
   createGain(){return Object.assign(new Link,{gain:new GainParam()})}
@@ -93,7 +112,7 @@ function build({supported=true,wire=true,vol,store=new Map}={}){
  const window=new UI({AudioContext:supported?Ctx:undefined});
  const sheet=(title,txt)=>{assert.equal(title,'Highway radio');html=txt;if(deck)deck.isConnected=false;deck=new UI;doc.elements.set('fmDeck',deck);
  for(const [,id] of txt.matchAll(/data-fm-track="(\d+)"/g))deck.append(new UI({tag:'button',dataset:{fmTrack:id}}))};
- const a=new Function('window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying,drive:rushRadio.drive,control:rushRadio.control,duck:rushRadio.duck,sting:rushRadio.stinger}')(window,document,Player,URL,localStorage,sheet,queue,cancel);
+ const a=new Function('fetch','window','document','Audio','URL','localStorage','sheet','setTimeout','clearTimeout',source+'\n;return {radioSheet,radioNext,nowPlaying,drive:rushRadio.drive,control:rushRadio.control,duck:rushRadio.duck,sting:rushRadio.stinger}')(fetch,window,document,Player,URL,localStorage,sheet,queue,cancel);
  a.radioSheet();
  const el=k=>deck.querySelector(k);
  function advance(ms){
@@ -117,7 +136,7 @@ function build({supported=true,wire=true,vol,store=new Map}={}){
  const state=()=>el('.fm-status').textContent;
  const hide=p=>window.handlers.pagehide({persisted:p});
  const installed=()=>({ctx:ctxs[0],audio:elements[0]});
- return {...a,click,select,dash,tap,save,external,files,level,advance,el,state,hide,installed,doc,ctxs,elements,urls,nav,store,tasks,get deck(){return deck},get html(){return html}};
+ return {...a,requests,click,select,dash,tap,save,external,files,level,advance,el,state,hide,installed,doc,ctxs,elements,urls,nav,store,tasks,get deck(){return deck},get html(){return html}};
 }
 function measure(buffer,name){
  assert.equal(buffer.numberOfChannels,2);assert.equal(buffer.sampleRate,rate);
@@ -135,16 +154,16 @@ function measure(buffer,name){
  return sig(a)
 }
 (async()=>{
- const app=build(),titles=['ಮಲ್ಲಿಗೆ · Mallige','Filter Coffee','ಮಳೆ ಹನಿ · Male Hani','Silk Board Sunset','Ulsoor After Dark','Runway 09','Dhol on 100 Feet','Indiranagar 2 AM'],signatures=new Set;
+ const app=build({vol:56}),titles=['ಮಲ್ಲಿಗೆ · Mallige','Filter Coffee','ಮಳೆ ಹನಿ · Male Hani','Silk Board Sunset','Ulsoor After Dark','Runway 09','Dhol on 100 Feet','Indiranagar 2 AM'],signatures=new Set;
  assert.equal(app.state(),'Ready');assert.equal(app.nowPlaying(),'');assert.equal(app.ctxs.length,0);
- assert.equal(app.deck.children.length,titles.length);
+ assert.equal(app.deck.children.length,titles.length+studio.length);
  app.click('order-repeat'); // isolate the PCM and loop checks before testing automatic changes
  for(let i=0;i<titles.length;i++){
   const title=titles[i],start=performance.now();
-  if(i===0)app.select(0);else if(i===1)app.click('next');else app.radioNext();
+  if(i===0)app.select(studio.length);else if(i===1)app.click('next');else app.radioNext();
   const initMs=performance.now()-start,ctx=app.installed().ctx;
   assert.equal(app.state(),'On air');assert.equal(app.nowPlaying(),title);assert.equal(app.doc.querySelector('onAir').textContent,title);
-  assert.equal(app.deck.children[i].attrs['aria-pressed'],'true');assert(app.nav.every(b=>b.attrs.playing));
+  assert.equal(app.deck.children[studio.length+i].attrs['aria-pressed'],'true');assert(app.nav.every(b=>b.attrs.playing));
   const intro=ctx.tracks.at(-1);assert(intro.loop);assert.equal(app.tasks.size,1);
   app.advance(17);assert(ctx.rms()>.01);
   app.click('play');const paused=ctx.currentTime;
@@ -165,10 +184,19 @@ function measure(buffer,name){
   const rms=ctx.rms();assert(rms>.02);app.click('mute');assert.equal(ctx.rms(),0);assert.equal(app.state(),'Muted');app.click('mute');assert.equal(ctx.rms(),rms);
   app.level(28);assert(Math.abs(ctx.rms()-.5*rms)<.00001);assert.equal(app.store.get('blr-fm-volume'),'28');app.level(56);
   app.radioSheet();assert.equal(app.nowPlaying(),title);assert.equal(ctx.active().length,1);
-  app.select(i);assert.equal(app.state(),'Paused');const position=main.idx(ctx.currentTime);app.advance(9000);app.radioNext();assert.equal(app.nowPlaying(),title);assert.equal(main.idx(ctx.currentTime),position);
+  app.select(studio.length+i);assert.equal(app.state(),'Paused');const position=main.idx(ctx.currentTime);app.advance(9000);app.radioNext();assert.equal(app.nowPlaying(),title);assert.equal(main.idx(ctx.currentTime),position);
  }
  assert.equal(signatures.size,titles.length);assert.equal(app.ctxs.length,1);
- app.click('next');assert.equal(app.nowPlaying(),titles[0]);app.click('prev');assert.equal(app.nowPlaying(),titles.at(-1));app.select(1);assert.equal(app.nowPlaying(),titles[1]);app.advance(4500);assert.equal(app.ctxs[0].active().length,1);
+ for(const title of studio){
+   app.click('next');assert.equal(app.nowPlaying(),title);
+   await settle();app.advance(350);
+   const sources=app.ctxs[0].active();
+   assert.equal(sources.length,1);assert.ok(sources[0].loop);
+   const expected='audio/'+title.toLowerCase().replaceAll(' ','-')+'.mp3';
+   assert.equal(sources[0].buffer.signature,sig(fs.readFileSync(path.join(root,expected))));
+   assert.equal(app.requests.filter(n=>n===expected).length,1)
+ }
+ app.click('next');assert.equal(app.nowPlaying(),titles[0]);app.click('prev');await settle();assert.equal(app.nowPlaying(),studio.at(-1));for(let i=0;i<studio.length;i++)app.click('prev');assert.equal(app.nowPlaying(),titles.at(-1));app.select(studio.length+1);assert.equal(app.nowPlaying(),titles[1]);app.advance(4500);assert.equal(app.ctxs[0].active().length,1);
  app.click('order-mix');
  app.external('sp');assert.equal(app.state(),'Game radio paused');assert.equal(app.nowPlaying(),'');app.click('play');
  assert.equal((app.html.match(/https:\/\/open.spotify.com\/track\//g)||[]).length,9);assert.equal((app.html.match(/https:\/\/music.youtube.com\/watch/g)||[]).length,9);
@@ -181,13 +209,15 @@ function measure(buffer,name){
  app.click('next');assert.equal(app.nowPlaying(),'After <dark>');assert.equal(app.urls.size,1);assert.equal(app.urls.get(audio.src),f2);assert.equal(app.el('.fm-files').children[1].querySelector('.fm-filename').textContent,'After <dark>');
  audio.complete();assert.equal(app.nowPlaying(),'Drive 1');app.click('prev');assert.equal(app.nowPlaying(),'After <dark>');app.click('clear');assert.equal(app.urls.size,0);assert(audio.paused);assert.equal(app.state(),'Ready');
  app.files(f1);app.advance(1234);audio.complete();assert.equal(audio.currentTime,0);assert(!audio.paused);app.files(f2);assert.equal(app.nowPlaying(),'Drive 1');
- audio.error={code:3};audio.emit('error');assert.equal(app.state(),'Paused');assert.match(app.el('.fm-error').textContent,/Choose another/);app.select(2);assert.equal(app.urls.size,0);assert.equal(app.nowPlaying(),titles[2]);
+ audio.error={code:3};audio.emit('error');assert.equal(app.state(),'Paused');assert.match(app.el('.fm-error').textContent,/Choose another/);app.select(studio.length+2);assert.equal(app.urls.size,0);assert.equal(app.nowPlaying(),titles[2]);
  app.click('clear');app.files({name:'refused.flac',type:'audio/flac',reject:true});await Promise.resolve();assert.equal(app.state(),'Paused');assert.match(app.el('.fm-error').textContent,/Tap Play/);app.click('clear');
- app.files({name:'refused.flac',type:'audio/flac',reject:true});app.select(0);await Promise.resolve();assert.equal(app.nowPlaying(),titles[0]);
+ app.files({name:'refused.flac',type:'audio/flac',reject:true});app.select(studio.length);await Promise.resolve();assert.equal(app.nowPlaying(),titles[0]);
  app.hide(true);assert.equal(ctx.state,'suspended');app.click('play');app.hide(false);assert.equal(ctx.state,'closed');assert.equal(app.urls.size,0);assert.equal(app.tasks.size,0);
- testQueue(titles);testShortcuts();testLocalQueue();testSessions(titles);
+ testQueue([...titles,...studio]);testShortcuts();testLocalQueue();await testSessions(titles);
+ const offline=build({offline:true});offline.drive();await settle();offline.advance(3600);
+ assert.equal(offline.nowPlaying(),studio[0]);assert.ok(offline.ctxs[0].rms()>.01);offline.hide(false);
  const fallback=build({supported:false,vol:31});fallback.click('play');assert.match(fallback.el('.fm-error').textContent,/unavailable/);fallback.files(f1);assert.equal(fallback.nowPlaying(),'Drive 1');assert.equal(fallback.elements[0].volume,.31);fallback.level(40);assert.equal(fallback.elements[0].volume,.4);fallback.hide(false);assert.equal(fallback.urls.size,0);
- const throttled=build({vol:0});throttled.select(5);
+ const throttled=build({vol:0});throttled.select(studio.length+5);
  const cc=throttled.installed().ctx,opening=cc.tracks[0];assert.equal(throttled.state(),'Muted');
  // Delayed JS on a busy mobile device. The pickup loops on the audio clock.
  cc.forward(8.714);throttled.click('mute');assert(cc.rms()>.005);throttled.advance(12000);
@@ -195,11 +225,11 @@ function measure(buffer,name){
  assert.ok(body.open>=8.714+.08);const bars=(body.open-opening.open)/opening.buffer.duration;
  assert.ok(Math.abs(Math.round(bars)-bars)<1e-8&&bars>=4);
  assert.equal(cc.active().length,1);throttled.hide(false);
- console.log('PASS eight stereo PCM tracks, seamless loops, volume, automatic rotation, pause and fade scheduling, shuffle, local files, dashboard, shortcut validation, external handoff, errors, fallback and cleanup');
+ console.log('PASS three studio masters, offline fallback, eight stereo PCM tracks, seamless loops, volume, automatic rotation, pause and fade scheduling, shuffle, local files, dashboard, shortcut validation, external handoff, errors, fallback and cleanup');
 })().catch(e=>{console.error(e);process.exitCode=1})
 
 function testQueue(titles){
- const app=build(),dash=sel=>app.dash.querySelector(sel);
+ const app=build({store:new Map([['blr-fm-pick','6']])}),dash=sel=>app.dash.querySelector(sel);
  assert.equal(app.el('[data-fm="order-mix"]').attrs['aria-pressed'],'true');
  assert.equal(app.nowPlaying(),'');
  app.drive();
@@ -306,19 +336,20 @@ function testShortcuts(){
  const invalid=build({store});assert.ok(invalid.el('.fm-link-sp').hidden&&invalid.el('.fm-link-yt').hidden);
 }
 
-function testSessions(titles){
- const app=build();app.drive();
+async function testSessions(titles){
+ const app=build();app.drive();await settle();
+ const lofi=[studio[0],...titles.slice(0,3)];
  const {ctx}=app.installed();
- assert.equal(app.nowPlaying(),titles[0]);
+ assert.equal(app.nowPlaying(),lofi[0]);
  app.click('order-lofi');
  assert.equal(app.store.get('blr-fm-order'),'lofi');
- for(let i=0;i<3;i++){
+ for(let i=0;i<lofi.length;i++){
    app.advance(3500);
    const previous=ctx.active()[0];
    app.drive();
    assert.equal(ctx.active()[0],previous,'a retry must preserve the current track');
    app.advance((previous.open-previous.offset+previous.buffer.duration-ctx.currentTime)*1000+250);
-   assert.equal(app.nowPlaying(),titles[(i+1)%3]);
+   await settle();assert.equal(app.nowPlaying(),lofi[(i+1)%lofi.length]);
  }
  app.advance(3400);
  const bed=ctx.active()[0].to.to;
@@ -341,8 +372,8 @@ function testSessions(titles){
  app.hide(false);
  const old=build({store:new Map([['blr-fm-pick','4']])});old.drive();
  assert.equal(old.nowPlaying(),titles[6],'preserve station picked on v20');
- old.click('order-lofi');assert.equal(old.nowPlaying(),titles[0]);
- old.select(5);assert.equal(old.store.get('blr-fm-order'),'mix');
+ old.click('order-lofi');assert.equal(old.nowPlaying(),lofi[0]);
+ old.select(studio.length+5);assert.equal(old.store.get('blr-fm-order'),'mix');
  old.hide(false);
  const muted=build({vol:0});muted.drive();assert.equal(muted.installed().ctx,undefined);
  console.log('PASS new lo-fi rotation, music behind retry, warning ducking, two stingers, mute, external app handoff and v20 selection migration');

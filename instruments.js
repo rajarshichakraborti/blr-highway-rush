@@ -36,7 +36,7 @@ const powertrain=(()=>{
   const heat=Number.isFinite(saved?.heat)?clamp(saved.heat,0,1):0;
   const count=typeof transmission!=='undefined'?transmission[id]?.[2]:undefined;
   const [idle,onset,change,lag,duration,cut,floor]=profiles[id]||profiles.a4;
-  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,na,gear:1,rpm:idle,rev:0,
+  g.motorState={manual:!g.multi&&!g.daily&&!!(typeof prefs!=='undefined'&&prefs.gearbox==='manual'),heat,hot:!!saved?.hot&&heat>.27,petrol,na,gear:1,rpm:idle,rev:0,
     idle,onset,change,lag,duration,cut,floor,fill:0,spool:0,shift:0,loaded:false,coast:0,cvt:false,
     gears:na?manualFive[id]:count===6||id==='compass'||id==='octavia'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
   read(g);
@@ -47,7 +47,7 @@ const powertrain=(()=>{
   const scale=s.petrol?8000:6000;
   let rpm;
   const wasCVT=s.cvt;
-  s.cvt=g.car.id==='a4'&&!sport;
+  s.cvt=g.car.id==='a4'&&!sport&&!s.manual;
   if(s.cvt){
    // Multitronic D follows the pedal instead of pretending to change gear.
    // Hold a power band as road speed rises, then lengthen the ratio on lift.
@@ -62,8 +62,10 @@ const powertrain=(()=>{
    // holding a gear near a crest doesn't produce repeated false shifts.
    const point=(sport?1.065:comfort?.87:1)*(s.coast>.55?.72:1);
    let gear=s.gear;
-   while(gear<up.length-1&&ratio>up[gear]*point)gear++;
-   while(gear>1&&ratio<up[gear-1]*point*.86)gear--;
+   if(!s.manual){
+     while(gear<up.length-1&&ratio>up[gear]*point)gear++;
+     while(gear>1&&ratio<up[gear-1]*point*.86)gear--;
+   }
    if(gear!==s.gear&&!wasCVT&&s.loaded&&s.rpm>s.idle&&Math.abs(gear-s.gear)===1){
     s.shift=1;s.from=s.rpm;
    }else if(gear!==s.gear||wasCVT)s.shift=0;
@@ -110,7 +112,7 @@ const powertrain=(()=>{
  }
  function hud(g){
   const s=g.motorState,el=$('#tach');
-  const text=(s.na?'M':prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
+  const text=(s.manual||s.na?'M':prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
   if(el.textContent!==text)el.textContent=text;
   const status=s.hot?'hot':s.heat>.51?'warm':'';
   const wrap=$('#powerInfo');
@@ -133,9 +135,19 @@ const powertrain=(()=>{
   const road=prefs.drive===0&&!g.boost?.73:1;
   // Short first and second gears help the small petrol saloons off the line.
   const leverage=s.na&&s.gear<3?1.06:1;
-  return thermal*torque*leverage*fall*(1-s.cut*s.shift)*road
+  const envelope=typeof engineEnvelope==='function'?engineEnvelope(g.car,s.rpm):1;
+  const limiter=s.manual&&g.v/(g.car.top||g.stats.top)>s.gears[s.gear]*1.08?.13:s.manual&&s.rpm<s.onset*.72?.55:1;
+  return limiter*thermal*torque*leverage*fall*(1-s.cut*s.shift)*road*envelope
  }
- return {setup,step,hud,read,power}
+ function shift(g,dir){
+    const s=g.motorState;if(!s||g.multi||g.daily)return false;
+    const target=clamp(s.gear+dir,1,s.gears.length-1);
+    if(dir<0&&g.v/(g.car.top||g.stats.top)>s.gears[target]*1.19)return false;
+    s.manual=true;s.cvt=false;
+    if(target!==s.gear){s.from=s.rpm;s.shift=1;s.gear=target}
+    return true
+ }
+ return {setup,step,hud,read,power,shift}
 })();
 
 // A horn is an explicit sound request even when the continuous engine
@@ -152,7 +164,9 @@ const horn=(()=>{
     bus.connect(c.destination);
     bus.gain.setValueAtTime(.0001,t);bus.gain.linearRampToValueAtTime(.052,t+.015);
     bus.gain.setValueAtTime(.047,t+.173);bus.gain.exponentialRampToValueAtTime(.0001,t+.24);
-    for(const freq of (large?[340,425]:[410,510])){
+    const style=prefs.hornStyle||'city';
+    const frequencies=style==='truck'?[252,315]:style==='sport'?[500,630]:large?[340,425]:[410,510];
+    for(const freq of frequencies){
      const o=c.createOscillator();o.type='sawtooth';
      o.frequency.setValueAtTime(freq*.957,t);o.frequency.linearRampToValueAtTime(freq,t+.02);
      o.connect(bus);o.start(t);o.stop(t+.25)
@@ -186,6 +200,7 @@ const horn=(()=>{
    heldBy=id;$('#honk').classList.add('active');toot();
    repeat=setInterval(toot,460)
  }
+ function settings(){return '<div class="region">Horn sound</div>'+presets('hornStyle',[['city','City'],['sport','Sport'],['truck','Deep']],prefs.hornStyle||'city')}
  function bind(){
    const b=$('#honk');
    b.addEventListener('pointerdown',e=>{
@@ -197,5 +212,5 @@ const horn=(()=>{
    window.addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)start('key')});
    window.addEventListener('keyup',e=>{if(e.code==='KeyH')stop('key')})
  }
- return {bind,stop,toot}
+ return {bind,stop,toot,settings}
 })();

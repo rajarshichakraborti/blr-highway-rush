@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797314211796,
+      "tag": "0000_lazy_umar",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797323824700,
+      "tag": "0001_kind_iron_monger",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797324024044,
+      "tag": "0002_lucky_vargas",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797330416870,
+      "tag": "0003_harsh_black_widow",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797429453072,
+      "tag": "0004_office_leagues",
+      "breakpoints": true
+    }
+  ]
+}

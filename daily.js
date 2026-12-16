@@ -85,16 +85,21 @@ const commute=(()=>{
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
      longDrive:false,reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+   if(d.event)prefs.density=d.density||'normal';
+   if(d.cup||d.event||d.arcade)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
    start()
  }
  function bind(g){
    $('#driveMode').hidden=!!active;
    if(!active)return;
-   g.daily=active;g.tape=active.tape;ghostTape.record(g)
+   g.daily=active;
+   if(active.event&&active.fog){g.wetness=0;g.liveWeather=true;g.cityWeather={code:45,cloud:95,rain:0}}
+   g.tape=active.tape;ghostTape.record(g)
  }
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
+   if(active?.cup||active?.event||active?.arcade)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
    delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
    storage.set('welcomed',true);
@@ -105,13 +110,16 @@ const commute=(()=>{
    tag.hidden=false;marker.hidden=!g.rival;
    tag.classList.toggle('leading',delta>0);
    $('#position strong').textContent=time(d.target);
-   $('#position span').textContent=g.rival?d.label:'Daily';
+   $('#position span').textContent=d.cup||g.rival?d.label:'Daily';
    const gap=g.rival?g.dist-g.rival.z:0;
    $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
    if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
-   $('#trackName').textContent='Daily challenge'
+   $('#trackName').textContent=d.cup?'City Cup · '+d.route.city:'Daily challenge'
  }
  function finish(g){
+   if(g.daily?.arcade)return gateRush.finish(g);
+   if(g.daily?.event)return festival.finish(g);
+   if(g.daily?.cup)return cityCup.finish(g);
    const d=g.daily,code=ghostTape.encode(g),record=ghostTape.decode(code,g.route.length);
    const total=score(record?.total??jobClock()),diff=score(total-d.target);
    const saved=previous(d),best=!saved||total<saved.total;
@@ -183,5 +191,5 @@ const commute=(()=>{
    else return false;
    return true
  }
- return {open,boot,action,bind,hud,finish,restore,calendar,invite}
+ return {open,boot,action,bind,hud,finish,restore,calendar,invite,arcade:()=>!!active?.arcade,eventRoute:()=>active?.event?active.route:null,goCup:d=>{briefing=d;go()},loaner:()=>!!active}
 })();

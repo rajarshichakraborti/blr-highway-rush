@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync('public/duel.js','utf8');
+const code=src.slice(src.indexOf(' function ranked('),src.indexOf(' function clockShort('));
+const total=p=>p.finish+p.penalty;
+const rank=Function('total',code+';return ranked')(total);
+const p=(z,finish=0,penalty=0,left=false)=>({z,finish,penalty,left,done:finish>0});
+let d={me:0,players:[p(100),p(160),p(80),p(140)]};
+assert.deepEqual(rank(d).map(x=>x.i),[1,3,0,2]);
+assert.deepEqual(rank(d,{dist:200,hits:0,reds:0}).map(x=>x.i),[0,1,3,2]);
+d={me:0,players:[p(1500,60,5),p(1500,63,0),p(1480),p(700,0,0,true)]};
+assert.deepEqual(rank(d).map(x=>x.i),[1,0,2,3]);
+console.log('PASS multiplayer ranking by live progress, self telemetry, final adjusted time and DNFs');

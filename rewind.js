@@ -3,7 +3,7 @@
 // Recent photo poses only. A drive owns its history through a weak key, so
 // replacing the live race releases the whole buffer without a teardown hook.
 const driveMemory=(()=>{
- const history=new WeakMap(),limit=80,period=.1;
+ const history=new WeakMap(),limit=300,period=.1;
  // Reserve one slot for a sample at the live instant. Scrubbing one step
  // back must always show a strictly earlier moment.
  const capacity=limit+1;
@@ -34,15 +34,16 @@ const driveMemory=(()=>{
   return seen
  }
  function pose(g){
-  const m=g.motorState,f=g.fuel;
+  const m=g.motorState,f=g.service;
   return {
-   time:g.time,dist:g.dist,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
+   time:g.time,dist:g.dist,charge:g.charge,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
    longG:g.longG,drift:g.drift,boost:g.boost,brake:g.brake,assistBraking:g.assistBraking,
    wall:g.wall,rough:g.rough,flash:g.flash,bump:g.bump,surge:g.surge,lensTime:g.time,
    checkpoint:g.checkpoint,hpIndex:g.hpIndex,checkIndex:g.checkIndex,workIndex:g.workIndex,
-   hits:g.hits,passes:g.passes,damage:damage(g.damage),
-   motorState:m&&{heat:m.heat,gear:m.gear,rpm:m.rpm,rev:m.rev,cvt:m.cvt},
-   fuel:f&&{kind:f.kind,level:f.level,next:f.next,stations:f.stations},
+   feel:g.feel&&{...g.feel},
+   hits:g.hits,passes:g.passes,damage:damage(g.damage),wiper:g.wiper,wipeClock:g.wipeClock,indicator:g.indicator,
+   motorState:m&&{manual:m.manual,heat:m.heat,gear:m.gear,rpm:m.rpm,rev:m.rev,cvt:m.cvt},
+   service:f&&{next:f.next,stations:f.stations},
    trafficFlow:g.trafficFlow&&{time:g.trafficFlow.time},
    traffic:traffic(g.traffic||[],g.dist),streetUsers:g.streetUsers?.map(actor),
    pursuit:actor(g.pursuit),rival:actor(g.rival),extraRivals:g.extraRivals?.map(actor),
@@ -75,6 +76,24 @@ const driveMemory=(()=>{
   if(!(index>0))return g;
   const h=history.get(g);
   const saved=h.frames[(h.head-index-skip(h,g)+capacity)%capacity];
+  return view(g,saved)
+ }
+ // Clip references are immutable snapshots already in the ring. Keep at most
+ // 36 of them per saved moment, even after the next 30 s overwrite the ring.
+ function clip(g,from,to){
+  const h=g&&!g.multi&&history.get(g);
+  if(!h?.count)return null;
+  const frames=[];
+  for(let n=1;n<=h.count&&frames.length<36;n++){
+   const f=h.frames[(h.head-n+capacity)%capacity];
+   if(f.time<from)break;
+   if(f.time<=to)frames.push(f)
+  }
+  if(frames.length<7)return null;
+  frames.reverse();
+  return {length:frames.length,at:(run,n)=>view(run,frames[n])}
+ }
+ function view(g,saved){
   // Give renderers a fresh pose even when revisiting the same frame. Never
   // retain scene data, user input, GPS, network identities or a full game.
   const frame=pose(saved);
@@ -85,5 +104,5 @@ const driveMemory=(()=>{
   frame.lights=g.lights;frame.holes=g.holes;frame.works=g.works;frame.speedChecks=g.speedChecks;
   return frame
  }
- return {step,length,at}
+ return {step,length,at,clip}
 })();

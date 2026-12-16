@@ -186,6 +186,7 @@ function fieldContact(g,o,t,dt){
 
 function moveBot(g,o,dt,field){
   if(o.finishTime)return;
+  const wear=o.damage?.total||0;
   const left=g.route.length-o.z;
   const i=Math.floor(o.z);
   // Read the road ahead, lift into bends and carry speed down the straights.
@@ -202,9 +203,9 @@ function moveBot(g,o,dt,field){
   const red=junction&&junction.color!=='green'&&junction.z-o.z<225;
   const stop=red?Math.sqrt(Math.max(0,junction.z-o.z-3)*2*10*12.96):999;
   const bendSpeed=cornerAhead(g,o.z,o.v).best;
-  const flow=1-(g.trafficFlow?.pressure||0)*(o.pro?.09:.17);
+  const flow=(1-(g.trafficFlow?.pressure||0)*(o.pro?.09:.17))*(wear>=60?.85:1);
   let speed=Math.max(0,Math.min(target*flow+draft*(o.pro?17:24),bendSpeed*(o.pro?1.01:.88),stop));
-  const accel=o.launch*(1-.74*Math.pow(Math.min(1,o.v/o.top),1.65))*(o.damage?collisionDamage.power(o):1);
+  const accel=o.launch*(1-.74*Math.pow(Math.min(1,o.v/o.top),1.65))*(o.damage?collisionDamage.power(o):1)*(wear>=60?.84:1);
   // Scan past adjacent cars. Choose an open lane before braking, then
   // respect the leader's stopping distance until physically clear of it.
   const range=clamp(o.v/3.6*1.3,23,88);

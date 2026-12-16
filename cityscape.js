@@ -117,15 +117,15 @@ const cityScape=(()=>{
    return {quad,pole,box,build}
  }
 
- function tower(T,style,w,light,sign){
+ function tower(T,style,w,light,sign,city){
    // Retain the route's illuminated office suites and campaign artwork.
    // The street-facing returns have their own glazing and reflection.
    const front=facades.wall(style,light,'front'),side=facades.wall(style,light,'side');
-   const night=light==='night',name='tower'+style+light;
+   const night=light==='night',name='tower'+style+light+city;
    const m=surface(T,name,()=>{
      const c=canvas(Math.max(front.width+side.width+48,540),front.height+172);
      c.drawImage(front,22,0);c.drawImage(side,front.width+34,0);
-     paintHoarding(c,24,front.height+14,480,140,style%3,night);
+     paintHoarding(c,24,front.height+14,480,140,style%3,night,city);
      return c
    },night);
    const {box,pole,build}=batch(T,m);
@@ -420,7 +420,7 @@ const cityScape=(()=>{
      if(kind==='lamp')mesh=streetlamp(T,i,w,night,+shift);
      else if(kind==='tree'||kind==='hedge')mesh=vegetation(T,i,w||7,+light||0,kind==='hedge');
      else if(kind==='home'||kind==='shop')mesh=neighbourhood(T,i,w,night,kind==='shop');
-     else mesh=tower(T,i,w,light,kind==='park');
+     else mesh=tower(T,i,w,light,kind==='park',g.route.city);
      mesh.name=id;models.set(id,mesh)
    }
    return models.get(id).clone()

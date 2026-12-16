@@ -38,7 +38,12 @@ for(const id of ['cooke','hosur','east','north','square','bridge'])for(const mod
    assert.equal(bus.type,'bus');moves++;
    const m=bus.pullOut;
    assert.ok(Math.abs(m.to-m.home)+widths.bus/2>3.65/2);
-   const view={...g,dist:bus.z-40};
+   // The test generates this packet separately. Never collide with the
+   // unrelated cars from prepareTraffic when checking its lateral clearance.
+   const view={...g,traffic:pack,dist:bus.z-40};
+   const blocker={x:m.to,z:bus.z+2,type:'cab'};
+   busPullOut({...view,traffic:[...pack,blocker]},bus,.01);
+   assert.equal(m.elapsed,0,'bus moved through a blocked lane');
    let maxTravel=0;
    for(let k=0;k<580&&bus.pullOut;k++){
       const x=bus.x;busPullOut(view,bus,.01);

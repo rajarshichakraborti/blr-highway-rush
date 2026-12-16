@@ -1,0 +1,82 @@
+/* Story progression on the established garage and race sheets. */
+.careerSummary{display:grid;grid-template-columns:1.15fr .8fr 1fr;gap:8px;margin:12px 0 16px}
+.careerSummary>div{background:#141e2b;border:1px solid #ffffff25;border-radius:10px;padding:10px;min-width:0}
+.careerSummary span,.careerSummary strong{display:block;line-height:1.25}
+.careerSummary span{font-size:12px;color:#a5b3c4;margin-bottom:5px}
+.careerSummary strong{font-size:clamp(14px,3vw,20px);color:var(--lime);overflow-wrap:anywhere}
+.careerUnlock{text-align:center;display:grid;justify-items:center;padding:12px 0;gap:5px}
+.careerUnlock img{width:min(83%,320px);max-height:180px;object-fit:contain}
+.careerUnlock strong{font-size:30px;color:var(--lime)}
+.careerUnlock span{color:#c8d1db;font-size:14px}
+.careerReward{display:grid;grid-template-columns:1fr auto;gap:4px;border:1px solid #c6ff2566;background:#1a251b;border-radius:9px;padding:12px;margin:9px 0;align-items:center}
+.careerReward strong{font-size:23px;color:var(--lime)}.careerReward small{color:#bdc9be}
+.car .careerStatus{position:absolute;left:5px;top:5px;background:#0c111ae8;color:var(--lime);border-radius:5px;font-size:10px;font-weight:bold;padding:3px 5px;z-index:2}
+.car.lockedCar .careerStatus{color:#ffe081}.car.lockedCar img{filter:saturate(.56)}
+#careerWallet{font:bold clamp(11px,1.1vw,14px) Body;color:var(--lime);white-space:nowrap}
+#careerCarState{font-size:12px;color:var(--lime);font-weight:bold;margin-top:5px}
+#careerPurchase{margin-top:6px;padding:5px 9px;border:1px solid #c6ff255e;background:#111a18;color:var(--lime);border-radius:6px;font-weight:bold}
+#careerPurchase[hidden]{display:none}
+#driveFeedback{display:block;text-align:center;line-height:1.1;color:#ebf1f6;font:bold clamp(10px,1.5vw,14px) Body;text-transform:uppercase;letter-spacing:.04em}
+#driveFeedback[data-state=accelerating]{color:var(--lime)}#driveFeedback[data-state=braking]{color:#ff8b70}
+.careerModes{display:grid;gap:8px}
+.careerJobPay{color:var(--lime)!important;font-size:14px!important}
+@media(max-width:550px){.careerSummary{gap:5px}.careerSummary>div{padding:8px 6px}.car .careerStatus{font-size:9px;padding:2px 4px}#careerWallet{font-size:11px}#careerPurchase{font-size:12px}}
+@media(max-width:600px){.filters{flex-wrap:wrap}.filters button{flex:1 0 29%}}
+
+
+.rivalWear{display:grid;gap:4px;margin:8px 0;color:#d9e1e8;font-size:13px}.rivalWear span{padding:6px 9px;background:#182433;border-radius:5px}.raceLinkStatus{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#bdc9d5;font-size:13px;margin:6px 0}.raceLinkStatus strong{color:var(--lime)}
+.multiplayerChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.multiplayerChoices button{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:62px;padding:10px}
+.multiplayerChoices button b{font-size:17px;line-height:1.12}.multiplayerChoices button small{font-size:12px;font-weight:400;opacity:.85}
+#standings .individual em,#seats .individual em{color:#d9edf8}
+#liveRivals{display:flex;flex-wrap:wrap;margin:5px auto 0;gap:4px;max-width:350px;justify-content:center}
+#liveRivals[hidden]{display:none}
+#liveRivals span{display:flex;align-items:center;gap:4px;padding:3px 6px;background:#081019d9;border-radius:4px;color:#e6eef7;font:600 11px/1.2 Body,Arial,sans-serif;white-space:nowrap}
+#liveRivals i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--driver)}
+#liveRivals b{color:var(--driver);font-weight:700}
+@media(max-width:600px){#liveRivals{max-width:180px}#liveRivals span{font-size:10px;padding:2px 4px}}
+.roomCarSelect{display:flex;flex-direction:column;gap:5px;font:600 14px Body,sans-serif;margin:12px 0 6px;color:#e0e6ec}
+.roomCarSelect select{width:100%;padding:10px 12px;background:#172434;color:white;border:1px solid #9cd83288;border-radius:7px;font:inherit}
+.roomCarSelect select:disabled{opacity:.65}
+.workshopButton{display:block;margin:8px auto;color:#c1ff29;background:#16212e;border:1px solid #475766;border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700}
+.workshopButton[hidden],#simControls [hidden],#policeStatus[hidden]{display:none!important}
+#simControls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;z-index:6;pointer-events:auto}
+#simControls button{background:#101a29ed;color:#f2f5fa;border:1px solid #78879580;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:800;min-height:32px;white-space:nowrap;touch-action:manipulation}
+#simControls button[aria-pressed=true]{background:#c1ff29;color:#101a29}
+#policeStatus{position:absolute;left:50%;top:27%;transform:translateX(-50%);background:#201f38e8;color:white;box-shadow:0 0 12px #666cf5;padding:8px 12px;border-radius:7px;font-size:12px;font-weight:800;z-index:6;white-space:nowrap}
+@media(max-width:700px){#simControls{bottom:2px;gap:2px}#simControls button{padding:5px 5px;font-size:9px;min-height:28px}#policeStatus{top:22%}}
+.hosted #simControls{bottom:max(20px,env(safe-area-inset-bottom))}
+@media (orientation:portrait){.hosted #simControls,#simControls{bottom:max(16px,env(safe-area-inset-bottom))}#simControls button{font-size:10px;padding:7px 8px}}
+@media (max-width:360px){#simControls button{padding:6px 4px;font-size:9px}}
+/* Shared, auto-sorted multiplayer timing tower. Compact so it stays off the steering area. */
+#race.multiRace #liveRivals{position:absolute;left:var(--side);top:calc(max(3.5dvh,env(safe-area-inset-top)) + clamp(53px,4.1vw,78px) + clamp(91px,12.8dvh,145px) + 30px);z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:stretch;gap:2px;width:clamp(176px,19vw,280px);max-width:none;margin:0;padding:7px;border:1px solid #8798ad50;border-radius:8px;background:#091321dd;box-shadow:0 3px 12px #0005;text-shadow:none}
+#race.multiRace #liveRivals[hidden]{display:none}
+#liveRivals .liveBoardHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:2px 3px 5px;border-bottom:1px solid #435368;font:700 10px Body,Arial;color:#fff;text-transform:uppercase;letter-spacing:.02em}
+#liveRivals .liveBoardHeading span{font:400 9px Body,Arial;background:none;padding:0;color:#a4b4c9;text-transform:none}
+#liveRivals .liveBoardHeading b{color:#fff}
+#liveRivals .liveBoardRow{display:grid;grid-template-columns:13px 5px minmax(0,1fr) auto;align-items:center;gap:5px;padding:4px;border-radius:4px;color:#fff;font:600 12px/1.15 Body,Arial}
+#liveRivals .liveBoardRow.isMe{background:#c6ff2520}
+#liveRivals .liveBoardRow b{color:#d4dfed;text-align:center}#liveRivals .liveBoardRow i{background:var(--driver);width:5px;height:14px;border-radius:2px}
+#liveRivals .liveBoardRow span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;background:none;font:inherit;color:#eef3fa}
+#liveRivals .liveBoardRow em{font:700 12px/1.15 Body,Arial;font-variant-numeric:tabular-nums;color:#e1f2fa;white-space:nowrap}
+#liveRivals .liveBoardRow.isMe em{color:var(--lime)}
+.historyRace{margin:12px 0;border:1px solid #52637c77;border-radius:8px;padding:10px;background:#152133}.historyRace>b{display:block;font-size:16px;margin:4px 0 8px}
+@media(max-width:650px) and (orientation:portrait){#race.multiRace #liveRivals{top:calc(max(3dvh,env(safe-area-inset-top)) + 7.5dvh + 41px + clamp(67px,9dvh,126px) + 12px);width:148px;padding:4px;left:5px}#liveRivals .liveBoardHeading{font-size:9px}#liveRivals .liveBoardHeading span{display:none}#liveRivals .liveBoardRow{font-size:10px;gap:3px;padding:3px}#liveRivals .liveBoardRow em{font-size:10px}}
+@media(max-height:550px) and (orientation:landscape){#race.multiRace #liveRivals{top:calc(4dvh + 56px + 18dvh);left:6px;width:150px;padding:5px}#liveRivals .liveBoardHeading span{display:none}#liveRivals .liveBoardRow{font-size:10px;padding:3px}#liveRivals .liveBoardRow em{font-size:10px}}
+
+/* The minimap, player rank and timing board share a single vertical stack. */
+@media(max-aspect-ratio:1/1){
+ #race.multiRace #liveRivals{top:calc(var(--panelY) + clamp(67px,9dvh,126px) + 33px);left:var(--side);max-width:45vw}
+ #race.multiRace #quickChat{right:var(--side);top:calc(var(--panelY) + 162px)}
+ #race.multiRace #chatMenu{right:0}
+ #race.multiRace #warnings{top:calc(var(--panelY) + clamp(67px,9dvh,126px) + 42px);left:auto;right:var(--side);transform:none;max-width:40vw;justify-content:flex-end}
+}
+@media(orientation:landscape){
+ #race #controls button[data-control=boost]{position:relative;bottom:max(0px,calc(max(12px,env(safe-area-inset-bottom)) + 42px - max(4.7vh,env(safe-area-inset-bottom))))}
+ .hosted #race #controls button[data-control=boost]{bottom:0}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #race #controls button[data-control=boost],.hosted #race #controls button[data-control=boost]{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 40px - max(3.6vh,env(safe-area-inset-bottom)))}
+ #race.multiRace #quickChat{top:calc(4dvh + 43px);right:var(--side)}
+ #race.multiRace #chatMenu{right:0;grid-template-columns:1fr 1fr;width:200px}
+}

@@ -5,9 +5,9 @@ const coachwork=(()=>{
  const sizes={bus:[1050,297],school:[800,311],truck:[800,351],auto:[270,166],
    thar:[400,185],creta:[430,162],van:[435,186],cab:[440,142]};
  const cache=new Map();
- function side(type,night,delhi,facingRight){
+ function side(type,night,delhi,facingRight,kol=false){
    if(!Object.hasOwn(sizes,type))return null;
-   const key=type+(night?'n':'d')+(delhi&&type==='bus'?'D':'B')+(facingRight?'R':'L');
+   const key=type+(night?'n':'d')+(kol&&type==='bus'?'K':delhi&&type==='bus'?'D':'B')+(facingRight?'R':'L');
    if(cache.has(key))return cache.get(key);
    const [w,h]=sizes[type];
    const panel=document.createElement('canvas');
@@ -110,7 +110,7 @@ const coachwork=(()=>{
    }
    function bus(school){
      const body=school?grad(0,281,'#fff59a','#ffba14','#ffdb25','#ffca0a','#d47802'):
-       grad(0,275,'#5daaff','#0c61d9','#1c80ff','#0953dc','#023698');
+       kol?grad(0,275,'#e9c05a','#d0a13b','#326b9d','#245e94','#1e426a'):grad(0,275,'#5daaff','#0c61d9','#1c80ff','#0953dc','#023698');
      const low=h-34,top=school?52:31,sill=school?155:148;
      rect(0,1,w,low-1,body,15);rect(17,3,w-34,3,'#ffffff8c');
      rect(1,low-15,w-2,17,grad(low-15,17,school?'#50545e':'#2758ab','#192333',black),6);
@@ -158,8 +158,8 @@ const coachwork=(()=>{
      if(!school){
        rect(26,177,98,47,'#062d6c',4);
        for(let y=180;y<222;y+=6)rect(31,y,88,2,'#4077b8');
-       text(delhi?'DTC':'BMTC',595,216,47,205,white);
-       text(delhi?'DELHI TRANSPORT':'BENGALURU CITY SERVICE',595,235,13,214,white)
+       text(kol?'KOLKATA':delhi?'DTC':'BMTC',595,216,kol?34:47,205,white);
+       text(kol?'KOLKATA CITY SERVICE':delhi?'DELHI TRANSPORT':'BENGALURU CITY SERVICE',595,235,13,214,white)
      }else text('SCHOOL BUS',430,219,33,190,'#201a20');
      for(const x of [w*.23,w*.795])wheel(x,school?42:45,4);
      rect(0,sill+27,8,49,'#82101c',3);rect(1,sill+30,5,26,'#ff2831',2);

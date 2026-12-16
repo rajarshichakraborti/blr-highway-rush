@@ -77,3 +77,10 @@
 
 /* Keep the starting hint below the street signs and across the bonnet. */
 #race #callout.launchHint{top:55%;font-size:clamp(17px,min(3.5dvh,5.3vw),36px);background:#08111dde;padding:.22em .54em;border-radius:.22em;letter-spacing:.022em}
+.roomCarSelect input{width:100%;box-sizing:border-box;background:#111d2a;color:#fff;border:1px solid #5c697f;border-radius:8px;padding:10px;margin-top:5px;font:inherit}
+#fillBots{width:100%;margin:8px 0;padding:10px}
+#quickChat{position:absolute;top:130px;right:10px;z-index:9;pointer-events:auto}
+#quickChat button{border:1px solid #6f8095;background:#19283af2;color:#fff;border-radius:7px;padding:8px;font-weight:700;font-size:12px}
+#chatMenu{position:absolute;right:0;top:38px;width:130px;display:grid;gap:4px}
+#quickChat[hidden],#chatMenu[hidden],#roomChat[hidden],#fillBots[hidden]{display:none!important}
+#roomChat{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#0d2035e8;color:#fff;z-index:7;padding:8px 12px;border-radius:8px;max-width:70vw;font-size:12px}

@@ -1,0 +1,66 @@
+'use strict';
+// Simulation enhancements are opt-in for weather and stock for ranked races.
+const roadSim=(()=>{
+ function setup(g,saved,challenge){
+   g.roadSim=!g.daily&&!g.multi&&!g.mission&&!challenge;
+   g.upgrades=g.mission&&typeof career!=='undefined'?career.upgrades(g.car):{};
+   g.wiper=1;g.wipeClock=0;g.indicator=0;
+   if(g.roadSim&&!g.liveWeather&&prefs.weatherCycle==='on'){
+     g.weather={base:saved?.weather?.base??prefs.rain,wet:!!prefs.rain};g.wetness=prefs.rain?1:0
+   }
+   g.police=null;g.policeCleared=0;
+ }
+ function restore(g){if(g?.weather){prefs.rain=g.weather.base;g.weather=null}}
+ function step(g,dt){
+   if(g.wiper)g.wipeClock+=dt;
+   if(typeof cityWeather!=='undefined')cityWeather.step(g,dt);
+   if(g.indicator&&g.time>g.indicatorUntil)g.indicator=0;
+   if(g.weather){
+     // Predictable alternating dry and wet periods, with gradually changing adhesion.
+     const phase=(g.time+g.route.length%17)%77,wet=phase>=24&&phase<55;
+     const desired=wet?1:0;
+     g.wetness+=(desired-g.wetness)*(1-Math.exp(-dt*.12));
+     if(wet!==g.weather.wet){g.weather.wet=wet;prefs.rain=+wet;message(wet?'Rain arriving · grip falling':'Showers clearing · road drying','bonus',2)}
+   }
+   // Police response is a fictional local pursuit after repeated speed checks.
+   // It follows at a safe distance, never rams or interferes with multiplayer.
+   if(!g.roadSim||g.tharRun)return;
+   const count=g.challans?.repeat||0;
+   if(!g.police&&count>g.policeCleared){
+     g.police={police:true,type:'cab',z:Math.max(0,g.dist-28),x:g.x,v:g.v,stop:0,hidden:false};
+     message('Police pursuing · pull over and stop','hit',2.5)
+   }
+   const p=g.police;if(!p)return;
+   p.v+=(Math.max(0,g.v+(g.dist-p.z-12)*1.4)-p.v)*Math.min(1,dt*2);
+   p.z=Math.max(0,Math.min(g.dist-7,p.z+p.v*dt/3.6));p.x+=(g.x-p.x)*Math.min(1,dt*.75);
+   p.stop=g.v<8?p.stop+dt:0;
+   if(p.stop>=3){
+     const paid=g.mission?career.charge(750):0;g.policeCleared=count;g.police=null;
+     message('Police stop complete · '+(paid?'₹'+paid+' game fine':'fine waived'),'bonus',2);
+   }
+ }
+ function hud(g){
+   const controls=$('#simControls');if(!controls)return;
+   controls.hidden=false;
+   const lock=g.multi||g.daily;
+   for(const k of ['gearUp','gearDown','gearAuto'])controls.querySelector('[data-cmd='+k+']').hidden=!!lock;
+   const gear=$('#gearState'),wiper=$('#wiperState');
+   gear.textContent=g.motorState?.manual?'M'+g.motorState.gear:'AUTO';
+   wiper.textContent=['WIPER OFF','WIPER AUTO','WIPER FAST'][g.wiper??1];
+   for(const [cmd,d] of [['turnL',-1],['turnR',1]])controls.querySelector('[data-cmd='+cmd+']').setAttribute('aria-pressed',String(g.indicator===d));
+   const police=$('#policeStatus');police.hidden=!g.police;
+   if(g.police)police.textContent='🚨 POLICE · '+(g.v<8?'Hold stop '+Math.ceil(3-g.police.stop)+'s':'Stop safely');
+ }
+ function action(cmd){
+   if(!['gearDown','gearUp','gearAuto','wipers','turnL','turnR','tow'].includes(cmd))return false;
+   if(!g)return true;
+   if(cmd==='tow'){if(mode==='paused'&&repairService.tow(g)){resume();message('Recovery truck · repairing car','bonus',2)}return true}
+   if(!['drive','count'].includes(mode)||modal.open)return true;
+   if(cmd==='wipers'){g.wiper=((g.wiper??1)+1)%3;g.wipeClock=0}
+   if(cmd==='turnL'||cmd==='turnR'){const d=cmd==='turnL'?-1:1;g.indicator=g.indicator===d?0:d;g.indicatorUntil=g.time+12}
+   if(cmd==='gearAuto'&&!g.multi&&!g.daily){g.motorState.manual=!g.motorState.manual}
+   if(cmd==='gearUp'||cmd==='gearDown'){if(!powertrain.shift(g,cmd==='gearUp'?1:-1)&&!g.multi&&!g.daily)message('Downshift blocked · RPM too high','hit',.8)}
+   hud(g);return true
+ }
+ return {setup,restore,step,hud,action}
+})();

@@ -41,7 +41,7 @@ function drive(lang = 'en', store = settings()) {
   return {g, talk, pass, passedBy, read};
 }
 
-const languages = ['kn', 'hi', 'ta', 'en'];
+const languages = ['kn', 'hi', 'ta', 'en', 'bn'];
 function check(message, lang) {
   assert.ok(message, 'missing banter for ' + lang);
   for (const field of ['first', 'second', 'label']) assert.ok(message[field].trim(), field);
@@ -156,12 +156,15 @@ for (const time of [12, 13]) {
   g.time += 3;
   tap();
   const last = g.time;
-  g.time = last + 9.99;
+  g.time = last + 11.99;
   talk.step(g, false);
   assert.equal(meter(), 2, 'decay should be measured from the most recent tap');
-  g.time = last + 10;
+  g.time = last + 12;
   talk.step(g, false);
-  assert.equal(meter(), 1, 'one bar should decay at ten seconds');
+  assert.equal(meter(), 0, 'all bars should reset twelve seconds after the last tap');
+  assert.equal(talk.state(g).live, null);
+  tap();
+  assert.equal(meter(), 1, 'next tap starts a fresh streak');
 }
 for (const mode of ['off', 'mission', 'multi', 'daily', 'jam']) {
   const {g, tap, meter} = mode === 'off' ? freeDrive('off') : freeDrive('en', {[mode]: true});
@@ -173,6 +176,6 @@ for (const mode of ['off', 'mission', 'multi', 'daily', 'jam']) {
     g.time += .25;
   }
 }
-console.log('PASS manual Slang trigger, 22-second timer, 10-second decay, Off and all drive modes');
+console.log('PASS manual Slang trigger, 22-second timer, 12-second reset, Off and all drive modes');
 assert.deepEqual(vehicles, ['thar', 'thar'], 'both starting sides should spawn a Thar');
 console.log('PASS Thar on both sides');

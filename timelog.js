@@ -63,6 +63,27 @@ const timeLog=(()=>{
      (diff?'<small class="'+(diff<0?'faster':'slower')+'">'+(diff<0?'−':'+')+(Math.abs(diff)/100).toFixed(2)+' s</small>':'')+'</div>'
    }).join('')+'</details>'
  };
+ // Compare against the existing replay in memory. No drive-log entry is created.
+ function cupDebrief(run,tape){
+  const s=states.get(run),marks=run.route.marks;
+  if(!s||s.marks.length!==marks.length-1)return '';
+  const raw=Math.round(run.time*100);
+  const splits=s.marks.map((a,i)=>(s.marks[i+1]??raw)-a);
+  let prior;
+  if(tape?.frames?.length){
+   const frames=tape.frames;
+   let i=1;
+   const times=marks.map((z,k)=>{
+    if(!k)return 0;
+    if(k===marks.length-1)return Math.round(tape.time*100);
+    while(i<frames.length-1&&frames[i].z<z)i++;
+    const a=frames[i-1],b=frames[i],part=(z-a.z)/(b.z-a.z||1);
+    return Math.round(100*(a.t+part*(b.t-a.t)))
+   });
+   prior={splits:times.slice(1).map((t,j)=>t-times[j])}
+  }
+  return '<section class="logCoach">'+note(run,s,splits,prior)+splitTable(run,splits,prior)+'</section>'
+ }
  function prompt(entry,home=false,spot=false){
   const context=home||spot?'<span>'+html(entry.name)+' · '+clock(entry.cs)+'</span>':'';
   const publicOption=home&&entry.daily&&entry.daily===today()&&typeof dailyBoard!=='undefined'&&dailyBoard.enabled;
@@ -123,13 +144,13 @@ const timeLog=(()=>{
  }
  function welcome(screen){
   screen.querySelector('#homeLogAsk')?.remove();
-  const target=screen.querySelector('.startRun');
+  const target=screen.querySelector('.startStage');
   if(!target)return;
   const saved=pending();
   if(!saved)return;
   if(offer&&(offer.key!==saved.key||offer.cs!==saved.cs))return;
   offer??=saved;
-  target.insertAdjacentHTML('afterbegin',prompt(offer,true))
+  target.insertAdjacentHTML('beforeend',prompt(offer,true))
  }
  function darshini(){
   // Reuse the in-memory finish if the player took a detour to the garage.
@@ -196,5 +217,5 @@ const timeLog=(()=>{
   if(home)$('#quickDrive')?.focus({preventScroll:true});
   return true
  }
- return {step,result,welcome,darshini,history,action}
+ return {step,result,welcome,darshini,history,action,cupDebrief}
 })();

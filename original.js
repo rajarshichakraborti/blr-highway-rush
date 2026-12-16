@@ -822,8 +822,9 @@ const roadCars3D=(()=>{
    }
    function passenger(){
      const jeep=type==='thar',van=type==='van',taxi=type==='cab',creta=type==='creta';
+     const yellow=taxi&&!o.police&&g.route?.city==='Kolkata';
      const suv=jeep||creta||['q3','q5','q7','q7old','compass','cayenne','macan'].includes(type);
-     const c=jeep?0x283443:creta?0xe7ebe9:van?0xb3c4d1:taxi?0xf5f5f0:finish[type]||0x5685a8;
+     const c=jeep?0x283443:creta?0xe7ebe9:van?0xb3c4d1:yellow?0xf9b914:taxi?0xf5f5f0:finish[type]||0x5685a8;
      const w=W*(o.car ? .47 : .445),r=jeep?.38:suv?.345:van?.295:.31;
      const roof=jeep?1.86:van?1.93:suv?1.69:taxi?1.48:1.43;
      const belt=jeep?1.13:van?.985:suv?1.025:.886;
@@ -883,8 +884,8 @@ const roadCars3D=(()=>{
        box(jeep?ink:alloy,s*base,bottom-.006,(front+back)/2,.016,.019,back-front-.26);
        box(suv?ink:alloy,s*w,sill+.151,0,.034,.014,1.78);
        if(taxi){
-         box(gold,s*w,belt-.203,0,.018,.062,1.84);
-         for(let j=-5;j<=5;j++)box(ink,s*(w+.011),belt-.2,j*.151,.009,.062,.07)
+         box(yellow?0x153973:gold,s*w,belt-.203,0,.018,.062,yellow?2.7:1.84);
+         if(!yellow)for(let j=-5;j<=5;j++)box(ink,s*(w+.011),belt-.2,j*.151,.009,.062,.07)
        }
        // Front light clusters, intake surrounds and daytime strips.
        const headY=belt-.197,headX=s*w*.675;
@@ -940,7 +941,7 @@ const roadCars3D=(()=>{
        pod(gold,0,roof+.071,0,.454,.141,.217,.04);
        for(const s of sides)sign('TAXI','#191f23','#ffca28',0,roof+.068,s*.111,.362,.105,s)
      }
-     const plateId=taxi?'KA 03 C 2648':van?'KA 02 V 3012':jeep?'KA 05 M 4488':creta?'KA 04 R 9012':'KA 01 GT 2288';
+     const plateId=taxi?(yellow?'WB 04 D 2876':g.route?.city==='Delhi'?'DL 1R T 2648':'KA 03 C 2648'):van?'KA 02 V 3012':jeep?'KA 05 M 4488':creta?'KA 04 R 9012':'KA 01 GT 2288';
      plate(nose-.011,sill+.218,plateId,taxi||van);
      if(jeep||van){
        for(const s of sides)rearStack(s*(w-.15),belt-.308,rear+.004,.106,van?.435:.286);
@@ -996,8 +997,9 @@ const roadCars3D=(()=>{
      }else lens('stop',0,bottom+.076,back-.045,.344,.029)
    }
    function coach(){
-     const school=type==='school',w=W*.463,c=school?0xffc51c:blue;
-     const band=school?ink:white,roof=school?3.07:3.13,b=Z-.043;
+     const school=type==='school',del=!school&&g.route?.city==='Delhi',kol=!school&&g.route?.city==='Kolkata';
+     const w=W*.463,c=school?0xffc51c:del?0xce3128:kol?0x245d92:blue;
+     const band=school?ink:kol?gold:white,roof=school?3.07:3.13,b=Z-.043;
      chassis(w,.456,[-Z+1.794,Z-2.026],.303);
      shell(c,[
        [.26,w-.1,-b+.014,b-.014,.205],
@@ -1060,13 +1062,13 @@ const roadCars3D=(()=>{
        panel(ink,-.27,.895,b+.05,.041,.044)
      }else{
        routeText='CITY SERVICE';
-       sign('BMTC','#ffffff','#0757c5',0,1.101,b+.029,1.27,.371);
+       sign(del?'DTC':kol?'KOLKATA':'BMTC','#ffffff',del?'#a11c24':'#0757c5',0,1.101,b+.029,1.27,.371);
        grille(b+.027,.699,1.28,.224);
        pod(alloy,0,roof+.062,.635,1.47,.163,2.428,.11);
        for(let j=0;j<8;j++)box(steel,0,roof+.146,j*.15,.962,.012,.05)
      }
      grille(-b-.029,.985,1.296,.408,5);
-     const id=school?'KA 01 S 0261':'KA 57 F 1046';
+     const id=school?'KA 01 S 0261':del?'DL 1P C 1046':kol?'WB 04 F 1046':'KA 57 F 1046';
      for(const s of sides)plate(s*(b+.014),.389,id,true,0,.532);
      mirrors(w,2.153,-b+.236,ink,true)
    }
@@ -1421,7 +1423,7 @@ const roadCars3D=(()=>{
        // the painted row when a parked pool entry gains a new driver.
        if(atlas&&(o.rival||o.slot!=null)){
          const serial=o.rival?type.charCodeAt(0)*36+(type.charCodeAt(1)||0)+(o.i||0)*13:Math.abs(o.slot)*71;
-         for(const [id,row] of prints)if(/^KA .* [0-9]{4}$/.test(id)){
+         for(const [id,row] of prints)if(/^(KA|WB|DL) .* [0-9]{4}$/.test(id)){
            const n=String((+id.slice(-4)+serial)%10000).padStart(4,'0');
            const bg=['truck','school','bus','cab','van','auto'].includes(type)?'#ffcb34':'#e2e9ea';
            stamp(id.slice(0,-4)+n,'#121926',bg,row)

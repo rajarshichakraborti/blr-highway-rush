@@ -16,23 +16,23 @@ function verifyOrder(g){
 }
 for(const hz of [30,60,90,100,120,144,240]){
  const g=player();
- for(let i=0;i<=hz*17;i++){
+ for(let i=0;i<=hz*39;i++){
   g.time=i/hz;g.dist=g.time*20;mem.step(g);
-  assert.ok(mem.length(g)<=80)
+  assert.ok(mem.length(g)<=300)
  }
- assert.equal(mem.length(g),80);
+ assert.equal(mem.length(g),300);
  assert.equal(mem.at(g,0),g);
- assert.ok(Math.abs(mem.at(g,1).time-16.9)<1/hz+1e-6);
- assert.ok(Math.abs(mem.at(g,80).time-9)<1/hz+1e-6);
- assert.equal(mem.at(g,999).time,mem.at(g,80).time);
+ assert.ok(Math.abs(mem.at(g,1).time-38.9)<1/hz+1e-6);
+ assert.ok(Math.abs(mem.at(g,300).time-9)<1/hz+1e-6);
+ assert.equal(mem.at(g,999).time,mem.at(g,300).time);
  verifyOrder(g);
  g.v=0;
  for(let i=0;i<250;i++){g.time+=.1;mem.step(g)}
- assert.equal(mem.length(g),80);
- assert.ok(mem.at(g,1).time<=17);
+ assert.equal(mem.length(g),300);
+ assert.ok(mem.at(g,1).time<=39);
  verifyOrder(g);
  g.v=60;g.time+=.02;mem.step(g);g.time+=.001;mem.step(g);
- assert.ok(mem.at(g,1).time>42);assert.ok(mem.at(g,2).time<=17);
+ assert.ok(mem.at(g,1).time>64);assert.ok(mem.at(g,2).time<=39);
  verifyOrder(g);
  g.time=0;mem.step(g);
  assert.equal(mem.length(g),0,'a restarted clock drops previous pictures')
@@ -56,7 +56,7 @@ const g={...player(),time:1,dist:20,x:1.5,vx:2,yaw:.06,flash:.15,hits:1,charge:.
  traffic:[{type:'truck',z:-200},bus,{type:'cab',z:290},{type:'van',z:291}],
  rival:{x:-1,z:40,rival:true,damage:{total:1}},extraRivals:[{z:38,x:1}],
  pursuit:{type:'thar',z:27,phase:'cut'},motorState:{gear:2,rpm:3333},
- fuel:{level:.55,next:2,stations:[5,14,75]},trafficFlow:{time:9,road:forbidden},
+ service:{next:2,stations:[5,14,75]},feel:{pan:.55},trafficFlow:{time:9,road:forbidden},
  hpIndex:5,workIndex:2,checkIndex:3,holes:[{z:44}],lights:[null],works:[],
  route:{id:'east'},path:forbidden,blocks:forbidden,sky:{},sprite:{},
  gps:{lat:13,lon:77},reading:forbidden,tape:forbidden,driver:member};
@@ -67,7 +67,7 @@ assert.equal(mem.at(g,1),g,'no duplicate of the current pose');
 g.time+=.13;g.dist+=5;g.x=0;g.vx=0;g.yaw=0;g.flash=0;
 bus.x=4;bus.prevX=3;bus.damage.total=49;bus.boarding.left=0;bus.merge.to=9;bus.pullOut.elapsed=2;
 bike.elapsed=6;g.damage.total=70;g.pursuit=null;g.extraRivals[0].x=3;g.rival.damage.total=22;
-g.skids[0].x=5;g.hpIndex++;g.trafficFlow.time++;g.motorState.gear++;g.fuel.level=0;
+g.skids[0].x=5;g.hpIndex++;g.trafficFlow.time++;g.motorState.gear++;g.service.next=3;g.feel.pan=0;
 mem.step(g);g.photo={zoom:1.2,yaw:25};
 const frame=mem.at(g,1);
 assert.notEqual(frame,g);
@@ -78,14 +78,14 @@ const old=frame.traffic[0];
 assert.deepEqual([old.x,old.prevX,old.damage.total,old.boarding.left,old.merge.to,old.pullOut.elapsed],[-1,-.9,8,1,-1,.3]);
 assert.deepEqual([frame.streetUsers[0].elapsed,frame.damage.total,frame.skids[0].x,frame.hpIndex],[.8,12,.5,5]);
 assert.deepEqual([frame.pursuit.phase,frame.rival.damage.total,frame.extraRivals[0].x],['cut',1,1]);
-assert.deepEqual([frame.trafficFlow.time,frame.fuel.level,frame.motorState.gear],[9,.55,2]);
+assert.deepEqual([frame.trafficFlow.time,frame.feel.pan,frame.service.next,frame.motorState.gear],[9,.55,2,2]);
 for(const key of ['gps','tape','driver','reading'])assert.equal(key in frame,false);
 assert.equal('driver' in old||'queue' in old||'road' in frame.trafficFlow,false);
 frame.surge=1;frame.damage.total=80;old.merge.to=400;frame.traffic.length=0;
 assert.equal(g.damage.total,70);assert.equal(g.traffic.length,4);assert.equal(bus.merge.to,9);
 assert.equal(mem.at(g,1).damage.total,12);assert.equal(mem.at(g,1).traffic[0].merge.to,-1);
 assert.equal(mem.length(player()),0);
-console.log('PASS rewind cadence, wrap, idle/resume, exclusion, frozen traffic, damage, skid marks, fuel, independent renders and no I/O');
+console.log('PASS rewind cadence, wrap, idle/resume, exclusion, frozen traffic, damage, skid marks, service points, camera motion, independent renders and no I/O');
 
 // Check the integration in the same simulation harness as the physics suite.
 const harness=fs.readFileSync(__dirname+'/qa-city.cjs','utf8').split('const problems=[]')[0]
@@ -96,11 +96,11 @@ const a=createBrowser(),b=createBrowser();
 for(const page of [a,b]){
  page.a.setup(0,2,0,1,'normal');page.startLine();
  assert.equal(page.a.driveMemory.length(page.a.state),0);
- page.key('KeyW');page.wait(12500);page.key('KeyW',false);page.a.command('pause')
+ page.key('KeyW');page.wait(32500);page.key('KeyW',false);page.a.command('pause')
 }
 const live=a.a.state,api=a.a.driveMemory;
-assert.equal(api.length(live),80);
-for(let k=80;k>0;k--){
+assert.equal(api.length(live),300);
+for(let k=300;k>0;k--){
  const shot=api.at(live,k);
  assert.equal(shot.path,live.path);assert.ok(shot.time<live.time);
  if(shot.traffic.length)shot.traffic[0].z=-200;

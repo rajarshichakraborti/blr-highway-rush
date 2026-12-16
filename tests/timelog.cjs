@@ -13,7 +13,7 @@ const entry=b=>b.a.storage.get('driveLog',[]);
 function welcome(b){
  let inserted='';
  b.a.timeLog.welcome({querySelector(s){
-  if(s==='.startRun')return {insertAdjacentHTML:(dest,html)=>{inserted=html}};
+  if(s==='.startStage')return {insertAdjacentHTML:(dest,html)=>{assert.equal(dest,'beforeend');inserted=html}};
   return null
  }});
  return inserted

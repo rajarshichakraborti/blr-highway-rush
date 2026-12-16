@@ -72,6 +72,15 @@ var {drawWetRoad, drawMonsoon} = (() => {
     wash.addColorStop(1,'#03132669');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
 
+    // Shallow puddles follow world coordinates instead of the screen.
+    for(let k=Math.floor(d/13);k<=(d+42)/13;k++){
+      const q=field[((k%field.length)+field.length)%field.length],z=k*13+q.start*10;
+      if(z<near||q.speed<.27)continue;
+      const p=project(z),b=project(z+1.2+q.size*2),x=p.x+(q.x*2-1)*(R-.9)*p.u;
+      const rx=Math.max(1,p.u*(.25+q.size*.85)),ry=Math.max(.5,(p.y-b.y)*.6);
+      c.globalAlpha=night?.24:.30;c.fillStyle=night?'#101c2a':'#354f65';c.beginPath();c.ellipse(x,(p.y+b.y)/2,rx,ry,0,0,pi*2);c.fill();
+      c.globalAlpha=.16;c.strokeStyle='#b6d7e9';c.lineWidth=Math.max(.5,Math.min(1.5,p.u*.02));c.stroke();
+    }
     // Broken longitudinal highlights, locked to the asphalt as it scrolls.
     for(let k=Math.floor(near*.5);k<=(d+29)*.5;k++){
       const q=field[(k+field.length)%field.length],z=k*2+q.start*1.9;
@@ -210,7 +219,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       }
       c.stroke();
     }
-    const phase=(time/1.55+.845)%1;
+    const off=g.wiper===0,phase=off?.845:((g.wipeClock??time)/(g.wiper===2?.75:1.55)+.845)%1;
     const s=cabin?windscreen(w,h):null;
     const n=cabin?(size<520?99:148):58;
     for(let i=0;i<n;i++){
@@ -220,7 +229,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       if(!cabin && edge<.74)continue;
       const age=(q.start+time*(.35+q.speed*.15))%1;
       let opacity=unit(age*12)*unit((1-age)*6);
-      if(cabin){
+      if(cabin&&!off){
         for(const at of drop.crossings){
           const elapsed=(phase-at+1)%1;
           opacity*=unit((elapsed-.08-q.size*.28)*4);

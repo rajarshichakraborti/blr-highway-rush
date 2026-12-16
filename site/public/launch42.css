@@ -1,0 +1,77 @@
+/* All modes are directly reachable. The top strip keeps the player's garage
+   and settings available even on phones with very little vertical space. */
+#welcome .driverEntry{color:var(--lime);border-color:#c1ff2970;background:#152020e0}
+#welcome .driverEntry [data-driver-level]{display:inline;font-variant-numeric:tabular-nums}
+#welcome .driverEntry svg{stroke-width:2}
+.startModes button[data-launch=league]{--photo:url(art/del.webp)}
+.startModes button[data-launch=events]{--photo:url(art/monsoon.webp)}
+.startModes button[data-launch=events]:before{background-position:50% 63%}
+.startModes button[data-launch=league]:before{background-position:75% 47%}
+.startModes button[data-launch=league]:after{background:linear-gradient(20deg,#080d18fc 5%,#101a30d9 49%,#263b600a)}
+.startModes button[data-launch=events]:after{background:linear-gradient(20deg,#07121bfc 9%,#0b263ad9 44%,#0548690a)}
+.startModes button{justify-content:flex-end;min-width:0}
+.startModes button span{max-width:100%;min-width:0}
+.startModes button small{max-width:100%;line-height:1.25;overflow-wrap:break-word;text-wrap:balance}
+#modal .officeLaunch{width:100%;display:flex;text-align:left;gap:12px;margin:0 0 13px;border:1px solid #baff323b;background:#d7ff9608;padding:10px 12px;border-radius:10px;font:700 15px/1.2 Body,Arial}
+.officeLaunch span{flex:1}
+.officeLaunch svg{color:var(--lime);width:19px;height:19px}
+.officeLaunch small{display:block;font:400 12px/1.4 Body,Arial;margin-top:3px;color:#cbd9e6}
+@media(min-width:1050px) and (orientation:landscape){
+ .startModes{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1vw,18px)}
+ .startModes button{padding:clamp(11px,1.15vw,24px);gap:6px;min-height:clamp(105px,15.5dvh,192px)}
+ .startModes button span{gap:clamp(6px,.55vw,10px)}
+ .startModes strong{font-size:clamp(20px,1.77vw,38px)}
+ .startModes svg{width:clamp(17px,1.44vw,28px);height:auto;aspect-ratio:1}
+ .startModes small{font-size:clamp(12px,.95vw,18px);min-height:2.5em}
+}
+@media(min-width:761px) and (max-width:1049px) and (orientation:landscape) and (min-height:551px){
+ .startModes{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .startModes button{padding:9px 12px;min-height:clamp(68px,8.8dvh,92px);gap:5px}
+ .startModes strong{font-size:21px}
+ .startModes small{font-size:12px}
+}
+@media(max-width:1140px){
+ #welcome .startTools nav button.driverEntry{width:auto;min-width:55px;padding:0 9px;gap:5px;font-size:13px}
+}
+@media(max-width:860px){
+ #welcome .startTools nav button.driverEntry{padding:0 8px;min-width:47px}
+ #welcome .driverEntry svg{display:none}
+}
+@media(max-width:760px) and (min-height:551px),(max-aspect-ratio:1/1),(max-width:559px){
+ .startModes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .startModes button{padding:9px 11px;min-height:clamp(65px,8.15dvh,102px)}
+ .startModes strong{font-size:clamp(19px,5vw,30px)}
+ .startModes small{font-size:clamp(11px,2.8vw,14px)}
+ .startModes button span{gap:6px}
+ #welcome .startTools{column-gap:6px}
+ #welcome .startTools nav{gap:4px}
+ #welcome .startTools nav button.driverEntry{min-width:44px;padding:0 6px}
+}
+@media(max-width:405px){
+ .startBrand i{display:none}
+ #welcome .startBrand{font-size:clamp(20px,6vw,26px)}
+ #welcome .startTools nav button{width:36px;min-width:36px}
+ .startModes button{padding-inline:8px;min-height:60px}
+ .startModes strong{font-size:19px}
+}
+@media(max-width:359px){
+ #welcome .startTools nav button{width:33px;min-width:33px}
+ .startModes svg{display:none}
+ .startModes button small{display:none}
+ .startModes button{min-height:48px;justify-content:center}
+}
+@media(max-height:735px) and (max-width:550px){
+ .startModes button{min-height:46px;justify-content:center}
+}
+@media(min-width:560px) and (max-height:550px) and (orientation:landscape){
+ .startModes{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+ .startModes button{min-height:clamp(44px,13dvh,68px);padding:5px;justify-content:center}
+ .startModes strong{font-size:clamp(15px,2.2vw,21px)}
+ .startModes svg{display:none}
+ #welcome .startTools nav button.driverEntry{min-width:42px;padding:0 4px}
+ #welcome .driverEntry svg{display:none}
+}
+@media(min-width:560px) and (max-width:669px) and (max-height:550px) and (orientation:landscape){
+ .heroWeather span{max-width:80px}
+ .startTools{gap:6px}
+}

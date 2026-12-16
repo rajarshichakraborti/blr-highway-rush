@@ -98,7 +98,7 @@ const foodTrail=(()=>{
  const planned=new WeakMap(),tiles=new Map();
  function plan(g){
   const prev=planned.get(g);
-  if(prev&&prev.route===g.route&&prev.works===g.works&&prev.fuel===g.fuel)return prev.spots;
+  if(prev&&prev.route===g.route&&prev.works===g.works&&prev.service===g.service)return prev.spots;
   const spots=[];
   // Plan existing storefronts first so adding coffee cannot displace one.
   const stops=list(g.route);
@@ -109,7 +109,7 @@ const foodTrail=(()=>{
     const z=spot.z+d;
     if(z<g.route.marks[spot.leg]+25||z>g.route.marks[spot.leg+1]-25||
        g.works?.some(w=>z>=w.start-20&&z<=w.end+20)||
-       g.fuel?.stations?.some(s=>Math.abs(s-z)<56)||g.gates?.some(s=>Math.abs(s.z-z)<20))continue;
+       g.service?.stations?.some(s=>Math.abs(s-z)<56)||g.gates?.some(s=>Math.abs(s.z-z)<20))continue;
     const neighbours=[...cityPosts.inRange(g,z-80,z+80),...cityLandmarks.inRange(g,z-75,z+75),
       ...spots.filter(s=>Math.abs(s.z-z)<90)];
     const side=[spot.side,-spot.side].find(n=>neighbours.every(s=>s.side!==n));
@@ -118,7 +118,7 @@ const foodTrail=(()=>{
    }
   }
   spots.sort((a,b)=>a.z-b.z);
-  planned.set(g,{spots,route:g.route,works:g.works,fuel:g.fuel});return spots
+  planned.set(g,{spots,route:g.route,works:g.works,service:g.service});return spots
  }
  // Signs are part of the building. The photo panels show the two city
  // scenes in the game, independent of the restaurants' real architecture.

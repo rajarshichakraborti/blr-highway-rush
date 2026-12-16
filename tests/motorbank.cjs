@@ -36,6 +36,18 @@ class Context {
   const channels=Array.from({length:n},()=>new Float32Array(length));
   return {length,sampleRate,numberOfChannels:n,getChannelData(i){return channels[i]}};
  }
+ async decodeAudioData(bytes){
+  const b=Buffer.from(bytes);
+  assert.equal(b.toString('ascii',0,4),'RIFF');
+  assert.equal(b.readUInt16LE(20),1);assert.equal(b.readUInt16LE(22),1);
+  assert.equal(b.readUInt16LE(34),16);assert.equal(b.readUInt32LE(24),24000);
+  const data=b.indexOf('data',36);assert.ok(data>=36);
+  const count=b.readUInt32LE(data+4)/2,clip=this.createBuffer(1,count,24000);
+  const channel=clip.getChannelData(0);
+  for(let i=0;i<count;i++)channel[i]=b.readInt16LE(data+8+i*2)/32768;
+  assert.ok(channel.some(v=>Math.abs(v)>.02));
+  clip.idle=true;return clip
+ }
  createGain(){return this.node({gain:param(1)})}
  createBiquadFilter(){return this.node({frequency:param(),Q:param()})}
  createBufferSource(){
@@ -145,9 +157,14 @@ async function checkChanges(){
  const api=factory(file=>new Promise(resolve=>{seen.push(file);pending.set(file,()=>resolve(response(read(file))))}));
  const {update,ctx,motor,car}=driver(api);
  const audible=bank=>ctx.active().filter(s=>clips(bank).includes(s.buffer));
- update('factory');assert.equal(seen.length,0);
+ update('factory');
+ const idle=['diesel-idle','bus-idle','petrol-idle'].map(packPath);
+ assert.deepEqual(seen,idle);
+ for(const path of idle)pending.get(path)();
+ await settle();update('factory');
+ assert.equal(ctx.active().filter(s=>s.buffer.idle).length,1,'A4 mixes its diesel recording');
  update('turbos');update('gt3rs');update('sto');
- assert.equal(seen.length,3);
+ assert.deepEqual(seen,[...idle,...Object.keys(samples).map(packPath)]);
  pending.get(packPath('sto'))();await settle();update('sto');
  const sto=await api.engineBanks.load(ctx,'sto');
  assert.equal(audible(sto).length,2);
@@ -162,10 +179,10 @@ async function checkChanges(){
   assert.ok(audible(await api.engineBanks.load(ctx,id)).length>0);
   assert.ok(ctx.active().length<=9);
  }
- assert.equal(seen.length,3);
+ assert.deepEqual(seen,[...idle,...Object.keys(samples).map(packPath)]);
  ctx.master.gain.value=0;assert.equal(ctx.active().length,0,'mute bypass');
  motor.stop();motor.stop();ctx.clean();ctx.master.gain.value=.26;
- car.car.id='macan';update('factory');assert.ok(ctx.active().length);motor.stop();ctx.clean();
+ car.car.id='macan';update('factory');await settle();update('factory');assert.equal(ctx.active().filter(s=>s.buffer.idle).length,1);assert.equal(seen.length,6);motor.stop();ctx.clean();
  ctx.state='closed';update('turbos');assert.equal(ctx.active().length,0);
 }
 (async()=>{

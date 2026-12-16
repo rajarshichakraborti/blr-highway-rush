@@ -205,8 +205,8 @@ console.log('PASS',draws,'atlas renders with route bounds, destination labels an
 
 // A valid map pin must also have room on a built road. In particular Juno
 // shares a short leg with an ORR East work zone, another shop and a gate.
-const sim=Function(['data','routes','food','fuel','hazards','boards'].map(n=>read(n+'.js')).join('\n;')+
- '\n;return {course,foodTrail,surfacePlan,fuel}')();
+const sim=Function(['data','routes','food','service','hazards','boards'].map(n=>read(n+'.js')).join('\n;')+
+ '\n;return {course,foodTrail,surfacePlan,repairService}')();
 let frontages=0;
 for(const r of routes)for(const reverse of [false,true])for(const long of [false,true]){
  const legs=r.stops.slice(1).map((s,from)=>({route:r.i,from,to:from+1}));
@@ -221,7 +221,7 @@ for(const r of routes)for(const reverse of [false,true])for(const long of [false
    g.gates.push({z:last?z:prev+Math.min(57,(z-prev)*.31)});
    if(z-prev>1150)g.gates.push({z:z-260})
   }
-  sim.surfacePlan(g);sim.fuel.setup(g);
+  sim.surfacePlan(g);sim.repairService.setup(g);
   const plan=sim.foodTrail.plan(g);
   for(const spot of venues){
    assert.ok(plan.some(p=>p.i===spot.i),r.id+' lost '+spot.name+' to a blocked frontage');
@@ -229,4 +229,4 @@ for(const r of routes)for(const reverse of [false,true])for(const long of [false
   }
  }
 }
-console.log('PASS',frontages,'community storefronts with work zones, fuel stations and gates');
+console.log('PASS',frontages,'community storefronts with work zones, repair stations and gates');

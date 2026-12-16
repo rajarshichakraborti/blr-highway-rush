@@ -280,6 +280,128 @@ const roadFeed = (() => {
 })();
 
 ;
+/* cityweather.js */
+'use strict';
+// Live city weather is a forecast-model observation, not a street-level sensor.
+// City samples are cached and refreshed; multiplayer/ranked use a fixed snapshot.
+const cityWeather=(()=>{
+ const coordinates={Bengaluru:[12.9716,77.5946],Kolkata:[22.5726,88.3639],Delhi:[28.6139,77.2090]},cities=new Set(Object.keys(coordinates)),samples=new Map(),pending=new Map(),attempts=new Map();
+ let activeGame=null;
+ const refreshMs=10*60*1000,staleMs=90*60*1000;
+ const cityOf=r=>cities.has(r?.city)?r.city:'Bengaluru';
+ function valid(s,city,now=Date.now()){return s?.city===city&&Number.isFinite(s.fetched)&&s.fetched<=now+60000&&now-s.fetched<staleMs&&Number.isFinite(s.temperature)&&Number.isFinite(s.code)&&Number.isFinite(s.rain)&&Number.isFinite(s.cloud)&&typeof s.day==='boolean'}
+ function read(city,now=Date.now()){
+  let sample=samples.get(city);
+  if(!sample){sample=storage.get('cityWeather:'+city,null);if(valid(sample,city,now))samples.set(city,sample)}
+  return valid(sample,city,now)?sample:null
+ }
+ function live(){return prefs.weatherMode==='live'&&prefs.hour===-1&&prefs.clockZone==='IST'&&prefs.light==='clock'}
+ function wet(s){return !!s&&(s.rain>.01||[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(s.code))}
+ function label(s){
+  if(!s)return 'Weather unavailable';
+  const name=s.code>=95?'Thunderstorms':wet(s)?(s.rain>2||[65,82].includes(s.code)?'Heavy rain':'Rain'):s.code===45||s.code===48?'Fog':s.cloud>=75?'Overcast':s.cloud>=40?'Cloudy':s.cloud>=15?'Partly cloudy':'Clear';
+  return name+' · '+Math.round(s.temperature)+'°C'
+ }
+ function status(city){
+  const s=read(city);
+  if(!live())return 'Manual weather';
+  if(!s)return pending.has(city)?'Updating city weather…':'Weather unavailable · local time';
+  const cached=s.stale||Date.now()-s.fetched>refreshMs*1.2;
+  return label(s)+(cached?' · cached':' · city weather')
+ }
+ async function direct(city){
+  if(!cities.has(city))return null;
+  const [latitude,longitude]=coordinates[city];
+  const url='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:String(latitude),longitude:String(longitude),current:'temperature_2m,weather_code,precipitation,cloud_cover,is_day',daily:'sunrise,sunset',timezone:'Asia/Kolkata',forecast_days:'1'});
+  const res=await fetch(url,{signal:AbortSignal.timeout(6500),credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!res.ok)return null;
+  const {current:c,daily:d}=await res.json();
+  if(!c||!Number.isFinite(c.temperature_2m)||!Number.isFinite(c.weather_code)||!Number.isFinite(c.precipitation)||!Number.isFinite(c.cloud_cover)||![0,1].includes(c.is_day)||typeof c.time!=='string'||!d?.sunrise?.[0]||!d?.sunset?.[0])return null;
+  return {city,observed:c.time,fetched:Date.now(),temperature:c.temperature_2m,code:c.weather_code,rain:c.precipitation,cloud:c.cloud_cover,day:!!c.is_day,sunrise:d.sunrise[0],sunset:d.sunset[0]};
+ }
+ function load(city,force=false){
+  if(!cities.has(city))return Promise.resolve(null);
+  const now=Date.now(),s=read(city);
+  if(pending.has(city))return pending.get(city);
+  if(!force&&now-(attempts.get(city)||0)<refreshMs)return Promise.resolve(s);
+  attempts.set(city,now);
+  // Most visitors use our cached server endpoint. If its upstream call
+  // fails, use the provider's public CORS-enabled browser API directly.
+  // Static GitHub Pages has no server route. Skip the failed request there.
+  const pages=typeof location!=='undefined'&&location.hostname==='rajarshichakraborti.github.io';
+  const work=(pages?Promise.resolve(null):fetch('/api/weather?city='+encodeURIComponent(city),{signal:AbortSignal.timeout(5500)}))
+   .then(r=>r?.ok?r.json():null).catch(()=>null).then(async data=>{
+    if(valid(data,city)&&!data.stale)return data;
+    return await direct(city).catch(()=>null)||data;
+   }).then(data=>{
+    if(valid(data,city)){samples.set(city,data);storage.set('cityWeather:'+city,data);return data}
+    return read(city)
+   }).catch(()=>read(city)).finally(()=>pending.delete(city));
+  pending.set(city,work);return work
+ }
+ function syncHome(r){
+  if(!live())return;
+  const city=cityOf(r),apply=()=>{
+   if(mode!=='home'||!live()||city!==cityOf(routes[ri]))return;
+   prefs.rain=Number(wet(read(city)));
+   if(typeof welcome!=='undefined')welcome.syncOptions();
+   const e=$('#cityWeatherStatus');if(e)e.textContent=status(city);
+   const detail=$('#weatherInfo');if(detail)detail.textContent=status(city);
+  };
+  const promise=load(city);apply();promise.then(apply)
+ }
+ function setMode(value){
+  prefs.weatherMode=value==='live'?'live':'manual';
+  if(value==='live')Object.assign(prefs,{clockZone:'IST',hour:-1,light:'clock',weatherCycle:'off'});
+  if(value==='live')prefs.rain=Number(wet(read(cityOf(routes[ri]))));
+  storage.set('prefs',prefs);
+ }
+ function prepare(g,challenge=false){
+  activeGame=g;
+  if(!live()||g.daily||g.multi||g.tharRun||challenge)return;
+  const city=cityOf(g.route),s=read(city);
+  g.cityWeather=s;g.liveWeather=true;prefs.rain=Number(wet(s));g.wetness=prefs.rain?1:0;
+  if(s){prefs.rain=Number(wet(s));g.wetness=prefs.rain?1:0}
+  g.weatherAt=0
+ }
+ function refresh(g){
+  if(!g?.liveWeather||!live()||g.daily||g.multi||g.tharRun)return;
+  const city=cityOf(g.route),now=Date.now(),apply=s=>{
+   if(g!==activeGame||!g.liveWeather||!live()||g.daily||g.multi||g.tharRun)return;
+   if(!s){g.cityWeather=null;return}
+   if(s){g.cityWeather=s;const next=Number(wet(s));
+    if(prefs.rain!==next){prefs.rain=next;g.repaint=true;if(g.time>0&&typeof message==='function')message(next?'City weather · rain arriving':'City weather · rain clearing','bonus',2)}
+   }
+  };
+  apply(read(city));if(now-g.weatherAt>refreshMs){g.weatherAt=now;load(city).then(s=>{if(typeof mode!=='undefined'&&mode==='drive')apply(s)})}
+ }
+ function stop(){activeGame=null}
+ function step(g,dt){if(g?.liveWeather)g.wetness+=(Number(!!prefs.rain)-g.wetness)*(1-Math.exp(-dt*.12))}
+ // Sunrise and sunset are taken from the city's weather model. Use IST,
+ // not the browser's timezone, and a bounded clock-based fallback.
+ function light(city,now=Date.now()){
+  const s=read(city,now),m=((Math.floor(now/60000)+330)%1440+1440)%1440;
+  const minutes=t=>typeof t==='string'&&/T\d\d:\d\d/.test(t)?Number(t.slice(11,13))*60+Number(t.slice(14,16)):null;
+  const rise=minutes(s?.sunrise)??360,set=minutes(s?.sunset)??1080;
+  if(m<rise-25||m>set+30)return 'night';
+  if(m<rise+25||m>set-35)return 'dusk';
+  return 'day'
+ }
+ function atmosphere(c,g,w,h,hor){
+  const s=g.cityWeather;if(!s||g.night||wet(s))return;
+  const fog=s.code===45||s.code===48;
+  const k=fog?.38:Math.max(0,(s.cloud-44)/56)*.23;
+  if(!k)return;
+  const grad=c.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'rgba(171,184,194,'+k+')');
+  grad.addColorStop(clamp(hor/h,0,.95),'rgba(191,202,209,'+(k*(fog?1.6:.75))+')');
+  grad.addColorStop(1,'rgba(150,168,176,0)');
+  c.save();c.fillStyle=grad;c.fillRect(0,0,w,h);c.restore()
+ }
+ return {cityOf,valid,read,live,wet,label,status,load,direct,syncHome,setMode,prepare,refresh,step,stop,light,atmosphere}
+})();
+
+;
 /* conditions.js */
 'use strict';
 function replayHour(){return Number.isInteger(prefs.hour)&&prefs.hour>=0&&prefs.hour<24?prefs.hour:null}
@@ -295,6 +417,7 @@ function localClock(){
  return replayHour()===null?clockText(Date.now(),indiaClock()):fmt(replayHour())+':00'
 }
 function lighting(){
+ if(typeof cityWeather!=='undefined'&&cityWeather.live())return cityWeather.light(cityWeather.cityOf(routes[ri]));
  const h=gameHour();
  return prefs.light==='clock'?h<6||h>=19?'night':h===6||h>=17?'dusk':'day':prefs.light
 }
@@ -317,7 +440,7 @@ function conditionsPanel(inRun){
 document.addEventListener('change',e=>{
  if(e.target.id!=='timeSelect'||mode!=='home')return;
  const choice=+e.target.value;
- prefs.clockZone=choice===-2?'IST':'device';prefs.light='clock';changePref('hour',Math.max(-1,choice))
+ prefs.weatherMode='manual';prefs.clockZone=choice===-2?'IST':'device';prefs.light='clock';changePref('hour',Math.max(-1,choice))
 });
 function updateReport(data){
  const el=$('#flowReport');if(!el)return;
@@ -346,6 +469,7 @@ function driveConditions(g,first=false){
  const now=Date.now();
  if(!first&&now-g.readAt<950)return;
  g.readAt=now;
+ if(typeof cityWeather!=='undefined')cityWeather.refresh(g);
  if(prefs.density==='live'){
   if(first||g.dist-g.feedZ>220||now-g.loadAt>90000){
     g.loadAt=now;g.feedZ=g.dist;roadFeed.load(g.route,g.dist,replayHour())
@@ -356,7 +480,7 @@ function driveConditions(g,first=false){
    g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g);g.repaint=true
  }
  g.lightAt=lighting();
- $('#roadTime').textContent=localClock()+' · '+(g.daily?(prefs.rain?'Monsoon':'Dry')+' · Set traffic':feedText(g.reading))
+ $('#roadTime').textContent=localClock()+(indiaClock()?' IST':'')+' · '+(g.liveWeather&&typeof cityWeather!=='undefined'?(cityWeather.status(cityWeather.cityOf(g.route)))+' · ':'')+(g.daily?(prefs.rain?'Monsoon':'Dry')+' · Set traffic':feedText(g.reading))
 }
 // Archival Bengaluru Traffic Police timing sheets via OpenCity and the 2025
 // B.PAC Inner Ring Road audit. These are compressed game phases, never a live light state.
@@ -479,6 +603,11 @@ function drawSignalOfficer(c){
 /* missions.js */
 'use strict';
 const errands=[
+ {id:'kolkatafood',route:'kol-north',name:'Kolkata Food Express',venue:'Park Street',district:'Central Kolkata',seconds:240,photo:'kolkata-city',stamp:'Kolkata food',story:'A fictional takeaway delivery from Allen Kitchen to Park Street near Olypub.',goal:'Deliver before the timer runs out.',brief:'Deliver on time',win:'Order delivered!'},
+ {id:'kolkataart',route:'kol-south',name:'Art Courier',venue:'Deshapriya Park',district:'South Kolkata',seconds:285,photo:'kolkata-city',stamp:'Kolkata art',story:'Pick up a fictional artwork parcel near Kolkata Centre for Creativity and deliver it across town.',goal:'Finish on time with at least 75% passenger comfort.',comfort:75,brief:'Smooth ride ≥ 75%',win:'Artwork delivered!'},
+ {id:'kolkatajazz',route:'kol-south',name:'Jazz Night Drop',venue:'Skinny Mo’s Jazz Club / Deshapriya Park',district:'South Kolkata',seconds:300,photo:'kolkata-city',stamp:'Kolkata jazz',story:'Take a fictional jazz-night passenger via Gariahat and Skinny Mo’s toward Deshapriya Park.',goal:'Finish the ride at 50 km/h or less.',limit:50,brief:'Finish ≤ 50 km/h',win:'Ready for jazz!'},
+ {id:'courier',route:'east',name:'First Delivery',venue:'Silk Board',district:'Silk Board',seconds:280,photo:'canopy',stamp:'Courier',story:'Your first courier job. Deliver the parcel from the flyover pickup to Silk Board.',goal:'Reach the finish before the deadline.',brief:'Deliver on time',win:'First delivery complete!'},
+ {id:'documents',route:'cooke',name:'Office Express',venue:'Koramangala',district:'Koramangala',seconds:265,photo:'city',stamp:'Office',story:'A local office needs an urgent document. Drop it at reception.',goal:'Reach the destination before the deadline.',brief:'Deliver on time',win:'Documents delivered!'},
  {id:'breakfast',route:'cooke',name:'Breakfast Run',venue:'Koramangala 5th Block',district:'Koramangala',seconds:214,photo:'canopy',stamp:'Breakfast',pickups:true,
   story:'Collect pastries at Thom’s and coffee at Lucid Dreams.',goal:'Slow to 30 km/h in each pickup zone. Spills cost 4 s.',brief:'2 pickups ≤ 30 km/h',win:'Breakfast is here!'},
  {id:'bar',route:'bsf',name:'Bar Pickup',venue:'Bar Spirit Forward',district:'Lavelle Road',seconds:144,photo:'night',stamp:'Lavelle',side:-1,hold:2,
@@ -507,12 +636,12 @@ const missionKm=(m,r)=>r.km+(m.id==='concert'?.35:0);
 function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
  const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
- sheet('Missions','<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
+ sheet('Story Mode',(typeof career==='undefined'?'':career.banner())+'<p>Start with three free cars: Audi A4, Jeep Compass 2.0 Diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p>'+btn('careerGarage','Open Story garage')+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
   const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
-  return (i===4?'<div class="region">More drives</div>':'')+
-  '<button class="venueCard photoCard tourCard '+picture+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(missionKm(m,r))+'</span><small>'+m.story+' '+m.goal+'</small>'+(best[m.id]?'<b class="missionBest">✓ Stamp earned · '+raceTime(best[m.id])+'</b>':'')+'</button>'
+  return (i===3?'<div class="region">Bengaluru missions</div>':'')+
+  '<button class="venueCard photoCard tourCard '+picture+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(missionKm(m,r))+'</span><small>'+m.story+' '+m.goal+'</small>'+(typeof career==='undefined'?'':'<b class="careerJobPay">+'+career.money(career.payout(m))+' · '+(!career.read().jobs[m.id]?'₹1,000 first-clear bonus':'Replayable')+'</b>')+(best[m.id]?'<b class="missionBest">✓ Stamp earned · '+raceTime(best[m.id])+'</b>':'')+'</button>'
  }).join('')+
  '<p class="note">Choose a mission, then pick your car. Each contact adds 3 seconds. Passing a red light adds 5. Stops and distances are simplified. All events are fictional.</p>'+
  (prefs.job?btn('free','Return to free drive'):'')+btn('close','Back to garage',true))
@@ -550,7 +679,7 @@ function setJob(id){
  const i=routes.findIndex(r=>r.id===(m.route||m.id));if(i<0)return;
  Object.assign(prefs,{job:id,reverse:!!m.reverse,longDrive:false,section:null});
  if(['empty','light','jam'].includes(prefs.density))prefs.density='live';
- storage.set('prefs',prefs);dismiss();showRoute(i)
+ if(typeof career!=='undefined')career.setBrowse(true);storage.set('prefs',prefs);dismiss();showRoute(i)
 }
 function jobClock(){
  return g.time+g.reds*5+g.hits*3+(g.arrival?.penalty||0)
@@ -710,14 +839,14 @@ function finishMission(){
  const extras=trip?.penalty?' · '+(m.pickups?'Spills':'Queue')+' +'+trip.penalty+' s':'';
  sheet(issue?'Try again':m.win||'Delivered!', '<div class="region">'+m.name+' · '+m.venue+'</div><div class="bigtime">'+raceTime(t)+'</div>'+
   '<p>'+(issue||'On time · '+(m.seconds-t).toFixed(1)+' seconds to spare')+'</p>'+
-  (earned?'<span class="missionStamp">✓ New stamp · '+(m.stamp||m.name)+'</span>':'')+
+  (typeof career==='undefined'?'':career.award(g,m,!issue))+(earned?'<span class="missionStamp">✓ New stamp · '+(m.stamp||m.name)+'</span>':'')+
   (!issue&&m.pickups&&!trip?.spills?'<span class="missionStamp">Perfect delivery</span>':'')+
   (!issue&&m.id==='concert'&&!g.hits&&!g.reds&&!trip?.queue?'<span class="missionStamp">Clean arrival</span>':'')+
   (typeof timeLog==='undefined'?'':timeLog.result(g,t,!issue))+
   '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','More missions')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','Continue story')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);
@@ -730,7 +859,7 @@ function annotateJobRoute(r){
  $('#route .routeText small').textContent=kmLabel(missionKm(m,r))+' · '+raceTime(m.seconds).slice(0,5)+' target'
 }
 function clearJob(){
- prefs.job=null;storage.set('prefs',prefs);dismiss();showRoute(ri)
+ prefs.job=null;if(typeof career!=='undefined')career.setBrowse(false);storage.set('prefs',prefs);dismiss();showRoute(ri)
 }
 
 // Roadside clues use local artwork on the same scene list as the traffic.
@@ -806,7 +935,8 @@ const missionSigns=(()=>{
 const cityArt = (() => {
   let cache;
   function prepare(g){
-    if(!cache||cache.night!==g.night)cache=paletteFor(g.night);
+    const kol=g.route.city==='Kolkata';
+    if(!cache||cache.night!==g.night||cache.kol!==kol)cache=paletteFor(g.night,kol);
     const venue=g.mission?.venue;
     g.street={...cache,signs:new Map(),venue:venue?cache.stage(String(venue).toUpperCase(),true):null,
       marquee:venue?cache.marquee(String(venue).toUpperCase()):null};
@@ -828,7 +958,7 @@ const cityArt = (() => {
     }
     art('scooter');art('villa');
   }
-  function paletteFor(night){
+  function paletteFor(night,kol=false){
     let c,random;
     const tone=(day,dark)=>night?dark:day;
     function tile(w,h,seed,paint){
@@ -1012,10 +1142,10 @@ const cityArt = (() => {
         ellipse(333,153,31,31,'#ffcd83');
         for(let i=0;i<12;i++)rect(284+i*8,164-random()*21,10,46,'#203754');
         rect(283,189,103,27,'#0f2338');
-        text('NAMMA',335,92,24,87);text('BLR',335,118,33,88);text('ಬೆಂಗಳೂರು',335,202,16,88,'white','Kannada,Arial');
+        text(kol?'CITY':'NAMMA',335,92,24,87);text(kol?'KOL':'BLR',335,118,33,88);text(kol?'KOLKATA':'ಬೆಂಗಳೂರು',335,202,16,88,'white',kol?'Arial':'Kannada,Arial');
         rect(4,4,408,58,'#0d273d');rect(0,1,415,9,steel);rect(1,54,413,6,'#b6b8bd');
-        rect(17,16,78,33,'#bc3e2c');text('BMTC',56,33,25,70);
-        text('BUS STOP',223,33,37,204,'#fffcef');text('201',367,33,28,47,'#ffc355');
+        rect(17,16,78,33,'#bc3e2c');text(kol?'KOL':'BMTC',56,33,25,70);
+        text('BUS STOP',223,33,37,204,'#fffcef');text(kol?'CITY':'201',367,33,28,47,'#ffc355');
         if(night){rect(21,61,372,5,'#fff5dc');halo(219,67,206,91,'#9ddeff',.35)}
       })
     }
@@ -1044,7 +1174,7 @@ const cityArt = (() => {
         rect(4,6,402,120,'#131a24');rect(6,5,398,114,'#173c77');
         c.strokeStyle='#e4efee';c.lineWidth=4;c.strokeRect(11,10,388,104);
         const kan=kannada[name]||{'Cooke Town':'ಕುಕ್ ಟೌನ್','Koramangala':'ಕೋರಮಂಗಲ','Frazer Town':'ಫ್ರೇಜರ್ ಟೌನ್','Ulsoor':'ಹಲಸೂರು','Indiranagar':'ಇಂದಿರಾನಗರ','MG Road':'ಎಂ ಜಿ ರಸ್ತೆ'}[name];
-        text(kan||'BENGALURU',205,38,kan?30:25,363,'#c1e0ff',kan?'Kannada,Arial':'Body,Arial');
+        text(kol?'KOLKATA':kan||'BENGALURU',205,38,kan&&!kol?30:25,363,'#c1e0ff',kan&&!kol?'Kannada,Arial':'Body,Arial');
         text(name.toUpperCase(),205,82,50,367,'#ffffff');
         if(night)halo(214,24,245,135,'#86c6ff',.22);
       })
@@ -1120,7 +1250,7 @@ const cityArt = (() => {
         for(let j=0;j<260;j++)ellipse(random()*512,random()*80,2+random()*4,1.5,'#00000085')
       })
     }
-    return {night,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
+    return {night,kol,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
   }
   return {prepare};
 })();
@@ -2031,16 +2161,21 @@ const commute=(()=>{
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
      longDrive:false,reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+   if(d.event)prefs.density=d.density||'normal';
+   if(d.cup||d.event||d.arcade)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
    start()
  }
  function bind(g){
    $('#driveMode').hidden=!!active;
    if(!active)return;
-   g.daily=active;g.tape=active.tape;ghostTape.record(g)
+   g.daily=active;
+   if(active.event&&active.fog){g.wetness=0;g.liveWeather=true;g.cityWeather={code:45,cloud:95,rain:0}}
+   g.tape=active.tape;ghostTape.record(g)
  }
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
+   if(active?.cup||active?.event||active?.arcade)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
    delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
    storage.set('welcomed',true);
@@ -2051,13 +2186,16 @@ const commute=(()=>{
    tag.hidden=false;marker.hidden=!g.rival;
    tag.classList.toggle('leading',delta>0);
    $('#position strong').textContent=time(d.target);
-   $('#position span').textContent=g.rival?d.label:'Daily';
+   $('#position span').textContent=d.cup||g.rival?d.label:'Daily';
    const gap=g.rival?g.dist-g.rival.z:0;
    $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
    if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
-   $('#trackName').textContent='Daily challenge'
+   $('#trackName').textContent=d.cup?'City Cup · '+d.route.city:'Daily challenge'
  }
  function finish(g){
+   if(g.daily?.arcade)return gateRush.finish(g);
+   if(g.daily?.event)return festival.finish(g);
+   if(g.daily?.cup)return cityCup.finish(g);
    const d=g.daily,code=ghostTape.encode(g),record=ghostTape.decode(code,g.route.length);
    const total=score(record?.total??jobClock()),diff=score(total-d.target);
    const saved=previous(d),best=!saved||total<saved.total;
@@ -2129,7 +2267,236 @@ const commute=(()=>{
    else return false;
    return true
  }
- return {open,boot,action,bind,hud,finish,restore,calendar,invite}
+ return {open,boot,action,bind,hud,finish,restore,calendar,invite,arcade:()=>!!active?.arcade,eventRoute:()=>active?.event?active.route:null,goCup:d=>{briefing=d;go()},loaner:()=>!!active}
+})();
+
+;
+/* city-cup.js */
+'use strict';
+// Three independent weekly sprints. No account, wallet or room is required.
+// A shared replay/time is a friendly target, never a trusted public score.
+const cityCup=(()=>{
+ const day=86400000,epoch=Date.UTC(2026,11,14),offset=19800000;
+ const weekAt=(ms=Date.now())=>Math.floor((ms+offset-epoch)/(7*day));
+ const dateOf=w=>new Date(epoch+7*day*w).toISOString().slice(0,10);
+ const catalog=[
+  [['double',1,3,'a4',17,0,55],['nice',2,4,'bmw',6,0,48],['bridge',0,3,'octavia',18,0,52]],
+  [['kol-howrah',0,2,'octavia',8,1,50],['kol-saltlake',3,5,'compass',16,1,57],['kol-north',4,6,'merc',21,0,49]],
+  [['ring-del',0,2,'bmw',21,0,46],['outer-del',2,4,'macan',20,0,50],['ring-del',4,7,'a6',7,1,55]]
+ ];
+ const medals=['','Bronze','Silver','Gold'];
+ const fmtTime=cs=>raceTime(cs/100+.00001);
+ const grade=(cs,s)=>!cs?0:cs<=s.gold?3:cs<=s.silver?2:1;
+ const cleanTime=(v,s)=>Number.isSafeInteger(v)&&v>=Math.ceil(s.route.length/106*100)&&v<=240000?v:0;
+ const total=rows=>rows.every(r=>r.cs)?rows.reduce((n,r)=>n+r.cs,0):0;
+ const count=rows=>rows.filter(r=>r.cs).length;
+ function build(w){
+  // Pin all settings to the Monday, including replays opened in a later week.
+  return catalog.map((choices,k)=>{
+   const n=((w%27)+27)%27;
+   const [id,from,to,model,hour,rain,goal]=choices[(n+Math.floor(n/[27,3,9][k]))%3];
+   const i=routes.findIndex(r=>r.id===id),car=cars.findIndex(c=>c.id===model);
+   const section={route:i,from,to},route=runRoute(i,false,section);
+   return {key:dateOf(w),cup:true,week:w,k,section,i,route,car,map:0,hour,rain,gold:goal*100,silver:(goal+14)*100}
+  })
+ }
+ const recordKey=w=>'cup-v1-'+dateOf(w);
+ const memory=new Map();
+ function read(w,stages){
+  const data=memory.get(w)||storage.get(recordKey(w),[]);
+  return stages.map((s,k)=>{
+   const row=data?.[k],cs=cleanTime(row?.cs,s);
+   return {cs,code:cs&&typeof row.code==='string'&&row.code.length<=12018?row.code:''}
+  })
+ }
+ function replay(row,s){
+  if(!row?.cs||!row.code)return null;
+  const tape=ghostTape.decode(row.code,s.route.length);
+  return tape&&Math.round(tape.total*100)===row.cs?tape:null
+ }
+ function parseLink(url){
+  const u=new URL(url),current=weekAt(),weekParam=u.searchParams.get('week');
+  const n=Number(weekParam);
+  const w=weekParam!==null&&/^-?\d{1,5}$/.test(weekParam)&&Number.isSafeInteger(n)&&n<=current+1&&n>=current-104?n:current;
+  const stages=build(w),p=new URLSearchParams(u.hash.slice(1,4300));
+  const times=(p.get('times')||'').split('.'),traces=(p.get('runs')||'').split('.');
+  const valid=String(w)===weekParam&&times.length===3;
+  const rivals=stages.map((s,k)=>{
+    const v=times[k],cs=valid&&/^\d{1,6}$/.test(v)?cleanTime(+v,s):0;
+    const row={cs,code:traces[k]||''};
+    if(!replay(row,s))row.code='';
+    return row
+  });
+  return {w,stages,rivals}
+ }
+ let cup=null;
+ function load(url){
+  const {w,stages,rivals}=parseLink(url);
+  cup={w,stages,rivals,bests:read(w,stages),saved:true,selected:0};
+  cup.selected=nextIndex();
+ }
+ function nextIndex(){
+   const friend=cup.bests.findIndex((r,k)=>!r.cs&&cup.rivals[k].cs);
+   if(friend>=0)return friend;
+   const next=cup.bests.findIndex(r=>!r.cs);
+   if(next>=0)return next;
+   // Recommend the largest opportunity to improve, without locking stages.
+   const gaps=cup.bests.map((r,k)=>r.cs-(cup.rivals[k].cs||cup.stages[k].gold));
+   return gaps.indexOf(Math.max(...gaps))
+ }
+ function sync(){
+  const el=$('#start-cup');if(!el)return;
+  const w=weekAt(),stages=build(w),best=read(w,stages),done=count(best);
+  el.textContent=done===3?'Best · '+fmtTime(total(best)):done?done+' of 3 cities complete':'3 weekly sprints';
+  el.closest('button').dataset.medal=award(best,stages)
+ }
+ const award=(rows,stages)=>medals[Math.min(...rows.map((r,i)=>grade(r.cs,stages[i])))];
+ const label=s=>s.route.stops[0]+' → '+s.route.stops.at(-1);
+ const gap=d=>d===0?'Tied':(Math.abs(d)/100).toFixed(2)+'s '+(d<0?'ahead':'behind');
+ function chart(){
+   const {bests,stages,rivals,w}=cup,cs=total(bests),other=total(rivals),done=count(bests);
+   const trophy=award(bests,stages);
+   const week=new Date(epoch+w*7*day).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+   return '<div class="cupScore" data-medal="'+trophy+'"><div>'+icon('trophy')+
+     '<b>'+(cs?trophy+' Cup · '+fmtTime(cs):done+' / 3 cities')+'</b></div><span>'+
+     (other?(cs?gap(cs-other)+' · ':'')+'Friend '+fmtTime(other):'Week of '+week+' · IST')+'</span></div>'+
+     '<div class="cupProgress">'+stages.map((s,k)=>'<i data-medal="'+medals[grade(bests[k].cs,s)]+'"></i>').join('')+'</div>'
+ }
+ function target(s){
+   const theirs=cup.rivals[s.k],own=cup.bests[s.k];
+   if(theirs.cs&&(!own.cs||own.cs>=theirs.cs))return {row:theirs,label:'Friend'};
+   if(own.cs)return {row:own,label:'Best'};
+   return {row:{cs:s.gold,code:''},label:'Gold'}
+ }
+ function archive(){
+   const rows=[];
+   for(let n=1;n<=8;n++){
+     const w=weekAt()-n;
+     if(w===cup.w||(!memory.has(w)&&!storage.get(recordKey(w),null)))continue;
+     const stages=build(w),bests=read(w,stages);
+     if(!count(bests))continue;
+     const stamp=new Date(epoch+w*7*day).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+     const trophy=award(bests,stages);
+     rows.push('<button data-cmd="cupPast'+n+'" data-medal="'+trophy+'"><b>'+stamp+'</b><span>'+(trophy?trophy+' · '+fmtTime(total(bests)):count(bests)+' / 3 cities')+'</span>'+icon('next')+'</button>')
+   }
+   return rows.length?'<details class="cupArchive"><summary>Previous cups · '+rows.length+'</summary>'+rows.join('')+'</details>':''
+ }
+ function choose(k){
+   if(!cup||mode!=='home'||!cup.stages[k])return;
+   cup.selected=k;
+   const {w,stages,bests,rivals}=cup,s=stages[k],t=target(s),complete=total(bests);
+   const cards=stages.map((a,i)=>{
+    const car=cars[a.car],r=bests[i],earned=medals[grade(r.cs,a)];
+    return '<button class="cupStage" data-cmd="cupPick'+i+'" aria-pressed="'+(k===i)+'"><span class="cupArt" data-city="'+i+'"><img alt="" src="art/'+(car.sprite||car.id)+'.webp"></span>'+
+     '<span class="cupRoad"><b>'+a.route.city+'</b><span>'+label(a)+'</span><small>'+car.name+' · '+kmLabel(a.route.length/1000)+' · '+(a.rain?'Rain':a.hour>=19?'Night':a.hour>=17?'Dusk':'Day')+'</small></span>'+
+     '<span class="cupBest" data-medal="'+earned+'">'+(earned||'Gold target')+'<b>'+fmtTime(r.cs||a.gold)+'</b></span></button>'
+   }).join('');
+   panel='cityCup';
+   sheet('City Cup',chart()+'<div class="cupCards">'+cards+'</div>'+
+    '<p class="cupAim">'+(t.label!=='Gold'?'<b>'+t.label+(replay(t.row,s)?' ghost':' time')+' '+fmtTime(t.row.cs)+'</b> · ':'')+'Gold '+fmtTime(s.gold)+' · Silver '+fmtTime(s.silver)+'</p>'+
+    btn('cupGo',icon('flag')+(bests[k].cs?'Retry ':'Race ')+s.route.city,true)+
+    '<div class="cupActions">'+btn('cupShare',icon('linkIcon')+(count(bests)?'Challenge a friend':'Share this cup'))+
+    (w!==weekAt()?btn('cupCurrent','This week’s cup'):'')+'</div>'+
+    '<p class="cupNote">'+(complete?'Improve any city to lower your total. Your lowest medal sets the cup colour.':'Finish all three for a trophy. Your best time in each city counts. A new cup starts Monday, 00:00 IST.')+' Each hit adds 3s and each red light adds 5s.</p>'+
+    (count(rivals)?'<p class="cupNote">Friend targets come from the link. Race at your own pace, even if your friend has left.</p>':'')+
+    archive()+'<p class="cupNote">Bests stay in this browser. Shared links include times and available replays.</p>');
+ }
+ function open(link=false){
+   if(mode!=='home')return;
+   load(link?location.href:new URL(location.pathname,location.href).href);
+   choose(cup.selected)
+ }
+ function race(k){
+   if(!cup||!cup.stages[k])return;
+   if(mode==='done'&&g?.daily?.cup)quit();
+   if(mode!=='home')return;
+   cup.selected=k;
+   const s=cup.stages[k],t=target(s),tape=replay(t.row,s);
+   $('#welcome').hidden=true;
+   const retry=!!cup.bests[k].cs,clincher=!retry&&count(cup.bests)===2;
+   commute.goCup({...s,label:t.label,target:t.row.cs/100,tape,retry,clincher})
+ }
+ function finish(run){
+   const s=run.daily,k=s.k,code=ghostTape.encode(run),decoded=ghostTape.decode(code,s.route.length);
+   const cs=Math.round((decoded?.total??jobClock())*100);
+   const prior=cup.bests[k].cs;
+   const debrief=typeof timeLog!=='undefined'?timeLog.cupDebrief(run,replay(cup.bests[k],s)):'';
+   const better=!prior||cs<prior;
+   if(better){
+    cup.bests[k]={cs,code:decoded?code:''};
+    memory.set(cup.w,cup.bests);
+    storage.set(recordKey(cup.w),cup.bests);
+    cup.saved=storage.get(recordKey(cup.w),null)?.[k]?.cs===cs;
+   }
+   const medal=medals[grade(cs,s)],next=nextIndex(),full=total(cup.bests),newCup=full&&!prior;
+   const friend=cup.rivals[k].cs,ref=friend||prior;
+   const improvement=ref?gap(cs-ref)+(friend?' vs friend':' vs best'):cs<=s.gold?'Gold target beaten':((cs-s.gold)/100).toFixed(2)+'s to gold';
+   const penalties=run.hits*3+run.reds*5;
+   const aim=cs>s.silver?s.silver:s.gold;
+   const coach=cs>aim&&cs-penalties*100<=aim?'A clean run at this pace earns '+(aim===s.gold?'gold':'silver')+'.':
+     cs>aim?'Trim '+((cs-aim)/100).toFixed(2)+'s to reach '+(aim===s.gold?'gold':'silver')+'.':
+     (better?'New city best saved for this cup.':'Your faster time still counts.');
+   panel='cupResult';
+   sheet(newCup?'Cup complete':s.route.city+' finish',chart()+
+     '<div class="cupFinish" data-medal="'+medal+'"><b>'+medal+' · '+fmtTime(cs)+'</b><span>'+improvement+'</span></div>'+
+     '<div class="cupPenalties"><span>Drive <b>'+fmtTime(Math.round(run.time*100))+'</b></span><span>Hits <b>+'+3*run.hits+'s</b></span><span>Reds <b>+'+5*run.reds+'s</b></span></div>'+
+     '<p class="cupAim">'+coach+'</p>'+
+     (full?btn('cupShare',icon('linkIcon')+'Challenge a friend',true):btn('cupNext',icon('flag')+'Race '+cup.stages[next].route.city,true))+
+     '<div class="cupActions">'+btn('cupRetry','Retry '+s.route.city)+btn('cupView','All cities')+'</div>'+
+     (!full?btn('cupShare',icon('linkIcon')+'Share my run'):'')+
+     (typeof officeLeague==='undefined'?'':officeLeague.result())+debrief+
+     '<p class="cupNote">'+(cup.saved?'Your best times stay in this browser.':'Storage unavailable. Keep this tab open to preserve your results.')+' Shared links include times and available replays.</p>'+btn('cupHome','Main menu'),false)
+ }
+ function challenge(){
+   const url=new URL(location.pathname,location.href);
+   url.searchParams.set('play','cup');url.searchParams.set('week',cup.w);
+   const rows=cup.bests;
+   if(count(rows)){
+     const params=new URLSearchParams({times:rows.map(r=>r.cs).join('.')});
+     const codes=rows.map((r,k)=>replay(r,cup.stages[k])?r.code:'');
+     while(codes.join('.').length>3300)codes[codes.indexOf(codes.reduce((a,b)=>b.length>a.length?b:a,''))]='';
+     if(codes.some(Boolean))params.set('runs',codes.join('.'));
+     url.hash=params
+   }
+   return url.href
+ }
+ async function share(){
+   const url=challenge(),cs=total(cup.bests),button=$('[data-cmd=cupShare]');
+   if(navigator.share)try{
+     await navigator.share({title:'Highway Rush · City Cup',text:cs?'My three-city time is '+fmtTime(cs)+'. Can you beat it?':'Race the same three cities as me in Highway Rush.',url});return
+   }catch(e){if(e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(url);button.textContent='Challenge link copied'}
+   catch{
+     if(!button.isConnected)return;
+     let field=$('#cupLink');
+     if(!field){field=document.createElement('input');field.id='cupLink';field.readOnly=true;field.setAttribute('aria-label','Copy cup link');button.parentElement.after(field)}
+     field.value=url;field.focus();field.select();button.textContent='Copy selected link'
+   }
+ }
+ function home(){
+   if(g?.daily?.cup)quit();else dismiss();
+   if(new URL(location.href).searchParams.get('play')==='cup')history.replaceState(null,'',location.pathname);
+   welcome.show(true)
+ }
+ function action(cmd){
+   if(cmd==='cup'){open();return true}
+   if(cmd==='cupExit'&&g?.daily?.cup&&mode==='paused'){quit();choose(cup.selected);return true}
+   if(!cup||!['cityCup','cupResult'].includes(panel))return false;
+   if(/^cupPick[0-2]$/.test(cmd)){choose(+cmd.at(-1));$('[data-cmd='+cmd+']')?.focus({preventScroll:true})}
+   else if(cmd==='cupGo'||cmd==='cupRetry')race(cup.selected);
+   else if(cmd==='cupNext')race(nextIndex());
+   else if(cmd==='cupView'){quit();choose(nextIndex())}
+   else if(cmd==='cupCurrent')open();
+   else if(/^cupPast[1-8]$/.test(cmd)){
+     const url=new URL(location.pathname,location.href);
+     url.searchParams.set('week',weekAt()-Number(cmd.at(-1)));load(url.href);choose(cup.selected)
+   }
+   else if(cmd==='cupShare')void share();
+   else if(cmd==='close'||cmd==='cupHome')home();
+   else return false;
+   return true
+ }
+ return {open,action,finish,sync,home,weekAt,build,parseLink,challenge}
 })();
 
 ;

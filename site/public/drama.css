@@ -1,0 +1,3 @@
+#modal .feelHelp{margin:7px 0 12px;line-height:1.45}
+#modal .presets [data-pref=rushPulse],#modal .presets [data-pref=rushMotion]{min-height:42px}
+@media(prefers-reduced-motion:reduce){#race button,#race #callout,#race #rush{transition:none;animation:none}}

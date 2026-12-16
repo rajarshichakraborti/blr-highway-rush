@@ -103,10 +103,10 @@ niceRoad.fit(sectors.nice);
 const stitch=(...segments)=>segments.flatMap((s,j)=>j?s.slice(1):s);
 const orr=stitch(sectors.north,sectors.east,sectors.south,sectors.west);
 const featureNames={interchange:'Interchange',flyover:'Flyover',underpass:'Underpass',bridge:'Cable bridge',crossing:'Crossing',toll:'Toll plaza',double:'Double decker',elevated:'Elevated road'};
-const groups=['Ring roads','Flyovers','Highways','City drives','Delhi'];
+const groups=['Ring roads','Flyovers','Highways','City drives','Delhi','Kolkata'];
 const routes=[];
 function defineRoute(id,name,group,points,km,longKm,tag,art,theme,about,settings={}){
- const i=routes.length,city=group===4?'Delhi':'Bengaluru',stops=points.map(p=>p[0]);
+ const i=routes.length,city=group===4?'Delhi':group===5?'Kolkata':'Bengaluru',stops=points.map(p=>p[0]);
  const spans=points.map((p,j)=>j?Math.hypot(p[1]-points[j-1][1],p[2]-points[j-1][2]):0);
  const sum=spans.reduce((a,b)=>a+b,0);
  let fraction=0;
@@ -125,7 +125,7 @@ defineRoute('fly','Electronic City Elevated',1,sectors.elevated,4.3,10,'NH 44','
 defineRoute('bridge','KR Puram Bridge',1,sectors.cable,2.1,5,'OMR','sky0','city','Take the Old Madras Road approach and pass under the cable fans over the railway.',{lanes:2,turns:.82});
 defineRoute('hebbal','Hebbal Flyover',1,sectors.kia.slice(0,7),3.1,8.3,'NH 44','sky0','city','Join the northbound airport highway and climb the Yelahanka elevated stretch.',{deck:'airport',turns:.81});
 defineRoute('airport','KIA Airport Road',2,sectors.kia,6.5,30,'NH 44','sky1','airport','From the Hebbal interchange via Yelahanka and Sadahalli Toll to Terminal 2.',{deck:'airport',traffic:148,turns:.78});
-defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:2,at:niceRoad.at});
+defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:3,at:niceRoad.at});
 defineRoute('square','Chico Square',3,sectors.square,1.4,2.7,'BLR','nightsky','local','A fictional neighborhood lap with shaded lanes, parked scooters and two dogs on the pavement.',{loop:true,lanes:2,traffic:174,turns:1.1});
 defineRoute('ring-del','Ring Road',4,sectors.delhi,3.9,17,'RR','delsky','city','The southern arc via AIIMS, Moolchand and Ashram.',{traffic:105,turns:1.17});
 defineRoute('outer-del','Outer Ring Road',4,sectors.delhiOuter,4.4,14,'ORR','delsky','city','A run across South Delhi from Munirka to Modi Mill.',{traffic:115,turns:1.04});
@@ -163,6 +163,36 @@ defineRoute('sapa','Bengaluru to SAPA, Mysuru',2,[
  // Approximate game kilometres, with room for a final approach to the bakery.
  at:[0,6,11,15,23,40,53,71,90,107,117,131,135.5,140].map(km=>km/140)
 });
+// Kolkata diagrams: compact, fictionalized road geometry. Place spellings follow
+// the audit approach in samitchaudhuri/wrangle-maps (Kolkata OSM extract).
+// Only public road/place names are used; no historical raw map dump is shipped.
+const kolkataName=name=>name.trim().replace(/\bRd\.?$/i,'Road').replace(/Saltlake/i,'Salt Lake');
+const kolkataPoints=points=>points.map(([name,...p])=>[kolkataName(name),...p]);
+sectors.kolkataCentral=kolkataPoints([
+ ['Howrah Station',-3.0,-1.0],['Howrah Bridge',-2.0,-.65,'bridge','lake'],['Burrabazar',-1.1,-.5],['Central Avenue',-.65,.1],['B.B.D. Bagh',-.5,.85],['Esplanade',0,1.95],['Jawaharlal Nehru Road',.15,2.8],['Park Street · Olypub',.85,3.1]
+]);
+sectors.kolkataNorth=kolkataPoints([
+ ['Allen Kitchen',1.3,-3.0],['Shobhabazar',.95,-2.8],['Girish Park',.8,-1.55],['Central Avenue',.6,-.2],['Bowbazar',.5,.75],['Esplanade',0,1.95],['Park Street · Olypub',.85,3.1]
+]);
+sectors.kolkataEast=kolkataPoints([
+ ['Salt Lake Sector V',8.2,-1.5,'','tech'],['Mahishbathan',9.35,-1.3],['Major Arterial Road',10.7,-1.5,'flyover','tech'],['Biswa Bangla Gate',11.3,-2.05,'','tech'],['Eco Park',11.1,-4.1,'','lake']
+]);
+sectors.kolkataSouth=kolkataPoints([
+ ['Kolkata Centre for Creativity',5.1,8.8],['EM Bypass',4.9,7.4,'flyover','tech'],['Ruby Crossing',4.0,7.1,'crossing'],['Rashbehari Avenue',2.6,6.75],['Gariahat',1.7,6.4],['Skinny Mo’s Jazz Club',.7,5.6,'','local'],['Oudh 1590 · Deshapriya Park',-.1,6.4,'','local']
+]);
+defineRoute('kol-howrah','Howrah Bridge to Park Street',5,sectors.kolkataCentral,3.8,7.1,'KOL','sky0','city','A fictional sprint across the Hooghly and into central Kolkata, ending near Olypub on Park Street.',{urban:true,lanes:2,traffic:117,turns:1.12});
+defineRoute('kol-north','North Kolkata Food Run',5,sectors.kolkataNorth,3.2,6.2,'KOL','sky0','local','Collect a fictional order near Allen Kitchen and head south through Central Avenue and Esplanade.',{urban:true,lanes:2,traffic:109,turns:1.22});
+defineRoute('kol-newtown','Salt Lake to New Town',5,sectors.kolkataEast,4.0,8.0,'KOL','sky2','tech','Sector V, Mahishbathan, Major Arterial Road, Biswa Bangla Gate and Eco Park. Simplified gameplay alignment.',{lanes:3,traffic:105,turns:.88});
+defineRoute('kol-south','South Kolkata Culture Drive',5,sectors.kolkataSouth,4.5,9.2,'KOL','sky0','city','Drive from the KCC area past EM Bypass and Gariahat towards Skinny Mo’s and Deshapriya Park.',{urban:true,lanes:2,traffic:108,turns:1.17});
+// Geometry of this VIP Road and Salt Lake grid is intentionally compressed.
+sectors.kolkataVIP=kolkataPoints([
+ ['Ultadanga',3.8,-2.25],['Lake Town Clock Tower',4.6,-3.5],['VIP Road',5.5,-4.15],['Baguiati',6.9,-5.3],['Teghoria',7.9,-6.4],['Haldiram Crossing',8.6,-7.3,'flyover']
+]);
+sectors.kolkataSaltLake=kolkataPoints([
+ ['Salt Lake Stadium',4.3,2.0,'','lake'],['Broadway',5.5,1.1,'','local'],['City Centre Salt Lake',5.1,-.6,'','local'],['Central Park',6.25,-.65,'','lake'],['Karunamoyee',7.0,-.65,'crossing'],['Salt Lake Sector V',8.2,-1.5,'','tech']
+]);
+defineRoute('kol-vip','VIP Road · Baguiati',5,sectors.kolkataVIP,4.1,7.4,'VIP','sky0','city','Follow VIP Road from Ultadanga past the Lake Town Clock Tower and Baguiati towards Haldiram Crossing.',{urban:true,lanes:3,traffic:123,turns:1.0});
+defineRoute('kol-saltlake','Salt Lake · Stadium to Sector V',5,sectors.kolkataSaltLake,3.6,6.0,'KOL','sky0','local','An illustrated Salt Lake grid drive through green blocks, Central Park and Karunamoyee to Sector V.',{urban:true,lanes:2,traffic:104,turns:1.25});
 function runRoute(index,longDrive,section=null,reverse=false){
  const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
  const last=route.points.length-1;

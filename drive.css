@@ -256,3 +256,10 @@ img[src$="/q7.webp"]{clip-path:polygon(0 0,100% 0,100% 96%,75% 96%,75% 100%,0 10
 #race.immersive #fmDash{display:none}
 #race.immersive #controls #slang[data-level="0"]:not([data-phase="chase"]):not(:focus-visible){display:none}
 #race.immersive #cleanStreak{opacity:.83}
+
+/* Keep the close action accessible on long preferences sheets. */
+#modal[data-panel=settings] #modalInner{padding-top:0}
+#modal[data-panel=settings] .sheet-head{position:sticky;top:0;z-index:5;background:#1c232e;border-bottom:1px solid #ffffff24;padding-block:12px;margin-bottom:12px}
+#modal[data-panel=settings] .sheet-head button{flex:none;min-width:40px;min-height:40px}
+#modal[data-panel=settings]{scroll-padding-top:74px}
+#modal[data-panel=settings] .presets button{min-width:0;white-space:normal;overflow-wrap:anywhere}

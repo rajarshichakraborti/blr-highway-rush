@@ -1,0 +1,70 @@
+.startModes button[data-launch=cup]{--photo:url(art/night.webp)}
+.heroCarInfo button svg{width:18px;height:18px}
+[data-medal=Gold]{--medal:#ffda74}
+[data-medal=Silver]{--medal:#d5e4ff}
+[data-medal=Bronze]{--medal:#f1a876}
+.startModes [data-launch=cup] svg{color:var(--medal,var(--lime))}
+#modal:is([data-panel=cityCup],[data-panel=cupResult]){width:580px;max-width:min(94vw,100% - 10px);background:linear-gradient(145deg,#1b293b,#101721 60%,#0b111b)}
+#modal:is([data-panel=cityCup],[data-panel=cupResult]) #modalInner{padding:clamp(14px,3.1vmin,25px)}
+#modal:is([data-panel=cityCup],[data-panel=cupResult]) .sheet-head{margin:0 0 10px}
+.cupScore,.cupScore div,.cupFinish,.cupPenalties{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cupScore,.cupFinish,.cupPenalties,.cupBest,.cupAim{font-variant-numeric:tabular-nums}
+.cupScore{font-size:13px;color:#c3cddd}
+.cupScore div{font-weight:700;font-size:15px;color:var(--medal,var(--lime))}
+.cupProgress{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 16px}
+.cupProgress i{height:4px;background:var(--medal,#485464);border-radius:2px;transform:skewX(-22deg)}
+.cupCards{display:grid;gap:8px}
+.cupStage{display:grid;grid-template-columns:23% 1fr auto;width:100%;gap:12px;padding:3px 12px 3px 3px;min-height:91px;border-radius:11px;border:1px solid #ffffff36;text-align:left;background:#111c2a}
+.cupStage[aria-pressed=true]{background:#243128;border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}
+.cupStage[aria-pressed=true] .cupRoad b{color:var(--lime)}
+@media(hover:hover){.cupStage:hover{border-color:var(--lime)}}
+.cupArt{display:block;border-radius:7px;align-self:stretch;position:relative;background:linear-gradient(#07182c11,#080f19aa 71%,#070b11ea),var(--place) center/cover}
+.cupArt[data-city="0"]{--place:url(art/blr.webp)}
+.cupArt[data-city="1"]{--place:url(art/kolkata-city.webp)}
+.cupArt[data-city="2"]{--place:url(art/del.webp)}
+.cupArt img{position:absolute;width:99%;height:72%;bottom:6%;left:1%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 3px #0009)}
+.cupRoad{display:grid;gap:4px;padding:6px 0;font:700 13px/1.3 Body,Arial;overflow-wrap:anywhere;min-width:0}
+.cupRoad b,.cupFinish b{font:700 24px/1 Race,Impact,sans-serif;text-transform:uppercase}
+.cupRoad small{font:400 12px/1.32 Body,Arial;color:#c3cddd}
+.cupBest{color:var(--medal,#bdcbdf);font:700 11px/1.5 Body,Arial;text-align:right}
+.cupBest b{display:block;font-size:15px;color:var(--medal,white)}
+#modal .cupAim{font-size:14px;line-height:1.45;text-align:center;margin:15px 0 0}
+.cupAim b{color:var(--lime)}
+#modal .cupNote{font:400 12px/1.45 Body,Arial;margin:10px 0 0;color:#b8c5d8}
+.cupActions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+#modal:is([data-panel=cityCup],[data-panel=cupResult]) .secondary{font-size:20px;line-height:1.1;min-height:45px;margin-top:8px;padding:5px 8px}
+.cupFinish{padding:15px 0;color:var(--medal);gap:12px;font:700 15px/1.3 Body,Arial}
+.cupFinish b{font-size:clamp(31px,5vw,40px)}
+.cupPenalties{background:#ffffff0c;border:1px solid #ffffff21;border-radius:9px;padding:12px 10px;font-size:13px;color:#c7d3e4}
+.cupPenalties b{color:white}
+#cupLink{margin-top:10px;padding:12px;background:#0005;color:#d9f3ff;border:1px solid #bfcfdb;width:100%;border-radius:7px;font-size:16px;user-select:text;-webkit-user-select:text}
+@media(max-width:530px),(max-height:550px){
+ .cupStage{gap:8px;min-height:75px;padding-right:8px;grid-template-columns:19% minmax(0,1fr) auto}
+ .cupRoad{font-size:12px;gap:3px}
+ .cupRoad b{font-size:21px}
+ .cupRoad small{font-size:11px}
+ .cupBest{font-size:10px}
+ .cupBest b{font-size:13px}
+ .cupScore,.cupPenalties{font-size:12px}
+ .cupScore div{font-size:13px}
+ .cupProgress{margin:7px 0 11px}
+ #modal .cupAim{font-size:13px;margin-top:10px}
+ #modal:is([data-panel=cityCup],[data-panel=cupResult]) .primary{font-size:22px;min-height:48px}
+ #modal:is([data-panel=cityCup],[data-panel=cupResult]) .secondary{font-size:18px}
+}
+@media(max-width:370px){
+ .cupArt,.heroCarInfo button svg{display:none}
+ .cupStage{grid-template-columns:minmax(0,1fr) auto;padding-left:8px}
+}
+@media(max-height:550px) and (min-width:650px){
+ #modal[data-panel=cityCup]{width:840px;max-height:95dvh}
+ .cupCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cupStage{grid-template-columns:1fr;grid-template-rows:1fr auto;padding:4px 9px 8px;gap:1px}
+ .cupArt{display:none}
+ .cupBest{display:flex;align-items:center;justify-content:space-between}
+ .cupProgress{margin-bottom:8px}
+}
+.cupArchive{font-size:14px;margin-top:10px}
+.cupArchive summary{color:#bce2ff;cursor:pointer;padding:8px 0}
+.cupArchive button{width:100%;justify-content:space-between;gap:10px;border-top:1px solid #ffffff2e;min-height:44px}
+.cupArchive button span{margin-left:auto;color:var(--medal,#e1edff)}

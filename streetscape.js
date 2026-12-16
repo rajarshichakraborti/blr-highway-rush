@@ -1,14 +1,15 @@
 'use strict';
 // House creative only. No third-party logos, beacons or clickable overlays.
-function paintHoarding(c,x,y,w,h,index,night){
+function paintHoarding(c,x,y,w,h,index,night,city='Bengaluru'){
  c.save();c.translate(x,y);c.scale(w/480,h/140);
  c.fillStyle='#08131d88';c.fillRect(-6,-3,498,158);
  c.fillStyle='#121b27';c.fillRect(-6,-6,492,152);
- const [base,ink,accent,head,foot]=[
+ const labels=city==='Kolkata'?[['#12343a','#fcfcf4','#ffe09a','KOLKATA','CITY OF JOY'],['#642650','#fff6dd','#ffae68','KOL RADIO','CITY LO-FI'],['#153043','#ffffff','#61eeed','SALT LAKE','DRIVE THE CITY']]:city==='Delhi'?[['#12343a','#fcfcf4','#ffe09a','DELHI','CAPITAL REGION'],['#642650','#fff6dd','#ffae68','DELHI RADIO','CITY LO-FI'],['#153043','#ffffff','#61eeed','RING ROAD','DRIVE THE CITY']]:null;
+ const [base,ink,accent,head,foot]=(labels||[
   ['#12343a','#fcfcf4','#ffe09a','ಬೆಂಗಳೂರು','BENGALURU    /    560 001'],
   ['#642650','#fff6dd','#ffae68','BLR RADIO','KANNADA LO-FI   /   76 BPM'],
   ['#153043','#ffffff','#61eeed','SILK BOARD','BEAT   00:58.34']
- ][index];
+ ])[index];
  c.fillStyle=base;c.fillRect(0,0,480,140);
  c.beginPath();c.rect(0,0,480,140);c.clip();
  c.strokeStyle=accent;c.lineWidth=6;
@@ -22,7 +23,7 @@ function paintHoarding(c,x,y,w,h,index,night){
      c.moveTo(a,-1);c.lineTo(a+35,-1);c.lineTo(a+74,70);c.lineTo(a+35,141);c.lineTo(a,141);c.lineTo(a+39,70);c.fill()
    }
  }
- c.fillStyle=ink;c.font=index===0?'700 51px Kannada,Arial':'italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
+ c.fillStyle=ink;c.font=index===0&&city==='Bengaluru'?'700 51px Kannada,Arial':'italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
  c.fillStyle=accent;c.font='bold 22px Arial,sans-serif';c.fillText(foot,23,104,294);
  c.fillStyle='#fff3';c.fillRect(0,0,480,3);
  if(night){c.fillStyle='#fff1';c.fillRect(0,0,480,140)}
@@ -46,7 +47,8 @@ function sponsorSheet(){
  draw()
 }
 /* Bengaluru roadside art. Draw once on a palette change, then use as billboard sprites. */
-function makeStreetscape(night=false){
+function makeStreetscape(night=false,city='Bengaluru'){
+  const kol=city==='Kolkata',blr=city==='Bengaluru';
   let ctx,state;
   const PI=Math.PI,TAU=2*PI,sin=Math.sin,cos=Math.cos;
   const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
@@ -370,13 +372,17 @@ function makeStreetscape(night=false){
     })
   }
 
-  const shopsData=[
+  const shopsData=kol?[
+    [['TEA STALL','চায়ের দোকান','TEA & SNACKS','#a13421','#ffe486'],['SWEET SHOP','মিষ্টি','FRESH SWEETS','#15665f','#fff2cd'],['BAKERY','বেকারি','FRESH BREAD','#dc9a2d','#452314']],
+    [['FRUITS','ফল','FRESH DAILY','#456226','#f2efa6'],['GROCERY','মুদি দোকান','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ওষুধের দোকান','MEDICINES','#087767','#ffffff']],
+    [['HOTEL','ভাতের হোটেল','RICE & CURRY','#822624','#ffd87b'],['CHA','চা','MILK TEA','#492c26','#ffe5ae'],['GARAGE','গ্যারেজ','SERVICE & TYRES','#184275','#ffe38b']]
+  ]:[
     [['DARSHINI','ದರ್ಶಿನಿ','PURE VEG','#a13421','#ffe486'],['CHAI','ಚಹಾ','TEA & SNACKS','#15665f','#fff2cd'],['BAKERY','ಬೇಕರಿ','FRESH BREAD','#dc9a2d','#452314']],
     [['FRUITS','ಹಣ್ಣುಗಳು','FRESH DAILY','#456226','#f2efa6'],['SUPERMARKET','ಸೂಪರ್ ಮಾರ್ಕೆಟ್','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ಔಷಧಿ','24 HOURS','#087767','#ffffff']],
     [['TIFFIN ROOM','ತಿಂಡಿ ಮನೆ','SOUTH INDIAN','#822624','#ffd87b'],['COFFEE','ಕಾಫಿ','FILTER KAAPI','#492c26','#ffe5ae'],['GARAGE','ಗ್ಯಾರೇಜ್','SERVICE & TYRES','#184275','#ffe38b']]
   ];
   function shopBay(x,y,w,h,data,type){
-    const [name,kn,english,bg,fg]=data;
+    let [name,kn,english,bg,fg]=data;if(!blr&&!kol){name=name==='DARSHINI'?'SNACKS':name==='TIFFIN ROOM'?'DHABA':name;english=english==='FILTER KAAPI'?'FRESH COFFEE':english;}
     const top=y+47;
     // Recessed shop front, grilles, shelves and aluminium framing.
     rect(x,top-3,w,h-42,vgrad(top,h,'#28201f','#7d6246','#211d18'));
@@ -420,9 +426,10 @@ function makeStreetscape(night=false){
       rect(x-2,y-1,w+4,47,'#34343a');
       rect(x,y,w,43,bg);rect(x,y,w,43,vgrad(y,43,'#ffedc92a','#ffedc900','#150c193a'));
       rect(x,y,w,1,'#f9eac0');rect(x,y+42,w,1,'#f4d0a7');
-      ctx.font='700 13px "Kannada",sans-serif';
-      const hasKn=ctx.measureText('ರ').width!==ctx.measureText('ಶ').width;
-      label(hasKn?kn:english,x+w/2,y+11,hasKn?13:12,fg,w-9,hasKn?'"Kannada",sans-serif':textFont);
+      const localFont=kol?'Arial,sans-serif':'"Kannada",sans-serif';
+      ctx.font='700 13px '+localFont;
+      const hasLocal=kol?ctx.measureText('ক').width!==ctx.measureText('আ').width:blr&&ctx.measureText('ರ').width!==ctx.measureText('ಶ').width;
+      label(hasLocal?kn:english,x+w/2,y+11,hasLocal?13:12,fg,w-9,hasLocal?localFont:textFont);
       label(name,x+w/2,y+29,26,fg,w-11);
       if(night)glow(x+w/2,y+22,w*.9,38,fg,.15)
     };
@@ -581,7 +588,7 @@ function makeStreetscape(night=false){
       }
       if(night)glow(w/2,h-22,101,48,'#f4b263',.32)
       const [bx,by,bw]=[[26,119,197],[15,151,177],[16,263,178]][i];
-      if(!bare)paintHoarding(ctx,bx,by,bw,bw*140/480,i,night)
+      if(!bare)paintHoarding(ctx,bx,by,bw,bw*140/480,i,night,city)
     })
   }
 
@@ -603,8 +610,8 @@ function makeStreetscape(night=false){
         for(let k=0;k<23;k++){
           const a=TAU*k/23;line('#faefe064',1.5,386,146,386+cos(a)*110,146+sin(a)*110)
         }
-        label('BENGALURU',31,57,21,'#ffd28f',204,'Arial,sans-serif','left');
-        label('FILTER KAAPI',27,114,63,'#fff0c9',238,textFont,'left');
+        label(city.toUpperCase(),31,57,21,'#ffd28f',204,'Arial,sans-serif','left');
+        label(blr?'FILTER KAAPI':'FRESH CHAI',27,114,63,'#fff0c9',238,textFont,'left');
         label('Brewed fresh daily',33,163,17,'#ffdc9c',221,'Arial,sans-serif','left');
         const metal=grad(287,0,143,0,'#4f352a','#c6a36c','#fbdfaa','#98744b','#efdc9d','#8b5b35','#452c24');
         oval(360,184,79,13,'#55251364');
@@ -626,7 +633,7 @@ function makeStreetscape(night=false){
           ctx.lineTo(463,211);ctx.closePath();ctx.fillStyle=['#778f80','#376764','#1f4950','#102e3b'][j];ctx.fill()
         }
         label('WEEKEND ESCAPE',32,52,18,'#fffbd9',220,'Arial,sans-serif','left');
-        label('NANDI HILLS',28,93,52,'#ffffff',235,textFont,'left');
+        label(blr?'NANDI HILLS':kol?'ECO PARK':'INDIA GATE',28,93,52,'#ffffff',235,textFont,'left');
         for(const [x,y] of [[280,56],[306,72],[267,69]])line('#112f40',2,x-7,y-3,x,y,x+8,y-4)
       }else{
         rect(8,21,440,178,grad(0,0,440,180,'#121127','#331c54','#c43e66'));
@@ -634,7 +641,7 @@ function makeStreetscape(night=false){
           const x=269+k*4.6,len=(61+19*sin(k*.37))*num(.13,1);
           rect(x,110-len,2.8,len*2,k<18?'#ff749e':'#ffc2ad')
         }
-        label('BLR',27,93,105,'#cdff24',170,textFont,'left');
+        label(blr?'BLR':kol?'KOL':'DEL',27,93,105,'#cdff24',170,textFont,'left');
         label('RADIO',32,158,48,'#ffffff',185,'Arial,sans-serif','left');
         line('#d1f678',2,206,69,206,126)
       }

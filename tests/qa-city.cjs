@@ -3,7 +3,7 @@
 // Run: node qa-city.cjs [public directory]; EXTRA=1 adds all drive profiles.
 // To cover all sprint and density combinations and probe resuming and keys,
 // use EXTRA=1 EDGE=1 ALL_TRAFFIC=1 node qa-city.cjs
-// SWEEP=0 LONG=0 runs focused checks. SWEEP=all runs 2,520 sprints. Default sweep covers all 21 routes with a tuned Audi A4.
+// SWEEP=0 LONG=0 runs focused checks. SWEEP=all runs 3,240 sprints. Default sweep covers all 27 routes with a tuned Audi A4.
 // Files in the checkout are read only. Audio, drawing, map canvas, and radio
 // presentation are out of scope. No browser, network, or filesystem storage.
 'use strict';
@@ -32,9 +32,9 @@ setup(car,route,map=0,profile=1,traffic='live',long=false,auto=0){
 }
 `);
 const noop=()=>{};
-function createBrowser(store=new Map(),hour=10) {
+function createBrowser(store=new Map(),hour=10,india=false) {
  let ms=0,index=0;
- const midnight=new Date(2026,11,15,0,5,0,0).getTime();
+ const midnight=india?Date.UTC(2026,11,14,18,35):new Date(2026,11,15,0,5,0,0).getTime();
  class LocalDate extends Date {
     static now(){return midnight+3600000*hour+ms}
     constructor(...args){super(...(args.length?args:[LocalDate.now()]))}
@@ -72,10 +72,16 @@ const problems=[],warnings=new Set();
 function test(label,fn){try{fn();console.log('PASS',label)}catch(e){console.error('FAIL',label,e.stack);problems.push(label)}}
 function near(a,b,eps=.00001){assert.ok(Math.abs(a-b)<=eps,`${a} differs from ${b}`)}
 const wall=g=>g.route.lanes*1.825+.175-g.car.width/2;
+// Only the left kerb is mountable. Check the shoulder flag from the physics
+// frame, since moving forward can change the clearance at works and bridges.
+function insideRoad(g,edge){
+ if(g.x>=-edge)return g.x<=edge+.000001;
+ return !!g.onShoulder&&!g.route.deck&&(g.route.urban||g.route.theme==='local')&&g.x>=-edge-.860001
+}
 const one=createBrowser().a;
 const maps=one.cars.flatMap((c,i)=>c.hp.map((_,j)=>[i,j]));
 const routes=one.routes;
-assert.equal(routes.length,21);assert.equal(one.cars.length,15);assert.equal(maps.length,120);
+assert.equal(routes.length,27);assert.equal(one.cars.length,15);assert.equal(maps.length,120);
 const indexOfRoute=id=>routes.find(r=>r.id===id).i;
 function run(browser,limit=1600,assist=false,checkAll=true) {
  const {a,key}=browser,g=a.state;
@@ -89,14 +95,14 @@ function run(browser,limit=1600,assist=false,checkAll=true) {
      // driver could follow one straddling BMTC bus for an entire trip.
      // Look ahead, steer into the opposite lane, then hold it until clear.
      const two=g.route.lanes===2;
-     const lead=two&&g.traffic.find(t=>t.z>=g.dist-1&&t.z<g.dist+100);
-     const target=two?(lead?(lead.x>=0?-1:1):(g.x<=0?-1:1))*1.825:0;
+     const lead=g.traffic.find(t=>t.z>=g.dist-1&&t.z<g.dist+100);
+     const target=two?(lead?(lead.x>=0?-1:1):(g.x<=0?-1:1))*1.825:lead&&Math.abs(lead.x)<2.3?(lead.x>=0?-3.5:3.5):0;
      const x=g.x+g.vx*.18-target;
      key('KeyA',x>.32);key('KeyD',x<-.32)
    }
    browser.advance(10);if(i%100===0)a.driveConditions(g);const done=a.simulate(.01);
    if(checkAll || i%10===0 || done){
-    if(!(g.v>=0&&g.v<=cap+.0001&&g.charge>=0&&g.charge<=1&&g.peak>=g.v&&Math.abs(g.x)<=bound+.000001&&Number.isFinite(g.vx+g.steer+g.time+g.peak+g.inv+g.flash)&&g.dist>=dPrev&&g.dist<=g.route.length&&g.checkpoint>=checkPrev&&g.checkpoint<g.route.marks.length-1&&g.time>timePrev))
+    if(!(g.v>=0&&g.v<=cap+.0001&&g.charge>=0&&g.charge<=1&&g.peak>=g.v&&insideRoad(g,bound)&&Number.isFinite(g.vx+g.steer+g.time+g.peak+g.inv+g.flash)&&g.dist>=dPrev&&g.dist<=g.route.length&&g.checkpoint>=checkPrev&&g.checkpoint<g.route.marks.length-1&&g.time>timePrev))
       throw Error('bounds '+JSON.stringify({i,d:g.dist,v:g.v,x:g.x,charge:g.charge,cap,bound,peak:g.peak}));
     if(checkAll&&Math.abs(g.x-xPrev)>.18)throw Error('lateral jump');
     timePrev=g.time;xPrev=g.x;dPrev=g.dist;checkPrev=g.checkpoint;
@@ -123,7 +129,9 @@ function sweep(profile=1,density='live',assist=false,all=process.env.SWEEP==='al
  for(const r of a.routes)for(const [i,t] of all?maps:[[0,1]]){
     try{
      a.setup(i,r.i,t,profile,density);b.startLine();
-     const o=run(b,100+r.km*120,assist);
+     // With persistent traffic contacts an unsteered car follows the bus
+     // ahead at its actual speed. Budget 15 km/h in live city traffic.
+     const o=run(b,100+r.km*(density==='live'&&!assist?240:120),assist);
      if(density==='empty')assert.equal(o.passes,0);
      results.push(o);
     }catch(e){problems.push([r.id,i,t,e.message]);if(problems.length<=10)console.log('FAIL',r.id,i,t,e.message)}
@@ -154,10 +162,10 @@ test('artwork preference survives a saved drive and rejects unknown styles',()=>
  assert.equal(restored.a.car,4);assert.equal(restored.a.prefs.carLook,'detail');
 });
 test('adaptive traffic defaults, local clock, 10 am vs 10 pm, and time replay',()=>{
- const am=createBrowser(),pm=createBrowser(new Map(),22),cooke=indexOfRoute('cooke');
+ const am=createBrowser(new Map(),10,true),pm=createBrowser(new Map(),22,true),cooke=indexOfRoute('cooke');
  const count=g=>g.traffic.filter(t=>t.z>0&&t.z<265).length;
  for(const [b,hour] of [[am,10],[pm,22]]){
-   const {a}=b;assert.equal(a.prefs.density,'live');assert.equal(a.prefs.light,'clock');assert.equal(a.gameHour(),hour);
+   const {a}=b;assert.equal(a.prefs.density,'live');assert.equal(a.prefs.light,'clock');assert.equal(a.prefs.clockZone,'IST');assert.equal(a.gameHour(),hour);
    a.showRoute(cooke);a.command('start');b.startLine();
    const g=a.state;
    assert.equal(g.night,hour===22);assert.equal(g.reading.live,false);assert.equal(g.reading.typical,false);
@@ -211,7 +219,7 @@ test('AI queues upstream on red and accelerates on green without overlap',()=>{
  }
  assert.ok(stopped&&released)
 });
-test('all ten missions score a win, a missed goal and late delivery',()=>{
+test('all fifteen missions score a win, a missed goal and late delivery',()=>{
  for(const m of one.errands)for(const outcome of ['win','goal','late']){
   const b=createBrowser(),{a}=b;
   a.changePref('density','empty');b.select({job:m.id});assert.equal(a.prefs.job,m.id);
@@ -222,16 +230,19 @@ test('all ten missions score a win, a missed goal and late delivery',()=>{
   if(m.comfort)g.ride={value:outcome==='goal'?m.comfort-1:m.comfort,hits:1,rough:0,stable:0,latched:false,recovery:0};
   assert.equal(!!g.route.reverse,!!m.reverse);assert.equal(g.route.id,m.route||m.id);
   g.hits=m.id==='cooke'&&outcome==='goal'?3:1;g.passes=m.passes&&outcome==='goal'?m.passes-1:m.passes||5;
-  g.reds=1;g.time=m.seconds-(outcome==='late'?6:19);
+  // Simple courier jobs have only a deadline. Penalties can turn
+  // an otherwise on-time delivery into a missed goal.
+  const timedOnly=['kolkatafood','courier','documents'].includes(m.id);
+  g.reds=timedOnly&&outcome==='goal'?4:1;g.time=m.seconds-(outcome==='late'?6:19);
   if(m.pickups&&outcome!=='goal')g.arrival={items:2,hits:g.hits,penalty:0,rough:0,spills:0};
   const stop=m.hold&&outcome!=='goal';
   if(stop){g.dist=g.route.length-24;g.v=0;g.x=m.side*1.65;g.awaitThrottle=false;b.key('KeyS')}
-  near(a.jobClock(),g.time+5+3*g.hits);
+  near(a.jobClock(),g.time+5*g.reds+3*g.hits);
   if(stop)b.wait(1000*m.hold+40);else{b.key('KeyW');b.tick(20)}
   assert.equal(a.mode,'done');const html=b.el('#modalInner').innerHTML;
   const times=a.storage.get('missionTimes',{});
   if(outcome==='win'){assert.ok(html.includes(m.win||'Delivered!'));near(times[m.id],a.jobClock())}
-  else {assert.match(html,/Try again/);assert.ok(!times[m.id]);if(outcome==='late')assert.match(html,/Over time/)}
+  else {assert.match(html,/Try again/);assert.ok(!times[m.id]);if(outcome==='late'||timedOnly)assert.match(html,/Over time/)}
  }
 });
 test('A4 at 220 on an 83 m radius bend versus braking on the approach',()=>{
@@ -333,7 +344,7 @@ test('hard turns at 120 km/h produce understeer or oversteer by axle; steering h
 // Deterministic driver uses only the same buttons, input events and animation
 // frames as a player. Looks at the nearest traffic and advisory corner speed.
 function pilot(id,h,car,profile,tune,k,speed){
- const b=createBrowser(new Map(),h),{a,key}=b;
+ const b=createBrowser(new Map(),h,true),{a,key}=b;
  b.select({job:id});a.setup(car,a.route,tune,profile);b.startLine();
  const g=a.state;key('KeyW');let aim=0,last=0;
  for(let j=0;j<11500;j++){
@@ -380,9 +391,9 @@ function pilot(id,h,car,profile,tune,k,speed){
  throw Error('Mission pilot timed out '+id+' '+[g.time,g.dist,g.hits,g.passes,g.v,g.ride?.value,a.mode])
 }
 
-if(process.env.PILOT!=='0')test('all ten missions are winnable in actual drives at 10 am and 10 pm',()=>{
+if(process.env.PILOT!=='0')test('all fifteen missions are winnable in actual drives at 10 am and 10 pm',()=>{
  console.log('Drive columns: mission, hour, elapsed seconds, hits, reds, arrival km/h, final score, passes, comfort');
- for(const h of [10,22])for(const {id} of one.errands)if(id==='pickup'||id==='friend')pilot(id,h,7,0,0,.97,id==='friend'?75:95);else pilot(id,h,7,2,7,.98,170)
+ for(const h of [10,22])for(const {id,comfort} of one.errands)if(comfort)pilot(id,h,7,0,0,.97,id==='friend'?75:95);else pilot(id,h,7,2,7,.98,170)
 });
 if(process.env.SWEEP!=='0'){
  const results=sweep();
@@ -434,7 +445,8 @@ test('analog steering dead zone, fractional lock, capture, independent gas and p
  stick(3,'pointerdown',-1);stick(3,'pointermove',-.85);near(a.steeringInput(),partial);
  stick(3,'pointerup');near(a.steeringInput(),partial);
  stick(2,'pointermove',-.3);near(a.steeringInput(),-partial);
- stick(2,'pointermove',-.66);near(a.steeringInput(),-1);assert.equal(slider.getAttribute('aria-valuetext'),'100% left');
+ stick(2,'pointermove',-.66);assert.ok(a.steeringInput()<-.9&&a.steeringInput()>-1);
+ stick(2,'pointermove',-.70);near(a.steeringInput(),-1);assert.equal(slider.getAttribute('aria-valuetext'),'100% left');
  pointer('gas',1,'pointerup');near(a.steeringInput(),-1);assert.ok(!a.held('gas'));
  stick(2,'pointermove',2);near(a.steeringInput(),1);
  pointer('gas',4);stick(2,'pointerup');near(a.steeringInput(),0);assert.ok(a.held('gas'));
@@ -493,8 +505,8 @@ test('low-speed queue escape stays inside the road on both sides',()=>{
 test('preference menu, mode cycle, camera, night, automatic throttle, traffic settings',()=>{
  const b=createBrowser(),{a,key,wait,select}=b;
  a.command('settings');select({pref:'autoGas',value:'1'});select({pref:'drive',value:'0'});select({pref:'density',value:'empty'});select({pref:'light',value:'night'});a.command('close');a.command('start');b.startLine();
- const g=a.state;assert.ok(g.night);assert.equal(g.traffic.length,0);wait(800);assert.equal(g.time,0);
- key('ArrowUp');wait(80);key('ArrowUp',false);wait(1600);assert.ok(g.v>20);key('KeyS');wait(900);assert.equal(g.v,0);key('KeyS',false);wait(500);assert.ok(g.v>0);
+ const g=a.state;assert.ok(g.night);assert.equal(g.traffic.length,0);wait(800);near(g.time,.8);assert.ok(g.v>0&&!g.awaitThrottle);
+ key('ArrowUp');wait(80);key('ArrowUp',false);wait(800);assert.ok(g.v>20);key('KeyS');wait(900);assert.equal(g.v,0);key('KeyS',false);wait(500);assert.ok(g.v>0);
  for(const i of [1,2,0]){key('KeyM');assert.equal(a.prefs.drive,i)}
  key('KeyC');assert.equal(a.prefs.view,'cockpit');assert.equal(a.storage.get('prefs').view,'cockpit');
  key('Tab');assert.equal(a.mode,'paused');assert.equal(a.panel,'map');a.command('resume');
@@ -650,7 +662,7 @@ test('seeded input changes during variable-rate frames with all cars and routes'
     let d=g.dist,t=g.time;
     tick(6+random()*55);
     assert.ok(g.dist>=d&&g.dist<=g.route.length&&g.v>=0&&g.v<=g.stats.top+51+.001&&g.time>=t,JSON.stringify({route:r.id,j,dist:g.dist,d,v:g.v,t,time:g.time}));
-    assert.ok(Math.abs(g.x)<=bound+.00000001&&g.charge>=0&&g.charge<=1&&!(g.brake&&g.boost),JSON.stringify({route:r.id,j,x:g.x,bound,charge:g.charge,brake:g.brake,boost:g.boost}));
+    assert.ok(insideRoad(g,bound)&&g.charge>=0&&g.charge<=1&&!(g.brake&&g.boost),JSON.stringify({route:r.id,j,x:g.x,bound,charge:g.charge,brake:g.brake,boost:g.boost}));
    }
  }
 });

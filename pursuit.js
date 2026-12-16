@@ -83,7 +83,7 @@ const pursuit=(()=>{
    }
    const next=Math.max(0,pace+change)*3.6;
    g.vx=clamp(vx+kick,-7,7);
-   if(fresh&&closing>.28&&!g.fuel?.duration){
+   if(fresh&&closing>.28&&!g.service?.duration){
      impact(Math.min(1,next/Math.max(.01,g.v)),true);
      p.hits++;
      const force=clamp(Math.hypot(change,kick)/11,.08,1);
@@ -115,7 +115,7 @@ const pursuit=(()=>{
    p.cooldown=Math.max(0,p.cooldown-dt);
    const gap=p.z-g.dist,pace=g.v/3.6,closing=pace-p.speed;
    const near=Math.max(10,1.1*closing+5);
-   const yielding=!!g.fuel?.duration||g.v<18||blocked(g,p.z,p.x);
+   const yielding=!!g.service?.duration||g.v<18||blocked(g,p.z,p.x);
    if(p.phase==='approach'&&!yielding&&gap>=near&&gap<=Math.max(20,1.65*closing+6)&&
        !g.inv&&!blocked(g,p.z,p.x,g.x)&&!blocked(g,p.z+pace*.55,p.x,g.x)){
      // Commit to the player's OLD line and speed. A reaction must work:
@@ -160,7 +160,7 @@ const pursuit=(()=>{
    if((gap>=-8&&blocked(g,p.z,p.x,p.x+dx))||
       (p.phase!=='cut'&&Math.abs(gap)<7&&Math.abs(p.x+dx-g.x)<Math.min(2.35,Math.abs(p.x-g.x))))dx=0;
    p.x+=dx;p.lean=dx/dt*.009;
-   if(g.v<18||g.fuel?.duration)desired=0;
+   if(g.v<18||g.service?.duration)desired=0;
    if(gap<0&&Math.abs(g.x-p.x)<2.25)desired=Math.min(desired,pace);
    // Keep ordinary vehicles, crossings and stop lines authoritative.
    // Behind the camera use a catch-up pace, then wait for real

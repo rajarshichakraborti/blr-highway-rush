@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; form-action 'none'; connect-src 'self' https://api.reclaim.city/traffic/v1/ https://api.open-meteo.com/v1/forecast https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json https://ring-rush-india.raj-chakraborti.chatgpt.site/api/">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<title>Highway Rush · Bengaluru, Kolkata & Delhi</title>
+<link rel="manifest" href="rush.webmanifest">
+<link rel="apple-touch-icon" href="rush-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%230a0b0d' width='48' height='48' rx='9'/%3E%3Cpath fill='%23c6ff25' d='M5 38 17 10h27L37 26h-9l7 12H23l-7-15h13l2-5h-7l-9 20z'/%3E%3C/svg%3E">
+<link rel="preload" href="art/blr.webp" as="image">
+<link rel="preload" href="art/a4.webp" as="image">
+<link rel="preload" href="fonts/BarlowCondensed_700Bold_Italic.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/Inter_700Bold.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="race.css">
+<link rel="stylesheet" href="drive.css">
+<link rel="stylesheet" href="radio.css">
+<meta name="description" content="Drive the streets and flyovers of Bengaluru, Kolkata and Delhi. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
+<link rel="stylesheet" href="challenge.css">
+<link rel="stylesheet" href="city.css">
+<link rel="stylesheet" href="nearby.css">
+<link rel="stylesheet" href="grid.css">
+<link rel="stylesheet" href="service.css">
+<link rel="stylesheet" href="food.css">
+<link rel="stylesheet" href="banter.css">
+<link rel="stylesheet" href="welcome.css">
+<link rel="stylesheet" href="career.css">
+<link rel="stylesheet" href="photo.css">
+<link rel="stylesheet" href="streak.css">
+<link rel="stylesheet" href="missions21.css">
+<link rel="stylesheet" href="timelog.css">
+<link rel="stylesheet" href="weekend.css">
+<link rel="stylesheet" href="city-cup.css">
+<link rel="stylesheet" href="drama.css">
+<link rel="stylesheet" href="highlights.css">
+<link rel="stylesheet" href="driver.css">
+<link rel="stylesheet" href="leagues.css">
+<link rel="stylesheet" href="festival.css">
+<link rel="stylesheet" href="launch42.css">
+<link rel="stylesheet" href="arcade.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Highway Rush">
+<meta property="og:description" content="Three cities. Race your friends live, run a private league or drive the Great Indian Road Trip.">
+<meta property="og:image" content="https://rajarshichakraborti.github.io/blr-highway-rush/art/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A white Audi A4 on a Bengaluru highway at sunset in Highway Rush.">
+</head>
+<body>
+<div id="ignition"><div role="status"><strong>HIGHWAY <em>RUSH</em></strong><i></i>Loading road network…</div><a href="./">Reload game</a></div>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="driverIcon" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2c0-3.5 3.5-5 8-5s8 1.5 8 5v2Z"/></symbol>
+<symbol id="leagueIcon" viewBox="0 0 24 24"><path d="M2 20V10h6m0 10V5h8v15m0-7h6v7H2M10.5 9.5 12 8v5"/></symbol>
+<symbol id="eventIcon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></symbol>
+<symbol id="gamepad" viewBox="0 0 24 24"><path d="M9 5h6c5-1 6 3 7 11 .6 4-2 5-4.5 2.2L15.4 16H8.6l-2.1 2.2C4 21 1.4 20 2 16 3 8 4 4 9 5Z"/><path d="M6 10.5h5m-2.5-2.6V13m7-1h.1m2-3h.1" stroke-width="2.3"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v6c0 8-10 8-10 0Zm0 2H3c0 5 1 6 5 6m9-6h4c0 5-1 6-5 6m-4 4v5m-4 1h8"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4M3 15h5v5m8 0v-5h5"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" stroke-width="3"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4" stroke-width="2.3"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M3 22V3h18v13H3" stroke-width="2.4"/><path d="M3 3h6v4.4H3zm12 0h6v4.4h-6zM9 7.3h6v4.5H9zM3 11.6h6V16H3zm12 0h6V16h-6z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="m12 1 8 0-6.2 8.3h6L6 24l3.7-10.3H4Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="tuneIcon" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h11m4 0h3M3 12h2m4 0h12"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="18" r="2"/><circle cx="7" cy="12" r="2"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="dial" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0ZM11 15l5-6m-4-4v2m-7 2 2 1.5M4 14h2m12 0h2"/></symbol>
+<symbol id="engine" viewBox="0 0 24 24"><path d="M6 8h2V6h7v2h2v3h2l1-2h2v9h-2l-1-2h-2v3H9l-3-3H4V9h2Zm3-5h6m-3 0v3M1 10v5m0-3h3"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></symbol>
+<symbol id="pedal" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="m10 7 4-2m-4 7 4-2m-4 7 4-2"/></symbol>
+<symbol id="brake" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m6 14 3-5m2 5 3-5m2 5 2-4"/></symbol>
+<symbol id="mapIcon" viewBox="0 0 24 24"><path d="M2 5.5 9 3l6 2.5 7-2.5v15.5L15 21l-6-2.5L2 21Zm7-2.5v15.5m6-13V21"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="radioIcon" viewBox="0 0 24 24"><path d="M4 7 19 2M3 7h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Zm10 5h5m-5 4h4"/><circle cx="7.5" cy="14" r="2.65"/></symbol>
+<symbol id="kaapi" viewBox="0 0 24 24"><path d="M2 17h20l-3 3H5zM5 8h14l-1.8 9H6.8zM9 5c-2-1 2-2 0-4m6 4c-2-1 2-2 0-4"/></symbol>
+<symbol id="linkIcon" viewBox="0 0 24 24"><path d="M10 14l4-4m-6 1L5 14a4 4 0 0 0 5.65 5.66L14 16m2-3 3-3a4 4 0 0 0-5.65-5.66L10 8"/></symbol></defs></svg>
+<main id="home">
+  <div id="setting"></div><div id="shade"></div>
+  <header>
+    <div class="brand" aria-label="Highway Rush"><svg viewBox="0 0 64 42"><path d="M0 38 17 4h7L7 38zm12 0L29 4h8L20 38zm14 0 17-34h18L44 38z" fill="currentColor"/></svg><span>HIGHWAY</span>RUSH</div>
+    <nav>
+      <button id="daily" data-cmd="daily" class="how" aria-label="Daily challenge"><svg><use href="#timer"/></svg><span>Daily<span class="wide"> challenge</span></span></button>
+      <button id="jobs" data-cmd="jobs" class="how" aria-label="Story Mode"><svg><use href="#pin"/></svg><span>Story Mode</span></button>
+      <button data-cmd="settings" class="how driveSet" title="Drive settings" aria-label="Drive settings"><svg><use href="#dial"/></svg><span id="driveLabel">Drive mode</span></button>
+      <button data-cmd="radio" class="how" title="Radio" aria-label="Radio"><svg><use href="#radioIcon"/></svg><span>Radio</span></button>
+      <button data-cmd="help" class="how" aria-label="How to play"><svg><use href="#gamepad"/></svg><span>How to play</span></button>
+      <button data-cmd="darshini" title="Darshini · Save a drive and view best times" aria-label="Darshini and best times"><svg><use href="#trophy"/></svg></button>
+      <button data-cmd="audio" title="Enable sound" aria-label="Enable sound"><svg><use href="#mute"/></svg></button>
+      <button data-cmd="full" title="Full screen" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+    </nav>
+  </header>
+  <button id="conditions" data-cmd="settings" title="Time of day and traffic"></button>
+  <button id="jobStart" data-cmd="jobs" hidden></button>
+  <button data-cmd="radio" id="onAir"></button>
+  <div id="hero"><div class="car-shadow"></div><img id="heroCar" src="art/a4.webp" draggable="false" alt="White Audi A4"></div>
+  <section id="spec" aria-label="Selected car">
+    <div class="eyebrow"><i class="stripes"></i><span id="variant"></span></div>
+    <h1 id="name">Audi A4</h1>
+    <button class="meta" data-cmd="detail" title="OLX asking price reference · click for listing and tune details"><strong id="price"></strong><i></i><span id="km"></span><svg><use href="#info"/></svg></button>
+    <div id="careerCarState"></div><button id="careerPurchase" data-cmd="careerUnlock" hidden></button><button class="workshopButton" id="careerWorkshop" data-cmd="careerWorkshop" hidden>Workshop · upgrades &amp; resale</button><div id="performance"></div>
+    <div id="tune" role="group" aria-label="Engine tune"><button data-tune="0">Stock</button><button data-tune="1"><svg><use href="#bolt"/></svg>Stage 1</button><button data-tune="2">Stage 2</button><button data-cmd="tuning" aria-label="Tune setup" title="Tune setup"><svg><use href="#tuneIcon"/></svg></button></div>
+  </section>
+  <div id="dock">
+    <div id="garage">
+      <div class="deck-title"><h2>Select car</h2><span id="index"></span><span id="careerWallet"></span><div class="rule"></div>
+        <button id="plays" data-cmd="activity" title="Game activity" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m7 7V3m7 13v-5" stroke-width="2.8" stroke-linecap="round"/></svg><span></span><b></b></button>
+        <button data-cmd="prev" aria-label="Previous car"><svg><use href="#prev"/></svg></button>
+        <button data-cmd="next" aria-label="Next car"><svg><use href="#next"/></svg></button>
+      </div>
+      <div id="cars" aria-label="Used car selection"></div>
+    </div>
+    <section id="raceoptions" aria-label="Race options">
+      <button id="route" data-cmd="routes"></button>
+      <button class="primary" data-cmd="raceMode"><svg><use href="#flag"/></svg>Race Mode</button>
+    </section>
+  </div>
+</main>
+<main id="race" hidden>
+  <canvas id="horizon3d" hidden aria-hidden="true"></canvas>
+  <canvas id="track3d" hidden aria-hidden="true"></canvas>
+  <canvas id="world" aria-label="Highway racing game"></canvas>
+  <div id="hud">
+    <div id="location"><div id="trackName"></div><div id="nextStop"></div><div id="roadTime"></div></div>
+    <div id="progress"><div><span id="clock"></span><span id="left"></span></div><div id="line"><div id="travel"></div><i id="rivalMark" hidden></i></div><div id="position" hidden><strong></strong><span></span><b></b></div></div>
+    <nav>
+      <button id="driveMode" aria-label="Switch drive mode" data-cmd="driveMode" title="Switch drive mode (M)">Auto</button>
+      <button data-cmd="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#camera"/></svg></button>
+      <button data-cmd="radio" title="Radio" aria-label="Radio"><svg><use href="#radioIcon"/></svg></button>
+      <button data-cmd="audio" aria-label="Enable sound"><svg><use href="#mute"/></svg></button>
+      <button data-cmd="pause" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+    </nav>
+  </div>
+  <div id="liveRivals" hidden aria-label="Live multiplayer standings"></div>
+  <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
+  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><span id="driveFeedback" data-state="stopped">Stopped</span><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div><div id="damage" hidden></div></div>
+  <div id="simControls" aria-label="Cockpit controls"><button data-cmd="gearDown" title="Downshift (Q)">−</button><button data-cmd="gearAuto" id="gearState">AUTO</button><button data-cmd="gearUp" title="Upshift (E)">+</button><button data-cmd="wipers" id="wiperState" title="Wipers (V)">WIPER</button><button data-cmd="turnL" aria-label="Left turn indicator">◀</button><button data-cmd="turnR" aria-label="Right turn indicator">▶</button></div><div id="quickChat" hidden><button data-cmd="toggleChat" aria-label="Quick chat">Chat</button><div id="chatMenu" hidden><button data-cmd="say1">Nice pass!</button><button data-cmd="say2">Sorry!</button><button data-cmd="say3">Good race!</button><button data-cmd="say4">On your left!</button></div></div><div id="roomChat" hidden role="status"></div><div id="policeStatus" hidden role="status"></div><div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
+    <div id="driverTalk" role="status" aria-atomic="true" hidden>
+      <p><b id="speakerOne"></b><i id="lineOne"></i></p>
+      <p><b id="speakerTwo"></b><i id="lineTwo"></i></p>
+    </div>
+  </div>
+  <div id="fmDash" role="group" aria-label="Driving radio"></div>
+  <div id="callout" role="status"></div>
+  <div id="controls">
+    <div class="stickSlot">
+      <div id="steering" role="slider" tabindex="0" aria-label="Steering joystick" aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Straight" aria-keyshortcuts="ArrowLeft ArrowRight A D" title="Drag to steer · Release to centre">
+        <svg class="stickRing" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M18 35a49 49 0 0 1 84 0M18 85a49 49 0 0 0 84 0" stroke-dasharray="1 5.6" stroke-width="3"/>
+          <path d="M60 8v8M60 104v8" stroke-width="3" stroke="var(--lime)"/>
+          <path d="M16 54l-6 6 6 6M104 54l6 6-6 6" stroke="white" stroke-width="2.5"/>
+        </svg>
+        <span id="stickThumb" aria-hidden="true"><svg viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="12.4" stroke-width="2.4"/><path d="M4 14Q16 10.5 28 14M4 15Q14 16 14 28M28 15Q18 16 18 28"/><circle cx="16" cy="16" r="1.6" stroke="none" fill="currentColor"/>
+        </svg></span>
+      </div>
+    </div>
+    <button id="honk" aria-label="Horn" title="Horn (H)">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13h6l9-7v20l-9-7H5zM11 14v4M5 11v10M24 11q5 5 0 10M27 8q8 8 0 16"/></svg>
+      <span>Horn</span><kbd>H</kbd>
+    </button>
+    <button id="slang" data-cmd="slang" title="Slang (B) · Fill four bars to trigger a Thar chase on any route" aria-keyshortcuts="B" aria-label="Slang" hidden>
+      <span id="slangWord">Slang</span><span id="slangBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><kbd>B</kbd>
+    </button>
+    <button id="resetSlang" data-cmd="resetSlang" title="Reset Slang (X)" aria-keyshortcuts="X" aria-label="Reset Slang" hidden>Reset</button>
+    <div id="hornReply" role="status" hidden></div>
+    <button data-control="boost" aria-label="Speed mode"><svg><use href="#bolt"/></svg><span>Speed mode</span><kbd>Space</kbd></button>
+    <div class="pair">
+      <button data-control="brake" aria-label="Brake"><svg><use href="#brake"/></svg><span>Brake</span><kbd>↓</kbd></button>
+      <button data-control="gas" aria-label="Accelerator"><svg><use href="#pedal"/></svg><span>Accelerator</span><kbd>↑</kbd></button>
+    </div>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
+<script src="data.js"></script>
+<script src="damage.js"></script>
+<script src="routes.js"></script>
+<script src="traffic.js"></script>
+<script src="trafficflow.js"></script>
+<script src="streetscape.js"></script>
+<script src="music.js"></script>
+<script src="maps.js"></script>
+<script src="cockpit.js"></script>
+<script src="cinema.js"></script>
+<script src="damageart.js"></script>
+<script src="bare3d.js"></script>
+<script src="carprofile.js"></script>
+<script src="coachwork.js"></script>
+<script src="facades.js"></script>
+<script src="street3d.js"></script>
+<script src="render.js"></script>
+<script src="bengaluru-lofi.js"></script>
+<script src="radio.js"></script>
+<script src="drive.js"></script>
+<script src="rival.js"></script>
+<script src="motorbank.js"></script>
+<script src="engine.js"></script>
+<script src="monsoon.js"></script>
+<script src="challenge.js"></script>
+<script src="counter.js"></script>
+<script src="tuning.js"></script>
+<script src="handling.js"></script>
+<script src="adaptive.js"></script>
+<script src="cityweather.js"></script>
+<script src="conditions.js"></script>
+<script src="missions.js"></script>
+<script src="cityart.js"></script>
+<script src="hazards.js"></script>
+<script src="works.js"></script>
+<script src="ghost.js"></script>
+<script src="leaderboard.js"></script>
+<script src="daily.js"></script>
+<script src="city-cup.js"></script>
+<script src="nearby.js"></script>
+<script src="grid.js"></script>
+<script src="duel.js"></script>
+<script src="jam.js"></script>
+<script src="crossings.js"></script>
+<script src="boards.js"></script>
+<script src="food.js"></script>
+<script src="instruments.js"></script>
+<script src="service.js"></script>
+<script src="pursuit.js"></script>
+<script src="banter.js"></script>
+<script src="three-r180.js"></script>
+<script src="original.js"></script>
+<script src="a4model.js"></script>
+<script src="cityscape.js"></script>
+<script src="roadcars.js"></script>
+<script src="roadmesh.js"></script>
+<script src="webgl.js"></script>
+<script src="welcome.js"></script>
+<script src="rewind.js"></script>
+<script src="photo.js"></script>
+<script src="streak.js"></script>
+<script src="weekend.js"></script>
+<script src="timelog.js"></script>
+<script src="career.js"></script>
+<script src="simulation.js"></script>
+<script src="drama.js"></script>
+<script src="highlights.js"></script>
+<script src="driver.js"></script>
+<script src="leagues.js"></script>
+<script src="festival.js"></script>
+<script src="arcade-sound.js"></script>
+<script src="arches.js"></script>
+<script src="arcade.js"></script>
+<script src="game.js"></script>
+</body></html>

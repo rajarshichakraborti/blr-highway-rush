@@ -1,0 +1,115 @@
+'use strict';
+// Node + isolated Miniflare D1. Never reaches deployed game or uses player data.
+const fs=require('node:fs'),assert=require('node:assert/strict'),{Miniflare}=require('miniflare');
+const js=require('esbuild').buildSync({entryPoints:['worker/leagues.ts'],bundle:true,write:false,format:'cjs',
+ define:{'import.meta.env.DEV':'false','Date.now':'clock'}}).outputFiles[0].text;
+const monday=Date.parse('2026-12-13T18:30:00Z'),week=604800000;
+let now=monday;
+const leagues=Function('clock','module',js+';return module.exports.leagues')(()=>now,{});
+const mf=new Miniflare({modules:true,script:"export default {fetch(){return new Response('ready')}}",d1Databases:['DB'],compatibilityDate:'2026-05-15'});
+const origin='https://ring-rush-india.raj-chakraborti.chatgpt.site';
+const invite='a'.repeat(32),token='b'.repeat(32),other='c'.repeat(32),token3='d'.repeat(32);
+const game=['data','routes','tuning','ghost','daily','city-cup'].map(f=>fs.readFileSync('public/'+f+'.js','utf8')).join('\n;\n');
+const {build}=Function(game+';return cityCup')();
+async function test(){
+ const DB=await mf.getD1Database('DB');
+ for(const file of fs.readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort()){
+   for(const stmt of fs.readFileSync('drizzle/'+file,'utf8').split('--> statement-breakpoint')){
+     if(stmt.trim())await DB.prepare(stmt.trim()).run()
+   }
+ }
+ const endpoint=(body,from=origin)=>leagues(new Request(origin+'/api/leagues',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify(body)}),{DB});
+ async function call(op,extra={},status=200,from=origin){
+   const res=await endpoint({op,invite,token,...extra},from),text=await res.text();
+   assert.equal(res.status,status,text);
+   assert.ok(!text.includes(token)&&!text.includes(other)&&!text.includes(invite)&&!text.includes('auth'),'secrets never returned');
+   return JSON.parse(text)
+ }
+ const create={name:'Driver 1',title:'Friday Drivers'};
+ await call('create',create,403,'https://example.test');
+ await call('create',{name:'<img>',title:'Friday Drivers'},400);
+ await call('create',{...create,invite:'junk'},400);
+ await call('create',{...create,title:'x'.repeat(1600)},400);
+ const board=await call('create',create);
+ assert.equal(board.week,0);
+ assert.deepEqual(board,await call('create',create));
+ const raw=await DB.prepare('SELECT * FROM office_leagues').first();
+ assert.ok(!JSON.stringify(raw).includes(invite)&&!JSON.stringify(raw).includes(token));
+ await call('read',{token:other},403);
+ await call('join',{token:other,name:'DRIVER 1'},409);
+ await Promise.all([call('join',{token:other,name:'Driver 2'}),call('join',{token:token3,name:'Driver 3'})]);
+ assert.equal((await call('read')).members.length,3);
+ const score=(stage,cs,w=0)=>({week:w,stage,cs,hits:0,reds:0,metres:build(w)[stage].route.length});
+ await call('score',score(0,1),400);
+ await call('score',{...score(0,3800),hits:11},400);
+ await call('score',{...score(0,4700),reds:-1},400);
+ await call('score',{...score(0,4700),metres:42},400);
+ await call('score',score(0,4700,1),409);
+ await Promise.all([call('score',score(0,5000)),call('score',score(1,5500)),call('score',{...score(0,4000),token:other})]);
+ await call('score',score(2,4300));
+ await call('score',score(2,4700));
+ const improved=await call('score',score(1,4900));
+ assert.deepEqual(improved.members[0].weeks[0],[5000,4900,4300]);
+ assert.deepEqual(improved.members.find(m=>m.name==='Driver 2').weeks[0],[4000,0,0]);
+ now=monday+week;
+ await call('score',score(1,4000),409);
+ assert.equal((await call('read')).week,1);
+ for(let w=1;w<27;w++){
+   now=monday+w*week;
+   for(let k=0;k<3;k++)await call('score',score(k,5100,w))
+ }
+ assert.equal(Object.keys((await call('read')).members[0].weeks).length,9);
+ await call('leave',{token:token3});
+ await call('read',{token:token3},403);
+ await call('leave',{token:other});
+ assert.equal((await call('read')).members.length,1);
+ await call('leave');
+ await call('read',{},404);
+ now=monday;
+ // Client through the same D1 API, with browser-only functions stubbed.
+ class Clock extends Date{static now(){return now}}
+ const client=fs.readFileSync('public/leagues.js','utf8');
+ const make=()=>{
+  const ui={},store={},requests=[],online={},page={};let connection=true;
+  const api=Function('Date','ui','store','location','window','document','fetch','page',game+';'+client+';'+`
+    const storage={get:(k,d)=>structuredClone(store[k]??d),set:(k,v)=>store[k]=structuredClone(v)};
+    const $=s=>ui[s]??={dataset:{}},icon=()=>'',btn=(cmd,label)=>cmd+' '+label;
+    const history={replaceState(){}},welcome={show(){}};
+    let panel='',mode='home';
+    function dismiss(){panel=''}
+    function sheet(title,html){page.title=title;page.html=html}
+    return officeLeague
+  `)(Clock,ui,store,new URL(origin),{addEventListener:(event,cb)=>online[event]=cb},{hidden:false},async(_,opts)=>{
+    const body=JSON.parse(opts.body);requests.push(body);
+    if(!connection)throw Error('offline');
+    return endpoint(body)
+  },page);
+  return {api,ui,store,requests,page,setOnline(v){connection=v;if(v)online.online()}}
+ };
+ const until=async cb=>{for(let i=0;i<100;i++){if(cb())return;await new Promise(r=>setTimeout(r,15))}throw Error('Timed out waiting for league')};
+ const a=make(),b=make();
+ try{
+   a.api.open();a.ui['#leagueAlias']={value:'Joy'};a.ui['#leagueTitle']={value:'Local Drivers'};
+   a.api.action('lgCreate');
+   await until(()=>a.store.officeLeague1);
+   const invite=a.store.officeLeague1.invite;
+   b.api.boot(new URLSearchParams({league:invite}));assert.equal(b.requests.length,0);
+   b.ui['#leagueAlias']={value:'Ravi'};b.ui['#leagueInvite']={value:origin+'/?league='+invite};b.api.action('lgJoin');
+   await until(()=>b.store.officeLeague1);
+   const drive=(k,time,w=0)=>({daily:build(w)[k],route:build(w)[k].route,time,hits:1,reds:1});
+   a.api.finish({});a.api.finish(drive(1,40,-1));assert.equal(a.requests.length,1);
+   a.setOnline(false);a.api.finish(drive(0,42));await until(()=>a.api.result().includes('queued'));
+   a.api.finish(drive(0,44));await new Promise(r=>setTimeout(r,5));
+   assert.equal(a.store.officeLeague1.pending[0].cs,5000);
+   a.setOnline(true);await until(()=>!a.store.officeLeague1.pending.length);
+   for(const k of [1,2]){a.api.finish(drive(k,40));await until(()=>!a.store.officeLeague1.pending.length)}
+   assert.match(a.api.result(),/#1 of 2/);
+   b.api.finish(drive(0,36));await until(()=>!b.store.officeLeague1.pending.length);
+   assert.match(b.ui['#leagueRivals'].innerHTML,/1 W · 0 L/);
+   assert.ok(!a.requests.some(r=>r.code||r.tape||r.location));
+   now+=week;b.api.action('lgRefresh');await until(()=>b.ui['#leagueTitles'].innerHTML?.includes('Joy'));
+   b.api.action('lgLeave');b.api.action('lgDelete');await until(()=>!b.store.officeLeague1)
+ }finally{a.api.close();b.api.close()}
+ console.log('PASS D1 league privacy, concurrent joins and results, 27 grids, expiry, browser consent, offline retry, rival and champion history')
+}
+test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose())

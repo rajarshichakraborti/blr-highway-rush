@@ -3,7 +3,7 @@
 // centreline. Steering requests lateral acceleration in addition to bend demand.
 // Grip is shared with braking/drive, and slip carries across input changes.
 function gripLimit(g){
- return 9.81*(g.rough?.71:1)*(g.car.grip||1)*(prefs.rain?.73:1)*(g.car.weight>2000?.94:1)
+ return 9.81*(g.rough?.71:1)*(g.car.grip||1)*(g.wetness!=null?1-.27*g.wetness:prefs.rain?.73:1)*(g.car.weight>2000?.94:1)*(typeof collisionDamage!=='undefined'&&g.damage?collisionDamage.grip(g):1)*(1+.035*(g.upgrades?.tyres||0))
 }
 function cornerDemand(g,i){
  // Arcade roads compress the highway distances. Account for that compression
@@ -13,7 +13,7 @@ function cornerDemand(g,i){
 // Arcade scaling retains short straight stops on the compressed courses.
 // Full braking and full cornering draw from the same grip ellipse. Asking
 // for more lock reserves lateral grip at the cost of stopping distance.
-function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)}
+function brakeCeiling(g){return gripLimit(g)*(g.a4Sim?3.6*1.05:52/9.81)*(1+.045*(g.upgrades?.brakes||0))}
 function steeringDemand(g,speed,profile){
  const load=clamp((speed-11)/22,0,1);
  return g.steer*profile.steering*(g.car.weight>=2000?.92:1)*clamp(g.v/45,0,1)*(7.5+5.5*load)
@@ -34,15 +34,16 @@ function brakeForce(g){
 // longitudinal load transfer calculation puts less weight on the driven axle
 // on launch, unlike an AWD car. Existing competition rules use the legacy map.
 function a4Traction(g,requested){
- if(!g.a4Sim)return requested;
+ if(!g.a4Sim&&!g.roadSim)return requested;
  if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
  const gravity=9.81,mu=gripLimit(g)/gravity;
- const wheelbase=2.808,cg=.54,staticFront=.59;
+ const wheelbase=2.808,cg=g.car.weight>2000?.69:.54,staticFront=g.car.axle==='RWD'?.50:g.car.axle==='AWD'?.54:.59;
  const target=requested/3.6;
  const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
  const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
-   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*staticFront;
- const combined=mu*gravity*frontLoad;
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-staticFront:staticFront);
+ const driven=g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
+ const combined=mu*gravity*driven;
  const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
  // The small floor models controlled wheelspin/trailing throttle rather than
  // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
@@ -53,15 +54,16 @@ function a4Traction(g,requested){
 // Damped sprung-body motion in engine time, shared by chase and cockpit.
 // Pitch follows longitudinal load; roll follows actual axle grip, then settles.
 function a4Ride(g,dt){
- if(!g.a4Sim)return;
+ if(!g.a4Sim&&!g.roadSim)return;
  const s=g.a4Ride??={pitch:0,roll:0,pitchV:0,rollV:0,heave:0};
  const step=(name,target,k,damping)=>{
    const v=name+'V';
    s[v]+=dt*(k*(target-s[name])-damping*s[v]);
    s[name]+=dt*s[v]
  };
- step('pitch',clamp((g.longG||0)*.033,-.039,.034),83,13);
- step('roll',clamp((g.bodyRoll||0)*1.24,-.047,.047),74,11.5);
+ const stiffness=(g.car?clamp(1+(1700-g.car.weight)/3000,.8,1.25):1)+.17*(g.upgrades?.suspension||0);
+ step('pitch',clamp((g.longG||0)*.033/stiffness,-.039,.034),83*stiffness,13);
+ step('roll',clamp((g.bodyRoll||0)*1.24/stiffness,-.047,.047),74*stiffness,11.5);
  const rough=g.rough?Math.min(.015,(g.v/3.6)*.0008)*Math.sin(g.dist*2.8):0;
  const bump=(g.bump||0)*.012*Math.sin(g.dist*5.2);
  s.heave+=(rough+bump-s.heave)*(1-Math.exp(-dt*18));
@@ -76,6 +78,11 @@ function tunedForce(g,ratio){
 }
 // Local control sensitivity. Blend out the extra response on fast roads.
 // This leaves the maximum steering force and both tyre limits untouched.
+function cityShoulder(g){
+ const r=g.route;if(!r||g.daily||g.tharRun||r.deck||!(r.urban||r.theme==='local'))return 0;
+ if(g.path?.features?.some(f=>g.dist>f.from-8&&g.dist<f.to+8)||g.works?.some(w=>g.dist>w.start-10&&g.dist<w.end+10))return 0;
+ return .86;
+}
 function steeringGain(g){
  const feel=typeof steeringFeel==='undefined'?'responsive':steeringFeel;
  const city=clamp((155-(g?.v||0))/55,0,1);
@@ -131,9 +138,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  }
  // Take up opposite lock promptly when the player changes direction.
  const reversing=input*g.steer<0;
- const response=(8.5+1.6*bite)/(1+ratio*.85)*(heavy?.85:1)*
-   (1+steeringGain(g)*(reversing?.38:input?.20:.17));
- g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.45)*dt));
+ const response=(9.6+2.1*bite)/(1+ratio*.93)*(heavy?.89:1)*
+   (1+steeringGain(g)*(reversing?.48:input?.24:.23));
+ g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=steeringDemand(g,speed,profile);
  // Abrupt reversal and lift off transfer weight to the front axle.

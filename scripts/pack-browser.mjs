@@ -23,9 +23,9 @@ for(const [name,list] of groups){
 if(!native){
   const stamp=page=>page.replace(/"([\w-]+\.(?:js|css))"/g,(_,file)=>'"'+file+'?v='+createHash('sha256').update(read(file)).digest('hex').slice(0,10)+'"');
   put('index.html',stamp(html));
-  const invite=html.replace('BLR Highway Rush · Bengaluru & Delhi','Silk Board in 60 seconds? · BLR Highway Rush')
-    .replace('property="og:title" content="BLR Highway Rush"', 'property="og:title" content="Can you cross Silk Board in under a minute?"')
-    .replace('Take a second-hand Audi around Bangalore. Race the flyovers, drive in the monsoon or try to beat a friend’s time.', 'Take a Stage 1 Audi A4 from Ragigudda to Silk Board in BLR Highway Rush. Play on your phone or laptop.')
+  const invite=html.replace(/<title>[^<]*<\/title>/,'<title>Silk Board in 60 seconds? · Highway Rush</title>')
+    .replace(/property="og:title" content="[^"]*"/, 'property="og:title" content="Can you cross Silk Board in under a minute?"')
+    .replace(/property="og:description" content="[^"]*"/, 'property="og:description" content="Take a Stage 1 Audi A4 from Ragigudda to Silk Board in Highway Rush. Play on your phone or laptop."')
     .replace('<script src="rush-road.js', '<script src="silk-board.js"></script>\n<script src="rush-road.js');
   put('silk-board.html',stamp(invite));
 }

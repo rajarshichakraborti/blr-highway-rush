@@ -40,3 +40,29 @@ for(const car of cars){
  const map=dealerTunes[car.id];
  if(map){car.hp.push(map[0]);car.nm.push(map[1])}
 }
+
+// Engine-family metadata uses the shape of Proxima's vehicle-spec API
+// (cc, fuel_type, hp), backed by the existing offline garage presets.
+// Displacements and torque bands are approximate family-level simulation data,
+// not API responses or measurements of the particular classified cars.
+const engineFamilies={
+ a4:[1968,'diesel',4,'turbo',1750,2500],q5:[1968,'diesel',4,'turbo',1750,3000],
+ a6:[1968,'diesel',4,'turbo',1750,3000],q3:[1968,'diesel',4,'turbo',1750,3000],
+ q7:[2967,'diesel',6,'turbo',1500,3000],q7old:[2967,'diesel',6,'turbo',1750,2500],
+ merc:[2143,'diesel',4,'turbo',1400,2800],bmw:[1998,'petrol',4,'turbo',1550,4400],
+ macan:[1984,'petrol',4,'turbo',1600,4500],cayenne:[2967,'diesel',6,'turbo',1750,2750],
+ compasspetrol:[1368,'petrol',4,'turbo',2100,4000],compass:[1956,'diesel',4,'turbo',1750,2500],
+ octavia:[1968,'diesel',4,'turbo',1750,3000],rapid:[1598,'petrol',4,'naturally aspirated',3750,4100],
+ city:[1497,'petrol',4,'naturally aspirated',4300,4800]
+};
+for(const c of cars){
+ const [cc,fuel_type,cylinders,aspiration,torqueStart,torqueEnd]=engineFamilies[c.id];
+ c.engineSpec={cc,fuel_type,cylinders,aspiration,torqueStart,torqueEnd,hp:c.hp[0],nm:c.nm[0]};
+}
+function engineEnvelope(car,rpm){
+ const p=car.engineSpec;if(!p)return 1;
+ const rise=clamp((rpm-850)/Math.max(1,p.torqueStart-850),0,1);
+ const below=p.aspiration==='turbo'?.83+.17*rise:.78+.22*rise;
+ const above=1-.15*clamp((rpm-p.torqueEnd)/(p.fuel_type==='diesel'?1900:2600),0,1);
+ return below*above
+}

@@ -54,12 +54,15 @@ for(let i=0;i<a.cars.length;i++){
  key('KeyW');
  for(let f=0;f<560&&a.mode==='drive';f++){
   const p=run.pursuit;
-  key('KeyS',p?.phase==='cut'&&p.elapsed>.16&&p.elapsed<1.6);
+  // Start braking earlier at expressway speeds. Keep the distance,
+  // contact and repeated-attempt checks identical for the entire garage.
+  const reaction=run.v>130?.10:.16;
+  key('KeyS',p?.phase==='cut'&&p.elapsed>reaction&&p.elapsed<1.6);
   b.tick(40)
  }
  key('KeyW',false);key('KeyS',false);
  assert.equal(a.mode,'done');assert.equal(run.chaseResult.hits,0,run.car.id);
- assert.ok(run.dist>=400&&run.chaseResult.attempts>0,run.car.id);
+ assert.ok(run.dist>=400&&run.chaseResult.attempts>=2,run.car.id);
  a.command('quit')
 }
 console.log('PASS OLX Octavia, 22-second Thar run, pause, rematch, contact, stall, escape and preference restoration');
@@ -85,7 +88,8 @@ for(const route of a.routes)for(const reverse of [false,true])for(const long of 
  assert.ok(run.pursuit.left<22&&run.pursuit.left>20);
  a.command('pause');a.command('quit')
 }
-console.log('PASS Slang keyboard and touch on all 21 routes, both directions, long drives and sprints');
+assert.ok(a.routes.length>=27);
+console.log('PASS Slang keyboard and touch on all '+a.routes.length+' routes, both directions, long drives and sprints');
 for(const density of ['jam','normal']){
  a.prefs.job=density==='normal'?'cooke':null;
  a.setup(index,a.routes.find(r=>r.id==='cooke').i,0,1,density);

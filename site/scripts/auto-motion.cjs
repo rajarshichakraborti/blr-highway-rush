@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const source=['data','routes','trafficflow'].map(x=>fs.readFileSync('public/'+x+'.js','utf8')).join('\n');
+const {autoStep,autoSpeed,trafficIntent}=Function(source+'\nreturn {autoStep,autoSpeed,trafficIntent}')();
+const t={type:'auto',slot:0,x:-3.65,z:60,speed:8};
+const g={route:{lanes:3},dist:0,v:36,car:{width:1.8},x:3.65,traffic:[t],works:[],holes:[]};
+autoStep(g,t,.1,[]);assert.ok(autoSpeed(t)<.9);
+for(let i=0;i<15;i++)autoStep(g,t,.1,[]);
+assert.ok(t.autoMove.to===0);assert.ok(trafficIntent(g,t).dir===1);
+for(let i=0;i<24;i++)autoStep(g,t,.1,[]);
+assert.equal(t.x,0);assert.ok(t.autoMove.done);
+const a={type:'auto',slot:1,x:-1.825,z:60,speed:8},b={type:'cab',x:1.825,z:61};
+const busy={...g,route:{lanes:2},traffic:[a,b]};
+for(let i=0;i<40;i++)autoStep(busy,a,.1,[]);
+assert.equal(a.x,-1.825);assert.equal(a.autoMove.to,null);
+console.log('PASS rickshaw slows, signals, changes lane smoothly and respects blocked lanes');

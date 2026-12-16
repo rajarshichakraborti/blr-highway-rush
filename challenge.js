@@ -50,11 +50,12 @@ function finishRival(g,dt){
 }
 function rivalResult(){
  if(!g.rival)return '';
+ const damage=' <div class="rivalWear">'+[g.rival,...(g.extraRivals||[])].filter(b=>!b.ghost).map(b=>'<span>'+b.car.name+' · '+Math.round(b.damage?.total||0)+'% damage</span>').join('')+'</div>';
  if(g.extraRivals?.length&&!g.multi){
    return '<p class="outcome">P'+g.rank+' / '+g.fieldSize+' · '+(g.rival.pro?'Pro':'Club')+
-     ' · '+g.margin+(g.victory?' ahead of ':' behind ')+g.bestBot.car.name+(g.record?' · New best time':'')+'</p>'
+     ' · '+g.margin+(g.victory?' ahead of ':' behind ')+g.bestBot.car.name+(g.record?' · New best time':'')+'</p>'+damage
  }
- return '<p class="outcome">'+(g.victory?'Beat the ':'Finished behind the ')+g.rival.car.name+' by '+g.margin+' · '+(g.rival.pro?'Pro':'Club')+(g.record?' · New best time':'')+'</p>'
+ return '<p class="outcome">'+(g.victory?'Beat the ':'Finished behind the ')+g.rival.car.name+' by '+g.margin+' · '+(g.rival.pro?'Pro':'Club')+(g.record?' · New best time':'')+'</p>'+damage
 }
 function rivalTag(c,g,o,x,y,sw){
  const gap=o.z-g.dist;
@@ -63,13 +64,13 @@ function rivalTag(c,g,o,x,y,sw){
  c.save();
  c.globalAlpha*=clamp((134-gap)/35,0,1);
  c.translate(x,y-size*.45);
- c.fillStyle=o.tag?.startsWith('RED ')?'#ff7781':'#5aeaff';c.strokeStyle='#071421';c.lineWidth=size*.16;
+ c.fillStyle=o.colour||(o.tag?.startsWith('RED ')?'#ff7781':'#5aeaff');c.strokeStyle='#071421';c.lineWidth=size*.16;
  c.beginPath();c.moveTo(-size*.51,-size*.67);c.lineTo(0,0);c.lineTo(size*.51,-size*.67);c.closePath();c.stroke();c.fill();
  if(gap<46 && sw>size*1.5){
    c.font='700 '+size+'px Body, sans-serif';c.textAlign='center';
-   const text=o.tag||(o.ghost?'GHOST':'RIVAL'),width=c.measureText(text).width+size*1.1;
+   const wear=Math.round(o.damage?.total||0),text=(o.tag||(o.ghost?'GHOST':'RIVAL'))+(wear?' · '+wear+'% DMG':''),width=c.measureText(text).width+size*1.1;
    c.beginPath();c.roundRect(-width/2,-size*2.55,width,size*1.62,size*.3);
-   c.fill();c.fillStyle='#031725';c.fillText(text,0,-size*1.38)
+   if(wear>=35)c.fillStyle=wear>=60?'#ff9970':'#ffd36b';c.fill();c.fillStyle='#031725';c.fillText(text,0,-size*1.38)
  }
  c.restore()
 }

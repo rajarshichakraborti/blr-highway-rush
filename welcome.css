@@ -1,445 +1,7 @@
-/* Starting line */
-#welcome{
- --edge:max(4.7vw,env(safe-area-inset-left),env(safe-area-inset-right));
- --space:clamp(14px,3.5dvh,44px);
- --card-height:clamp(88px,14.8dvh,194px);
- --corners:clamp(9px,.85vw,15px);
- overflow-y:auto;
- overscroll-behavior:contain;
- background:#080b11;
- -webkit-text-size-adjust:100%;
- text-size-adjust:100%;
-}
-.startStage{
- display:grid;
- position:relative;
- isolation:isolate;
- min-height:100%;
- padding:max(3.9dvh,env(safe-area-inset-top)) var(--edge) max(4.7dvh,env(safe-area-inset-bottom));
- grid-template-columns:clamp(292px,31vw,680px) minmax(0,1fr);
- grid-template-rows:auto 1fr auto var(--card-height);
- row-gap:var(--space);
-}
-.startStage::before,.startStage::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
-.startStage::before{background:url(art/blr.webp) center 59%/cover;bottom:8%}
-.startStage::after{
- z-index:-1;
- background:linear-gradient(0deg,#080b11 8%,#080b11e8 15%,#080b1194 26%,transparent 41%),
-            linear-gradient(90deg,#04070ceb,#050911af 23%,#030a1026 46%,transparent 64%),
-            linear-gradient(180deg,#04081a77,transparent 24%);
-}
-.startTools,.startMark,.startTools nav,.startModes{display:flex;align-items:center}
-.startTools{grid-column:1/-1;justify-content:space-between}
-.startMark{
- text-transform:uppercase;
- font:700 clamp(12px,1vw,20px)/1 Body,Arial,sans-serif;
- letter-spacing:.22em;
- text-shadow:0 1px 6px #03060b;
-}
-.startMark i{height:1.38em;width:2.04em;margin:0 1em 0 .3em;color:var(--lime)}
-.startMark span{
- font:700 1.16em/1.16 Kannada,Body,Arial,sans-serif;
- margin-left:1em;
- padding-left:1em;
- padding-top:.16em;
- letter-spacing:0;
- border-left:1px solid #fff7;
- color:#f5f5f5cb;
-}
-.startTools nav{gap:clamp(7px,.75vw,16px)}
-.startTools nav button,#mainMenu{
- --size:clamp(43px,3.25vw,64px);
- width:auto;
- height:var(--size);
- padding:0 1.09em;
- aspect-ratio:auto;
- font:700 clamp(13px,.94vw,19px)/1 Body,Arial,sans-serif;
- white-space:nowrap;
- background:#0a101abd;
- border-radius:8px;
- box-shadow:inset 0 0 0 1px #ffffff42;
-}
-.startTools nav button svg{margin-right:.64em}
-.startTools nav [data-launch=daily] span{margin-left:.28em}
-.startTools nav [data-cmd=audio]{padding:0;width:var(--size)}
-.startTools nav [data-cmd=audio] svg{margin:0}
-#startTitle{
- margin:0 0 0 .05em;
- grid-area:2/1;
- align-self:center;
- color:white;
- font:700 min(10.1vw,14.9dvh)/.818 Race,Impact,sans-serif;
- text-shadow:0 .03em .11em #0004;
- letter-spacing:-.023em;
- -webkit-text-stroke:.014em;
- transform:skewX(-5deg);
-}
-#startTitle span{display:block}
-#startTitle span:last-child{color:var(--lime)}
-#startTitle span:last-child:after{
- content:"";
- display:inline-block;
- height:.63em;
- width:.84em;
- margin-left:.16em;
- transform:skewX(-14deg);
- background:linear-gradient(90deg,currentColor 34%,transparent 34% 46%,currentColor 46% 67%,transparent 67% 79%,currentColor 79% 91%,transparent 91%);
-}
-.startMotor{
- position:relative;
- grid-area:2/2/4/3;
- margin:0 -1.3vw 3.25dvh .85vw;
- z-index:-1;
- pointer-events:none;
-}
-.startMotor>div{
- position:absolute;
- inset:0;
- width:min(100%,108dvh);
- margin:auto;
- filter:drop-shadow(0 1.15dvh .72dvh #000a);
-}
-.startMotor>div:before{
- content:"";
- position:absolute;
- bottom:-3%;
- left:-3%;
- width:104%;
- height:27%;
- border-radius:50%;
- background:radial-gradient(ellipse,#010306 13%,#020306f5 43%,#030406cf 54%,transparent 72%);
- transform:rotate(-4deg)
-}
-.startMotor img{
- display:block;
- width:100%;height:100%;
- object-fit:contain;
- object-position:center bottom;
- filter:drop-shadow(0 .55dvh .24dvh #050606ad);
- -webkit-user-drag:none;
-}
-.startRun{grid-area:3/1}
-#quickDrive{
- position:relative;
- width:100%;
- min-height:clamp(72px,10.25dvh,128px);
- border-radius:var(--corners);
- color:#0e1709;
- background:var(--lime);
- justify-content:flex-start;
- text-align:left;
- padding:.28em .7em;
- gap:.52em;
- font:700 clamp(30px,min(2.8vw,4.9dvh),58px)/1 Race,Impact,sans-serif;
- box-shadow:0 4px 0 #719a13,0 10px 28px #0004,inset 0 2px 0 #ffffff4d;
- overflow:hidden;
-}
-#quickDrive:before{
- content:"";
- position:absolute;
- right:-.6em;top:0;bottom:0;
- width:2.75em;
- transform:skewX(-23deg);
- background:repeating-linear-gradient(90deg,#2c470912 0 .43em,transparent .43em .61em);
-}
-#quickDrive>svg:first-child{height:.88em;width:.88em;transform:skewX(-9deg)}
-#quickDrive>svg:last-child{width:.77em;height:.77em;margin-left:auto;transform:skewX(-8deg)}
-#quickDrive strong,.startModes strong{display:block;text-transform:uppercase}
-#quickDrive strong{letter-spacing:.005em;-webkit-text-stroke:.013em}
-#quickDrive small{display:block;font:700 clamp(11px,.94vw,18px)/1.3 Body,Arial,sans-serif;letter-spacing:-.015em;margin-top:.26em}
-.startOptions{
- display:grid;
- grid-template-columns:repeat(3,minmax(0,1fr));
- gap:clamp(5px,.58vw,12px);
- margin-top:clamp(13px,1.9dvh,22px);
-}
-.startOptions label{
- min-height:5.25em;
- background:#0d141dcc;
- border:1px solid #fff3;
- border-radius:8px;
- position:relative;
- padding:.82em 1em .7em;
- font:700 clamp(10px,.75vw,14px)/1.2 Body,Arial,sans-serif;
- letter-spacing:.093em;
- text-transform:uppercase;
- color:#bcc3cf;
- cursor:pointer;
-}
-/* The caption is part of the tap target for the native picker. */
-.startOptions select{
- position:absolute;
- inset:0;
- display:block;
- color:#fff;
- width:100%;
- height:100%;
- margin:0;
- padding:1.22em 0 0 .7em;
- border:0;
- background:none;
- font:700 clamp(13px,1.1vw,22px)/1.24 Body,Arial,sans-serif;
- letter-spacing:-.02em;
- appearance:none;
- -webkit-appearance:none;
- cursor:pointer;
-}
-.startOptions option{background:#141923;color:#fff}
-.startOptions label svg{
- width:1.08em;height:1.08em;
- position:absolute;
- right:.94em;
- bottom:1.1em;
- color:var(--lime);
- stroke-width:2.7;
- pointer-events:none;
-}
-.startOptions label:focus-within{outline:3px solid white;outline-offset:3px}
-.startOptions select:focus{outline:none}
-.startModes{grid-area:4/1/5/-1;gap:clamp(10px,1.2vw,24px);align-items:stretch}
-.startModes button{
- --tint:#131b27;
- flex:1;
- position:relative;
- isolation:isolate;
- overflow:hidden;
- min-width:0;
- justify-content:flex-start;
- text-align:left;
- padding:0 .85em;
- gap:.58em;
- border-radius:var(--corners);
- border:1px solid #ffffff45;
- box-shadow:inset 0 1px 1px #ffffff12;
- background:var(--tint);
- font:700 clamp(21px,2.02vw,42px)/1 Race,Impact,sans-serif;
-}
-.startModes button:before,.startModes button:after{
- content:"";
- position:absolute;
- inset:0;
- z-index:-1;
- pointer-events:none;
-}
-.startModes button:before{
- background:var(--scene) var(--position,center)/cover no-repeat;
- transition:transform .24s ease-out;
-}
-.startModes button:after{
- background:linear-gradient(90deg,#0f1723 1%,#101926ee 30%,#0b0f18a3 62%,#14191e11),
-            linear-gradient(0deg,#080d18aa,transparent);
-}
-.startModes [data-launch=jobs]{--scene:url(art/departures.webp);--position:center 38%}
-.startModes [data-launch=nearby]{--scene:url(art/night.webp);--position:right 54%}
-.startModes [data-launch=garage]{
- --scene:url(art/bmw.webp);
- background:linear-gradient(140deg,#1b2330,#33475b 78%,#243245)
-}
-.startModes [data-launch=garage]:before{background-position:145% 58%;background-size:61% auto}
-.startModes svg:first-child{color:var(--lime);height:1.08em;width:1.08em;filter:drop-shadow(0 1px 3px black)}
-.startModes span{text-shadow:0 1px 8px #05080c}
-.startModes strong{letter-spacing:.01em;white-space:nowrap}
-.startModes small{display:block;margin-top:.53em;color:#e0e6ee;font:400 clamp(12px,.96vw,19px)/1.3 Body,Arial,sans-serif}
-.startModes svg:last-child{width:.64em;height:.64em;margin-left:auto;stroke-width:3;filter:drop-shadow(0 1px 3px #000)}
-@media(hover:hover){
- #welcome .startTools button:hover,#mainMenu:hover,.startOptions label:hover{background-color:#293443;border-color:#ffffff66}
- .startModes button:hover{border-color:var(--lime);transform:translateY(-3px)}
- .startModes button:hover:before{transform:scale(1.05)}
- #quickDrive:hover{background:#d6ff71;transform:translateY(-2px)}
- #quickDrive:hover:active{box-shadow:none;transform:translateY(2px)}
-}
-@media(prefers-reduced-motion:no-preference){
- #welcome:not([hidden]) .startMotor>div{animation:pullIn .53s cubic-bezier(.18,.76,.28,1)}
- #welcome:not([hidden]) #startTitle{animation:raceTitle .42s ease-out}
- @keyframes pullIn{from{opacity:.18;transform:translateX(6%)}}
- @keyframes raceTitle{from{opacity:.5;transform:skewX(-5deg) translateX(-3%)}}
-}
-
-@media(max-width:1040px){
- .startModes button{padding:0 .69em;gap:.48em}
- .startModes small{font-size:11px}
- .startOptions label{padding:.82em .8em}
- .startOptions select{padding-left:.59em}
- .startOptions label svg{right:.58em}
-}
-@media(max-width:870px){
- .startModes svg:last-child{display:none}
- .startModes button{font-size:clamp(18px,2.42vw,21px)}
- .startModes small{font-size:clamp(10px,1.37vw,12px);letter-spacing:-.018em}
- .startMark span{display:none}
-}
-@media(max-aspect-ratio:1/1),(max-width:650px) and (min-height:551px){
- #welcome{
-  --edge:max(4.6vw,env(safe-area-inset-left),env(safe-area-inset-right));
-  --space:clamp(9px,1.65dvh,21px);
-  --card-height:clamp(182px,25.2dvh,270px);
- }
- .startStage{
-  grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto auto minmax(17dvh,1fr) auto var(--card-height);
-  padding-top:max(2.2dvh,env(safe-area-inset-top));
-  padding-bottom:max(2.5dvh,env(safe-area-inset-bottom));
- }
- .startStage::before{bottom:40%;background-position:69% center}
- .startStage::after{
-  background:linear-gradient(0deg,#080b11 40%,#080b1180 48%,transparent 60%),
-             linear-gradient(180deg,#040916a6,#0a0e1d55 19%,transparent 37%),
-             linear-gradient(90deg,#05091555,transparent 76%);
- }
- .startTools nav button{--size:clamp(38px,9vw,46px);font-size:13px}
- .startTools nav [data-cmd=help]{padding:0;width:var(--size)}
- .startTools nav [data-cmd=help] svg{margin:0}
- .startTools nav [data-cmd=help] span{display:none}
- .startTools nav [data-launch=daily]{padding:0 .8em}
- .startMark{font-size:clamp(10px,2.67vw,16px);letter-spacing:.15em}
- .startMark i{margin-right:.7em}
- #startTitle{
-  font-size:min(17vw,8.4dvh);
-  margin:.1em 0 0;
-  text-align:center;
-  letter-spacing:-.017em;
-  line-height:.846;
-  text-shadow:0 .045em .17em #02030788;
- }
- #startTitle span:not(:last-child){display:inline}
- #startTitle span:last-child{font-size:1.09em}
- #startTitle span:last-child:before,#startTitle span:last-child:after{
-  content:"";
-  display:inline-block;
-  width:.78em;
-  height:.62em;
-  margin:0 .17em 0 0;
-  background:linear-gradient(90deg,currentColor 34%,transparent 34% 46%,currentColor 46% 67%,transparent 67% 79%,currentColor 79% 91%,transparent 91%);
-  transform:skewX(-14deg) scaleX(-1);
- }
- #startTitle span:last-child:after{margin:0 0 0 .17em;transform:skewX(-14deg)}
- .startMotor{grid-area:3/1;margin:0 -1.1vw}
- .startMotor>div{width:min(100%,44dvh);height:min(100%,22dvh)}
- .startMotor img{object-position:center}
- .startRun{grid-area:4/1;width:min(100%,610px);justify-self:center}
- #quickDrive{
-  font-size:clamp(26px,3.75dvh,42px);
-  min-height:clamp(54px,7.45dvh,81px);
-  gap:.63em;
-  padding:.2em .9em;
- }
- #quickDrive small{font-size:clamp(11px,1.45dvh,16px)}
- .startOptions{margin-top:clamp(11px,1.57dvh,16px);gap:1.7vw}
- .startOptions label{min-height:4.94em;font-size:clamp(10px,2.5vw,13px);padding:.68em .97em}
- .startOptions select{font-size:clamp(14px,3.7vw,19px);padding-left:.64em;padding-top:1.06em}
- .startOptions label svg{bottom:.94em;right:.8em}
- .startModes{grid-area:5/1;flex-direction:column;gap:clamp(6px,1.07dvh,12px)}
- .startModes button{
-  padding:0 .98em;
-  gap:.72em;
-  font-size:clamp(21px,2.8dvh,30px);
-  --position:95% 38%;
- }
- .startModes [data-launch=garage]:before{background-position:117% 55%;background-size:45%}
- .startModes [data-launch=nearby]:before{background-position:center 48%}
- .startModes [data-launch=jobs]:before{background-position:center 47%}
- .startModes small{font-size:clamp(11px,1.42dvh,15px);margin-top:.25em}
- .startModes svg:last-child{display:block}
-}
-@media(max-width:535px){
- .startTools nav [data-launch=daily] span{display:none}
- .startModes button{white-space:nowrap}
-}
-@media(min-width:640px) and (max-aspect-ratio:1/1){
- #welcome{--card-height:clamp(94px,13.5dvh,148px)}
- .startModes{flex-direction:row;gap:1.5vw}
- .startModes button{font-size:clamp(20px,2.73vw,28px);padding:.75em;flex-direction:column;align-items:flex-start;justify-content:center;gap:.49em}
- .startModes svg:last-child{display:none}
- .startModes small{font-size:clamp(11px,1.44vw,16px);margin-top:.35em}
- .startModes [data-launch=garage]:before{background-size:77%;background-position:195% 50%}
- .startStage::before{bottom:29%}
- .startStage::after{background:linear-gradient(0deg,#080b11 29%,transparent 54%),linear-gradient(180deg,#040916aa,transparent 50%)}
- #startTitle{font-size:10dvh}
- .startMotor>div{width:min(100%,68dvh);height:min(100%,34dvh)}
-}
-@media(max-height:670px) and (orientation:portrait){
- #welcome{--space:clamp(6px,1.25dvh,9px);--card-height:clamp(155px,27dvh,181px)}
- .startModes button{font-size:19px}
- .startModes small{font-size:10.5px;margin-top:.15em}
- .startOptions label{min-height:4.45em;padding-top:.53em}
- .startOptions select{padding-top:.97em}
- .startOptions label svg{bottom:.73em}
- #quickDrive{min-height:51px;font-size:25px}
- #quickDrive small{margin-top:.1em}
-}
-@media(max-height:710px) and (orientation:portrait) and (max-width:639px){
- .startStage{grid-template-rows:auto auto minmax(14.7dvh,1fr) auto var(--card-height)}
-}
-@media(min-height:551px) and (max-height:690px) and (orientation:landscape){
- #welcome{--space:2.2dvh;--card-height:14dvh}
- #startTitle{font-size:min(9.8vw,13.6dvh)}
- #quickDrive{font-size:min(3.4vw,4.6dvh);min-height:11.2dvh}
- .startOptions label{min-height:4.9em;font-size:10px}
-}
-@media(min-aspect-ratio:2/1) and (min-height:551px){
- #startTitle span:not(:last-child){display:inline}
- #startTitle{font-size:min(6.42vw,16.4dvh);line-height:.86}
- .startMotor>div{width:min(100%,114dvh)}
-}
-@media(max-height:550px) and (orientation:landscape){
- #welcome{
-  --space:clamp(5px,2.6dvh,14px);
-  --card-height:clamp(49px,15.6dvh,78px);
-  --edge:max(3.7vw,env(safe-area-inset-left),env(safe-area-inset-right));
- }
- .startStage{
-  grid-template-columns:clamp(226px,34vw,345px) minmax(0,1fr);
-  padding-top:max(2.9dvh,env(safe-area-inset-top));
-  padding-bottom:max(3dvh,env(safe-area-inset-bottom));
- }
- .startMark{font-size:10px}
- .startMark span{display:none}
- .startTools nav button{--size:34px;font-size:11px;border-radius:7px}
- #startTitle{font-size:min(7.16vw,14.2dvh);margin-left:0}
- #startTitle span:not(:last-child){display:inline}
- #startTitle span:last-child:after{width:1.18em;height:.58em}
- .startMotor{margin-bottom:2.2dvh}
- .startMotor>div{width:min(100%,113dvh)}
- #quickDrive{min-height:clamp(40px,11.85dvh,54px);font-size:clamp(21px,5.8dvh,28px);padding:.16em .79em;gap:.62em}
- #quickDrive small{margin-top:.16em;font-size:10px}
- .startOptions{margin-top:10px;gap:5px}
- .startOptions label{min-height:4.41em;padding:.55em .7em;font-size:9px;letter-spacing:.035em;border-radius:6px}
- .startOptions select{font-size:12px;padding:1.06em 0 0 .49em}
- .startOptions label svg{width:.93em;height:.93em;bottom:.81em;right:.5em}
- .startModes{gap:8px}
- .startModes button{padding:0 .73em;white-space:nowrap;font-size:clamp(16px,2.45vw,22px);gap:.54em}
- .startModes small{font-size:clamp(10px,1.35vw,13px);margin-top:.2em}
- .startModes svg:last-child{display:none}
- .startModes [data-launch=garage]:before{background-size:53%;background-position:137% 51%}
-}
-@media(max-width:605px) and (orientation:landscape){
- .startModes button{padding:0 .65em}
- #quickDrive{padding-inline:.58em;gap:.43em}
- .startModes svg:first-child{display:none}
- .startTools nav button span{display:none}
- .startTools nav [data-cmd=help] svg{margin:0}
- .startOptions label svg{right:.26em}
- .startOptions select{font-size:11px}
-}
-@media(max-width:365px) and (orientation:portrait){
- .startTools nav button{--size:34px}
- .startOptions label{padding-left:.54em}
- .startOptions select{font-size:13px;padding-left:.42em}
- .startOptions label svg{right:.46em}
-}
-
-/* Room for the public host toolbar and iOS home indicator. */
-@media(min-height:551px){
- .hosted .startStage{padding-bottom:max(4.7dvh,50px,env(safe-area-inset-bottom))}
-}
-@media(max-width:650px) and (orientation:landscape){
- .startTools nav button[data-cmd=help]{padding:0;width:var(--size)}
- .startTools nav button[data-cmd=help] svg{margin:0}
-}
-
 /* Garage and vehicle picker */
 #home header{gap:1.4vw}
-#mainMenu{gap:.54em;flex:none}
+#mainMenu{gap:.54em;flex:none;--size:clamp(43px,3.25vw,64px);width:auto;height:var(--size);padding:0 1.09em;aspect-ratio:auto;font:700 clamp(13px,.94vw,19px)/1 Body,Arial,sans-serif;white-space:nowrap;background:#0a101abd;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff42}
+#mainMenu:hover{background-color:#293443}
 #mainMenu svg{height:1.06em;width:1.06em;stroke-width:3;color:var(--lime)}
 #home .brand{font-size:clamp(18px,1.58vw,38px);margin-right:auto}
 #home header nav{gap:.72vw}
@@ -572,3 +134,284 @@
 @keyframes ignition{to{transform:translateX(150%)}}
 @keyframes ignitionRetry{from{visibility:hidden}to{visibility:visible}}
 @media(prefers-reduced-motion:reduce){#ignition i:after{animation:none}}
+
+.photoCard.kolkata-city{background-image:linear-gradient(90deg,#09111de8,#09111d55),url(art/kolkata-city.webp)}
+
+/* Launch menu. All interactive regions stay in document flow, including
+   the optional result prompt. Only the scenery sits behind other layers. */
+#welcome{
+ --pad:clamp(20px,4.6vw,90px);
+ --gap:clamp(12px,2.4dvh,32px);
+ --line:#d1e1f635;
+ --glass:#101722db;
+ --scene:url(art/blr.webp);
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;background:#080c12;
+}
+#welcome[data-city=Delhi]{--scene:url(art/del.webp)}
+#welcome[data-city=Kolkata]{--scene:url(art/kolkata-city.webp)}
+.startStage{
+ position:relative;isolation:isolate;display:grid;align-items:center;
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto auto;row-gap:var(--gap);
+ min-height:100%;width:100%;max-width:2100px;margin:auto;
+ padding:max(20px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+}
+.startStage:before,.startStage:after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
+.startStage:before{bottom:18%;background:var(--scene) center bottom/cover no-repeat;mask-image:linear-gradient(#000 82%,transparent 100%)}
+#welcome[data-city=Kolkata] .startStage:before{
+ background:linear-gradient(0deg,#0b0e15 2%,transparent 28%),
+ linear-gradient(180deg,#081b39b3,#ffc17552 36%,#1622350d 54%,#101826 63%,#0b101686 75%),
+ var(--scene) center 0/100% 62% no-repeat,url(art/asphalt.jpg) center bottom/cover;
+}
+#welcome[data-sky=night] .startStage:before{filter:brightness(.68) saturate(.85)}
+#welcome[data-sky=rain] .startStage:before{filter:brightness(.75) saturate(.6)}
+.startStage:after{z-index:-1;background:linear-gradient(180deg,#050a13de 0%,#050a1344 17%,transparent 43%,#070b1280 68%,#070b12f5 88%,#070b12 100%),linear-gradient(90deg,#050b15f5 0%,#070e19e0 19%,#08122288 40%,#08112111 71%,#050a1720)}
+#welcome :is(button,select):focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+#welcome button{touch-action:manipulation}
+.startTools,.cityStrip,.startBrand,.heroWeather,.heroCarInfo,.driveBar,.startBottom,.startRadio{display:flex;align-items:center}
+.startTools{gap:clamp(18px,3vw,66px);min-width:0;align-self:start}
+#welcome .startBrand{gap:12px;margin:0;font:700 clamp(28px,2.45vw,48px)/1 Race,Impact,sans-serif;letter-spacing:-.025em;white-space:nowrap;flex:none}
+.startBrand i{width:1.04em;height:.74em;color:var(--lime);margin-left:.18em}
+.startBrand em{color:var(--lime);font-style:normal}
+.cityStrip{gap:16px;min-width:0;margin-right:auto}
+.startMark{position:relative;display:flex;align-items:center;flex:none}
+.startMark svg{position:absolute;left:12px;pointer-events:none;color:var(--lime);width:17px;height:17px}
+.startMark svg:last-child{left:auto;right:11px;width:14px;height:14px;color:#fff}
+#rushCity{appearance:none;-webkit-appearance:none;cursor:pointer;min-height:44px;background:#121a25bf;border:1px solid var(--line);color:#fff;font:700 15px Body,Arial,sans-serif;border-radius:9px;padding:0 32px 0 36px}
+.heroWeather{align-items:flex-start;flex-direction:column;gap:3px;font:400 13px/1.3 Body,Arial;color:#e1e9f4;text-shadow:0 1px 5px #000}
+.heroWeather b{font-size:14px;color:white;font-variant-numeric:tabular-nums}
+.startTools nav{flex:none;gap:8px}
+#welcome .startTools nav button,.heroCarInfo button,.startLeader{width:auto;aspect-ratio:auto;min-width:44px;min-height:44px;padding:0 14px;gap:8px;background:#101722b3;box-shadow:none;border-radius:9px;border:1px solid var(--line);white-space:nowrap;font:700 14px/1.2 Body,Arial}
+#welcome .startTools nav [data-cmd=audio]{padding:0}
+.startTools nav svg,.startLeader svg{width:19px;height:19px}
+.launchGrid{
+ display:grid;grid-template-columns:minmax(340px,35%) minmax(0,1fr);
+ grid-template-areas:"vehicle car" "setup car";align-items:center;
+ gap:clamp(18px,3.6dvh,50px) clamp(12px,2.6vw,56px);min-width:0;
+}
+.heroCarInfo{grid-area:vehicle;justify-content:space-between;gap:10px;align-self:end;flex-wrap:wrap;min-width:0}
+.heroCarInfo h2{font:700 clamp(58px,min(6.4vw,10dvh),126px)/1 Race,Impact,sans-serif;letter-spacing:-.02em;margin-left:-.02em}
+#welcome[data-long-name=true] .heroCarInfo h2{font-size:clamp(40px,4.2vw,78px)}
+.heroCarInfo small{display:block;font:400 clamp(14px,1.08vw,20px)/1.4 Body,Arial;margin-top:8px;color:#e4ebf5}
+.heroCarInfo button{min-height:40px;align-self:flex-end;font-weight:700;margin-bottom:2px}
+.startMotor{grid-area:car;min-width:0;align-self:stretch;position:relative;pointer-events:none}
+.startMotor>div{position:absolute;bottom:1%;right:0;left:0;height:98%;display:flex;align-items:flex-end;justify-content:center}
+.startMotor img{position:relative;display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 10px 6px #0008);-webkit-user-drag:none}
+.startMotor>div:before{content:"";position:absolute;bottom:-7%;left:0;width:100%;height:32%;background:radial-gradient(ellipse,#000 14%,#000c 45%,transparent 72%);transform:rotate(-4deg)}
+.startRun{grid-area:setup;align-self:start;display:grid;gap:clamp(12px,1.85dvh,22px);min-width:0}
+.driveBar{justify-content:space-between;gap:10px;padding-top:clamp(12px,2.2dvh,26px);border-top:1px solid var(--line)}
+#startSettings{min-height:44px;gap:10px;text-align:left;justify-content:flex-start;border-radius:6px}
+#startSettings svg{width:22px;height:22px;color:var(--lime)}
+#startSettings strong{font:700 clamp(16px,1.3vw,24px)/1.3 Body,Arial}
+#startSettingsSummary{display:block;margin-top:3px;font:400 13px/1.2 Body,Arial;color:#c7d1df}
+.quickGyro{min-height:44px;gap:10px;white-space:nowrap;font:700 14px Body,Arial}
+.quickGyro:after{content:"";flex:none;width:36px;height:21px;border-radius:15px;background:radial-gradient(circle at 10.5px center,#fff 7px,transparent 7.8px),#495263;box-shadow:inset 0 0 0 1px var(--line)}
+.quickGyro[aria-pressed=true]:after{background:radial-gradient(circle at 25.5px center,#111 7px,transparent 7.8px),var(--lime)}
+.quickGyroInfo{font:400 13px/1.4 Body,Arial;color:#ebf0fa}.quickGyroInfo:empty{display:none}
+.startOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.startOptions label{position:relative;display:flex;align-items:flex-start;min-width:0;padding:10px 0 0 12px;min-height:70px;cursor:pointer;background:var(--glass);border:1px solid var(--line);border-radius:9px;color:#b7c4d5;font:400 13px/1.2 Body,Arial}
+.startOptions select{position:absolute;inset:0;width:100%;height:100%;appearance:none;-webkit-appearance:none;cursor:pointer;padding:22px 22px 0 12px;letter-spacing:-.02em;color:white;background:none;border:0;border-radius:inherit;font:700 15px/1.2 Body,Arial}
+#welcome option{background:#121c28;color:white}
+.startOptions svg{position:absolute;right:9px;bottom:calc(50% - 18px);width:14px;height:14px;color:var(--lime);pointer-events:none}
+#quickDrive{width:100%;min-height:clamp(76px,9dvh,106px);gap:15px;color:#101906;background:var(--lime);padding:12px 18px;border-radius:10px;text-align:left;justify-content:flex-start;box-shadow:0 6px 28px #a9fb141a}
+#quickDrive svg{width:30px;height:30px;transform:skew(-8deg)}
+#quickDrive strong,.startModes strong{display:block;font:700 clamp(25px,2.4vw,44px)/1 Race,Impact,sans-serif;text-transform:uppercase}
+#quickDrive small{display:block;text-wrap:balance;margin-top:5px;font:700 clamp(12px,.98vw,17px)/1.3 Body,Arial;color:#2c4104}
+.startModes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.28vw,24px)}
+.startModes button{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;gap:7px;min-width:0;min-height:clamp(108px,15dvh,190px);padding:clamp(14px,1.55vw,32px);border-radius:13px;overflow:hidden;background:#111a28;border:1px solid var(--line)}
+.startModes button:before,.startModes button:after{content:"";position:absolute;inset:0;z-index:-1}
+.startModes button:before{background:var(--photo) center/cover no-repeat;transition:transform .25s ease-out}
+.startModes button:after{background:linear-gradient(20deg,#070c15fc 4%,#0a111ed9 43%,#0b142333 100%)}
+.startModes button[data-launch=online]{--photo:url(art/arrivals.webp);border-color:#c1ff2999}
+.startModes button[data-launch=raceMode]{--photo:url(art/blr.webp)}
+.startModes button[data-launch=jobs]{--photo:url(art/departures.webp)}
+.startModes button[data-launch=garage]{--photo:url(art/bmw.webp);background:linear-gradient(140deg,#17263a,#43536a)}
+.startModes button[data-launch=garage]:before{background-size:76% auto;background-position:140% 32%}
+.startModes button span{display:flex;align-items:center;gap:10px}
+.startModes svg{width:23px;height:23px;color:var(--lime)}
+.startModes strong{font-size:clamp(23px,2.2vw,43px)}
+.startModes small{font:400 clamp(13px,1vw,18px)/1.35 Body,Arial;color:#e1e8f1}
+.startBottom{justify-content:space-between;gap:10px;min-width:0}
+.startRadio{gap:6px;min-width:0}
+.startRadio button{flex:none;min-width:42px;height:42px;background:#161f2c;border-radius:50%;border:1px solid var(--line)}
+.startRadio button[data-cmd=radio]{flex:0 1 auto;justify-content:flex-start;gap:12px;text-align:left;background:none;border:0;min-width:0;padding-right:12px;border-radius:6px}
+.startRadio button span{display:grid;gap:2px;min-width:0}
+.startRadio b{max-width:36vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:700 14px/1.35 Body,Arial}
+.startRadio small{font:400 12px/1.2 Body,Arial;color:#c4ccdb}
+.startRadio svg{width:18px;height:18px}
+.startRadio button[data-cmd=radio] svg,.startLeader svg{color:var(--lime)}
+.startRadio button[data-cmd=radio] svg{width:23px;height:23px}
+.startLeader{flex:none}
+#welcome #homeLogAsk{margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;box-shadow:none}
+#welcome #homeLogAsk .logActions{margin:0 0 0 auto}
+@media(hover:hover){
+ #welcome .startTools button:hover,.startLeader:hover,.heroCarInfo button:hover,.startOptions label:hover,.startRadio button:hover,#mainMenu:hover{background-color:#25374d;border-color:#9fb4c9}
+ #startSettings:hover,.quickGyro:hover{color:var(--lime)}
+ .startModes button:hover{border-color:var(--lime);transform:translateY(-3px)}
+ .startModes button:hover:before{transform:scale(1.05)}
+ #quickDrive:hover{background:#d5ff73;transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #welcome:not([hidden]) .startMotor>div{animation:pullIn .46s ease-out}
+ @keyframes pullIn{from{opacity:.25;transform:translateX(3%)}}
+}
+@media(max-width:1140px){
+ #welcome{--pad:3.5vw}
+ .startTools{gap:22px}
+ #welcome .startTools nav button{padding:0;width:44px}
+ .startTools nav button span{display:none}
+ .startModes button{padding:14px;gap:6px}
+ .startModes small{font-size:12px}
+ .startOptions label{padding-left:9px}
+ .startOptions select{padding-inline:9px 18px;font-size:14px}
+ .startOptions svg{right:6px;width:12px}
+}
+@media(max-width:860px){
+ .startTools{gap:14px}
+ .cityStrip{gap:10px}
+ .startBrand i{display:none}
+ .startModes span{gap:6px}
+ .startModes svg{width:18px;height:18px}
+ .startModes strong{font-size:21px}
+ .startModes button{padding:10px;min-height:94px}
+ .heroWeather{font-size:12px}
+}
+@media(max-height:720px) and (orientation:landscape){
+ #welcome{--gap:12px}
+ .startStage{padding-block:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom))}
+ .launchGrid{row-gap:15px}
+ .heroCarInfo h2{font-size:clamp(45px,8dvh,60px)}
+ .heroCarInfo small{margin-top:5px}
+ .driveBar{padding-top:9px}
+ .startRun{gap:10px}
+ .startOptions label{min-height:60px;padding-top:7px}
+ #quickDrive{min-height:64px;padding:9px 14px}
+ .startModes button{min-height:clamp(79px,14dvh,102px);padding:12px}
+}
+@media(max-width:760px) and (min-height:551px),(max-aspect-ratio:1/1),(max-width:559px){
+ #welcome{--pad:clamp(12px,4vw,32px);--gap:clamp(12px,1.9dvh,22px)}
+ .startStage{grid-template-rows:auto 1fr auto auto;align-items:stretch;padding-block:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}
+ .startStage:before{bottom:auto;height:clamp(265px,48dvh,560px);background-position:65% 65%;mask-image:linear-gradient(#000 75%,transparent 100%)}
+ #welcome[data-city=Kolkata] .startStage:before{background-size:auto,auto,auto 66%,cover;background-position:center,center,50% 0,center bottom}
+ .startStage:after{background:linear-gradient(180deg,#050b14ed 0%,#070e19a1 11%,#080e1610 28%,#070c1477 38%,#080d16 51%,#080d16 100%)}
+ .startTools{gap:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "city city"}
+ #welcome .startBrand{grid-area:brand;font-size:clamp(24px,6.8vw,38px);gap:9px}
+ .startBrand i{display:block;width:.85em;height:.61em}
+ .startTools nav{grid-area:actions;gap:6px}
+ #welcome .startTools nav button{min-width:39px;width:39px;min-height:39px;border-radius:8px}
+ .cityStrip{grid-area:city;margin:0;justify-content:space-between;gap:6px}
+ #rushCity{min-height:40px;font-size:14px}
+ .heroWeather{align-items:flex-end;text-align:right;font-size:12px;gap:2px}
+ .heroWeather b{font-size:13px}
+ .launchGrid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(clamp(120px,min(42vw,21dvh),305px),1fr) auto auto;grid-template-areas:"car" "vehicle" "setup";gap:12px}
+ .startMotor>div{bottom:0;height:100%}
+ .startMotor img{object-position:center bottom}
+ .heroCarInfo{align-items:center;flex-wrap:nowrap}
+ .heroCarInfo h2,#welcome[data-long-name=true] .heroCarInfo h2{font-size:clamp(32px,8.9vw,54px);line-height:1.02;white-space:normal}
+ #welcome[data-long-name=true] .heroCarInfo h2{font-size:clamp(25px,7vw,48px)}
+ .heroCarInfo small{font-size:clamp(12px,3vw,15px);margin-top:4px}
+ .heroCarInfo button{padding:0 11px;min-height:40px;font-size:13px;align-self:center;margin:0}
+ .startRun{gap:10px}
+ .driveBar{padding-top:9px}
+ #startSettings{gap:8px}
+ #startSettings strong{font-size:16px}
+ #startSettingsSummary{font-size:12px}
+ .quickGyro{font-size:13px;gap:7px}
+ .startOptions label{min-height:60px;font-size:12px;padding-top:7px}
+ .startOptions select{font-size:14px;padding-top:19px}
+ .startOptions svg{bottom:calc(50% - 15px)}
+ #quickDrive{min-height:64px;padding:9px 13px;gap:10px}
+ #quickDrive strong{font-size:25px}
+ #quickDrive small{font-size:12px;margin-top:3px}
+ #quickDrive svg{width:23px;height:23px}
+ .startModes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .startModes button{min-height:clamp(73px,9.1dvh,112px);gap:5px;padding:11px 12px}
+ .startModes button span{gap:7px}
+ .startModes strong{font-size:clamp(21px,5vw,32px)}
+ .startModes small{font-size:12px;line-height:1.24}
+ .startRadio button[data-cmd=radio]{gap:7px;padding:0 4px 0 0}
+ .startRadio b{max-width:100%;font-size:13px}
+ .startRadio button{height:40px;min-width:40px}
+ .startLeader{padding:0 10px;min-height:40px;font-size:13px}
+ #welcome #homeLogAsk .logActions{width:100%;margin-top:3px}
+}
+@media(max-width:490px){
+ .startLeader{min-width:42px;padding:0}
+ .startLeader span{display:none}
+ .startRadio{flex:1}
+ .startRadio button[data-cmd=radio]{flex:1}
+ .startOptions{gap:6px}
+}
+@media(max-width:370px){
+ #welcome{--pad:10px}
+ .startBrand i{display:none}
+ .startTools nav{gap:4px}
+ #welcome .startTools nav button{min-width:36px;width:36px;min-height:38px}
+ .startOptions label{padding-left:6px}
+ .startOptions select{padding-inline:6px 14px;font-size:13px}
+ .startOptions svg{width:10px;right:4px}
+ .heroCarInfo button{padding:0 8px}
+ .startModes button{padding-inline:8px}
+ .startModes strong{font-size:19px}
+ .quickGyro{font-size:12px}
+ .startRadio button[data-cmd=radio] svg{display:none}
+}
+@media(max-height:735px) and (max-width:550px){
+ #welcome{--gap:9px}
+ .startStage:before{height:clamp(266px,42dvh,318px)}
+ .launchGrid,.startTools,.startRun{gap:7px}
+ .launchGrid{grid-template-rows:minmax(110px,1fr) auto auto}
+ .startModes button{min-height:54px;gap:4px;padding-block:8px}
+ .startModes small{display:none}
+ .startModes button{justify-content:center}
+ .startOptions label{min-height:54px;padding-top:6px}
+ .driveBar{padding-top:4px}
+ #quickDrive{min-height:58px;padding-block:7px}
+}
+@media(min-width:560px) and (max-height:550px) and (orientation:landscape){
+ #welcome{--gap:8px;--pad:2.6vw}
+ .startStage{padding-block:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+ .startTools{gap:12px}
+ #welcome .startBrand{font-size:23px;gap:6px}
+ .startBrand i{display:none}
+ .cityStrip{gap:10px}
+ #rushCity{min-height:36px;padding-inline:27px 22px;font-size:13px}
+ .startMark svg{left:7px;width:14px}
+ .startMark svg:last-child{left:auto;right:6px;width:12px}
+ .heroWeather{gap:0;font-size:12px}
+ .heroWeather b{font-size:12px}
+ #welcome .startTools nav button{min-width:36px;width:36px;min-height:36px}
+ #welcome .startTools nav button span{display:none}
+ .startTools nav{gap:5px}
+ .launchGrid{grid-template-columns:minmax(300px,40%) minmax(0,1fr);gap:6px 12px}
+ .heroCarInfo{gap:6px;align-items:center;flex-wrap:nowrap}
+ .heroCarInfo h2,#welcome[data-long-name=true] .heroCarInfo h2{font-size:clamp(25px,3.6vw,42px);white-space:normal}
+ .heroCarInfo small{font-size:12px;margin-top:2px}
+ .heroCarInfo button{font-size:12px;min-height:34px;padding-inline:9px;margin:0;align-self:center}
+ .driveBar{padding-top:4px}
+ .startRun{gap:6px}
+ .quickGyro,#startSettings{min-height:34px;font-size:12px;gap:7px}
+ #startSettings strong{font-size:14px}
+ #startSettingsSummary{font-size:12px;margin-top:0}
+ .startOptions label{padding:4px 6px;min-height:48px;font-size:12px}
+ .startOptions select{font-size:13px;padding:17px 16px 0 6px}
+ .startOptions svg{right:4px;bottom:calc(50% - 14px);width:11px}
+ #quickDrive{min-height:52px;padding:6px 9px;gap:8px}
+ #quickDrive svg{width:20px;height:20px}
+ #quickDrive strong{font-size:21px}
+ #quickDrive small{margin-top:2px;font-size:12px}
+ .startModes{gap:6px}
+ .startModes button{min-height:clamp(50px,14dvh,76px);padding:6px;align-items:center;justify-content:center}
+ .startModes strong{font-size:clamp(18px,2.4vw,24px)}
+ .startModes button span{gap:5px}
+ .startModes small{display:none}
+ .startRadio button,.startLeader{min-height:36px;height:36px;min-width:36px}
+ .startRadio button span{display:flex;align-items:center;gap:10px}
+ .startRadio b{font-size:13px}
+}
+@media(max-width:690px) and (orientation:landscape){
+ .startTools nav svg{height:17px;width:17px}
+ .heroWeather span{max-width:125px}
+ .startModes svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){#welcome *{animation:none!important;transition:none!important}}

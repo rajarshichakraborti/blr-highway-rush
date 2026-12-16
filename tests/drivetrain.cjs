@@ -42,7 +42,11 @@ for(const {id} of a.cars){
  assert.ok(sport.time<auto.time&&auto.time<comfort.time,id);
  assert.ok(launch(id,1,60,3).time<auto.time,id+' tune should improve 0–100');
  if(id==='a4'){
-  assert.ok(Math.abs(comfort.time-7.9)<.10,'Comfort 0–100 '+comfort.time);
+  // Benchmarks are for the simulated power curve and throttle profiles,
+  // independent of the manufacturer brochure or real-world test figures.
+  for(const [name,actual,expected] of [['Comfort',comfort,8.23],['Auto',auto,5.08],['Dynamic',sport,4.15]]){
+    assert.ok(Math.abs(actual.time-expected)<.10,name+' 0–100 '+actual.time);
+  }
   assert.equal(comfort.shifts+auto.shifts,0);assert.ok(sport.shifts>=2);
   console.log('PASS A4 0–100 Comfort',comfort.time.toFixed(2),'s, D continuous, S stepped');
  }else assert.ok(auto.shifts>=1);

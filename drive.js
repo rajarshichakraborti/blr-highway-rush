@@ -42,6 +42,7 @@ function graphicsSettings(){
    '<div class="region">Graphics</div>'+
    presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
    '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
+   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
    (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
 }
 function handlingOptions(inRun){
@@ -52,13 +53,15 @@ function handlingOptions(inRun){
 function settingsSheet(){
  const inRun=mode==='paused';
  if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
- '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+ '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
   presets('drive',driveModes.map((m,i)=>[i,m.name]),prefs.drive)+
   '<p class="note">'+driveModes[prefs.drive].note+'</p>'+steeringSettings()+'<div class="region">Camera</div>'+
-  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
-  '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+
+  presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
+  (inRun?'':'<div class="region">City weather</div>'+presets('weatherMode',[['live','Live city'],['manual','Manual']],prefs.weatherMode||'manual')+
+   '<p class="note"><span id="weatherInfo">'+(typeof cityWeather!=='undefined'?cityWeather.status(cityWeather.cityOf(routes[ri])):'Local weather')+'</span> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo</a></p>')+
+  '<div class="region">Weather</div>'+presets('rain',[[0,'Dry'],[1,'Monsoon']],prefs.rain)+(!inRun?'<div class="region">Dynamic weather</div>'+presets('weatherCycle',[['off','Fixed'],['on','Changing showers']],prefs.weatherCycle||'off'):'')+'<div class="region">Transmission</div>'+presets('gearbox',[['auto','Automatic'],['manual','Manual / paddles']],prefs.gearbox||'auto')+
   (inRun||missionOf(selectedRoute())?'':'<div class="region">Sprint rival</div>'+presets('opponent',[['solo','Solo'],['club','Club'],['pro','Pro']],prefs.opponent)+
    '<p class="note">Beat the marked car to the finish. Avoid contact. A hit costs speed and can damage your car. Missions and long drives are solo.</p>')+
   (inRun?'':btn('nearby',icon('pin')+' Use my location'))+conditionsPanel(inRun)+
@@ -70,6 +73,14 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if((name==='rushMotion'||name==='rushPulse')&&typeof rushFeel!=='undefined')return rushFeel.set(name,value);
+ if(name==='weatherMode'&&mode==='home'&&typeof cityWeather!=='undefined'){
+  cityWeather.setMode(value);showRoute(ri);
+  if(panel==='settings'){const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll}return
+ }
+
+ if(name==='roomContact'){prefs.roomContact=value==='on'?'on':'off';storage.set('prefs',prefs);if(panel==='online')grid.paint();return}
+ if(name==='hornStyle'){if(['city','sport','truck'].includes(value)){prefs.hornStyle=value;storage.set('prefs',prefs);if(panel==='settings')settingsSheet()}return}
  if(name==='gyroSensitivity'&&typeof gyroSteering!=='undefined'){gyroSteering.setSensitivity(value);return}
  if(name==='hudStyle'&&typeof hudStyle!=='undefined'){
    if(!['full','immersive'].includes(value))return;
@@ -113,7 +124,13 @@ function changePref(name,value){
  }
  if((g?.daily||g?.multi)&&name!=='view')return;
 
- prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi&&!g?.tharRun)storage.set('prefs',prefs);
+ if(['rain','light','hour','weatherCycle'].includes(name)){
+  prefs.weatherMode='manual';
+  if(g?.liveWeather){g.liveWeather=false;delete g.wetness}
+ }
+ if(name==='rain'&&g?.weather){g.weather=null;delete g.wetness}
+ if(name==='gearbox'&&g?.motorState)g.motorState.manual=value==='manual';
+ prefs[name]=['drive','autoGas','rain'].includes(name)?Number(value):value;if(!g?.daily&&!g?.multi&&!g?.tharRun)storage.set('prefs',g?.weather?{...prefs,rain:g.weather.base}:prefs);
  if(mode==='home')showRoute(ri);
  else if(g){
   if(name==='light'){g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g)}
@@ -184,7 +201,7 @@ function paintAtlas(){
  const canvas=$('#atlas');if(!canvas||!modal.open)return;
  const live=mode==='paused';
  canvas.dataset.live=String(live);
- drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus);if(live)window.drawTraffic?.($('#flowAtlas'),g)
+ drawRouteMap(canvas,live?g.route:previewRoute(),live?g.dist/g.route.length:0,false,mapFocus,live&&g.multi?duel.mapPeers():[]);if(live)window.drawTraffic?.($('#flowAtlas'),g)
 }
 function stopSheet(){
  const live=mode==='paused',r=live?g.route:previewRoute();
@@ -229,11 +246,11 @@ function setRoute(){
 }
 function syncMap(force=false){
  const now=performance.now();
- if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
+ if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true,-1,g.multi?duel.mapPeers():[]);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
- storage.set('trip',{...(g.fuel?fuel.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,id:g.route.id,ci,tune,dealerPref,prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
+ storage.set('trip',{...(g.service?repairService.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,weather:g.weather?{base:g.weather.base}:null,id:g.route.id,ci,tune,dealerPref,prefs:g.weather?{...prefs,rain:g.weather.base}:prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
 }
 function savedTrip(){
  const trip=storage.get('trip',null);
@@ -269,7 +286,7 @@ function openChallenge(){
  if(['0','1','2'].includes(q.get('drive')))prefs.drive=Number(q.get('drive'));
  if(['clock','route','night','day','dusk'].includes(q.get('light')))prefs.light=q.get('light');
  if(['chase','cockpit'].includes(q.get('view')))prefs.view=q.get('view');
- if(['0','1'].includes(q.get('rain')))prefs.rain=Number(q.get('rain'));
+ if(['0','1'].includes(q.get('rain'))){prefs.rain=Number(q.get('rain'));prefs.weatherMode='manual'}
  prefs.bots=clamp(Math.floor(+q.get('bots'))||1,1,3);
  if(['solo','club','pro'].includes(q.get('opponent')))prefs.opponent=q.get('opponent');
  if(['live','normal','light','empty','jam'].includes(q.get('traffic')))prefs.density=q.get('traffic');

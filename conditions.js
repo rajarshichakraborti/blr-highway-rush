@@ -12,6 +12,7 @@ function localClock(){
  return replayHour()===null?clockText(Date.now(),indiaClock()):fmt(replayHour())+':00'
 }
 function lighting(){
+ if(typeof cityWeather!=='undefined'&&cityWeather.live())return cityWeather.light(cityWeather.cityOf(routes[ri]));
  const h=gameHour();
  return prefs.light==='clock'?h<6||h>=19?'night':h===6||h>=17?'dusk':'day':prefs.light
 }
@@ -34,7 +35,7 @@ function conditionsPanel(inRun){
 document.addEventListener('change',e=>{
  if(e.target.id!=='timeSelect'||mode!=='home')return;
  const choice=+e.target.value;
- prefs.clockZone=choice===-2?'IST':'device';prefs.light='clock';changePref('hour',Math.max(-1,choice))
+ prefs.weatherMode='manual';prefs.clockZone=choice===-2?'IST':'device';prefs.light='clock';changePref('hour',Math.max(-1,choice))
 });
 function updateReport(data){
  const el=$('#flowReport');if(!el)return;
@@ -63,6 +64,7 @@ function driveConditions(g,first=false){
  const now=Date.now();
  if(!first&&now-g.readAt<950)return;
  g.readAt=now;
+ if(typeof cityWeather!=='undefined')cityWeather.refresh(g);
  if(prefs.density==='live'){
   if(first||g.dist-g.feedZ>220||now-g.loadAt>90000){
     g.loadAt=now;g.feedZ=g.dist;roadFeed.load(g.route,g.dist,replayHour())
@@ -73,7 +75,7 @@ function driveConditions(g,first=false){
    g.night=isNight(g.route);g.sky=art(skyName(g.route));prepareWorld(g);g.repaint=true
  }
  g.lightAt=lighting();
- $('#roadTime').textContent=localClock()+' · '+(g.daily?(prefs.rain?'Monsoon':'Dry')+' · Set traffic':feedText(g.reading))
+ $('#roadTime').textContent=localClock()+(indiaClock()?' IST':'')+' · '+(g.liveWeather&&typeof cityWeather!=='undefined'?(cityWeather.status(cityWeather.cityOf(g.route)))+' · ':'')+(g.daily?(prefs.rain?'Monsoon':'Dry')+' · Set traffic':feedText(g.reading))
 }
 // Archival Bengaluru Traffic Police timing sheets via OpenCity and the 2025
 // B.PAC Inner Ring Road audit. These are compressed game phases, never a live light state.

@@ -8,10 +8,13 @@ function setAssist(value){welcome.setAssisted(value)}
 
 const welcome=(()=>{
  let screen,backButton,assist;
+ const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
+ const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
+ function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
  const preferences={
   handling:[['easy','Easy'],['standard','Standard']],
   traffic:[['empty','Clear'],['light','Light'],['normal','Regular'],['live','Adaptive'],['jam','Jam']],
-  weather:[['clock','Auto'],['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
+  weather:[['live','Live city'],['clock','By time'],['route','Route'],['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
  };
  const assisted=()=>assist??=storage.get('assist',true)!==false;
  function setAssisted(value){
@@ -25,37 +28,47 @@ const welcome=(()=>{
     '</select>'+icon('down')+'</label>'
  }
  function tile(action,symbol,label,caption){
-  return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+symbol+
-   '<span><strong>'+label+'</strong><small id="start-'+action+'">'+caption+'</small></span>'+icon('next')+'</button>'
+  return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+
+   '<span>'+symbol+'<strong>'+label+'</strong></span><small id="start-'+action+'">'+caption+'</small></button>'
  }
  function draw(){
-  const road=routes.find(r=>r.id==='east');
+  const road=quickRoad(routes[ri]?.city);
   const garageIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12M6 19v-4l1.6-4.2h8.8L18 15v4H6zm0-4h12M7 20v1m10-1v1"/></svg>';
-  const locateIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
   return '<div class="startStage">'+
-   '<div class="startTools">'+
-     '<div class="startMark"><i class="stripes"></i>Bengaluru<span lang="kn">ಬೆಂಗಳೂರು</span></div>'+
+   '<div class="startTools" role="banner">'+
+     '<h1 class="startBrand" id="startTitle"><i class="stripes"></i><span>Highway <em>Rush</em></span></h1>'+
+     '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
+     '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
-       '<button data-launch="daily" aria-label="Daily challenge">'+icon('timer')+'Daily<span> challenge</span></button>'+
-       '<button data-cmd="radio" title="Choose music" aria-label="Choose music">'+icon('radioIcon')+'<span>Radio</span></button>'+
-       '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>How to play</span></button>'+
+       '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span></button>'+
+       '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
+       '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
      '</nav>'+
    '</div>'+
-   '<h1 id="startTitle" aria-label="BLR Highway Rush"><span>BLR</span> <span>Highway</span> <span>Rush</span></h1>'+
-   '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
-   '<section class="startRun" aria-label="Quick drive setup">'+
-     '<button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
-       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span>'+
-       '<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M4 5l7 7-7 7m10-14 7 7-7 7" stroke-width="3"/></svg>'+
-     '</button>'+
-     '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+   '<div class="launchGrid">'+
+     '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
+     '<div class="heroCarInfo"><div><h2 id="heroCarName"></h2><small id="heroCarVariant"></small></div><button data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'Garage</button></div>'+
+     '<section class="startRun" aria-label="Drive setup">'+
+      '<div class="driveBar"><button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings">'+icon('tuneIcon')+'<span><strong>Drive settings</strong><small id="startSettingsSummary"></small></span></button>'+
+      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">Tilt steering</button></div>'+
+      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
+      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+      '<div class="quickPair"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
+       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span></button>'+
+      '<button id="gateEntry" data-launch="arcade" aria-label="Gate Rush" title="Gate Rush · Arcade sprint">'+icon('bolt')+'<span><strong>Gate Rush</strong><small>Arcade sprint</small></span></button></div>'+
+     '</section>'+
+   '</div>'+
+   '<section class="startModes" aria-label="Game modes">'+
+      tile('online',icon('gamepad'),'Multiplayer','2–4 players · live times')+
+      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
+      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
+      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
+      tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
+      tile('jobs',icon('pin'),'Story Mode','Missions & deliveries')+
    '</section>'+
-   '<section class="startModes" aria-label="More ways to play">'+
-      tile('jobs',icon('timer'),'Missions',errands.length+' timed challenges')+
-      tile('nearby',locateIcon,'Use my location','Weather & nearby routes')+
-      tile('garage',garageIcon,'Garage',cars.length+' cars · '+routes.length+' routes · Darshini')+
-   '</section>'+
+   '<footer class="startBottom"><div id="startRadio" class="startRadio"><button data-cmd="radio" aria-label="Open radio">'+icon('radioIcon')+'<span><small>Highway FM</small><b id="startRadioTrack">Choose a station</b></span></button>'+
+   '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div><button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
   '</div>'
  }
  function show(focus=false){
@@ -63,27 +76,53 @@ const welcome=(()=>{
   const car=cars[ci],hero=screen.querySelector('.startMotor img');
   hero.src='art/'+(car.sprite||car.id)+'.webp';
   hero.alt=car.year+' '+car.name+' '+car.engine;
-  const quick=storage.get('quickDrive',{});
-  for(const name of ['traffic','weather']){
-   const input=screen.querySelector('[name='+name+']');
-   input.value=preferences[name].some(([id])=>id===quick[name])?quick[name]:name==='traffic'?'live':'clock'
-  }
-  screen.querySelector('#quickHandling').value=assisted()?'easy':'standard';
+  screen.querySelector('#heroCarName').textContent=car.name;
+  screen.dataset.longName=String(car.name.length>10);
+  screen.querySelector('#heroCarVariant').textContent=car.year+' · '+car.engine+' · OLX ₹'+car.price+' L';
   $('#home').hidden=true;
   sound.sync();
   screen.hidden=false;
   if(typeof timeLog!=='undefined')timeLog.welcome(screen);
-  paintTime();
+  if(typeof cityCup!=='undefined')cityCup.sync();
+  if(typeof driverProfile!=='undefined')driverProfile.sync();
+  if(typeof festival!=='undefined')festival.sync?.();
+  paintCity();syncOptions();if(typeof rushRadio!=='undefined')rushRadio.syncWelcome?.();
   screen.scrollTop=0;
   if(focus)screen.querySelector('#quickDrive').focus({preventScroll:true})
  }
+ // The welcome controls and the full settings panel share one set of
+ // preferences, so opening the garage or a race never resets them.
+ function syncOptions(){
+  if(!screen||screen.hidden)return;
+  $('#quickTraffic').value=preferences.traffic.some(([id])=>id===prefs.density)?prefs.density:'live';
+  $('#quickWeather').value=(typeof cityWeather!=='undefined'&&cityWeather.live())?'live':prefs.rain?'rain':preferences.weather.some(([id])=>id===prefs.light)?prefs.light:'clock';
+  $('#quickHandling').value=assisted()?'easy':'standard';
+  $('#startSettingsSummary').textContent=driveModes[prefs.drive].name+' · '+(prefs.view==='cockpit'?'Cockpit':'Chase');
+  if(typeof gyroSteering!=='undefined'){const el=$('#quickGyro'),info=$('#quickGyroInfo');if(el){el.setAttribute('aria-pressed',String(gyroSteering.isEnabled()));el.setAttribute('aria-label','Tilt steering · '+(gyroSteering.isEnabled()?'on':'off'))}if(info)info.textContent=gyroSteering.info()}
+  paintTime();
+ }
  function paintTime(){
   if(!screen||screen.hidden)return;
-  const weather=$('#quickWeather').value,now=new Date(),h=now.getHours();
-  const clock=String(h).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  const tag=$('#dayLabel');
-  if(tag)tag.textContent=weather==='clock'?'Sky · '+clock:'Sky';
-  screen.dataset.sky=weather==='clock'?(h>=19||h<6?'night':h>=17||h===6?'dusk':'day'):weather
+  const weather=$('#quickWeather').value,tag=$('#dayLabel');
+  if(tag)tag.textContent='Weather';
+  const time=$('#heroClock');if(time)time.textContent=localClock()+(typeof indiaClock==='function'&&indiaClock()?' IST':'');
+  screen.dataset.sky=prefs.rain?'rain':lighting();
+  const status=$('#cityWeatherStatus');
+  if(status&&typeof cityWeather!=='undefined')status.textContent=cityWeather.status(cityWeather.cityOf(routes[ri]))
+
+ }
+ function applyQuick(name,value){
+  if(name==='handling')setAssisted(value==='easy');
+  else if(name==='traffic')changePref('density',value);
+  else if(name==='weather'){
+   // The combined shortcut is intentional; independent lighting, time
+   // and rain remain available in Drive settings.
+   if(value==='live'&&typeof cityWeather!=='undefined')cityWeather.setMode('live');
+   else {prefs.weatherMode='manual';prefs.rain=Number(value==='rain');prefs.light=value==='rain'?'day':value}
+   storage.set('prefs',prefs);
+   showRoute(ri);
+  }
+  syncOptions();
  }
  function garage(){
   screen.hidden=true;
@@ -93,13 +132,13 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
+  if(['cup','events','league','arcade'].includes(action)){command(action);return}
   garage();
+  if(action!=='jobs'&&typeof career!=='undefined'){career.setBrowse(false);if(prefs.job)clearJob();career.refresh()}
   if(action==='quick'){
-   const weather=$('#quickWeather').value;
-   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo',
-    density:$('#quickTraffic').value,hour:-1,clockZone:'device',light:weather==='rain'?'day':weather,rain:Number(weather==='rain')});
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
    storage.set('prefs',prefs);
-   showRoute(routes.findIndex(r=>r.id==='east'));
+   showRoute(routes.indexOf(quickRoad($('#rushCity').value)));
    command('start')
   }else if(action!=='garage')command(action)
  }
@@ -138,23 +177,33 @@ const welcome=(()=>{
    if(button){event.stopPropagation();launch(button.dataset.launch)}
   });
   screen.addEventListener('change',event=>{
-   paintTime();
-   if(event.target.name==='handling')setAssisted(event.target.value==='easy');
-   else storage.set('quickDrive',{traffic:$('#quickTraffic').value,weather:$('#quickWeather').value})
+   if(event.target.name==='city'){if(typeof career!=='undefined')career.setBrowse(false);Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false});showRoute(routes.indexOf(quickRoad(event.target.value)));paintCity();syncOptions();return}
+   if(preferences[event.target.name])applyQuick(event.target.name,event.target.value)
   });
   window.addEventListener('keydown',keydown,true);
   window.addEventListener('hashchange',()=>{
    if(!screen.hidden&&/ghost=|daily=/.test(window.location.hash))garage()
   });
-  const refresh=()=>{if(!document.hidden&&mode==='home')paintTime()};
+  const refresh=()=>{if(!document.hidden&&mode==='home'){paintTime();if(typeof cityWeather!=='undefined')cityWeather.syncHome(routes[ri])}};
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
   if(typeof window.setInterval==='function')window.setInterval(refresh,10000);
   const url=new URL(window.location.href);
-  if(!fromSetup&&!['play','car','fm','sponsor','room','daily','race'].some(key=>url.searchParams.has(key))
-   &&!/ghost=|daily=|route=/.test(url.hash))show()
+  if(!fromSetup&&!['play','car','fm','sponsor','room','league','daily','race'].some(key=>url.searchParams.has(key))
+   &&!/ghost=|daily=|route=/.test(url.hash)){
+   // Import the old separate quick-drive choices once for existing users.
+   if(!storage.get('unifiedDrivePrefs',false)){
+    const quick=storage.get('quickDrive',{});
+    if(preferences.traffic.some(([id])=>id===quick.traffic))prefs.density=quick.traffic;
+    if(preferences.weather.some(([id])=>id===quick.weather)&&quick.weather!=='clock'&&quick.weather!=='live'){
+     prefs.weatherMode='manual';prefs.rain=Number(quick.weather==='rain');prefs.light=quick.weather==='rain'?'day':quick.weather
+    }
+    storage.set('prefs',prefs);storage.set('unifiedDrivePrefs',true);showRoute(ri)
+   }
+   show()
+  }
  }
- return {boot,assisted,setAssisted}
+ return {boot,assisted,setAssisted,show,syncOptions}
 })();
 
 ;
@@ -164,7 +213,7 @@ const welcome=(()=>{
 // Recent photo poses only. A drive owns its history through a weak key, so
 // replacing the live race releases the whole buffer without a teardown hook.
 const driveMemory=(()=>{
- const history=new WeakMap(),limit=80,period=.1;
+ const history=new WeakMap(),limit=300,period=.1;
  // Reserve one slot for a sample at the live instant. Scrubbing one step
  // back must always show a strictly earlier moment.
  const capacity=limit+1;
@@ -195,15 +244,16 @@ const driveMemory=(()=>{
   return seen
  }
  function pose(g){
-  const m=g.motorState,f=g.fuel;
+  const m=g.motorState,f=g.service;
   return {
-   time:g.time,dist:g.dist,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
+   time:g.time,dist:g.dist,charge:g.charge,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
    longG:g.longG,drift:g.drift,boost:g.boost,brake:g.brake,assistBraking:g.assistBraking,
    wall:g.wall,rough:g.rough,flash:g.flash,bump:g.bump,surge:g.surge,lensTime:g.time,
    checkpoint:g.checkpoint,hpIndex:g.hpIndex,checkIndex:g.checkIndex,workIndex:g.workIndex,
-   hits:g.hits,passes:g.passes,damage:damage(g.damage),
-   motorState:m&&{heat:m.heat,gear:m.gear,rpm:m.rpm,rev:m.rev,cvt:m.cvt},
-   fuel:f&&{kind:f.kind,level:f.level,next:f.next,stations:f.stations},
+   feel:g.feel&&{...g.feel},
+   hits:g.hits,passes:g.passes,damage:damage(g.damage),wiper:g.wiper,wipeClock:g.wipeClock,indicator:g.indicator,
+   motorState:m&&{manual:m.manual,heat:m.heat,gear:m.gear,rpm:m.rpm,rev:m.rev,cvt:m.cvt},
+   service:f&&{next:f.next,stations:f.stations},
    trafficFlow:g.trafficFlow&&{time:g.trafficFlow.time},
    traffic:traffic(g.traffic||[],g.dist),streetUsers:g.streetUsers?.map(actor),
    pursuit:actor(g.pursuit),rival:actor(g.rival),extraRivals:g.extraRivals?.map(actor),
@@ -236,6 +286,24 @@ const driveMemory=(()=>{
   if(!(index>0))return g;
   const h=history.get(g);
   const saved=h.frames[(h.head-index-skip(h,g)+capacity)%capacity];
+  return view(g,saved)
+ }
+ // Clip references are immutable snapshots already in the ring. Keep at most
+ // 36 of them per saved moment, even after the next 30 s overwrite the ring.
+ function clip(g,from,to){
+  const h=g&&!g.multi&&history.get(g);
+  if(!h?.count)return null;
+  const frames=[];
+  for(let n=1;n<=h.count&&frames.length<36;n++){
+   const f=h.frames[(h.head-n+capacity)%capacity];
+   if(f.time<from)break;
+   if(f.time<=to)frames.push(f)
+  }
+  if(frames.length<7)return null;
+  frames.reverse();
+  return {length:frames.length,at:(run,n)=>view(run,frames[n])}
+ }
+ function view(g,saved){
   // Give renderers a fresh pose even when revisiting the same frame. Never
   // retain scene data, user input, GPS, network identities or a full game.
   const frame=pose(saved);
@@ -246,7 +314,7 @@ const driveMemory=(()=>{
   frame.lights=g.lights;frame.holes=g.holes;frame.works=g.works;frame.speedChecks=g.speedChecks;
   return frame
  }
- return {step,length,at}
+ return {step,length,at,clip}
 })();
 
 ;
@@ -321,8 +389,8 @@ const drivePhoto=(()=>{
    redraw=0;gesture=null;stopReplay();
    sheetNode.close();$('#race').classList.remove('framing');
    prefs.view=session.oldView;
-   world.style.transform='';world.style.transformOrigin='';delete g.photo;session=null;
-   drawFrame(g);openPage('pause')
+   world.style.transform='';world.style.transformOrigin='';const page=session.returnPage;delete g.photo;session=null;
+   drawFrame(g);openPage(page)
  }
  function capture(){
    if(!session)return;
@@ -416,10 +484,10 @@ const drivePhoto=(()=>{
    return d
  }
  function open(){
-   if(mode!=='paused'||!g||g.multi||session)return;
+   if(!['paused','done'].includes(mode)||!g||g.multi||session)return;
    dismiss();panel='photo';
    sheetNode??=controls();
-   session=g.photo={gl:world.dataset.renderer==='webgl2',yaw:325,elevation:.19,zoom:1,
+   session=g.photo={returnPage:mode==='done'?'result':'pause',gl:world.dataset.renderer==='webgl2',yaw:325,elevation:.19,zoom:1,
     cockpit:prefs.view==='cockpit',oldView:prefs.view,stamp:true,
     frames:typeof driveMemory!=='undefined'?driveMemory.length(g):0,offset:0};
    sheetNode.querySelector('.memoryBar').hidden=!session.frames;
@@ -759,6 +827,27 @@ const timeLog=(()=>{
      (diff?'<small class="'+(diff<0?'faster':'slower')+'">'+(diff<0?'−':'+')+(Math.abs(diff)/100).toFixed(2)+' s</small>':'')+'</div>'
    }).join('')+'</details>'
  };
+ // Compare against the existing replay in memory. No drive-log entry is created.
+ function cupDebrief(run,tape){
+  const s=states.get(run),marks=run.route.marks;
+  if(!s||s.marks.length!==marks.length-1)return '';
+  const raw=Math.round(run.time*100);
+  const splits=s.marks.map((a,i)=>(s.marks[i+1]??raw)-a);
+  let prior;
+  if(tape?.frames?.length){
+   const frames=tape.frames;
+   let i=1;
+   const times=marks.map((z,k)=>{
+    if(!k)return 0;
+    if(k===marks.length-1)return Math.round(tape.time*100);
+    while(i<frames.length-1&&frames[i].z<z)i++;
+    const a=frames[i-1],b=frames[i],part=(z-a.z)/(b.z-a.z||1);
+    return Math.round(100*(a.t+part*(b.t-a.t)))
+   });
+   prior={splits:times.slice(1).map((t,j)=>t-times[j])}
+  }
+  return '<section class="logCoach">'+note(run,s,splits,prior)+splitTable(run,splits,prior)+'</section>'
+ }
  function prompt(entry,home=false,spot=false){
   const context=home||spot?'<span>'+html(entry.name)+' · '+clock(entry.cs)+'</span>':'';
   const publicOption=home&&entry.daily&&entry.daily===today()&&typeof dailyBoard!=='undefined'&&dailyBoard.enabled;
@@ -819,13 +908,13 @@ const timeLog=(()=>{
  }
  function welcome(screen){
   screen.querySelector('#homeLogAsk')?.remove();
-  const target=screen.querySelector('.startRun');
+  const target=screen.querySelector('.startStage');
   if(!target)return;
   const saved=pending();
   if(!saved)return;
   if(offer&&(offer.key!==saved.key||offer.cs!==saved.cs))return;
   offer??=saved;
-  target.insertAdjacentHTML('afterbegin',prompt(offer,true))
+  target.insertAdjacentHTML('beforeend',prompt(offer,true))
  }
  function darshini(){
   // Reuse the in-memory finish if the player took a detour to the garage.
@@ -892,5 +981,1791 @@ const timeLog=(()=>{
   if(home)$('#quickDrive')?.focus({preventScroll:true});
   return true
  }
- return {step,result,welcome,darshini,history,action}
+ return {step,result,welcome,darshini,history,action,cupDebrief}
+})();
+
+;
+/* career.js */
+'use strict';
+// Device-local progression. Prices are fictional gameplay credits, not vehicle listing prices.
+// The starter car is always owned; fixed-spec daily and invite races are temporary loaners.
+const career=(()=>{
+ const starters=['a4','compass','octavia'];
+ let browse=false;
+ const active=()=>browse||(typeof selectedRoute==='function'&&typeof missionOf==='function'&&!!missionOf(selectedRoute()));
+ function setBrowse(v){browse=!!v}
+ const prices={a4:0,rapid:9000,city:10500,compasspetrol:14500,compass:0,q3:22000,a6:26000,q7old:31000,octavia:0,merc:40000,q5:48000,bmw:55000,q7:59000,macan:75000,cayenne:85000};
+ const rewards={courier:3200,documents:4300,kolkatafood:5800,kolkataart:6400,kolkatajazz:6800,breakfast:4600,bar:5200,friend:5500,concert:7300,drop:6200,pickup:6500,sapa:8000,bsf:3900,cooke:4200,sol55:4800};
+ const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+ const price=c=>prices[c.id]??60000;
+ function read(){
+   const d=storage.get('careerV1',null)||{};
+   const valid=new Set(cars.map(c=>c.id));
+   return {cash:Number.isFinite(d.cash)?Math.max(0,Math.floor(d.cash)):2500,
+    owned:[...new Set([...starters.filter(id=>valid.has(id)),...(Array.isArray(d.owned)?d.owned.filter(id=>valid.has(id)):[])])],
+    jobs:d.jobs&&typeof d.jobs==='object'&&!Array.isArray(d.jobs)?d.jobs:{},
+    upgrades:d.upgrades&&typeof d.upgrades==='object'&&!Array.isArray(d.upgrades)?d.upgrades:{},
+    races:Number.isFinite(d.races)?Math.max(0,Math.floor(d.races)):0};
+ }
+ const save=d=>storage.set('careerV1',d);
+ const owns=c=>read().owned.includes(c.id);
+ const payout=m=>rewards[m.id]??3500;
+ const chapter=d=>Object.keys(d.jobs).length>=6?'Veteran':Object.keys(d.jobs).length>=3?'Trusted driver':'New driver';
+ function banner(){
+   const d=read();
+   return '<div class="careerSummary"><div><span>Wallet · game money</span><strong>'+money(d.cash)+'</strong></div><div><span>Garage</span><strong>'+d.owned.length+' / '+cars.length+'</strong></div><div><span>Career</span><strong>'+chapter(d)+'</strong></div></div>';
+ }
+ function refresh(){
+   const d=read(),c=cars[ci],story=active(),own=d.owned.includes(c.id),el=$('#careerWallet');
+   if(el){el.hidden=!story;el.textContent=money(d.cash)+' · '+d.owned.length+' owned'}
+   const purchase=$('#careerPurchase');
+   if(purchase){purchase.hidden=!story||own;purchase.textContent='Unlock · '+money(price(c));}
+   const workshop=$('#careerWorkshop');if(workshop)workshop.hidden=!story||!own;
+   for(const tile of $$('.car')){
+     const v=cars[+tile.dataset.car];if(!v)continue;
+     const locked=story&&!d.owned.includes(v.id);tile.classList.toggle('lockedCar',locked);
+     const label=tile.querySelector?.('.careerStatus');if(label){label.hidden=!story;label.textContent=locked?money(price(v)):starters.includes(v.id)?'STARTER':'OWNED'}
+   }
+   const go=$('#raceoptions .primary');
+   if(go){const route=selectedRoute(),job=!!missionOf(route),long=route.longDrive;go.dataset.locked=story&&!own?'true':'false';go.dataset.cmd=story&&!own?'careerUnlock':job||long&&!story?'grid':story?'jobs':'raceMode';go.innerHTML=icon('flag')+(story&&!own?'Unlock car':job?'Start mission':story?'Choose mission':long?'Start drive':'Race Mode');}
+   const l=$('#careerCarState');if(l){l.hidden=!story;l.textContent=own?(starters.includes(c.id)?'STORY · STARTER CAR':'STORY · OWNED'):'STORY · LOCKED · '+money(price(c))+' game credits';
+     if(story&&own&&typeof driverProfile!=='undefined'&&driverProfile.read().club&&typeof tune!=='undefined'&&tune!==2)l.textContent+=' · Club Stage 1'
+   }
+ }
+ function unlock(){
+   const c=cars[ci],d=read(),cost=price(c);
+   if(d.owned.includes(c.id)){dismiss();refresh();return true}
+   panel='careerUnlock';
+   sheet('Unlock '+c.name,banner()+'<div class="careerUnlock"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+money(cost)+'</strong><span>Permanent garage unlock</span></div>'+
+    (d.cash>=cost?btn('careerBuy','Buy for '+money(cost),true):'<p>Earn '+money(cost-d.cash)+' more by completing story missions.</p>'+btn('jobs','Earn money in Story Mode',true))+
+    btn('careerOwned','Choose an owned car')+btn('close','Back to garage'));
+   return false
+ }
+ function buy(){
+   const d=read(),c=cars[ci],cost=price(c);
+   if(d.owned.includes(c.id)||d.cash<cost)return unlock();
+   d.cash-=cost;d.owned.push(c.id);save(d);dismiss();showCar(ci);showRoute(ri);refresh();
+   panel='careerBought';sheet('Added to your garage',banner()+'<p>'+c.name+' is yours. Take it into Story Mode.</p>'+btn('jobs','Choose a mission',true)+btn('close','Back to garage'))
+ }
+ function award(g,m,success){
+   if(g.careerPaid)return g.careerReward||'';
+   g.careerPaid=true;
+   if(!m||!success||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
+   const d=read();
+   let pay=0,bonus=0;
+   if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}
+   else return '';
+   d.cash+=pay+bonus;save(d);
+   if(typeof driverProfile!=='undefined')driverProfile.delivered(g);
+   g.careerReward='<div class="careerReward"><span>'+(m?'Delivery payment':'Race prize')+(bonus?' + '+(m?'first completion':'clean driving')+' bonus':'')+'</span><strong>+'+money(pay+bonus)+'</strong><small>Wallet '+money(d.cash)+'</small></div>';
+   return g.careerReward
+ }
+ function raceMode(){
+   if(mode!=='home')return;
+   setBrowse(false);clearJob();
+   panel='careerRace';
+   sheet('Race Mode','<p>Choose a race type. All '+cars.length+' cars are free to select. Career money and unlocks stay in Story Mode.</p>'+
+      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–4 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
+ }
+ const parts={tyres:['Sport tyres',2200],brakes:['Performance brakes',1800],suspension:['Suspension kit',2400]};
+ function upgrades(c){const u=read().upgrades[c.id]||{};return Object.fromEntries(Object.keys(parts).map(k=>[k,Math.max(0,Math.min(2,Math.floor(Number(u[k])||0)))]))}
+ function repairCost(d){return Math.ceil(Math.max(0,Number(d)||0)/5)*85}
+ function charge(cost){const d=read(),paid=Math.min(d.cash,Math.max(0,Math.round(cost)));d.cash-=paid;save(d);return paid}
+ function workshop(){
+   const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
+   panel='workshop';sheet(c.name+' · Workshop',banner()+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
+     Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
+     (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('close','Back to garage',true));
+ }
+ function action(cmd){
+   if(cmd==='careerGarage'){setBrowse(true);dismiss();showCar(ci);showRoute(ri);return true}
+   if(cmd==='careerWorkshop'){if(active())workshop();return true}
+   if(cmd.startsWith('upgrade-')&&panel==='workshop'){
+     const k=cmd.slice(8),c=cars[ci],d=read();if(!parts[k]||!owns(c))return true;
+     const u=upgrades(c),cost=parts[k][1]*(1+u[k]);
+     if(u[k]<2&&d.cash>=cost){d.cash-=cost;u[k]++;d.upgrades[c.id]=u;save(d)}workshop();return true
+   }
+   if(cmd==='resell'&&panel==='workshop'&&!starters.includes(cars[ci].id)){
+     panel='sellConfirm';sheet('Sell '+cars[ci].name+'?', '<p>Receive '+money(Math.floor(price(cars[ci])*.65))+' in game money. Installed upgrades are not refunded.</p>'+btn('sellConfirm','Confirm sale',true)+btn('careerWorkshop','Keep car'));return true
+   }
+   if(cmd==='sellConfirm'&&panel==='sellConfirm'){
+     const c=cars[ci],d=read();if(!starters.includes(c.id)&&d.owned.includes(c.id)){
+       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];d.cash+=Math.floor(price(c)*.65);save(d);
+       dismiss();showCar(cars.findIndex(c=>c.id==='a4'));showRoute(ri);refresh()
+     }return true
+   }
+   if(cmd==='careerBuy'){buy();return true}
+   if(cmd==='careerUnlock'){if(active())unlock();return true}
+   if(cmd==='careerOwned'){
+     const d=read();dismiss();showCar(cars.findIndex(c=>d.owned.includes(c.id)));showRoute(ri);return true
+   }
+   if(cmd==='raceMode'){raceMode();return true}
+   if(cmd==='careerBots'||cmd==='careerOnline'||cmd==='careerFree'){
+     setBrowse(false);prefs.job=null;if(cmd!=='careerFree'){prefs.longDrive=false;prefs.section=null;}
+     prefs.opponent=cmd==='careerFree'?'solo':'club';prefs.bots=cmd==='careerFree'?1:3;
+     if(cmd!=='careerFree'&&prefs.density==='jam')prefs.density='live';storage.set('prefs',prefs);showRoute(ri);
+     grid.show(cmd==='careerOnline');return true
+   }
+   return false
+ }
+ return {active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
+})();
+
+;
+/* simulation.js */
+'use strict';
+// Simulation enhancements are opt-in for weather and stock for ranked races.
+const roadSim=(()=>{
+ function setup(g,saved,challenge){
+   g.roadSim=!g.daily&&!g.multi&&!g.mission&&!challenge;
+   g.upgrades=g.mission&&typeof career!=='undefined'?career.upgrades(g.car):{};
+   g.wiper=1;g.wipeClock=0;g.indicator=0;
+   if(g.roadSim&&!g.liveWeather&&prefs.weatherCycle==='on'){
+     g.weather={base:saved?.weather?.base??prefs.rain,wet:!!prefs.rain};g.wetness=prefs.rain?1:0
+   }
+   g.police=null;g.policeCleared=0;
+ }
+ function restore(g){if(g?.weather){prefs.rain=g.weather.base;g.weather=null}}
+ function step(g,dt){
+   if(g.wiper)g.wipeClock+=dt;
+   if(typeof cityWeather!=='undefined')cityWeather.step(g,dt);
+   if(g.indicator&&g.time>g.indicatorUntil)g.indicator=0;
+   if(g.weather){
+     // Predictable alternating dry and wet periods, with gradually changing adhesion.
+     const phase=(g.time+g.route.length%17)%77,wet=phase>=24&&phase<55;
+     const desired=wet?1:0;
+     g.wetness+=(desired-g.wetness)*(1-Math.exp(-dt*.12));
+     if(wet!==g.weather.wet){g.weather.wet=wet;prefs.rain=+wet;message(wet?'Rain arriving · grip falling':'Showers clearing · road drying','bonus',2)}
+   }
+   // Police response is a fictional local pursuit after repeated speed checks.
+   // It follows at a safe distance, never rams or interferes with multiplayer.
+   if(!g.roadSim||g.tharRun)return;
+   const count=g.challans?.repeat||0;
+   if(!g.police&&count>g.policeCleared){
+     g.police={police:true,type:'cab',z:Math.max(0,g.dist-28),x:g.x,v:g.v,stop:0,hidden:false};
+     message('Police pursuing · pull over and stop','hit',2.5)
+   }
+   const p=g.police;if(!p)return;
+   p.v+=(Math.max(0,g.v+(g.dist-p.z-12)*1.4)-p.v)*Math.min(1,dt*2);
+   p.z=Math.max(0,Math.min(g.dist-7,p.z+p.v*dt/3.6));p.x+=(g.x-p.x)*Math.min(1,dt*.75);
+   p.stop=g.v<8?p.stop+dt:0;
+   if(p.stop>=3){
+     const paid=g.mission?career.charge(750):0;g.policeCleared=count;g.police=null;
+     message('Police stop complete · '+(paid?'₹'+paid+' game fine':'fine waived'),'bonus',2);
+   }
+ }
+ function hud(g){
+   const controls=$('#simControls');if(!controls)return;
+   controls.hidden=false;
+   const lock=g.multi||g.daily;
+   for(const k of ['gearUp','gearDown','gearAuto'])controls.querySelector('[data-cmd='+k+']').hidden=!!lock;
+   const gear=$('#gearState'),wiper=$('#wiperState');
+   gear.textContent=g.motorState?.manual?'M'+g.motorState.gear:'AUTO';
+   wiper.textContent=['WIPER OFF','WIPER AUTO','WIPER FAST'][g.wiper??1];
+   for(const [cmd,d] of [['turnL',-1],['turnR',1]])controls.querySelector('[data-cmd='+cmd+']').setAttribute('aria-pressed',String(g.indicator===d));
+   const police=$('#policeStatus');police.hidden=!g.police;
+   if(g.police)police.textContent='🚨 POLICE · '+(g.v<8?'Hold stop '+Math.ceil(3-g.police.stop)+'s':'Stop safely');
+ }
+ function action(cmd){
+   if(!['gearDown','gearUp','gearAuto','wipers','turnL','turnR','tow'].includes(cmd))return false;
+   if(!g)return true;
+   if(cmd==='tow'){if(mode==='paused'&&repairService.tow(g)){resume();message('Recovery truck · repairing car','bonus',2)}return true}
+   if(!['drive','count'].includes(mode)||modal.open)return true;
+   if(cmd==='wipers'){g.wiper=((g.wiper??1)+1)%3;g.wipeClock=0}
+   if(cmd==='turnL'||cmd==='turnR'){const d=cmd==='turnL'?-1:1;g.indicator=g.indicator===d?0:d;g.indicatorUntil=g.time+12}
+   if(cmd==='gearAuto'&&!g.multi&&!g.daily){g.motorState.manual=!g.motorState.manual}
+   if(cmd==='gearUp'||cmd==='gearDown'){if(!powertrain.shift(g,cmd==='gearUp'?1:-1)&&!g.multi&&!g.daily)message('Downshift blocked · RPM too high','hit',.8)}
+   hud(g);return true
+ }
+ return {setup,restore,step,hud,action}
+})();
+
+;
+/* drama.js */
+'use strict';
+// Race presentation only. This module never changes the simulation, the input
+// axis, the race clock, opponent positions, or the recorded path.
+const rushFeel=(()=>{
+ const media=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+ let options;
+ function settingsValue(){
+   // game.js initializes storage after this script loads.
+   if(!options){
+     const saved=typeof storage==='undefined'?{}:storage.get('raceFeedback',{});
+     options={motion:['auto','cinema','steady'].includes(saved?.motion)?saved.motion:'auto',haptics:saved?.haptics==='off'?'off':'on'}
+   }
+   return options
+ }
+ function calm(){const v=settingsValue().motion;return v==='steady'||(v==='auto'&&!!media?.matches)}
+ const supported=()=>typeof globalThis.navigator?.vibrate==='function';
+ function settings(){
+  const v=settingsValue();
+  return '<div class="region">Camera motion</div>'+presets('rushMotion',[['auto','Auto'],['cinema','Sport'],['steady','Steady']],v.motion)+
+    '<p class="note feelHelp">Auto follows your device’s reduced motion setting. Sport increases acceleration, bump and close-pass effects. Steady keeps the lens fixed.</p>'+
+    (supported()?'<div class="region">Vibration</div>'+presets('rushPulse',[['on','Road feedback'],['off','Off']],v.haptics):'')
+ }
+ function set(name,value){
+   const v=settingsValue();
+   if(name==='rushMotion'&&['auto','cinema','steady'].includes(value))v.motion=value;
+   else if(name==='rushPulse'&&['on','off'].includes(value))v.haptics=value;
+   else return;
+   storage.set('raceFeedback',v);
+   if(name==='rushPulse'&&supported()){
+     if(value==='off'){try{globalThis.navigator.vibrate(0)}catch{}}
+     else pulse('tap')
+   }
+   if(panel==='settings')settingsSheet()
+ }
+ let mutedUntil=0;
+ const patterns={tap:10,impact:[26,25,40],hole:[16,34,12],shift:9,kerb:15,pass:11,grip:19};
+ function pulse(event){
+   if(!supported()||settingsValue().haptics==='off'||!Object.hasOwn(patterns,event))return;
+   if(globalThis.document?.hidden)return;
+   const now=performance.now();
+   if(now<mutedUntil&&event!=='impact')return;
+   mutedUntil=now+(event==='impact'?350:event==='tap'?64:210);
+   try{globalThis.navigator.vibrate(patterns[event])}catch{}
+ }
+ const unit=n=>Math.max(0,Math.min(1,n));
+ function state(g){
+   return g.feel??={lastGear:g.motorState?.gear||1,gearHit:0,sliding:false,holes:g.potholes||0,
+     lastBump:0,heave:0,vertical:0,secondAxle:0,kick:0,pitch:0,pitchRate:0,smoke:0,
+     cutTime:-10,cutDir:0,cutPower:0,pan:0,stretch:0,finish:0}
+ }
+ function pass(g,t){
+   if(g.v<65||g.inv||t.hit||!Number.isFinite(t.x))return;
+   const s=state(g);
+   if(g.time-s.cutTime<1)return;
+   s.cutTime=g.time;s.cutDir=Math.sign(t.x-g.x);
+   s.cutPower=.45+.55*unit((g.v-65)/110);
+   pulse('pass')
+ }
+ function step(g,dt){
+   if(!dt||dt<0)return;
+   const s=state(g),v=g.v,speed=v/3.6,gear=g.motorState?.gear;
+   if(gear&&s.lastGear!==gear){
+     if(gear>s.lastGear&&!g.motorState.cvt&&v>30&&!g.brake){
+       s.gearHit=1;
+       if((g.motorState.rev||0)>.45||g.boost)pulse('shift')
+     }
+     s.lastGear=gear
+   }
+   s.gearHit*=Math.exp(-dt*13);
+   const brake=g.brake||g.assistBraking;
+   const slide=Math.max(Math.abs(g.drift||0),g.slip||0);
+   if(!s.sliding&&slide>.52&&v>42){s.sliding=true;pulse('grip')}
+   if(slide<.19)s.sliding=false;
+   const intensity=unit(Math.max(0,slide-.16)*1.45+(brake?unit((v-87)/98)*.67:0)+(g.a4TractionLoss||0)*.23);
+   s.smoke+=(unit((v-16)/45)*intensity-s.smoke)*(1-Math.exp(-dt*(intensity>s.smoke?14:4)));
+   // Wheel impacts excite the front axle first. The back wheels reach the
+   // same bump after the wheelbase has travelled through the contact patch.
+   const bump=g.bump||0,hole=(g.potholes||0)>s.holes;
+   if(hole||bump>s.lastBump+.12){
+     const magnitude=unit(bump)*(.4+.6*unit(v/95));
+     s.vertical+=magnitude*.87;s.pitchRate-=magnitude*.18;
+     s.kick=magnitude;s.secondAxle=g.dist+((g.car.weight||1500)>1900?2.96:2.72);
+     if(hole)pulse('hole');else if(g.onShoulder||g.rough)pulse('kerb')
+   }
+   s.holes=g.potholes||0;s.lastBump=bump;
+   if(s.kick&&g.dist>=s.secondAxle){
+     s.vertical+=s.kick*.63;s.pitchRate+=s.kick*.13;s.kick=0
+   }
+   const mass=g.car.weight||1600;
+   const stiffness=(1700/mass)*(1+.13*(g.upgrades?.suspension||0));
+   const road=g.rough?.008*Math.sin(g.dist*1.75)*unit(speed/11):0;
+   s.vertical+=dt*(144*stiffness*(road-s.heave)-13*s.vertical);
+   s.heave+=dt*s.vertical;
+   const load=Math.max(-1,Math.min(.85,g.longG||0))-.13*s.gearHit;
+   s.pitchRate+=dt*(95*stiffness*(load*.025-s.pitch)-14*s.pitchRate);
+   s.pitch+=dt*s.pitchRate;
+   // A photo finish opens the lens briefly to keep the other car visible.
+   // A plain finish or distant opponent has no camera cut.
+   const left=g.route.length-g.dist;
+   let rival=null;
+   if(left<72&&v>22){
+     const consider=o=>{if(o&&!o.hidden&&Number.isFinite(o.x)&&Math.abs(o.z-g.dist)<11&&(!rival||Math.abs(o.z-g.dist)<Math.abs(rival.z-g.dist)))rival=o};
+     consider(g.rival);for(const other of g.extraRivals||[])consider(other)
+   }
+   const chase=rival?unit((72-left)/45)*unit((11-Math.abs(rival.z-g.dist))/6):0;
+   s.finish+=(chase-s.finish)*(1-Math.exp(-dt*9));
+   const age=(g.time-s.cutTime)/.76;
+   const fly=age>0&&age<1?Math.sin(Math.PI*age)**2*s.cutPower:0;
+   const side=rival?Math.max(-.34,Math.min(.34,(rival.x-g.x)*.093))*s.finish:0;
+   s.pan+=(side+s.cutDir*.14*fly-s.pan)*(1-Math.exp(-dt*13));
+   s.stretch=.036*fly+.071*s.finish
+ }
+ const still={gain:0,pitch:0,heave:0,pan:0,zoom:0};
+ function lens(g,cabin){
+   if(calm()||g.photo?.gl)return still;
+   const s=g.feel;
+   if(!s||!Number.isFinite(s.stretch))return {gain:1,pitch:0,heave:0,pan:0,zoom:0};
+   const gain=(settingsValue().motion==='cinema'?1.38:1)*(cabin?.76:1);
+   return {gain:1,pitch:s.pitch*gain,heave:s.heave*gain,pan:s.pan*gain*(cabin?.45:1),
+     zoom:Math.max(-.038,Math.min(.12,(s.pitch*1.38+s.stretch)*gain))}
+ }
+ // Lamp condition is coupled to existing cosmetic damage; no permanent
+ // changes to the car, and a service instantly restores both reflectors.
+ function lamp(g,side){
+   const d=g.damage;if(!d)return 1;
+   return 1-.69*unit(((d.front||0)*.68+((side<0?d.left:d.right)||0)*.64-12)/54)
+ }
+ let cloud,glint;
+ function tyre(c,g,x,y,width,wet,detail){
+   const state=g.feel;
+   if(!state||calm()||width<8)return;
+   const mix=wet?unit((g.v-24)/145)*.55+state.smoke*.35:state.smoke;
+   if(mix<.045)return;
+   if(!cloud)cloud=makeTile(80,80,b=>{
+     const r=b.createRadialGradient(40,40,0,40,40,40);
+     r.addColorStop(0,'#d1dbe3');r.addColorStop(.54,'#bac9d585');r.addColorStop(1,'#a6bac400');
+     b.fillStyle=r;b.fillRect(0,0,80,80)
+   });
+   c.save();
+   const n=detail?7:3;
+   for(const side of [-1,1])for(let j=0;j<n;j++){
+     const t=(j/n+g.time*1.66+.13*side+1)%1;
+     const spread=.19+.62*t,size=spread*width;
+     const px=x+width*(side*(.39+t*.21+.08*t*Math.sin(4.72*j+side))-.053*(g.vx||0)*t);
+     const py=y+width*(t*(wet?.49:.36)-.042-(wet?.12:.30)*t*t);
+     c.globalAlpha=unit(.39*mix*(1-t));
+     c.drawImage(cloud,px-size/2,py-size*.45,size,size*(wet?.64:.9))
+   }
+   c.restore()
+ }
+ // Broken reflections from headlamps stretch toward the driver as the
+ // road gets closer. Glints use world distance to stay put when stopped.
+ function beams(c,g,project){
+   if(!prefs.rain&&!g.night)return;
+   if(!glint)glint=makeTile(56,144,b=>{
+     const r=b.createLinearGradient(0,0,0,144);
+     r.addColorStop(0,'#97b8dd00');r.addColorStop(.48,'#d7eeff');r.addColorStop(1,'#adc2e400');
+     b.fillStyle=r;
+     const rand=generator(937);
+     for(let j=0;j<175;j++){const w=3+rand()*30;b.globalAlpha=.27+rand()*.45;b.fillRect(28-w/2+(rand()-.5)*16,rand()*144,w,.8+rand()*2.6)}
+   });
+   c.save();c.globalCompositeOperation='screen';
+   const aim=(g.yaw||0)*.58+(g.steer||0)*.039;
+   for(const side of [-1,1]){
+     const power=lamp(g,side)*(prefs.rain?(g.night?.42:.23):.096);
+     for(let k=Math.ceil((g.dist+4)/4);k<=(g.dist+27)/4;k++){
+       const m=k*4-g.dist,a=project(k*4),b=project(k*4+4);
+       const x=g.x+side*(.62+.033*m)+aim*m;
+       if(Math.abs(x)>g.half-.35)continue;
+       const w=(.84+m*.084)*a.u;
+       c.globalAlpha=power*unit((27-m)/15)*unit((m-4)/5);
+       c.drawImage(glint,a.x+x*a.u-w/2,b.y,w,Math.max(1,a.y-b.y))
+     }
+   }
+   c.restore()
+ }
+ return {settings,set,calm,step,pass,lens,tyre,lamp,beams,pulse}
+})();
+
+;
+/* highlights.js */
+'use strict';
+// Save a single short moment per local drive. Use the photo history, never
+// capture pixels during the race and never record multiplayer participants.
+const rushHighlights=(()=>{
+ const runs=new WeakMap();
+ let active=null;
+ function state(run){
+   let s=runs.get(run);
+   if(!s){
+     s={passes:run.passes,last:run.time,dist:run.dist};
+     runs.set(run,s)
+   }
+   return s
+ }
+ function offer(run,s,label,score,side){
+   if(run.inv||run.v<50||run.dist<36||score<=(s.best?.score||0)||score<=(s.pending?.score||0))return;
+   s.pending={label,score,time:run.time,hits:run.hits,side:Math.sign(side)||1,speed:run.v}
+ }
+ function pass(run,other,clearance){
+   if(run.multi||other.hit||run.v<65)return;
+   offer(run,state(run),'Close pass',400+run.v-Math.max(0,clearance)*60,other.x-run.x)
+ }
+ function save(run,s,end){
+   const p=s.pending;
+   s.pending=null;
+   if(!p||p.hits!==run.hits)return;
+   const clip=driveMemory.clip(run,p.time-1.9,Math.min(end,p.time+1.05));
+   if(clip)s.best={...p,clip}
+ }
+ function step(run){
+   if(!run||run.multi||run.awaitThrottle||typeof driveMemory==='undefined')return;
+   const s=state(run);
+   if(s.pending?.hits!==run.hits)s.pending=null;
+   if(run.passes>s.passes&&run.v>=80)offer(run,s,'Fast overtake',run.v,run.x>0?-1:1);
+   if(run.rival&&!run.rival.ghost){
+     const crossed=r=>!r.hidden&&!r.finishTime&&r.prevZ>s.dist&&r.z<=run.dist;
+     const other=crossed(run.rival)?run.rival:run.extraRivals?.find(crossed);
+     if(other)offer(run,s,'Rival overtake',280+run.v,other.x-run.x)
+   }
+   if(s.pending&&run.time>=s.pending.time+1.05)save(run,s,run.time);
+   s.passes=run.passes;s.last=run.time;s.dist=run.dist
+ }
+ function select(run){
+   if(!run||run.multi||typeof driveMemory==='undefined')return null;
+   const s=runs.get(run);if(!s)return null;
+   if(s.pending)save(run,s,s.last);
+   if(run.dist<run.route.length-.01)return s.best;
+   // Compare crossing positions, not adjusted finishing order. Red-light
+   // penalties are applied to the score only, after the physical finish.
+   const close=r=>r&&!r.hidden&&(r.finishTime?Math.abs(r.finishTime-s.last)<=.65:
+     r.z>=run.route.length-12&&r.v>25);
+   const rival=close(run.rival)?run.rival:run.extraRivals?.find(close);
+   const delta=Number.isFinite(run.daily?.target)?Math.abs(s.last+run.hits*3+run.reds*5-run.daily.target):Infinity;
+   if(!rival&&delta>.75&&s.best)return s.best;
+   const clip=driveMemory.clip(run,s.last-2.75,s.last);
+   if(!clip)return s.best;
+   return {clip,label:rival?'Photo finish':delta<=.75?'Against the clock':'Finish line',
+     speed:run.v,side:rival?Math.sign(rival.x-run.x)||1:1}
+ }
+ // Replay after the race using the existing renderer, with no second scene
+ // or GPU context. Only the small results canvas is visible during playback.
+ function paint(session,index){
+   const {run,moment,canvas,bar}=session,source=moment.clip;
+   const frame=source.at(run,index),p=index/(source.length-1);
+   const gl=world.dataset.renderer==='webgl2',view=prefs.view;
+   const ease=p*p*(3-2*p);
+   frame.photo={gl,yaw:moment.side*(8+42*ease),elevation:.24-.11*ease,zoom:.81+.05*ease};
+   try{
+     prefs.view='chase';
+     drawFrame(frame);
+     const w=world.width,h=world.height,ctx=canvas.getContext('2d');
+     const ratio=canvas.width/canvas.height;
+     const orbit=world.dataset.renderer==='webgl2';
+     const scale=orbit||session.calm?1:1+.08*ease;
+     const sw=Math.min(w,h*ratio)/scale,sh=sw/ratio;
+     // Keep the car and the lane alongside it visible in a portrait replay.
+     const sx=(w-sw)*.5,sy=Math.min(h-sh,Math.max(0,h*(orbit?.52:.60)-sh/2));
+     const copy=c=>ctx.drawImage(c,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+     if(orbit){copy($('#horizon3d'));copy($('#track3d'))}
+     copy(world);
+     bar.style.transform='scaleX('+p+')';
+     session.index=index
+   }finally{prefs.view=view}
+ }
+ function pause(s){
+   if(s.id)cancelAnimationFrame(s.id);
+   s.id=0;
+   s.control.textContent=s.index===s.moment.clip.length-1?'Replay':s.index?'Resume':'Play';
+   s.node.setAttribute('aria-label',s.control.textContent+' highlight · '+s.moment.label)
+ }
+ function stop(){
+   const s=active;if(!s)return;
+   active=null;pause(s);
+   modal.classList.remove('showingReel');
+   document.removeEventListener('visibilitychange',s.visibility);
+   if(s.index>=0&&mode==='done'&&g===s.run&&!s.run.photo){
+     // Put the finished view back for photo mode without stepping physics.
+     try{drawFrame({...s.run})}catch{}
+   }
+ }
+ function play(s){
+   if(active!==s||s.id||document.hidden)return;
+   const count=s.moment.clip.length;
+   const offset=s.index<0||s.index===count-1?0:s.index;
+   s.control.textContent='Pause';s.node.setAttribute('aria-label','Pause highlight · '+s.moment.label);
+   let start;
+   const next=now=>{
+     if(active!==s)return;
+     if(!s.node.isConnected||!modal.open||mode!=='done'||g!==s.run)return stop();
+     if(document.hidden)return pause(s);
+     start??=now;
+     const index=Math.min(count-1,offset+Math.floor((now-start)/100));
+     try{
+       if(index!==s.index)paint(s,index)
+     }catch{
+       s.node.remove();stop();return
+     }
+     if(index===count-1)pause(s);
+     else s.id=requestAnimationFrame(next)
+   };
+   s.id=requestAnimationFrame(next)
+ }
+ function mount(run,panel){
+   stop();
+   if(!/result$/i.test(panel)||!run||run.multi||typeof document==='undefined')return;
+   const moment=select(run);if(!moment)return;
+   const root=$('#modalInner'),score=root.querySelector('.cupFinish,.bigtime,.festResult,.arRecap')||root.querySelector('.sheet-head');
+   if(!score)return;
+   const node=document.createElement('button');
+   node.className='rushReel';node.type='button';
+   node.innerHTML='<canvas aria-hidden="true"></canvas><span class="reelTitle"></span><span class="reelSpeed"></span><span class="reelControl"></span><i></i>';
+   // Race time and medal stay above the replay. Never steal keyboard focus.
+   score.after(node);
+   const canvas=node.querySelector('canvas');
+   canvas.width=Math.min(900,Math.max(320,Math.round(node.clientWidth*1.65)));
+   canvas.height=Math.max(140,Math.round(node.clientHeight*canvas.width/Math.max(1,node.clientWidth)));
+   node.querySelector('.reelTitle').textContent=moment.label;
+   node.querySelector('.reelSpeed').textContent=Math.round(moment.speed)+' km/h';
+   const calm=typeof rushFeel!=='undefined'?rushFeel.calm():!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+   const s=active={run,node,canvas,moment,calm,index:-1,control:node.querySelector('.reelControl'),bar:node.querySelector('i'),id:0};
+   modal.classList.add('showingReel');
+   node.addEventListener('click',e=>{e.stopPropagation();if(s.id)pause(s);else play(s)});
+   s.visibility=()=>{if(document.hidden)pause(s)};
+   document.addEventListener('visibilitychange',s.visibility);
+   if(calm||document.hidden){
+     try{paint(s,0);pause(s)}catch{node.remove();stop()}
+   }else play(s)
+ }
+ return {pass,step,mount,stop,select}
+})();
+
+;
+/* driver.js */
+'use strict';
+// A driver's XP and appearance stay on this browser. No network or wallet writes.
+const driverProfile=(()=>{
+ const key='driver-v1',level=xp=>Math.min(50,1+Math.floor(xp/100));
+ const num=v=>Number.isSafeInteger(v)&&v>=0?v:0;
+ const nameOf=v=>typeof v==='string'?v.replace(/[^\p{L}\p{N}\p{M} ._-]/gu,'').trim().slice(0,18):'';
+ const tagOf=v=>typeof v==='string'?v.toUpperCase().replace(/[^A-Z0-9 -]/g,'').trim().slice(0,10):'';
+ const rewards=[[1,'Story garage','Audi A4, Jeep Compass diesel and Škoda Octavia'],[5,'Custom plates','Add a personal number plate'],[10,'Alloy wheels','Fit bronze or graphite alloys'],[15,'Club Stage 1','Unlock a quicker launch in Story Mode'],[20,'Garage studio','Change the garage lighting and interior'],[30,'Race liveries','Fit a signature racing stripe kit'],[50,'City Legend','Earn the gold driver badge']];
+ const wheels=['Factory','Bronze','Graphite'],studios=['City','Ice blue','Sunset'],liveries=['Factory','Indigo','Citrus'];
+ const colours=[null,['#172975','#36daf1','#e1fbff'],['#16221d','#d6ff32','#fc7750']];
+ let unsaved=null;
+ function read(){
+   const d=unsaved||storage.get(key,{})||{},xp=num(d.xp),lv=level(xp);
+   const preset=(v,min)=>lv>=min&&[1,2].includes(v)?v:0;
+   return {name:nameOf(d.name)||'Driver',xp,lv,finishes:num(d.finishes),metres:num(d.metres),clean:num(d.clean),
+     plate:lv>=5?tagOf(d.plate):'',rim:preset(d.rim,10),club:lv>=15&&d.club===true,studio:preset(d.studio,20),wrap:preset(d.wrap,30)}
+ }
+ function save(d){
+   d.lv=level(d.xp);
+   storage.set(key,d);
+   const copy=storage.get(key,null);
+   unsaved=copy&&JSON.stringify(copy)===JSON.stringify(d)?null:d;
+ }
+ function finish(run){
+   if(run.driverGain||!Number.isFinite(run.time)||run.time<=0||!Number.isFinite(run.route?.length)||run.route.length<1)return;
+   const d=read(),km=Math.min(4,Math.floor(run.route.length/1000)),clean=!run.hits&&!run.reds;
+   const xp=30+10*km+(clean?20:0)+(run.arcade?Math.min(30,2*run.arcade.hits+3*run.arcade.perfect):0);
+   run.driverGain={before:d.lv,xp,clean};
+   d.xp+=xp;d.finishes++;d.metres+=Math.round(run.route.length);if(clean)d.clean++;
+   save(d)
+ }
+ function delivered(run){
+   const gain=run.driverGain;
+   if(!gain||gain.delivered||!run.mission||run.multi||run.daily||run.tharRun)return;
+   gain.delivered=true;gain.xp+=30;
+   const d=read();d.xp+=30;save(d)
+ }
+ function result(run){
+   const gain=run?.driverGain;if(!gain)return '';
+   const d=read(),unlock=rewards.find(([n])=>gain.before<n&&d.lv>=n);
+   const award=unlock?'Unlocked · '+unlock[1]:d.lv>gain.before?'Level up':d.lv===50?'City Legend':(100-d.xp%100)+' XP to level '+(d.lv+1);
+   return '<div class="dpAward"><b>+'+gain.xp+' XP</b><span>Lv '+d.lv+' · '+award+'</span></div>'
+ }
+ function sync(){
+   if(typeof document==='undefined')return;
+   const d=read();
+   for(const e of document.querySelectorAll('[data-driver-level]')){
+     e.textContent=d.lv===50?'★ Lv 50':'Lv '+d.lv;
+     e.title=d.name+' · '+(d.lv===50?'City Legend':d.xp+' XP');
+     e.classList.toggle('dpLegend',d.lv===50)
+   }
+   document.documentElement.dataset.studio=String(d.studio);
+   // Garage and welcome use different sizes and object-fit boxes.
+   for(const img of document.querySelectorAll('#heroCar,.startMotor img'))skinFront(img,d)
+ }
+ const identity=d=>d.lv===50?'City Legend':d.lv>=30?'Street ace':d.lv>=15?'Club driver':d.lv>=5?'City regular':'Rookie';
+ function card(d){
+   const next=rewards.find(([n])=>n>d.lv);
+   return '<section class="dpCard '+(d.lv===50?'dpLegend':'')+'"><div class="dpRank"><b>'+d.lv+'</b><small>LEVEL</small></div>'+
+    '<div class="dpMeter"><strong>'+d.name+'</strong><div>'+identity(d)+' · '+d.xp.toLocaleString('en-IN')+' XP</div>'+
+    '<div class="dpBar"><i style="width:'+(d.lv===50?100:d.xp%100)+'%"></i></div><div>'+(next?(100-d.xp%100)+' XP to level '+(d.lv+1)+' · '+next[1]+' at '+next[0]:'All rewards unlocked')+'</div></div></section>'
+ }
+ function progress(d){
+   return '<div class="dpStats">'+[['Finishes',d.finishes],['Clean runs',d.clean],['Kilometres',Math.round(d.metres/100)/10]].map(([label,n])=>'<span><b>'+n.toLocaleString('en-IN')+'</b>'+label+'</span>').join('')+'</div>'+
+     '<p class="dpCopy">Earn 30 XP per finish, 10 per full kilometre up to 40, 20 for no hits or red lights, and 30 for a successful delivery. Gate Rush adds 2 XP per gate and 3 per perfect boost, up to 30 extra XP.</p>'+
+     '<ol class="dpRoad">'+rewards.map(([n,title,desc])=>'<li class="'+(d.lv>=n?'earned':'')+'"><span>'+n+'</span><div><b>'+title+'</b><small>'+desc+'</small></div><em>'+(d.lv>=n?'✓':((n-1)*100-d.xp).toLocaleString('en-IN')+' XP')+'</em></li>').join('')+'</ol>'
+ }
+ function field(d,n,title,body){
+   return '<div class="dpField"><strong>'+title+'</strong>'+(d.lv>=n?body:'<span>Level '+n+'</span>')+'</div>'
+ }
+ function select(name,options,value){
+   return '<select id="dp'+name+'" aria-label="'+name+'">'+options.map((option,i)=>'<option value="'+i+'"'+(i===value?' selected':'')+'>'+option+'</option>').join('')+'</select>'
+ }
+ function editor(d){
+   const c=cars[ci];
+   return '<div id="dpPreview"><img id="dpCar" src="art/'+(c.sprite||c.id)+'.webp" alt="'+c.name+' preview"></div>'+
+    field(d,1,'Driver name','<input aria-label="Driver name" autocomplete="off" id="dpName" maxlength="18" value="'+d.name+'">')+
+    field(d,5,'Plate','<input aria-label="Custom number plate" autocomplete="off" id="dpPlate" maxlength="10" placeholder="Factory" value="'+d.plate+'">')+
+    field(d,10,'Wheels',select('Wheels',wheels,d.rim))+
+    field(d,15,'Story tune',select('Tune',['Garage setup','Club Stage 1'],+d.club))+
+    field(d,20,'Garage',select('Garage',studios,d.studio))+
+    field(d,30,'Livery',select('Livery',liveries,d.wrap))+
+    (d.lv>=15?'<p class="dpCopy">Club Stage 1 uses the Sport map with 4% more acceleration in Story Mode. Stage 2 and competitive setups stay unchanged.</p>':'')+
+    '<p class="dpCopy">Your look applies to all cars on this device. Use a fictional plate with letters, numbers, spaces or dashes. Clear it to restore the factory plate.</p>'+
+    btn('driverSave','Save changes',true)
+ }
+ function form(d){
+   const val=id=>$('#dp'+id)?.value;
+   d.name=nameOf(val('Name'))||'Driver';
+   if(d.lv>=5)d.plate=tagOf(val('Plate'));
+   const pick=id=>[1,2].includes(+val(id))?+val(id):0;
+   if(d.lv>=10)d.rim=pick('Wheels');
+   if(d.lv>=15)d.club=pick('Tune')===1;
+   if(d.lv>=20)d.studio=pick('Garage');
+   if(d.lv>=30)d.wrap=pick('Livery');
+   return d
+ }
+ function open(edit=false,saved=false){
+   if(mode!=='home')return;
+   const d=read();
+   panel='driver';
+   sheet('Driver profile',card(d)+
+    '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
+    '<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>'+
+    (edit?editor(d):progress(d))+btn('close',edit?'Cancel':'Done'));
+   if(edit){
+     const preview=()=>{
+       const now=form(read());
+       $('#dpPreview').dataset.studio=now.studio;
+       skinFront($('#dpCar'),now)
+     };
+     $('#modalInner').querySelectorAll('.dpField input,.dpField select').forEach(el=>el.addEventListener('input',preview));
+     preview()
+   }
+ }
+ function action(cmd){
+   if(cmd==='driver'){open();return true}
+   if(panel!=='driver'||mode!=='home')return false;
+   if(cmd==='driverEdit'){open(true);return true}
+   if(cmd==='driverSave'&&$('#dpName')){save(form(read()));sync();open(false,true);return true}
+   return false
+ }
+ // Pixel landmarks for each local car asset. Separate plate, wheel and door
+ // coordinates preserve the perspective and badge positions of each model.
+ // Front plate x/y/w/h, front and rear wheel cx/cy/rx/ry, door y, rear plate, rear glass sill.
+ const fit={
+   a4:[[70,227,106,40],[428,278,38,80],[718,253,21,61],221,[203,204,179,40],108],
+   a6:[[70,225,100,45],[467,266,44,78],[812,244,24,59],221,[220,251,168,40],142],
+   q3:[[71,265,98,48],[447,319,42,78],[792,298,28,64],259,[215,267,175,44],178],
+   q5:[[76,260,102,46],[466,304,43,81],[801,282,26,65],254,[214,269,162,40],174],
+   q7:[[79,322,127,43],[560,385,51,87],[1022,355,34,69],304,[207,233,171,39],151],
+   q7old:[[68,247,95,40],[461,324,50,84],[867,308,29,64],263,[192,196,143,33],133],
+   bmw:[[63,208,101,33],[414,249,43,77],[712,231,21,57],191,[231,243,153,46],145],
+   merc:[[74,262,112,35],[453,284,48,81],[872,270,31,68],227,[188,164,147,32],99],
+   compass:[[75,348,137,50],[538,445,54,90],[937,376,34,73],308,[207,239,181,46],173],
+   octavia:[[86,314,149,43],[561,372,55,95],[942,325,30,75],282,[195,211,200,46],129],
+   rapid:[[75,392,161,50],[574,459,52,88],[926,375,24,62],345,[194,245,204,49],157],
+   city:[[80,362,125,46],[523,420,51,86],[918,353,27,65],302,[210,226,175,50],129],
+   macan:[[112,364,148,43],[583,406,50,98],[939,362,29,81],279,[201,317,186,46],133],
+   cayenne:[[111,389,151,44],[589,420,60,95],[956,387,29,73],280,[203,225,186,46],139]
+ };
+ function plate(c,label,[x,y,w,h]){
+   c.save();c.translate(x,y);c.fillStyle='#101722';c.fillRect(0,0,w,h);
+   c.fillStyle='#edf2f4';c.fillRect(w*.017,h*.068,w*.966,h*.864);
+   c.fillStyle='#1458a1';c.fillRect(w*.017,h*.068,w*.08,h*.864);
+   c.fillStyle='#141825';c.font='900 '+h*.69+'px Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';
+   c.fillText(label,w*.54,h*.55,w*.84);c.restore()
+ }
+ function alloy(c,finish,[x,y,w,h]){
+   c.save();c.translate(x,y);c.scale(w/100,h/100);
+   const tone=c.createLinearGradient(0,-95,0,95);
+   const metal=finish===1?['#ffdb92','#8a5824','#cf975a','#f7d389']:['#bac9df','#343a40','#647489','#18202b'];
+   metal.forEach((hex,i)=>tone.addColorStop(i/3,hex));
+   function ring(r,sh){c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=sh;c.fill()}
+   c.globalAlpha=.96;ring(100,tone);ring(94,'#101319');ring(65,'#3e4041');ring(53,'#242930');
+   c.fillStyle='#ac1e13';c.fillRect(38,-31,25,58);
+   const n=finish===1?6:9;
+   c.fillStyle=tone;
+   for(let i=0;i<n;i++){
+     c.rotate(Math.PI*2/n);c.beginPath();c.moveTo(-9,7);c.lineTo(-13,94);
+     c.lineTo(1,97);c.lineTo(10,6);c.fill()
+   }
+   ring(19,tone);ring(12,'#111820');ring(5,tone);c.restore()
+ }
+ function stripe(c,wrap,x,y,width,height,skew){
+   c.save();c.translate(x,y);c.transform(1,skew,0,1,0,0);c.globalAlpha=.9;
+   const [base,accent,trim]=colours[wrap];
+   c.fillStyle=base;c.fillRect(0,0,width,height);
+   c.fillStyle=accent;c.fillRect(0,height*.18,width,height*.36);
+   c.fillStyle=trim;c.fillRect(0,height*.68,width,height*.1);
+   c.restore()
+ }
+ function skinFront(img,d){
+   const matches=img.getAttribute('src')?.match(/art\/([a-z0-9]+)\.webp/);
+   const k=matches?.[1],spec=fit[k],target=img.parentElement;
+   if(!target)return;
+   const old=target.querySelector('.dpPaint');
+   const id=[k,d.plate,d.rim,d.wrap].join('/');
+   if(img._driverKey===id&&old)return;
+   img._driverKey=id;
+   old?.remove();
+   if(!spec||(!d.plate&&!d.rim&&!d.wrap))return;
+   const paint=()=>{
+     if(!img.isConnected||img._driverKey!==id||!img.naturalWidth||target.querySelector('.dpPaint'))return;
+     const canvas=document.createElement('canvas');
+     canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+     canvas.className='dpPaint';canvas.setAttribute('aria-hidden','true');
+     const c=canvas.getContext('2d');if(!c)return;
+     const [box,a,b,y]=spec;
+     if(d.plate)plate(c,d.plate,box);
+     if(d.rim){alloy(c,d.rim,a);alloy(c,d.rim,b)}
+     if(d.wrap){
+       const l=a[0]+a[2]*1.53,r=b[0]-b[2]*1.87;
+       stripe(c,d.wrap,l,y,r-l,canvas.height*.081,-.151);
+     }
+     img.after(canvas)
+   };
+   if(img.complete)paint();else img.addEventListener('load',paint,{once:true})
+ }
+ // Make a private rear texture once at the start, leaving the common asset
+ // untouched for AI cars, other players, garage thumbnails and future races.
+ function rear(run,d){
+   const k=run.car.sprite||run.car.id,s=fit[k],img=run.sprite;
+   if(!s||!img||(!d.plate&&!d.wrap))return;
+   const paint=()=>{
+     if(!img.naturalWidth||run.sprite!==img)return;
+     const canvas=document.createElement('canvas');
+     canvas.width=canvas.naturalWidth=img.naturalWidth;
+     canvas.height=canvas.naturalHeight=img.naturalHeight;canvas.complete=true;
+     const c=canvas.getContext('2d');if(!c)return;
+     c.drawImage(img,0,0);
+     const [,,,,box,glass]=s;
+     if(d.wrap){
+       // A pair of asymmetric stripes across the boot, inset from the rear light units.
+       const w=canvas.width,h=canvas.height;
+       c.save();c.globalCompositeOperation='source-atop';
+       c.translate(.62*w,glass+2);c.rotate(Math.PI*.5);
+       stripe(c,d.wrap,0,0,box[1]-glass-3,.068*w,0);c.restore();
+       stripe(c,d.wrap,w*.29,box[1]+box[3]+h*.02,w*.42,h*.026,0)
+     }
+     if(d.plate)plate(c,d.plate,box);
+     run.sprite=canvas;run.repaint=true
+   };
+   if(img.naturalWidth)paint();else img.addEventListener('load',paint,{once:true})
+ }
+ function bind(run){
+   const d=read();
+   if(d.club&&run.mission&&!run.daily&&!run.multi&&!run.tharRun&&run.stats?.map?.stage!==2&&
+     typeof career!=='undefined'&&career.owns(run.car)){
+     const sport=specs(run.car,1);
+     run.stats={...sport,accel:sport.accel*1.04,map:{...sport.map,brand:'Club',kind:'club'}};
+     run.clubTune=true
+   }
+   rear(run,d)
+ }
+ function model(root){
+   const d=read();if(!d.rim&&!d.wrap&&!d.plate)return;
+   const seen=new Set();
+   root.traverse(node=>{
+     const m=node.material;if(!m||seen.has(m))return;
+     seen.add(m);
+     if(d.plate&&m.name==='Registration'&&m.map?.image?.getContext){
+       const img=m.map.image,c=img.getContext('2d');
+       if(c){plate(c,d.plate,[0,0,img.width,img.height]);m.map.needsUpdate=true}
+     }
+     if(d.wrap&&m.name==='Pearl lacquer')m.color.set(colours[d.wrap][1]);
+     if(d.rim&&m.name==='Rolling assembly'){
+       const attr=node.geometry?.attributes,vertices=attr?.position,tint=attr?.color;
+       if(!vertices||!tint)return;
+       const rgb=d.rim===1?[.93,.46,.16]:[.14,.18,.26];
+       for(let i=0;i<vertices.count;i++){
+         const r=Math.hypot(vertices.getY(i),vertices.getZ(i));
+         if(r<.23&&r>.034&&vertices.getX(i)>.105)tint.setXYZ(i,...rgb)
+       }
+       tint.needsUpdate=true
+     }
+   })
+ }
+ return {open,read,action,finish,delivered,result,sync,bind,model}
+})();
+
+;
+/* leagues.js */
+'use strict';
+// Joining consents to sharing subsequent City Cup results with the active
+// league only. Neither existing bests nor private ghost recordings are sent.
+const officeLeague=(()=>{
+ const key='officeLeague1',cities=['Bengaluru','Kolkata','Delhi'];
+ const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/leagues';
+ const hex=v=>typeof v==='string'&&/^[0-9a-f]{32}$/.test(v);
+ const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ const stamp=w=>new Date(Date.UTC(2026,11,14)+w*604800000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+ const time=cs=>raceTime(cs/100+.00001);
+ const read=()=>{
+   const d=storage.get(key,null);
+   if(!d||!hex(d.invite)||!hex(d.token))return null;
+   const pending=Array.isArray(d.pending)?d.pending.slice(0,3).filter(s=>s&&Number.isInteger(s.week)&&[0,1,2].includes(s.stage)&&Number.isSafeInteger(s.cs)&&s.cs>0).map(({stage,week,metres,cs,hits,reds})=>({stage,week,metres,cs,hits,reds})):[];
+   return {...d,pending}
+ };
+ let epoch=0,poll=null,invite='',draft=null,busy=false,lastMessage='',flushing=false;
+ function status(text){const node=$('#leagueStatus');if(node)node.textContent=text}
+ function stop(){clearTimeout(poll);epoch++;busy=false}
+ function clearLink(){
+   const q=new URL(location.href).searchParams;
+   if(q.has('league')||q.get('play')==='league')history.replaceState(null,'',location.pathname)
+ }
+ function close(){stop();clearLink();invite='';draft=null;dismiss();welcome.show(true)}
+ async function call(op,member,extra={}){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8500);
+   try{
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
+     const body=await res.json();
+     if(!res.ok)throw Object.assign(Error(body.error||'Please try again shortly.'),{status:res.status});
+     return body
+   }finally{clearTimeout(timer)}
+ }
+ const error=e=>e.status?e.message:'Connection interrupted. Try again when online.';
+ // Most cities finished first, then lowest combined time. Equal totals share rank.
+ function ranked(d,w){
+   const rows=d.members.map(p=>{
+     const scores=p.weeks[w]||[0,0,0];
+     return {...p,scores,count:scores.filter(Boolean).length,total:scores.reduce((a,b)=>a+b,0)}
+   }).sort((a,b)=>b.count-a.count||a.total-b.total||a.seat-b.seat);
+   rows.forEach((r,i)=>{const prev=rows[i-1];r.rank=prev&&r.total===prev.total&&r.count===prev.count?prev.rank:i+1});
+   return rows
+ }
+ function champions(d){
+   const list=[];
+   for(let n=1;n<=8;n++){
+     const winners=ranked(d,d.week-n).filter(p=>p.count===3&&p.rank===1);
+     if(winners.length)list.push('<div class="lgPair"><span>'+stamp(d.week-n)+'</span><b>'+winners.map(p=>esc(p.name)).join(' &amp; ')+'</b><span>'+time(winners[0].total)+'</span></div>')
+   }
+   return list.join('')||'<p>Winners appear here on Monday. Finish all three cities to qualify.</p>'
+ }
+ function rivals(d){
+   const me=d.members.find(p=>p.seat===d.me);
+   const rows=d.members.filter(p=>p!==me).map(p=>{
+     let wins=0,losses=0,ties=0;
+     for(let w=d.week-8;w<=d.week;w++){
+       const mine=me.weeks[w],theirs=p.weeks[w];
+       if(mine&&theirs)mine.forEach((v,i)=>{if(v&&theirs[i]){if(v<theirs[i])wins++;else if(v===theirs[i])ties++;else losses++}})
+     }
+     return '<div class="lgPair"><b>'+esc(p.name)+'</b><span>'+wins+' W · '+losses+' L · '+ties+' D</span></div>'
+   });
+   return rows.length?'<p>Your stage wins, losses and draws on cities both of you finished this week and in the previous eight weeks.</p>'+rows.join(''):'<p>Invite a colleague to start a rivalry.</p>'
+ }
+ function standings(d){
+   const rows=ranked(d,d.week),me=rows.find(r=>r.seat===d.me);
+   const leaders=cities.map((_,i)=>Math.min(...rows.map(r=>r.scores[i]||Infinity)));
+   const title=me.count?me.count===3?'#'+me.rank+' · '+time(me.total):me.count+' of 3 complete':'Set your first time';
+   return '<div class="lgHero">'+icon('trophy')+'<div><small>Week of '+stamp(d.week)+' · '+rows.length+' / 16 drivers</small><b>'+title+'</b></div></div>'+
+     '<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
+       '<div class="lgDriver'+(r.seat===d.me?' mine':'')+'"><div><strong>'+(r.count?'#'+r.rank:'–')+'</strong><b>'+esc(r.name)+(r.seat===d.me?' · You':'')+'</b><em>'+(r.count===3?time(r.total):r.count+' / 3')+'</em></div>'+
+       '<div class="lgTimes">'+r.scores.map((t,i)=>'<span'+(leaders[i]===t?' class="lgFast"':'')+'>'+cities[i]+'<b>'+(t?time(t):'—')+'</b></span>').join('')+'</div></div>').join('')+'</div>'
+ }
+ function refresh(d){
+   if(panel!=='league'||!$('#leagueScores'))return;
+   const sig=d.week+'-'+d.revision;
+   if($('#leagueScores').dataset.revision!==sig){
+     $('#leagueScores').dataset.revision=sig;
+     $('#leagueScores').innerHTML=standings(d);
+     $('#leagueRivals').innerHTML=rivals(d);
+     $('#leagueTitles').innerHTML=champions(d)
+   }
+ }
+ function landing(join=false){
+   stop();panel='league';
+   const m=read();
+   if(m)return board(m);
+   sheet(join?'Join league':'Office league',
+     '<div class="lgBanner"><b>Three cities. One champion.</b><span>Race your colleagues on your own schedule.</span></div>'+
+     (join?'<label class="lgField">Invite link or code<input id="leagueInvite" autocomplete="off" maxlength="512" spellcheck="false" placeholder="Paste the private link" value="'+esc(invite)+'"></label>':
+       '<label class="lgField">League name<input id="leagueTitle" maxlength="28" placeholder="Friday Drivers" autocomplete="off"></label>')+
+     '<label class="lgField">Your nickname<input id="leagueAlias" maxlength="18" placeholder="Driver name" autocomplete="off"></label>'+
+     '<p>Anyone with the link can join. Up to 16 drivers can see your nickname and future City Cup bests. No live location or replays are shared.</p>'+
+     '<p class="note">Your membership is saved in this browser. Leaving deletes your league results. One league at a time.</p>'+
+     '<div role="status" id="leagueStatus"></div>'+
+     btn(join?'lgJoin':'lgCreate',join?'Join & share future times':'Create & share future times',true)+
+     btn(join?'lgNew':'lgCode',join?'Create a league':'I have an invite'))
+ }
+ function parse(v){
+   if(hex(v))return v;
+   try{const s=new URL(v).searchParams.get('league');return hex(s)?s:''}catch{return ''}
+ }
+ async function enter(join){
+   if(busy||read())return;
+   const name=$('#leagueAlias').value.trim(),title=join?'':$('#leagueTitle').value.trim();
+   const id=join?parse($('#leagueInvite').value.trim()):'';
+   if(join&&!id)return status('Paste the full invitation link or code.');
+   if(!name||(!join&&!title))return status('Fill in both fields to continue.');
+   // A retried request reuses the same secrets in case the reply was lost.
+   if(!draft||draft.id!==id)draft={id,invite:id||secret(),token:secret()};
+   const check=Date.now();storage.set('leagueWriteCheck',check);
+   if(storage.get('leagueWriteCheck','')!==check)return status('Allow browser storage to save your league membership.');
+   const joining=draft,ticket=epoch;busy=true;status('Connecting…');
+   try{
+     const d=await call(join?'join':'create',joining,{name,title});
+     const member={invite:joining.invite,token:joining.token,title:d.title,name:d.members.find(p=>p.seat===d.me).name,pending:[]};
+     if(ticket!==epoch||panel!=='league'||read()){void call('leave',member).catch(()=>{});return}
+     storage.set(key,member);
+     if(read()?.token!==member.token){void call('leave',member).catch(()=>{});return status('Enable browser storage and try again.')}
+     draft=null;invite='';clearLink();board(member,d)
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
+ function board(m,data){
+   stop();panel='league';
+   const other=invite&&invite!==m.invite;
+   sheet(esc(m.title),
+     (other?'<p>You have an invite to another league. Leave this league first to switch.</p>':'')+
+     '<div id="leagueScores"></div><div id="leagueStatus" role="status"></div>'+
+     btn('lgRace',icon('flag')+'Race City Cup',true)+
+     '<div class="lgButtons">'+btn('lgInvite',icon('linkIcon')+'Invite')+btn('lgLive','Live room')+'</div>'+
+     '<input id="lgCopy" hidden readonly aria-label="League invite">'+
+     '<p>Lowest three-city total wins on Monday at 00:00 IST. Green times lead each stage. Only the best run per city counts.</p>'+
+     '<details><summary>Head-to-head</summary><div id="leagueRivals"></div></details>'+
+     '<details><summary>Weekly champions</summary><div id="leagueTitles"></div></details>'+
+     '<p class="note">New City Cup times sync automatically. Live races are separate. Boards show this week and eight previous weeks. Times are player-reported.</p>'+
+     '<div class="lgButtons">'+btn('lgRefresh','Refresh')+btn('lgLeave','Leave league')+'</div>');
+   const ticket=epoch;
+   async function update(first){
+     if(ticket!==epoch||panel!=='league'||read()?.token!==m.token)return;
+     if(!document.hidden){
+       try{
+         const d=first||await call('read',m);
+         if(ticket!==epoch||panel!=='league')return;
+         refresh(d);status(read()?.pending?.length?'Time queued · retrying…':'Live standings · refreshes every 12s');
+         void flush()
+       }catch(e){if(ticket===epoch)status(error(e))}
+     }
+     if(ticket===epoch&&panel==='league')poll=setTimeout(()=>update(),12000)
+   }
+   status('Loading standings…');void update(data)
+ }
+ function open(){
+   if(mode!=='home')return;
+   const m=read();
+   if(m)board(m);else landing(!!invite)
+ }
+ function boot(params){
+   invite=parse(params.get('league')||'');
+   if(!invite){landing(true);status('Incomplete link. Paste the private invitation.');return}
+   open()
+ }
+ async function share(m){
+   const url=new URL(location.pathname,location.href);url.searchParams.set('league',m.invite);
+   if(navigator.share)try{await navigator.share({title:'Highway Rush · Office league',text:'Race in my private City Cup league.',url:url.href});return}catch(e){if(e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(url.href);status('Private link copied. Anyone with the link can join.')}
+   catch{const field=$('#lgCopy');if(!field)return;field.hidden=false;field.value=url.href;field.focus();field.select();status('Copy the selected invitation link.')}
+ }
+ function leavePrompt(m){
+   stop();
+   sheet('Leave league?', '<p>Delete your nickname and all your scores from '+esc(m.title)+'? Other drivers will no longer see your entries. You’ll need an invite to rejoin.</p><div role="status" id="leagueStatus"></div>'+btn('lgRefresh','Stay in league',true)+btn('lgDelete','Leave & delete my scores'))
+ }
+ async function leave(m){
+   if(busy)return;busy=true;const ticket=epoch;
+   try{
+     try{await call('leave',m)}catch(e){if(e.status!==403&&e.status!==404)throw e}
+     if(read()?.token===m.token)storage.set(key,null);
+     if(ticket!==epoch||panel!=='league')return;
+     if(invite===m.invite)invite='';
+     clearLink();open()
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
+ function report(msg){
+   lastMessage=msg;
+   const note=$('#lgResult');if(note)note.textContent=msg
+ }
+ // Keep at most one best pending score per stage. A slower retry cannot
+ // erase a faster result, even if the network replies arrive out of order.
+ async function flush(){
+   if(flushing)return;
+   flushing=true;
+   try{
+     for(let i=0;i<6;i++){
+       const m=read(),score=m?.pending?.[0];if(!score)return;
+       let data;
+       try{
+         data=await call('score',m,score);
+       }catch(e){
+         if(![400,403,404,409].includes(e.status)){report('League time queued · open League to retry');return}
+         report(error(e))
+       }
+       const latest=read();
+       if(latest?.token!==m.token)return;
+       latest.pending=latest.pending.filter(s=>s.week!==score.week||s.stage!==score.stage||s.cs<score.cs);
+       storage.set(key,latest);
+       if(data){
+         const me=ranked(data,data.week).find(p=>p.seat===data.me);
+         report(data.title+' · #'+me.rank+' of '+data.members.length+' · '+me.count+'/3 cities');
+         refresh(data);if(panel==='league'&&!latest.pending.length)status('Live standings · refreshes every 12s')
+       }
+     }
+   }finally{flushing=false}
+ }
+ function finish(run){
+   lastMessage='';
+   const d=run.daily,m=read();
+   if(!m||!d?.cup||d.week!==cityCup.weekAt())return;
+   const encoded=ghostTape.encode(run),tape=ghostTape.decode(encoded,run.route.length);
+   const cs=Math.round(100*(tape?.total??(run.time+run.hits*3+run.reds*5)));
+   const score={stage:d.k,week:d.week,metres:run.route.length,cs,hits:run.hits,reds:run.reds};
+   const pending=m.pending;
+   const same=pending.find(s=>s.week===score.week&&s.stage===score.stage);
+   m.pending=pending.filter(s=>s.week===score.week&&s.stage!==score.stage);
+   m.pending.push(same&&same.cs<cs?same:score);storage.set(key,m);
+   report('Updating league…');void flush()
+ }
+ function result(){
+   return lastMessage?'<button class="lgResult" data-cmd="lgStandings">'+icon('trophy')+'<b id="lgResult">'+esc(lastMessage)+'</b>'+icon('next')+'</button>':''
+ }
+ function action(cmd){
+   if(cmd==='league'){open();return true}
+   if(cmd==='lgStandings'&&panel==='cupResult'){quit();open();return true}
+   if(panel!=='league')return false;
+   const m=read();
+   if(cmd==='close')close();
+   else if(cmd==='lgCode')landing(true);
+   else if(cmd==='lgNew')landing();
+   else if(cmd==='lgCreate'||cmd==='lgJoin')void enter(cmd==='lgJoin');
+   else if(cmd==='lgRefresh')open();
+   else if(cmd==='lgInvite'&&m)void share(m);
+   else if(cmd==='lgLeave'&&m)leavePrompt(m);
+   else if(cmd==='lgDelete'&&m)void leave(m);
+   else if(cmd==='lgRace'||cmd==='lgLive'){
+     stop();clearLink();invite='';dismiss();
+     if(cmd==='lgRace')cityCup.open();
+     else{$('#welcome').hidden=true;$('#home').hidden=false;grid.show(true)}
+   }else return false;
+   return true
+ }
+ if(typeof window!=='undefined')window.addEventListener('online',()=>void flush());
+ return {open,action,finish,result,boot,close}
+})();
+
+;
+/* festival.js */
+'use strict';
+// A weekly featured event and three permanent city chapters. Event loaners
+// share the challenge road physics but never submit to the daily leaderboard.
+const festival=(()=>{
+ const groups=['Season','Bengaluru','Kolkata','Delhi'];
+ const card=(id,name,city,photo,story,legs)=>({id,name,city,photo,story,legs});
+ const leg=(road,from,to,model,hour,target,extra={})=>({road,from,to,model,hour,target,rain:0,density:'normal',...extra});
+ const catalog=[
+  card('monsoon','Monsoon Madness',0,'monsoon','Take the KR Puram crossing in the rain. Leave room to brake on the wet approach.',[
+   leg('bridge',0,4,'q5',17,123,{rain:1,hits:1})]),
+  card('budget','₹15 Lakh Garage',0,'blr','Pick any loaner up to ₹15 lakh at its in-game price. Beat the clock on ORR South. Your wallet stays untouched.',[
+   leg('south',0,5,'a4',15,112)]),
+  card('airport','Airport Emergency',0,'departures','Your passenger is late for a flight. Clear the toll and brake before the Terminal 2 drop-off.',[
+   leg('airport',9,14,'merc',10,107,{arrival:50})]),
+  card('sunday','Sunday Morning Runs',0,'mysuru','Meet the group on Nandi Hills Road at sunrise. Keep the Porsche free of scratches.',[
+   leg('satellite',2,5,'macan',6,125,{hits:0,density:'light'})]),
+  card('roadtrip','The Great Indian Road Trip',0,'night','One Jeep. Three cities. Finish each stage to open the next city. Come back between legs without losing your place.',[
+   leg('cooke',0,4,'compass',7,130,{density:'light'}),
+   leg('kol-newtown',0,3,'compass',16,158,{rain:1}),
+   leg('ring-del',3,8,'compass',21,122,{hits:1})]),
+  card('silk','Silk Board Survival',1,'blr','Keep the morning commute clean from Bellandur to Silk Board. Watch for vehicles pulling into your lane.',[
+   leg('east',7,11,'rapid',9,95,{hits:0})]),
+  card('nice','NICE Road Sprint',1,'sky2','Pass three vehicles cleanly on the three-lane bypass. A car you hit will not count.',[
+   leg('nice',0,3,'bmw',17,119,{passes:3})]),
+  card('tech','Tech Park Pickup',1,'spot','Collect your colleagues at Manyata Tech Park, then make the Hennur morning shift.',[
+   leg('north',0,6,'city',8,139,{gates:[3],speed:30,arrival:45})]),
+  card('howrah','Howrah Bridge Dash',2,'kolkata-city','Beat the morning rush from Howrah Station to B.B.D. Bagh. Find space between the taxis and buses.',[
+   leg('kol-howrah',0,4,'octavia',8,110,{hits:1})]),
+  card('salt','Salt Lake Dispatch',2,'sky1','Deliver two parcels on the way to Sector V. Slow at City Centre and Karunamoyee to hand them over.',[
+   leg('kol-saltlake',1,5,'compasspetrol',15,168,{gates:[1,3],speed:35})]),
+  card('puja','Durga Puja Express',2,'night','Bring flowers to the Shobhabazar and Girish Park pandals before the evening aarti. Finish on Central Avenue.',[
+   leg('kol-north',0,3,'a4',20,117,{gates:[1,2],speed:30})]),
+  card('express','Delhi Expressway',3,'del','Find a gap and pass three vehicles cleanly on this fictional elevated expressway across Delhi.',[
+   leg('outer-del',0,4,'a6',7,102,{passes:3,express:true})]),
+  card('ring','Ring Road After Dark',3,'night','Race the last stretch to Sarai Kale Khan in the BMW. The turns tighten after Moolchand.',[
+   leg('ring-del',2,8,'bmw',23,126,{hits:1})]),
+  card('fog','Winter Fog',3,'delsky','Guide the Audi through mist on Outer Ring Road. Keep clear of slower traffic and arrive without contact.',[
+   leg('outer-del',2,6,'q7old',7,165,{fog:true,hits:0,density:'light'})])
+ ];
+ const seasons=catalog.filter(e=>!e.city);
+ const day=86400000,base=Date.UTC(2026,11,14);
+ const weekAt=(ms=Date.now())=>Math.floor((ms+19800000-base)/(7*day));
+ const feature=w=>seasons[((w%seasons.length)+seasons.length)%seasons.length];
+ const stamp=(w,j=0)=>new Date(base+(7*w+j)*day).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+ const localKey='rush-events-v1';
+ const clock=cs=>raceTime((cs+.0001)/100);
+ const eligible=car=>Number(car?.price)>0&&Number(car.price)<=15;
+ let current=null,index=0,carChoice='a4',week=0,unsaved=false;
+ let book=null;
+ function readBook(){
+   const saved=storage.get(localKey,{});
+   const out={times:{},ribbons:[],tourWeek:Number.isSafeInteger(saved?.tourWeek)?saved.tourWeek:null,tour:Number.isSafeInteger(saved?.tour)?saved.tour&7:0};
+   for(const e of catalog)out.times[e.id]=e.legs.map((_,i)=>{
+     const v=saved?.times?.[e.id]?.[i];
+     return Number.isSafeInteger(v)&&v>0&&v<=e.legs[i].target*100?v:0
+   });
+   if(Array.isArray(saved?.ribbons))out.ribbons=saved.ribbons.filter(Number.isSafeInteger).slice(-52);
+   return out
+ }
+ const complete=e=>book.times[e.id].every(Boolean);
+ const tally=()=>catalog.filter(complete).length;
+ const next=e=>Math.max(0,book.times[e.id].findIndex(v=>!v));
+ const sum=e=>book.times[e.id].reduce((a,b)=>a+b,0);
+ function sync(){
+   if(!unsaved)book=readBook();
+   const el=$('#start-events');
+   if(el)el.textContent=tally()?tally()+' of '+catalog.length+' badges':feature(weekAt()).name
+ }
+ // Keep the fictional expressway separate from city navigation and real
+ // multiplayer roads. Its own geometry, spacing, traffic and signs are local.
+ function expressway(r){
+   const points=[['West Gate',-9,1],['Skyway Ramp',-5,.6],['Metro Crossing',0,-1],['East Viaduct',5,-1.3],['River Exit',10,0]];
+   const marks=[0,450,1190,1950,2600],length=marks.at(-1);
+   return {...r,id:'festival-express',name:'Delhi Expressway',tag:'Skyway',theme:'city',traffic:144,turns:.62,
+    lanes:3,deck:'elevated',urban:false,custom:false,concept:true,points,stops:points.map(p=>p[0]),
+    at:marks.map(m=>m/length),marks,length,km:length/1000,longKm:length/1000}
+ }
+ function build(e,k,model,week){
+   const spec=e.legs[k],i=routes.findIndex(r=>r.id===spec.road);
+   const section={route:i,from:spec.from,to:spec.to},r=runRoute(i,false,section);
+   const route=spec.express?expressway(r):r;
+   const car=cars.findIndex(c=>c.id===(e.id==='budget'?model:spec.model));
+   if(car<0||e.id==='budget'&&!eligible(cars[car]))return null;
+   const key=new Date(base+(7*week+(e.id==='sunday'?6:1))*day).toISOString().slice(0,10);
+   return {...spec,event:true,eventId:e.id,leg:k,week,key,section,route,i,car,map:0,label:e.name,tape:null}
+ }
+ function rules(d){
+   const list=['Finish in '+clock(d.target*100)];
+   if(d.gates)list.push('Pass '+d.gates.map(i=>d.route.stops[i]).join(' and ')+' at '+d.speed+' km/h or less');
+   if(d.arrival)list.push('Arrive at '+d.arrival+' km/h or less');
+   if(d.passes)list.push(d.passes+' clean passes');
+   if(d.hits!==undefined)list.push(d.hits===0?'No hits':'At most one hit');
+   return list
+ }
+ function select(e,k=next(e),focus=''){
+   if(!e||!e.legs[k]||mode!=='home'||k>0&&!book.times[e.id][k-1])return;
+   current=e;index=k;
+   const d=build(e,k,carChoice,week),r=d.route,car=cars[d.car],times=book.times[e.id],best=times[k];
+   const featured=feature(week),season=e===featured;
+   const nav=groups.map((city,j)=>'<button data-cmd="festGroup'+j+'" aria-pressed="'+(j===e.city)+'">'+city+'</button>').join('');
+   const list=catalog.filter(x=>x.city===e.city).map(x=>{
+    const mark=complete(x)?'✓ ':x===featured?'★ ':'';
+    return '<button data-cmd="festChoose-'+x.id+'" aria-pressed="'+(x===e)+'">'+mark+x.name+'</button>'
+   }).join('');
+   const road='<div class="festRoute" style="--scene:url(art/'+(e.id==='roadtrip'?['blr','kolkata-city','del'][k]:e.photo)+'.webp)">'+
+    '<div><small>'+r.city+' · '+fmt(d.hour)+':00 · '+(d.rain?'Rain':d.fog?'Fog':d.hour>=19?'Night':d.hour===6?'Dawn':'Dry')+'</small>'+
+    '<b>'+e.name+'</b><span>'+car.name+' · '+kmLabel(r.length/1000)+'</span></div>'+
+    '<img src="art/'+(car.sprite||car.id)+'.webp" alt=""></div>';
+   const legs=e.legs.length<2?'':'<div class="festLegs">'+e.legs.map((leg,j)=>{
+     const locked=j>0&&!times[j-1];
+     return '<button data-cmd="festLeg'+j+'" aria-pressed="'+(k===j)+'" '+(locked?'disabled':'')+'>'+groups[j+1]+'<small>'+(locked?'Locked':times[j]?(season&&book.tourWeek===week&&book.tour&(1<<j)?'★ ':'')+clock(times[j]):'Leg '+(j+1))+'</small></button>'
+   }).join('')+'</div>';
+   const garage=e.id!=='budget'?'':'<label class="festGarage">Loaner<select id="festCar">'+cars.filter(eligible).map(c=>
+     '<option value="'+c.id+'" '+(c.id===car.id?'selected':'')+'>'+c.year+' '+c.name+' '+c.engine+' · ₹'+c.price+'L</option>').join('')+'</select></label>';
+   panel='festival';
+   sheet('Events',
+    '<div class="festRecord"><b>'+icon('trophy')+tally()+' / '+catalog.length+' badges</b><span>'+book.ribbons.length+' weekly win'+(book.ribbons.length===1?'':'s')+'</span></div>'+
+    '<div class="festTabs" role="group" aria-label="Event category">'+nav+'</div>'+
+    '<div class="festPicks" role="group" aria-label="Choose an event">'+list+'</div>'+
+    road+legs+garage+
+    '<div class="festPath">'+r.stops[0]+' → '+r.stops.at(-1)+'</div>'+
+    '<p class="festStory">'+e.story+'</p>'+
+    '<div class="festRules">'+rules(d).map(v=>'<span>'+v+'</span>').join('')+'</div>'+
+    btn('festGo',icon('flag')+(best?'Replay':'Start')+(e.legs.length>1?' leg '+(k+1):' event'),true)+
+    (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
+    '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
+    'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges stay in this browser.</p>');
+   if(garage)$('#festCar').addEventListener('change',ev=>{
+     const id=ev.target.value;
+     if(eligible(cars.find(c=>c.id===id))){carChoice=id;select(e,k,'car')}
+   });
+   if(focus)(focus==='car'?$('#festCar'):$('[data-cmd="'+focus+'"]'))?.focus({preventScroll:true})
+ }
+ function open(){
+   if(mode!=='home')return;
+   week=weekAt();
+   if(!unsaved)book=readBook();
+   if(eligible(cars[ci]))carChoice=cars[ci].id;
+   select(feature(week))
+ }
+ function race(e,k){
+   if(mode==='done'&&g?.daily?.event)quit();
+   if(mode!=='home'||!e?.legs[k]||(k>0&&!book.times[e.id][k-1]))return;
+   const d=build(e,k,carChoice,week);
+   if(!d)return;
+   current=e;index=k;
+   $('#welcome').hidden=true;
+   sound.init();commute.goCup(d)
+ }
+ // A gate is crossed once, in the physics loop. The final 30 metres are
+ // available to slow down, even if the device draws frames intermittently.
+ function step(run,prev){
+   const d=run.daily;if(!d.gates)return;
+   const passed=run.eventGates??=[];
+   for(const i of d.gates){
+     const z=run.route.marks[i];
+     if(prev>=z||run.dist<z-30||passed.includes(i))continue;
+     if(run.v<=d.speed){
+       passed.push(i);
+       message((d.eventId==='puja'?'Flowers delivered':d.eventId==='tech'?'Picked up':'Delivered')+' · '+passed.length+'/'+d.gates.length,'bonus',1.2)
+     }else if(run.dist>=z&&!run.missedGate){
+       run.missedGate=run.route.stops[i];
+       message('Too fast · '+run.missedGate,'hit',1.35)
+     }
+   }
+ }
+ function hud(run){
+   const d=run.daily,left=d.target-jobClock();
+   let status='To finish';
+   if(d.gates){
+     const i=d.gates.find(i=>!run.eventGates?.includes(i));
+     status=run.missedGate?'Stop missed':i===undefined?'Stops complete':Math.max(0,Math.ceil(run.route.marks[i]-run.dist))+' m · ≤'+d.speed+' km/h'
+   }
+   if(d.hits!==undefined)status=(run.hits>d.hits?'Too many hits':d.hits?run.hits+' / 1 hit':'No hits');
+   if(d.passes)status=Math.min(run.passes,d.passes)+' / '+d.passes+' passes';
+   if(d.arrival&&run.route.length-run.dist<320)status='Finish ≤'+d.arrival+' km/h';
+   $('#position strong').textContent=left<=0?'Time up':clock(Math.ceil(left)*100).slice(0,5);
+   $('#position span').textContent='Time left';
+   $('#position b').textContent=status;
+   $('#position').classList.toggle('leading',left>0&&!run.missedGate&&!(d.hits!==undefined&&run.hits>d.hits)&&!(d.arrival&&run.route.length-run.dist<120&&run.v>d.arrival));
+   $('#trackName').textContent=d.eventId==='roadtrip'?'Road trip · '+(d.leg+1)+'/3':d.label;
+   if(d.fog)$('#roadTime').textContent=fmt(d.hour)+':00 · Winter fog'
+ }
+ function evaluate(run,cs){
+   const d=run.daily,issues=[];
+   if(cs>d.target*100)issues.push(((cs-d.target*100)/100).toFixed(2)+'s over time.');
+   if(d.hits!==undefined&&run.hits>d.hits)issues.push(d.hits?'Keep to one hit or less.':'Avoid contact on this run.');
+   if(d.passes&&run.passes<d.passes)issues.push('Make '+(d.passes-run.passes)+' more clean pass'+(d.passes-run.passes===1?'':'es')+'.');
+   if(d.gates){
+     const missed=d.gates.find(i=>!run.eventGates?.includes(i));
+     if(missed!==undefined)issues.push('Slow to '+d.speed+' km/h before '+d.route.stops[missed]+'.')
+   }
+   if(d.arrival&&run.v>d.arrival)issues.push('Arrived at '+Math.ceil(run.v)+' km/h. Brake to '+d.arrival+' km/h before the line.');
+   return issues
+ }
+ function finish(run){
+   const d=run.daily,e=current,k=d.leg;
+   const cs=Math.round((run.time+run.hits*3+run.reds*5)*100);
+   const issues=evaluate(run,cs),ok=!issues.length;
+   if(!unsaved)book=readBook();
+   const times=book.times[e.id],prior=times[k],had=complete(e),best=ok&&(!prior||cs<prior);
+   const featured=e===feature(d.week);
+   if(best)times[k]=cs;
+   const won=ok&&complete(e)&&!had;
+   if(ok&&featured&&e.legs.length>1){
+     if(book.tourWeek!==d.week){book.tourWeek=d.week;book.tour=0}
+     book.tour|=1<<k
+   }
+   const weekly=ok&&featured&&(e.legs.length===1||book.tour===7)&&!book.ribbons.includes(d.week);
+   if(weekly)book.ribbons=[...book.ribbons,d.week].slice(-52);
+   if(ok){
+     storage.set(localKey,book);
+     unsaved=JSON.stringify(storage.get(localKey,null))!==JSON.stringify(book)
+   }
+   const multi=e.legs.length>1;
+   const title=won?'Badge earned':ok?(weekly?'Weekly win':best?'New best':'Stage clear'):'Try again';
+   const messageText=!ok?issues.join(' '):multi&&complete(e)?'Three cities complete. Best total '+clock(sum(e))+'.':
+     multi?'Stage clear. Your next city is '+groups[k+2]+'.':best?(prior?'Faster by '+((prior-cs)/100).toFixed(2)+'s.':'You beat the clock.'):'Your faster time of '+clock(prior)+' still counts.';
+   const goNext=ok&&k+1<e.legs.length;
+   panel='festivalResult';
+   sheet(title,
+    '<div class="festRecord"><b>'+icon('trophy')+tally()+' / '+catalog.length+' badges</b><span>'+(weekly?'★ Weekly win':d.route.city)+'</span></div>'+
+    '<div class="festResult"><span>'+e.name+(multi?' · Leg '+(k+1):'')+'</span><strong>'+clock(cs)+'</strong><small>Target '+clock(d.target*100)+'</small></div>'+
+    '<div class="festCosts"><span>Drive '+clock(Math.round(run.time*100))+'</span><span>Hits +'+3*run.hits+'s</span><span>Reds +'+5*run.reds+'s</span></div>'+
+    '<p class="festOutcome">'+messageText+'</p>'+
+    (goNext?btn('festNext',icon('flag')+'Drive '+groups[k+2],true):btn('festRetry',icon('flag')+'Retry '+d.route.city,true))+
+    '<div class="festActions">'+(goNext?btn('festRetry','Retry this leg'):'')+btn('festBrowse','More events')+btn('festHome','Main menu')+'</div>'+
+    (unsaved?'<p class="festMeta">Your browser could not save this result. Keep this tab open to keep your progress.</p>':''),false)
+ }
+ function home(){
+   if(g?.daily?.event)quit();else dismiss();
+   if(new URL(location.href).searchParams.get('play')==='events')history.replaceState(null,'',location.pathname);
+   welcome.show(true)
+ }
+ function action(cmd){
+   if(cmd==='events'){open();return true}
+   if(cmd==='festivalExit'&&mode==='paused'&&g?.daily?.event){quit();select(current,index);return true}
+   if(!current||!['festival','festivalResult'].includes(panel))return false;
+   if(cmd==='close'||cmd==='festHome')home();
+   else if(cmd==='festBrowse'){quit();select(current,index)}
+   else if(/^festGroup[0-3]$/.test(cmd)){
+     const j=+cmd.at(-1),e=j?catalog.find(x=>x.city===j&&!complete(x))||catalog.find(x=>x.city===j):feature(week);
+     select(e,next(e),cmd)
+   }
+   else if(cmd.startsWith('festChoose-')){
+     const e=catalog.find(x=>x.id===cmd.slice(11));
+     if(e)select(e,next(e),cmd)
+   }
+   else if(/^festLeg[0-2]$/.test(cmd))select(current,+cmd.at(-1),cmd);
+   else if(cmd==='festGo'||cmd==='festRetry')race(current,index);
+   else if(cmd==='festNext')race(current,index+1);
+   else return false;
+   return true
+ }
+ return {open,sync,step,hud,finish,action,home,catalog,weekAt,feature,build,evaluate}
+})();
+
+;
+/* arcade-sound.js */
+'use strict';
+// Original D minor pulse for arcade runs. The simulation drives a short Web
+// Audio lookahead. Pausing a run never leaves a transport timer running.
+const rushTrack=(()=>{
+ const bass=[38,38,34,36,38,41,36,33];
+ const motif=[62,69,72,67,65,69,74,72,65,69,72,74,67,65,64,69];
+ const hz=n=>440*2**((n-69)/12);
+ const unit=v=>Math.max(0,Math.min(1,v||0));
+ const radio=()=>typeof rushRadio!=='undefined'&&!!rushRadio.title();
+ const allowed=run=>run?.arcade&&typeof sound!=='undefined'&&sound.enabled&&sound.master&&
+   sound.ctx&&sound.ctx.state!=='closed'&&!globalThis.document?.hidden;
+ const cooldown={drift:.48,pass:.13,gate:.09,miss:.18,perfect:.12,start:.5,finish:.5};
+ const noiseCache=new WeakMap();
+ let current=null;
+ function hiss(c){
+   let b=noiseCache.get(c);if(b)return b;
+   b=c.createBuffer(1,Math.ceil(c.sampleRate*.095),c.sampleRate);
+   const data=b.getChannelData(0);
+   // Difference successive samples for a short, bright shaker sound.
+   let seed=371,prev=0;
+   for(let i=0;i<data.length;i++){
+     seed=seed*16807%2147483647;
+     const x=seed/2147483647;
+     data[i]=x-prev;prev=x
+   }
+   noiseCache.set(c,b);return b
+ }
+ function group(c){
+   const out=c.createGain();
+   out.connect(sound.master);
+   return {c,out,voices:new Set(),closed:false}
+ }
+ function release(group){
+   if(!group||group.closed)return;
+   group.closed=true;
+   const {c,out,voices}=group,t=c.currentTime;
+   out.gain.setTargetAtTime(0,t,.004);
+   for(const src of voices)try{src.stop(t+.018)}catch{}
+   if(!voices.size)out.disconnect()
+ }
+ function stop(){
+   const old=current;current=null;
+   if(old){release(old.music);release(old.fx)}
+ }
+ function session(run){
+   const c=sound.ctx;
+   if(current?.key!==run.arcade||current?.c!==c){
+     stop();
+     current={key:run.arcade,c,at:c.currentTime,n:0,bpm:106,last:Object.create(null)}
+   }
+   return current
+ }
+ function hit(group,t,type,freq,volume,len,end=freq){
+   const {c,out,voices}=group;
+   if(voices.size>=24)return;
+   const noise=type==='hiss',src=noise?c.createBufferSource():c.createOscillator();
+   if(noise)src.buffer=hiss(c);
+   else{
+     src.type=type;src.frequency.setValueAtTime(freq,t);
+     if(end!==freq)src.frequency.exponentialRampToValueAtTime(end,t+len*.84)
+   }
+   const env=c.createGain(),a=env.gain;
+   a.setValueAtTime(.0001,t);
+   a.linearRampToValueAtTime(volume,t+(noise?.001:.005));
+   a.exponentialRampToValueAtTime(.0001,t+len);
+   src.connect(env);env.connect(out);voices.add(src);
+   src.onended=()=>{
+     src.disconnect();env.disconnect();voices.delete(src);
+     if((group.closed||group.tail)&&!voices.size){
+       out.disconnect();
+       if(group.tail&&current?.fx===group)current=null
+     }
+   };
+   src.start(t);src.stop(t+len+.005)
+ }
+ function pulse(s,speed,chain,flare){
+   const bus=s.music,t=s.at,j=s.n%16,bar=Math.floor(s.n/16)%8;
+   const key=bass[bar],lift=chain>=3||speed>.55;
+   if(j%4===0||j===11&&flare)hit(bus,t,'sine',146,.31,.156,42);
+   if(j===4||j===12){
+     hit(bus,t,'hiss',0,.13,.083);
+     hit(bus,t,'triangle',224,.075,.1,143)
+   }
+   if(j%4===2||j%2&&lift)hit(bus,t,'hiss',0,j%2?.05:.105,j%2?.023:.046);
+   if(j===0||j===3||j===6||j===10||j===14||j===15&&chain>5){
+     const note=key+(j===14?7:j===3||j===10?12:0);
+     hit(bus,t+.012,'triangle',hz(note),.165+.058*speed,.225)
+   }
+   if(j===2||j===9||j===14&&lift||j===6&&chain>=4||flare&&j%4===3){
+     const note=motif[(bar*2+(j>>2))%motif.length]+(flare&&j%2?12:0);
+     hit(bus,t,'triangle',hz(note),.048+chain*.005,.23);
+     if(chain>=6||flare)hit(bus,t+.078,'sine',hz(note+12),.028,.2)
+   }
+ }
+ function step(run,dt){
+   if(!allowed(run)){if(current)stop();return}
+   try{
+     const s=session(run),now=s.c.currentTime;
+     if(radio()||run.awaitThrottle){
+       if(s.music){release(s.music);s.music=null}
+       return
+     }
+     const speed=unit(run.v/205),chain=Math.round(unit(run.arcade.chain/9)*9);
+     const burst=unit(run.arcade.burst/1.5);
+     s.bpm+=(104+speed*34+chain*1.2+burst*7-s.bpm)*unit(dt*3);
+     if(!s.music){s.music=group(s.c);s.at=now+.008}
+     // Discard missed ticks after a slow frame instead of playing a burst.
+     if(s.at<now-.03)s.at=now+.006;
+     while(s.at<now+.075){
+       pulse(s,speed,chain,burst>0);
+       s.at+=15/s.bpm;s.n++
+     }
+   }catch{stop()}
+ }
+ function cue(run,type){
+   if(!run?.arcade||!Object.hasOwn(cooldown,type))return;
+   if(type==='finish')stop();
+   if(!allowed(run)){stop();return}
+   try{
+     const s=session(run),t=s.c.currentTime;
+     if(t-(s.last[type]??-1)<cooldown[type])return;
+     s.last[type]=t;
+     const onAir=radio();
+     if(onAir&&s.music){release(s.music);s.music=null}
+     const bus=s.fx??=group(s.c);
+     const degree=[62,65,67,69,72,74,77,79,81,84][Math.round(unit(run.arcade.chain/9)*9)];
+     // Keep a single quiet confirmation under a driver-selected station.
+     if(onAir)hit(bus,t,'sine',type==='miss'?193:hz(degree),.072,.08);
+     else if(type==='miss')hit(bus,t,'triangle',258,.19,.21,97);
+     else if(type==='drift')hit(bus,t,'sine',hz(57),.1,.19,hz(69));
+     else{
+       const notes=type==='finish'?[62,65,69,74,81]:type==='start'?[50,57,62]:
+         type==='perfect'?[degree,degree+7,degree+12]:type==='pass'?[69]:[degree,degree+7];
+       const interval=type==='finish'?.085:type==='start'?.066:.038;
+       notes.forEach((n,i)=>hit(bus,t+i*interval,i?'sine':'triangle',hz(n),
+         (type==='pass'?.12:.195)-i*.017,type==='finish'?.46:.205))
+     }
+     if(type==='finish'){
+       // The last note owns its tail. Do not keep the completed run alive.
+       bus.tail=true
+     }
+   }catch{stop()}
+ }
+ return {step,cue,stop}
+})();
+
+;
+/* arches.js */
+'use strict';
+// Both renderers use the same lane-centred cross section and chevron footprint.
+// The gate is a hologram, not a collision object. It never enters traffic AI.
+const rushArches=(()=>{
+ const unit=v=>Math.min(1,Math.max(0,v));
+ const reduced=()=>typeof rushFeel!=='undefined'?rushFeel.calm():!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const height=3.92,margin=.19,flatHeight=height+.40;
+ const frame=[[-.5,0],[-.5,height-.48],[-.35,height],[.35,height],[.5,height-.48],[.5,0]];
+ const pad=[[-.43,-.4],[0,.38],[.43,-.4],[.43,.04],[0,.90],[-.43,.04]];
+ const count=5;
+ function objects(g,list,near,far){
+   const arcade=g.arcade;
+   if(!arcade?.gates?.length)return;
+   // Markers share the actual road's depth ordering in classic mode. WebGL
+   // reuses the list but uses its depth buffer for cars, bridges and railings.
+   const end=Math.min(far,g.dist+145);
+   for(const gate of arcade.gates){
+     if(gate.z>end)break;
+     if(gate.z<g.dist||gate.z<=near||gate.index<arcade.next)continue;
+     list.push({arch:gate,x:gate.x,z:gate.z});
+     for(let i=0;i<count;i++){
+       const z=gate.z-1.3-i*2.18;
+       if(z>near+.55)list.push({arch:gate,x:gate.x,z,strip:i})
+     }
+   }
+ }
+ function fade(g,o){
+   const distance=o.arch.z-g.dist;
+   const alpha=unit((145-distance)/36)*(o.arch.index===g.arcade.next?1:.56);
+   if(o.strip===undefined)return alpha*(.6+.4*unit(distance/3));
+   const pulse=reduced()?1:.82+.18*Math.cos(g.time*7+o.strip*1.2);
+   return alpha*pulse*(1-.119*o.strip)
+ }
+ let artwork;
+ function face(){
+   if(artwork)return artwork;
+   // Bake the halo and light tubes once in high resolution. The same map is
+   // used on top of the physical arch in WebGL, with a transparent interior.
+   artwork=makeTile(512,512,(c,w,h)=>{
+     const sx=w/(1+2*margin),sy=h/flatHeight;
+     c.lineJoin='bevel';c.lineCap='butt';
+     c.beginPath();
+     for(const [x,y] of frame)c.lineTo(w/2+x*sx,h-y*sy);
+     c.shadowColor='#06efff';c.shadowBlur=25;
+     for(const [line,color] of [[37,'#00c7fe54'],[23,'#031e37'],[17,'#0db8ea'],[11,'#53ffff'],[4,'#f6ffff']]){
+       c.lineWidth=line;c.strokeStyle=color;c.stroke();c.shadowBlur=line>20?14:0
+     }
+     for(const side of [-1,1]){
+       const x=w/2+side*sx*.5;
+       c.fillStyle='#072442';c.fillRect(x-13,h-36,26,36);
+       c.fillStyle='#72ffff';c.fillRect(x-10,h-29,20,6);
+       c.fillStyle='#e4ffff';c.fillRect(x-10,h-18,20,6);
+       for(let j=0;j<4;j++){
+         const y=h-64-j*78;
+         c.strokeStyle='#31fcff';c.lineWidth=4;
+         c.beginPath();c.moveTo(x+side*24,y);c.lineTo(x+side*24,y-37);c.stroke()
+       }
+     }
+     // Twin forward chevrons on the crown keep the lane legible at distance.
+     c.translate(w/2,h-height*sy);
+     c.fillStyle='#04273d';c.beginPath();c.moveTo(-61,-16);c.lineTo(-43,31);
+     c.lineTo(43,31);c.lineTo(61,-16);c.closePath();c.fill();
+     c.strokeStyle='#6affff';c.lineWidth=3;c.stroke();
+     for(const x of [-25,0,25]){
+       c.beginPath();c.moveTo(x-10,15);c.lineTo(x,0);c.lineTo(x+10,15);
+       c.lineWidth=7;c.strokeStyle=x?'#37f4ff':'#faffff';c.stroke()
+     }
+   });
+   return artwork
+ }
+ function classic(c,g,o,p,project){
+   const f=fade(g,o);if(!f)return;
+   const w=o.arch.w;
+   c.save();c.globalAlpha=f;
+   if(o.strip===undefined){
+     const a=(1+margin*2)*w*p.u,h=flatHeight*p.u;
+     c.drawImage(face(),p.x+o.x*p.u-.5*a,p.y-h,a,h)
+   }else{
+     c.beginPath();
+     for(const [x,z] of pad){
+       const q=project(o.z+z);
+       c.lineTo(q.x+(o.x+x*w)*q.u,q.y-.047*q.u)
+     }
+     c.closePath();c.lineJoin='round';c.lineWidth=Math.max(.8,p.u*.11);
+     c.strokeStyle='#012341';c.stroke();c.fillStyle='#13ecf7';c.fill();
+     c.lineWidth=Math.max(.45,p.u*.034);c.strokeStyle='#defeff';c.stroke()
+   }
+   c.restore()
+ }
+ function mesh(T){
+   const root=new T.Group();
+   // A real extruded arch, with angled shoulders and a continuous luminous
+   // fascia. One pooled geometry per visible gate, no per-frame tessellation.
+   const s=new T.Shape();
+   s.moveTo(-.527,0);s.lineTo(-.527,height-.46);s.lineTo(-.363,height+.085);
+   s.lineTo(.363,height+.085);s.lineTo(.527,height-.46);s.lineTo(.527,0);
+   s.lineTo(.476,0);s.lineTo(.476,height-.52);s.lineTo(.337,height-.075);
+   s.lineTo(-.337,height-.075);s.lineTo(-.476,height-.52);s.lineTo(-.476,0);s.closePath();
+   const body=new T.MeshBasicMaterial({color:0x049abf,transparent:true,toneMapped:false,fog:false});
+   const rim=new T.Mesh(new T.ExtrudeGeometry(s,{depth:.22,bevelEnabled:false}),body);
+   rim.position.z=-.11;root.add(rim);
+   const tex=new T.CanvasTexture(face());tex.colorSpace=T.SRGBColorSpace;
+   const glass=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,fog:false});
+   const front=new T.Mesh(new T.PlaneGeometry(1+margin*2,flatHeight),glass);
+   front.position.set(0,flatHeight*.5,.122);
+   front.renderOrder=2;root.add(front);
+   return {root,body,glass}
+ }
+ function roadPad(T){
+   const shape=new T.Shape();
+   for(const [i,[x,y]] of pad.entries())i?shape.lineTo(x,y):shape.moveTo(x,y);
+   shape.closePath();
+   const body=new T.MeshBasicMaterial({color:0x2df9ff,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,fog:false});
+   const root=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),body);
+   return {root,body}
+ }
+ function webgl(T,get,g,o,p){
+   const gate=o.strip===undefined;
+   const part=gate?get('rush/arch',()=>mesh(T)):get('rush/pad',()=>roadPad(T));
+   part.root.position.set(p.x,p.y+(gate?.012:.047),p.z);
+   part.root.rotation.set(gate?0:p.slope,p.yaw,0,'YXZ');
+   part.root.scale.set(o.arch.w,1,1);
+   part.body.opacity=fade(g,o);
+   if(part.glass)part.glass.opacity=part.body.opacity
+ }
+ function burst(c,g,w,h,horizon){
+   if(!g.arcade||reduced())return;
+   const surge=unit((g.arcade.burst||0)/.75),spark=unit((g.arcade.flash||0)/.6);
+   if(!surge&&!spark)return;
+   c.save();
+   const strength=Math.max(surge,spark);
+   const edge=c.createLinearGradient(0,0,w,0);
+   edge.addColorStop(0,'#00e6ff5a');edge.addColorStop(.18,'#00aefa00');
+   edge.addColorStop(.82,'#00aefa00');edge.addColorStop(1,'#00e6ff5a');
+   c.globalAlpha=strength; c.fillStyle=edge;c.fillRect(0,0,w,h);
+   const n=typeof renderScale==='undefined'||renderScale>.72?24:12;
+   for(let j=0;j<n;j++){
+     const side=j%2?-1:1,dy=h*((j*.6173)%1-.41);
+     const phase=(g.time*1.7+j*.5837)%1;
+     const r=.61+.47*phase*phase,k=r+.026+.13*phase;
+     const dx=side*w*.5;
+     c.globalAlpha=(.29*surge+.53*spark)*Math.sin(phase*Math.PI);
+     c.strokeStyle=j%3?'#43f4ff':'#f7ffff';
+     c.lineWidth=Math.max(1,h*.002)*(j%4?.8:1.8);
+     c.beginPath();c.moveTo(w*.5+dx*r,horizon+dy*r);c.lineTo(w*.5+dx*k,horizon+dy*k);c.stroke()
+   }
+   c.restore()
+ }
+ return {objects,classic,webgl,burst}
+})();
+
+;
+/* arcade.js */
+'use strict';
+// Gate Rush is a local arcade sprint. Its boost rules and scores never enter
+// live rooms, the daily board, Office League or the player's career wallet.
+const gateRush=(()=>{
+ const roads=[['nice',0,2,17,'blr','NICE Road'],['kol-newtown',0,3,20,'night','Sector V'],['ring-del',0,5,6,'del','Ring Road']];
+ const patterns=[[1,0,1,2,1,0,1,2,2,1,0,1],[0,1,2,1,0,0,1,2,1,0,1,2],[2,1,0,1,2,1,1,0,1,2,1,0]];
+ const names=['Left','Middle','Right'],fmtScore=n=>n.toLocaleString('en-IN');
+ const record=d=>'arcade-v1-'+d.k+'-'+cars[d.car].id;
+ const clean=v=>Number.isInteger(v)&&v>0&&v<1000000?v:0;
+ const best=d=>clean(storage.get(record(d),0));
+ let raceData=null;
+ function build(k,car,challenge=0){
+  const [id,from,to,hour,photo,title]=roads[k];
+  const i=routes.findIndex(r=>r.id===id),section={route:i,from,to},route=runRoute(i,false,section);
+  return {arcade:true,key:'2026-12-21',section,i,route,photo,title,hour,k,car,map:0,rain:0,label:'Gate Rush',target:75,challenge:clean(challenge)}
+ }
+ function open(params){
+   if(mode!=='home')return;
+   const city=routes[ri].city;
+   let k=city==='Kolkata'?1:city==='Delhi'?2:0,model=ci,goal=0;
+   if(params){
+    const index=cars.findIndex(c=>c.id===params.get('car'));
+    if(/^[012]$/.test(params.get('city'))&&index>=0){k=+params.get('city');model=index;goal=clean(Number(params.get('score')))}
+   }
+   select(build(k,model,goal))
+ }
+ function select(d){
+   raceData=d;panel='arcade';
+   const car=cars[d.car],pb=best(d);
+   const tabs=['Bengaluru','Kolkata','Delhi'].map((s,k)=>'<button class="arTab" data-cmd="arCity'+k+'" aria-pressed="'+(k===d.k)+'">'+s+'</button>').join('');
+   const mobile=globalThis.matchMedia?.('(pointer:coarse)').matches;
+   sheet('Gate Rush',
+    '<div class="arTabs">'+tabs+'</div>'+
+    '<div class="arHero" style="--sky:url(art/'+d.photo+'.webp)"><div><small>'+kmLabel(d.route.length/1000)+' · 12 gates</small><strong>'+d.title+'</strong><span>'+car.name+' · Stock</span></div><img alt="" src="art/'+(car.sprite||car.id)+'.webp"></div>'+
+    '<div class="arGoal"><b>'+(d.challenge?'Beat '+fmtScore(d.challenge):pb?'Best '+fmtScore(pb):'Hit 6 gates')+'</b><span>Gold · 10 gates + 2 perfect boosts</span></div>'+
+    '<div class="arHow"><p><i>1</i><span>'+(mobile?'Tap Accelerator once':'Tap ↑ or W once')+' for auto acceleration. Use the brake to slow down.</span></p>'+
+    '<p><i>2</i><span>Steer through the <b>cyan gates</b>. Chain gates, clean passes and drifts for up to 5× points.</span></p>'+
+    '<p><i>3</i><span>When a gate lights up <b>Perfect</b>, tap '+(mobile?'Boost':'Space')+' for an extra surge. Release before the next gate.</span></p></div>'+
+    btn('arGo',icon('bolt')+'Start sprint',true)+
+    '<label class="arSelect">Choose car<select id="arCar">'+cars.map((c,i)=>'<option value="'+i+'"'+(i===d.car?' selected':'')+'>'+c.year+' '+c.name+' · '+c.engine+'</option>').join('')+'</select></label>'+
+    '<p class="arNote">Each hit adds 3s. Red lights add 5s. Both break your streak. Best scores stay on this device.</p>');
+   $('#arCar').addEventListener('change',e=>{const i=Number(e.target.value);if(Number.isInteger(i)&&cars[i]){select(build(d.k,i));$('#arCar').focus({preventScroll:true})}})
+ }
+ function launch(){
+   if(mode==='done'&&g?.arcade)quit();
+   if(mode!=='home'||!raceData)return;
+   $('#welcome').hidden=true;commute.goCup(raceData)
+ }
+ function bind(r){
+   const d=r.daily,len=r.route.length;
+   const gates=patterns[d.k].map((lane,index)=>({index,lane,x:(lane-1)*3.65,z:Math.round(165+(len-280)*index/11),w:3.1}));
+   r.arcade={gates,next:0,points:0,hits:0,perfect:0,chain:0,longest:0,flash:0,burst:0,window:0,passes:r.passes||0,damage:0,reds:0,drift:0,drifts:0,waitDrift:0,held:false,notice:'',ttl:0};
+   r.charge=.5;
+ }
+ function cue(r,type){if(typeof rushTrack!=='undefined')rushTrack.cue(r,type)}
+ function announce(a,text,secs=.8){a.notice=text;a.ttl=secs}
+ function gain(a,n){const paid=n*Math.min(5,1+Math.floor(a.chain/2));a.points+=paid;return paid}
+ function chain(a){a.chain=Math.min(99,a.chain+1);a.longest=Math.max(a.longest,a.chain)}
+ function boost(r,pressed){
+   const a=r.arcade;
+   if(pressed&&!a.held&&a.window>0&&!r.brake&&!r.motorState?.hot){
+     a.burst=1.5;a.perfect++;a.window=0;
+     r.empty=false;r.charge=Math.max(.35,r.charge);
+     announce(a,'Perfect +'+gain(a,180),1.2);cue(r,'perfect');
+     if(typeof rushFeel!=='undefined')rushFeel.pulse('tap');
+   }
+   a.held=pressed;
+   if(r.brake||r.motorState?.hot)a.burst=0;
+   return a.burst>0
+ }
+ function step(r,prev,dt){
+   const a=r.arcade;
+   for(const k of ['flash','window','burst','waitDrift','ttl'])if(a[k]>0)a[k]=Math.max(0,a[k]-dt);
+   const struck=r.hits>a.damage||r.reds>a.reds;
+   if(struck){a.chain=0;a.burst=a.window=0;a.drift=0;a.ttl=0}
+   a.damage=r.hits;a.reds=r.reds;
+   if(!struck&&r.passes>a.passes){
+     chain(a);const pts=gain(a,60*(r.passes-a.passes));
+     if(!a.window&&!a.burst){announce(a,'Pass +'+pts);cue(r,'pass')}
+   }
+   a.passes=r.passes;
+   if(Math.abs(r.drift||0)>.18&&r.v>45&&!r.wall&&!struck)a.drift+=Math.max(0,r.dist-prev);
+   else{
+     if(a.drift>=6&&!a.waitDrift&&!struck&&!r.wall){
+       a.drifts++;chain(a);const pts=gain(a,110);a.waitDrift=2;r.charge=Math.min(1,r.charge+.16);
+       if(!a.window&&!a.burst){announce(a,'Drift +'+pts);cue(r,'drift')}
+     }
+     a.drift=0
+   }
+   const gate=a.gates[a.next];
+   if(gate&&r.dist>=gate.z){
+     a.next++;
+     if(!struck&&!r.wall&&Math.abs(r.x-gate.x)<=gate.w/2){
+       a.hits++;a.flash=.55;a.window=1.35;chain(a);
+       r.charge=Math.min(1,r.charge+.24);
+       announce(a,'Gate +'+gain(a,120),1.3);cue(r,'gate')
+     }else{
+       a.chain=0;a.window=0;announce(a,'Gate missed',.7);cue(r,'miss')
+     }
+   }
+   if(typeof rushTrack!=='undefined')rushTrack.step(r,dt)
+ }
+ function hud(r){
+   const a=r.arcade,gate=a.gates[a.next],tag=$('#position');
+   $('#trackName').textContent='Gate Rush · '+r.route.city;
+   tag.hidden=false;tag.classList.add('arcadePoints');
+   tag.classList.toggle('leading',a.window>0||a.burst>0);
+   $('#position strong').textContent=fmtScore(a.points)+'  ×'+Math.min(5,1+Math.floor(a.chain/2));
+   $('#position span').textContent=a.hits+' / 12';
+   $('#position b').textContent=a.ttl>0?a.notice:gate?names[gate.lane]+' · '+Math.max(0,Math.ceil(gate.z-r.dist))+' m':'Finish!';
+   const perfect=a.window>0,burst=a.burst>0;
+   const control=$('#controls [data-control=boost]'),text=perfect?(a.held?'Release':'Perfect!'):burst?'Surge!':'Boost';
+   control.classList.toggle('perfectReady',perfect);control.classList.toggle('perfectBurst',burst);
+   if((perfect||burst||!r.empty)&&!r.motorState?.hot){control.querySelector('span').textContent=text;control.setAttribute('aria-label',text)}
+   if(r.awaitThrottle&&r.wait<=0&&r.message<=.31&&$('#callout').textContent!=='GO!'){
+     $('#callout').textContent='Tap accelerator to launch'
+   }
+ }
+ function stop(){
+   $('#position').classList.remove('arcadePoints');
+   $('#controls [data-control=boost]').classList.remove('perfectReady','perfectBurst');
+   if(typeof rushTrack!=='undefined')rushTrack.stop()
+ }
+ function result(r){
+   const a=r.arcade,drive=Math.round((r.time+r.hits*3+r.reds*5)*100);
+   const bonus=Math.max(0,Math.round((9000-drive)/5));
+   const score=a.points+bonus;
+   const tier=a.hits>=10&&a.perfect>=2?'Gold':a.hits>=8?'Silver':a.hits>=6?'Bronze':'Finish';
+   return {drive,score,bonus,tier}
+ }
+ function finish(r){
+   const a=r.arcade,d=r.daily,{score,drive,tier,bonus}=result(r),pb=best(d),beat=score>pb;
+   if(beat)storage.set(record(d),score);
+   const target=d.challenge||pb,delta=score-target;
+   const goal=tier==='Gold'?'Gold earned. Beat your score or challenge a friend.':a.hits<6?'Hit '+(6-a.hits)+' more gates for bronze.':a.hits<8?'Hit '+(8-a.hits)+' more gates for silver.':a.hits<10?'Hit 10 gates and time 2 perfect boosts for gold.':'Time 2 perfect boosts for gold.';
+   const text=target?(!delta?'Tied':fmtScore(Math.abs(delta))+(delta>0?' ahead':' behind'))+(d.challenge?' vs friend':' vs best'):'First sprint';
+   panel='arcadeResult';stop();cue(r,'finish');
+   sheet(beat&&pb?'New high score':'Gate Rush',
+    '<div class="arRecap"><div><small>'+d.route.city+' · '+tier+'</small><b>'+fmtScore(score)+' pts</b></div><span>'+text+'</span></div>'+
+    '<div class="arMetrics"><span><b>'+a.hits+'/12</b>Gates</span><span><b>'+a.perfect+'</b>Perfect</span><span><b>'+a.longest+'</b>Best chain</span><span><b>'+a.drifts+'</b>Drifts</span></div>'+
+    '<p class="arNote">'+raceTime((drive+.0001)/100)+' with penalties · +'+bonus+' time bonus · Best '+fmtScore(Math.max(pb,score))+'</p>'+
+    '<p class="arGoalText">'+goal+'</p>'+btn('arGo',icon('bolt')+'Retry '+d.route.city,true)+
+    '<div class="arActions">'+btn('arShare',icon('linkIcon')+'Challenge')+btn('arNext','Next city')+'</div>'+btn('arMenu','Main menu'),false)
+ }
+ function shareURL(d,score){
+   const url=new URL(location.pathname,location.href);
+   url.search=new URLSearchParams({play:'arcade',city:d.k,car:cars[d.car].id,score});
+   return url.href
+ }
+ async function share(){
+   const score=result(g).score,url=shareURL(raceData,score),el=$('[data-cmd=arShare]');
+   if(navigator.share)try{await navigator.share({title:'Gate Rush',text:'Can you beat my '+fmtScore(score)+' in '+raceData.route.city+'?',url});return}catch(e){if(e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(url);el.textContent='Link copied'}
+   catch{if(!el.isConnected)return;let f=$('#arLink');if(!f){f=document.createElement('input');f.id='arLink';f.readOnly=true;f.setAttribute('aria-label','Challenge link');el.parentElement.after(f)}f.value=url;f.focus();f.select()}
+ }
+ function home(){
+   if(g?.arcade)quit();else dismiss();
+   if(new URL(location.href).searchParams.get('play')==='arcade')history.replaceState(null,'',location.pathname);
+   welcome.show(true)
+ }
+ function action(cmd){
+   if(cmd==='arcade'){open();return true}
+   if(cmd==='arExit'&&mode==='paused'&&g?.arcade){quit();select(raceData);return true}
+   if(!['arcade','arcadeResult'].includes(panel))return false;
+   if(cmd==='arGo')launch();
+   else if(cmd==='arMenu'||cmd==='close')home();
+   else if(cmd==='arShare')void share();
+   else if(cmd==='arNext'){quit();select(build((raceData.k+1)%3,raceData.car))}
+   else if(/^arCity[0-2]$/.test(cmd)){select(build(+cmd.at(-1),raceData.car));$('[data-cmd='+cmd+']').focus({preventScroll:true})}
+   else return false;
+   return true
+ }
+ return {open,build,bind,boost,step,hud,finish,stop,home,result,action,shareURL}
 })();

@@ -1,0 +1,22 @@
+{
+  "name": "Highway Rush",
+  "short_name": "Rush",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0b0d10",
+  "background_color": "#0b0d10",
+  "description": "Drive Bengaluru, Kolkata and Delhi. Race friends live or try the weekly City Cup.",
+  "icons": [
+    {"src": "rush-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "rush-512.png", "sizes": "512x512", "type": "image/png"}
+  ],
+  "shortcuts": [
+    {"name": "Gate Rush", "url": "./?play=arcade"},
+    {"name": "City Cup", "url": "./?play=cup"},
+    {"name": "Multiplayer", "url": "./?play=online"},
+    {"name": "Office League", "url": "./?play=league"},
+    {"name": "Events", "url": "./?play=events"}
+  ]
+}

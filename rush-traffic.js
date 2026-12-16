@@ -7,6 +7,7 @@ const grid=(()=>{
  function show(online=false,jam=false){
   if(mode!=='home')return;
   if(!online&&missionOf(selectedRoute()))return start();
+  if(typeof career!=='undefined'){career.setBrowse(false);if(prefs.job)clearJob();career.refresh()}
   direction=!!prefs.reverse;
   density=jam?'jam':prefs.density;
   bots=prefs.opponent==='solo'?0:prefs.bots||1;
@@ -19,28 +20,29 @@ const grid=(()=>{
    if(!['grid','online'].includes(from)){
      direction=!!prefs.reverse;
      density=prefs.density;bots=prefs.opponent==='solo'?0:prefs.bots||1;
-     if(prefs.job)prefs.job=null
+     if(prefs.job)prefs.job=null;if(typeof career!=='undefined')career.setBrowse(false)
    }
    carReturn=from==='online'?'online':'grid';panel='pickCar';
-   sheet('Choose your car','<div class="region">'+cars.length+' used cars · '+(carReturn==='online'?'Everyone races your choice':'Tap a car to continue')+'</div><div class="carGrid">'+
-    cars.map((c,i)=>'<button data-cmd="pick-'+i+'" aria-pressed="'+(ci===i)+'"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+c.name+'</strong><span>'+c.year+' · '+c.engine+'</span></button>').join('')+
+   sheet('Choose your car','<div class="region">'+cars.length+' used cars · '+(carReturn==='online'?'Choose host car':'Tap a car to continue')+'</div><div class="carGrid">'+
+    cars.map((c,i)=>'<button data-cmd="pick-'+i+'" aria-pressed="'+(ci===i)+'"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+c.name+'</strong><span>'+c.year+' · '+c.engine+'</span><span class="careerJobPay">'+('OLX ₹'+c.price+' L · Free to drive')+'</span></button>').join('')+
     '</div>'+btn('returnGrid','Back to race setup'))
  }
  function paint(){
   const online=panel==='online',r=runRoute(ri,online?false:prefs.longDrive,online?null:prefs.section,direction);
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
-  sheet(online?'Multiplayer':'Which direction?',
+  sheet(online?'Live multiplayer':'Race setup',
+   (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="league">'+icon('leagueIcon')+'<span>Office League<small>Race on your own time · weekly standings</small></span>'+icon('next')+'</button>':'')+
    '<div class="gridline"><b>'+r.name+(typeof visualStyle!=='undefined'&&visualStyle==='3d'?' · 3D':'')+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
    (typeof engineRoom==='undefined'?'':engineRoom.button())+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
    '<p class="goPlaces">'+r.stops[0]+' → '+(r.loop?'via '+r.stops[1]:r.stops.at(-1))+'</p>'+
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
-   (online?'<p>Invite friends to race the full sprint. Everyone gets the same stock '+cars[ci].name+', time and weather. All players tap Ready to start together.</p>'+
-     '<div class="teamModes">'+btn('make2','1 vs 1',true)+btn('make4','2 vs 2',true)+'</div>'+
-     '<p class="note">Teams alternate by join order. Lowest combined time wins. Each hit adds 3s and each red adds 5s. Arcade points are shown separately.</p>'+
-     btn('practice','Practise with AI'):
+   (online?'<p>Invite friends to race the full sprint. Players choose their own stock race cars in the lobby. The route, traffic and weather are shared. Everyone taps Ready to start together.</p>'+
+     '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
+     '<p class="note">Share one invite link with your friends. Individual races rank by time; team races combine times. Contacts +3s, red lights +5s.</p>'+
+     btn('practice','Practise with AI')+btn('backMenu','Back to main menu'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
      (density==='empty'&&!bots?'<p class="matchTip">Practise a drift. Build speed, steer and tap Brake. Release it and steer the other way to catch the slide.</p>':'')+
      btn('gridGo',icon('flag')+(density==='jam'?'Drive in traffic':prefs.longDrive?'Start drive':'Start race'),true)+
@@ -52,7 +54,7 @@ const grid=(()=>{
  function action(cmd){
   if(cmd==='pickCar'){pick();return true}
   if(panel==='pickCar'&&(cmd==='returnGrid'||/^pick-[0-9]+$/.test(cmd))){
-   if(cmd!=='returnGrid')showCar(Number(cmd.slice(5)));
+   if(cmd!=='returnGrid'){showCar(Number(cmd.slice(5)));}
    panel=carReturn;paint();return true
   }
   if(cmd==='grid'){show();return true}
@@ -62,7 +64,7 @@ const grid=(()=>{
   if(/^dir[01]$/.test(cmd)){direction=cmd==='dir1';paint()}
   else if(/^cpu[0-3]$/.test(cmd)){bots=+cmd.slice(-1);paint()}
   else if(cmd==='practice'){panel='grid';paint()}
-  else if(cmd==='make2'||cmd==='make4')duel.create(+cmd.slice(-1),direction);
+  else if(['make2','make3','make4','make4free'].includes(cmd))duel.create(Number(cmd[4]),direction,cmd==='make4'?'team':'individual');
   else if(cmd==='jam'){density=density==='jam'?'live':'jam';paint()}
   else if(cmd==='gridGo'){
     prefs.reverse=direction;
@@ -100,14 +102,59 @@ function streetReaction(kind){
 // are non-contact and dead reckoned over short gaps between server updates.
 const duel=(()=>{
  const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/room';
- const name=i=>(i%2?'Red ':'Blue ')+(1+(i>>1));
+ const team=d=>d.format==='team'||(!d.format&&d.size===4);
+ const name=(i,d)=>d.players[i]?.alias|| (team(d)?(i%2?'Red ':'Blue ')+(1+(i>>1)):'Driver '+(i+1));
+ const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff'];
+ const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
+ const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
+ const label=d=>team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
  const clock=()=>Date.now();
  const errorText='Lost the connection. Retrying…';
- let session=null,requestNo=0,invite='';
+ let session=null,requestNo=0,invite='',spectator=null;
+ const chats=['','Nice pass!','Sorry!','Good race!','On your left!'];
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ // Live race rank: finishers by penalty-adjusted time, active drivers by
+ // distance, then DNFs/open seats. Use the same order on every screen.
+ function ranked(d,state=null){
+   return d.players.map((p,i)=>({i,p:p&&state&&i===d.me&&!p.done?{...p,z:state.dist,penalty:state.hits*3+state.reds*5}:p})).sort((a,b)=>{
+     const group=q=>q.p?.done?0:q.p&&!q.p.left?1:q.p?2:3;
+     const diff=group(a)-group(b);if(diff)return diff;
+     return a.p?.done&&b.p?.done?total(a.p)-total(b.p)||a.i-b.i:(b.p?.z||0)-(a.p?.z||0)||a.i-b.i
+   })
+ }
+ function clockShort(seconds){const n=Math.max(0,Math.floor(seconds));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+ function elapsed(d,p,now){return Math.max(0,(now-d.start)/1000)+(Number(p.penalty)||0)}
+ function compactBoard(d,state,now){
+   return '<div class="liveBoardHeading"><b>Live standings</b><span>Time incl. penalties</span></div>'+ranked(d,state).map(({p,i},k)=>{
+     if(!p)return '';
+     const t=p.left&&!p.done?'DNF':p.done?raceTime(total(p)):clockShort(d.start?elapsed(d,p,now):0);
+     return '<div class="liveBoardRow '+(i===d.me?'isMe':'')+'" style="--driver:'+(team(d)?i%2?'#ff7781':'#5aeaff':colours[i])+'"><b>'+ (k+1)+'</b><i></i><span>'+esc(name(i,d))+(i===d.me?' · You':'')+'</span><em>'+t+'</em></div>'
+   }).join('')
+ }
+ const historyKey='multiplayerBoardsV1';
+ function rememberBoard(s){
+   const d=s.d;if(!s.complete||s.savedBoard)return;s.savedBoard=true;
+   const recent=storage.get(historyKey,[]);const records=Array.isArray(recent)?recent.filter(x=>x?.id!==d.start+'-'+(d.round||1)):[];
+   records.unshift({id:d.start+'-'+(d.round||1),date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,
+    results:ranked(d).filter(({p})=>p).map(({p,i})=>({name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot}))});
+   storage.set(historyKey,records.slice(0,12))
+ }
+ function history(){
+   const saved=storage.get(historyKey,[]),records=Array.isArray(saved)?saved:[];
+   panel='multiHistory';
+   sheet('Multiplayer race results',(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+     (Array.isArray(r.results)?r.results.map((p,i)=>'<div class="lineItem"><span>'+String(i+1)+'. '+esc(p.name)+(p.bot?' · Bot':'')+'<small>'+esc(p.car)+'</small></span><strong>'+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')+'</strong></div>').join(''):'')+'</div>').join(''):'<p>No completed multiplayer races on this device yet. Create an invite and finish a race to save the standings automatically.</p>')+
+     '<p class="note">Live times update inside each invite race. Completed room standings stay on this device; no private room names are posted to a public board.</p>'+btn('close','Done',true))
+ }
+
+ const aliasOf=v=>String(v||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,18);
+ const series=d=>d.players.map((p,i)=>({i,score:(d.series?.[i]||0)+(p?.done&&d.players.every(q=>q?.done)?d.size-d.players.filter(q=>q&&total(q)<total(p)).length:0)})).sort((a,b)=>b.score-a.score);
+ function seriesHTML(d){return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+name(i,d)+'</span><b>'+score+' pts</b></div>').join('')}
+
  function boot(id){
    if(!/^[a-f0-9]{32}$/.test(id))return failed('This invite looks incomplete.');
    invite=id;panel='invite';
-   sheet('Race your friends','<div class="region">Invite only · Live multiplayer</div><p>Join to see the route, team and car. The countdown starts when everyone taps Ready.</p><p class="note">Your game position, score and race time are shared with this room. No account or GPS required.</p>'+btn('joinRace','Join race',true)+btn('close','Back to garage'))
+   sheet('Race your friends','<div class="region">Invite only · Live multiplayer</div><p>Join to see the route, team and car. The countdown starts when everyone taps Ready.</p><p class="note">Your game position, score and race time are shared with this room. No account or GPS required.</p>'+btn('joinRace','Join race',true)+btn('watchRace','Watch live · spectator')+btn('close','Back to garage'))
  }
  function clearURL(){
    if(new URL(location.href).searchParams.has('room'))history.replaceState(null,'',location.pathname)
@@ -120,12 +167,12 @@ const duel=(()=>{
    try{
      const res=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:keep,body:JSON.stringify(body),signal:controller.signal});
      const data=await res.json();
-     if(!res.ok)throw Object.assign(new Error(data.error||'Could not open this race.'),{permanent:res.status<500});
-     if(!data.players||!data.self||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
+     if(!res.ok)throw Object.assign(new Error(data.error||'Could not open this race.'),{permanent:res.status<500&&res.status!==429});
+     if(!data.players||(body.op!=='watch'&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
      return data
    }finally{clearTimeout(timer)}
  }
- function create(size,reverse){return enter({op:'create',size,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain})}
+ function create(size,reverse,format){return enter({op:'create',size,format,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain,contact:prefs.roomContact==='on'})}
  async function enter(body){
    const ticket=++requestNo;
    panel='waiting';sheet('Connecting…','<p>Setting up the starting grid.</p>'+btn('close','Cancel'));
@@ -134,36 +181,42 @@ const duel=(()=>{
      const d=await call(body);
      if(ticket!==requestNo){call({op:'leave',room:d.room,token:d.token},true).catch(()=>{});return}
      clearURL();
-     const s=session={room:d.room,token:d.token,ready:false,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
-     const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;
+     const s=session={room:d.room,token:d.token,ready:false,alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;s.ping=clock()-at;
      lobby(s);schedule(s,550)
    }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.')}
  }
  function lobby(s){
-   const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=cars[d.car];
+   const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=carOf(d.self,d);
+   const options=cars.map((v,i)=>({v,i}));
    panel='waiting';
-   sheet(d.rematch?'Rematch · Same teams':d.size===4?'2 vs 2 · Team race':'1 vs 1 · Live race',
-     '<div class="inviteSummary"><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+r.stops[0]+' → '+(r.loop?r.stops[1]:r.stops.at(-1))+'</b><small>'+c.name+' · Stock · '+kmLabel(r.km)+'<br>'+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+directionLabel(r,d.reverse)+'</small></div></div>'+
-     '<div id="seats"></div><div id="sharing"><input type="text" id="inviteUrl" class="roomLink" readonly aria-label="Room link">'+
+   sheet('Round '+(d.round||1)+' · '+label(d),
+     '<div class="inviteSummary"><img id="roomCarImage" src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+r.stops[0]+' → '+(r.loop?r.stops[1]:r.stops.at(-1))+'</b><small><span id="roomCarName">'+c.name+'</span> · Stock · '+kmLabel(r.km)+'<br>'+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+directionLabel(r,d.reverse)+'</small></div></div>'+
+     '<label class="roomCarSelect">Driver name<input id="roomAlias" maxlength="18" autocomplete="nickname" placeholder="Your display name"></label><label class="roomCarSelect">Your race car<select id="roomCar" aria-label="Your race car">'+options.map(({v,i})=>'<option value="'+i+'"'+(s.carChoice===i?' selected':'')+'>'+v.name+' · '+v.engine+'</option>').join('')+'</select></label><p class="note">Choose your own stock car before Ready. All cars are available at no cost in multiplayer. Story ownership stays separate.</p><div id="seats"></div><div id="cupLobby"></div><div id="sharing"><input type="text" id="inviteUrl" class="roomLink" readonly aria-label="Room link">'+
      '<div class="teamModes">'+btn('copyRoom','Copy link')+btn('sendRoom','Share invite')+'</div></div>'+
-     '<p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. Race through the other players. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Lowest total time wins. Points are for bragging rights.</p>'+
-     btn('ready','Ready',true)+btn('close','Leave room'),false);
+     '<div class="raceLinkStatus"><span id="raceLinkLabel">Network</span><strong id="racePing">Connecting</strong></div><p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. '+(d.contact?'Contact ON · close fresh position matches can cause shared damage.':'Ghost contact OFF · avoid lag crashes.')+' Traffic crashes damage your own car. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Lowest total time wins. Points are for bragging rights.</p>'+
+     (d.me===0?'<button class="secondary" data-cmd="fillBots" id="fillBots">Fill vacant seats with pace bots</button>':'')+btn('ready','Ready',true)+btn('backLobby','Leave room · Back'),false);
    $('#inviteUrl').value=s.url;
+   $('#roomAlias').value=s.alias;$('#roomAlias').addEventListener('input',e=>{s.alias=aliasOf(e.target.value);storage.set('roomAlias',s.alias);schedule(s,0)});
+   $('#roomCar').addEventListener('change',e=>{if(s.ready)return;s.carChoice=Number(e.target.value);const v=cars[s.carChoice];$('#roomCarImage').src='art/'+(v.sprite||v.id)+'.webp';$('#roomCarName').textContent=v.name;schedule(s,0)});
    drawLobby(s)
  }
  function seats(d,finish=false){
-   return d.players.map((p,i)=>'<div class="pitRow '+(i%2?'red':'blue')+'"><em>'+name(i)+(i===d.me?' · You':'')+'</em><span>'+
-    (!p?'Open seat':p.pending?'Awaiting reply':p.left&&!p.done?'Left':finish?p.points+' pts · +'+p.penalty+'s':p.ready?'Ready':'Joined')+'</span><b>'+
-    (finish?(p.done?raceTime(total(p)):p.left?'DNF':Math.floor(100*p.z/d.metres)+'%'):(p?.ready?'✓':'–'))+'</b></div>').join('')
+   const list=finish?ranked(d):d.players.map((p,i)=>({p,i}));
+   return list.map(({p,i},k)=>'<div class="pitRow '+(team(d)?i%2?'red':'blue':'individual')+'"><em>'+(finish?(k+1)+'. ':'')+esc(name(i,d))+(i===d.me?' · You':'')+'</em><span>'+
+    (!p?'Open seat':p.pending?'Awaiting reply':p.left&&!p.done?'Left':finish?esc(carOf(p,d).name)+' · +'+p.penalty+'s · '+(p.damage||0)+'% damage':esc(carOf(p,d).name)+' · '+(p.ready?'Ready':'Joined'))+'</span><b>'+
+    (finish?(p?.done?raceTime(total(p)):p?.left?'DNF':p?clockShort(elapsed(d,p,d.now))+' · '+Math.floor(100*p.z/d.metres)+'%':'–'):(p?.ready?'✓':'–'))+'</b></div>').join('')
  }
  function drawLobby(s){
    const d=s.d;
    if(!$('#seats')||panel!=='waiting')return;
    const list=seats(d);if(s.list!==list){$('#seats').innerHTML=list;s.list=list}
-   $('#sharing').hidden=d.joined;
+   $('#sharing').hidden=false;const ping=$('#racePing');if(ping)ping.textContent=s.ping>800?'High latency · '+Math.round(s.ping)+' ms':Math.round(s.ping||0)+' ms · Connected';
    const n=d.players.filter(p=>!p||p.pending).length;
-   $('#roomInfo').textContent=n&&d.rematch?'Waiting for '+n+' to choose Rematch. Same teams and conditions.':n?'Send this link to '+n+' more '+(n===1?'driver':'drivers')+'.':s.ready?'Waiting for everyone to tap Ready…':'Everyone is here. Tap Ready.';
-   const b=$('[data-cmd=ready]');b.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
+   const fill=$('#fillBots');if(fill)fill.hidden=d.joined||d.rematch;
+   const cup=$('#cupLobby');if(cup&&d.round>1)cup.innerHTML=seriesHTML(d);
+   $('#roomInfo').textContent=n&&d.rematch?'Waiting for '+n+' to choose Rematch. Same race conditions.':n?'Send this link to '+n+' more '+(n===1?'driver':'drivers')+'.':s.ready?'Waiting for everyone to tap Ready…':'Everyone is here. Tap Ready.';
+   const b=$('[data-cmd=ready]');b.disabled=s.ready;$('#roomAlias').disabled=s.ready;const choose=$('#roomCar');if(choose)choose.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
  }
  function schedule(s,ms){
    if(session!==s||s.complete)return;
@@ -173,15 +226,26 @@ const duel=(()=>{
  async function sync(s){
    if(session!==s||s.busy||s.complete)return;
    s.busy=true;
-   const at=clock(),go=s.started&&g?.multi,done=!!s.done;
+   const at=clock(),go=s.started&&g?.multi,done=!!s.done,chat=s.chat||0;
    try{
-     const d=await call({op:'sync',room:s.room,token:s.token,ready:s.ready,...(go?{
-       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),points:gamePoints(g),done
+     const d=await call({op:'sync',room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
+       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
      }:{})});
      if(session!==s)return;
-     const rtt=clock()-at;
+     const rtt=clock()-at;s.ping=s.ping==null?rtt:s.ping*.72+rtt*.28;
      if(!s.started&&(!s.rtt||rtt<s.rtt)){s.offset=d.now-at-rtt*.5;s.rtt=rtt}
-     s.d=d;s.net=clock();
+     s.d=d;s.net=clock();if(s.chat===chat)s.chat=0;
+     if(go&&!done&&d.self.impact>(s.impact||0)){
+       s.impact=d.self.impact;
+       const loss=d.self.impactLoss||0;
+       const old=g.damage.total;
+       g.v=Math.max(0,g.v-loss);g.hits++;g.inv=.5;g.flash=.65;g.charge=Math.max(0,g.charge-.15);
+       collisionDamage.add(g,{zone:'front',loss,mass:1600});
+       g.damage.total=Math.max(old,g.damage.total,d.self.damage);
+       message('Rival contact · shared damage','hit',1.5);sound.tick(110,.25,'triangle',.25,70);
+     }
+     if(go&&!done&&g.damage.total<d.self.damage)g.damage.total=d.self.damage;
+
      if(!s.started){
        if(d.left){leave();failed('A driver left the grid. Invite your friends to a new race.');return}
        if(d.start&&d.joined&&s.ready)launch(s);
@@ -196,48 +260,61 @@ const duel=(()=>{
      const info=$('#roomInfo');if(info)info.textContent=errorText
    }finally{
      s.busy=false;
-     schedule(s,s.done&&!done?0:clock()-s.net>3500?2200:s.done||!s.started?1050:Math.max(170,365-(clock()-at)))
+     schedule(s,s.done&&!done?0:clock()-s.net>3500?2200:s.done||!s.started?1050:Math.max(160,Math.max(280,Math.min(620,s.ping*1.15))-(clock()-at)))
    }
  }
  function launch(s){
    const d=s.d;
    s.original={ri,ci,tune,dealerPref,prefs:{...prefs}};
-   s.started=true;ci=d.car;ri=d.track;tune=0;
+   s.started=true;ci=d.self.car??d.car;ri=d.track;tune=0;
    Object.assign(prefs,{hour:d.hour,light:'clock',density:'normal',job:null,rain:+d.rain,drive:1,longDrive:false,autoGas:0,section:null,reverse:d.reverse,opponent:'solo'});
    start()
  }
  function bind(state){
    if(!session?.started)return;
    const s=session,d=s.d;
-   state.multi=true;state.wait=Math.max(.01,delay());
+   state.multi=true;state.contactMode=!!d.contact;state.x=lane(state,d.me);$('#quickChat').hidden=false;$('#roomChat').hidden=true;state.wait=Math.max(.01,delay());
    $('#driveMode').hidden=true;
-   s.peers=d.players.map((_,i)=>i===d.me?null:{i,tag:name(i).toUpperCase(),rival:true,road:true,car:state.car,art:state.sprite,w:state.car.width,x:state.x,z:0,v:0,finishTime:0,hidden:true}).filter(Boolean);
-   state.rival=s.peers[0];state.extraRivals=s.peers.slice(1)
+   s.peers=d.players.map((_,i)=>i===d.me?null:{i,tag:name(i,d).toUpperCase()+' · '+carOf(d.players[i],d).name.toUpperCase(),colour:team(d)?(i%2?'#ff7781':'#5aeaff'):colours[i],rival:true,road:true,car:carOf(d.players[i],d),art:art((carOf(d.players[i],d).sprite||carOf(d.players[i],d).id)+'-r'),w:carOf(d.players[i],d).width,x:lane(state,i),z:4.9+i*.9,v:0,finishTime:0,hidden:false}).filter(Boolean);
+   state.rival=s.peers[0];state.extraRivals=s.peers.slice(1);$('#liveRivals').hidden=false;$('#race').classList.add('multiRace')
  }
  function delay(){return (session.d.start-clock()-session.offset)/1000}
  function step(state,dt){
    const s=session;
    for(const o of s.peers){
      const p=s.d.players[o.i],age=(clock()+s.offset-p.at)/1000;
-     o.hidden=p.left||age>4||p.done||!p.z;
+     const wear=Math.max(0,Math.min(100,p.damage||0));o.damage={total:wear,front:0,left:0,right:0,rear:wear*.65};
+     o.hidden=p.left||age>4||p.done;
      o.finishTime=p.finish;
      if(o.hidden)continue;
-     const target=Math.min(state.route.length-.01,p.z+p.v/3.6*clamp(age,0,.48));
-     const t=Math.abs(target-o.z)>20?1:1-Math.exp(-12*dt);
-     o.z+=(target-o.z)*t;o.x+=(p.x-o.x)*t;o.v=p.v
+     o.realZ=p.z;
+     const real=Math.min(state.route.length-.01,p.z+p.v/3.6*clamp(age,0,.65));
+     // Display the starting grid even before the first packet has speed.
+     // Ghosts sharing a lane near the player get a small visual-only offset.
+     const px=p.bot?lane(state,o.i):p.z>0?p.x:lane(state,o.i);
+     const launchOffset=Math.max(0,1-p.z/30)*(5+o.i*1.15);
+     const overlap=Math.abs(px-state.x)<state.car.width*.84&&Math.abs(real-state.dist)<5;
+     const target=Math.min(state.route.length-.01,overlap&&(!s.d.contact||p.bot)?Math.max(real+launchOffset,state.dist+5.2+o.i*.7):real+launchOffset);
+     const t=Math.abs(target-o.z)>36?1:1-Math.exp(-9*dt);
+     o.z+=(target-o.z)*t;o.x+=(px-o.x)*(1-Math.exp(-11*dt));o.v+=(p.v-o.v)*(1-Math.exp(-8*dt))
    }
  }
  function hud(state){
    const s=session,d=s.d,tag=$('#position'),mark=$('#rivalMark');
    tag.hidden=false;
    const others=s.peers.filter(o=>!d.players[o.i].left||d.players[o.i].done);
-   const n=1+others.filter(o=>o.finishTime||o.z>state.dist).length;
+   const n=ranked(d,state).findIndex(x=>x.i===d.me)+1;
    tag.classList.toggle('leading',n===1);
    $('#position strong').textContent=n+' / '+d.size;
-   $('#position span').textContent=name(d.me);
-   const lead=others.sort((a,b)=>b.z-a.z)[0];
-   $('#position b').textContent=clock()-s.net>3500?'Reconnecting':d.left?'Driver left':!lead?'Solo':lead.finishTime?'Rival finished':formatDistance(Math.abs(state.dist-lead.z))+(state.dist>=lead.z?' ahead':' back');
-   mark.hidden=!lead;if(lead)mark.style.left=clamp(lead.z/d.metres*100,0,100)+'%';
+   $('#position span').textContent=name(d.me,d);
+   const lead=others.sort((a,b)=>d.players[b.i].z-d.players[a.i].z)[0];
+   const now=clock()+s.offset,live=$('#liveRivals'),ribbon=compactBoard(d,state,now);
+   if(live.dataset.stamp!==ribbon){live.dataset.stamp=ribbon;live.innerHTML=ribbon}
+
+   $('#position b').textContent=clock()-s.net>3500?'Reconnecting':d.left?'Driver left':!lead?'Solo':lead.finishTime?'Rival finished':formatDistance(Math.abs(state.dist-d.players[lead.i].z))+(state.dist>=d.players[lead.i].z?' ahead':' back');
+   mark.hidden=!lead;if(lead)mark.style.left=clamp(d.players[lead.i].z/d.metres*100,0,100)+'%';
+   const latest=d.players.map((p,i)=>({p,i})).filter(({p,i})=>p&&i!==d.me&&p.chat&&d.now-p.chatAt<3500).sort((a,b)=>b.p.chatAt-a.p.chatAt)[0];
+   const bubble=$('#roomChat');bubble.hidden=!latest;if(latest)bubble.textContent=name(latest.i,d)+': '+chats[latest.p.chat];
    $('#clock').textContent=raceTime(Math.max(0,-delay())+penalty(state))
  }
  const total=p=>Math.max(0,p.finish+p.penalty);
@@ -245,18 +322,23 @@ const duel=(()=>{
    const d=s.d;
    const sums=[0,0],missing=[false,false];
    d.players.forEach((p,i)=>{sums[i%2]+=total(p);if(!p.done)missing[i%2]=true});
-   s.complete=d.players.every(p=>p.done||p.left);
+   s.complete=d.players.every(p=>p.done||p.left);if(s.complete)rememberBoard(s);
    const margin=sums[0]-sums[1];
-   const title=!s.complete?'Across the line':missing.some(Boolean)?'Race incomplete':Math.abs(margin)<.01?'Dead heat':(margin<0?'Blue':'Red')+' wins!';
-   const summary=!s.complete?'Waiting for the remaining drivers…':missing.some(Boolean)?'A driver left before finishing.':d.size===4?'Combined time · Blue '+raceTime(sums[0])+' / Red '+raceTime(sums[1]):'Margin · '+Math.abs(margin).toFixed(2)+'s';
+   let title=!s.complete?'Across the line':missing.some(Boolean)?'Race incomplete':Math.abs(margin)<.01?'Dead heat':(margin<0?'Blue':'Red')+' wins!';
+   let summary=!s.complete?'Waiting for the remaining drivers…':missing.some(Boolean)?'A driver left before finishing.':d.size===4?'Combined time · Blue '+raceTime(sums[0])+' / Red '+raceTime(sums[1]):'Margin · '+Math.abs(margin).toFixed(2)+'s';
+   if(!team(d)&&s.complete){
+     const ranked=d.players.map((p,i)=>({p,i})).filter(({p})=>p.done).sort((a,b)=>total(a.p)-total(b.p));
+     title=ranked.length?(ranked[0].i===d.me?'You win!':name(ranked[0].i,d)+' wins!'):'Race incomplete';
+     summary=ranked.map(({p,i},k)=>'P'+(k+1)+' '+name(i,d)+' · '+raceTime(total(p))).join(' | ');
+   }
    const rematch=s.complete&&!d.left;
    if(s.resultShown){
      $('#rematchPanel').hidden=!rematch;
-     $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=seats(d,true);return
+     $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=seats(d,true)+seriesHTML(d);return
    }
    s.resultShown=true;
-   sheet(title,'<div id="standings">'+seats(d,true)+'</div><p id="roomInfo" class="connect" role="status">'+summary+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
-     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Rematch',true)+'<p class="matchTip">Same car, same teams. Everyone taps Rematch, then Ready.</p></div>'+
+   sheet(title,'<div id="standings">'+seats(d,true)+seriesHTML(d)+'</div><p id="roomInfo" class="connect" role="status">'+summary+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Next tournament round',true)+'<p class="matchTip">Same route and race format. Cup points carry forward. Choose cars, then tap Ready.</p></div>'+
      btn('quit','Back to garage'),false)
  }
  function finish(){
@@ -265,7 +347,7 @@ const duel=(()=>{
    schedule(session,0)
  }
  function leave(){
-   requestNo++;clearURL();
+   requestNo++;clearURL();stopWatch();$('#quickChat').hidden=true;$('#roomChat').hidden=true;
    const s=session;session=null;
    if(!s)return;
    clearTimeout(s.timer);
@@ -273,21 +355,51 @@ const duel=(()=>{
    if(s.original){
      const o=s.original;ri=o.ri;ci=o.ci;tune=o.tune;dealerPref=o.dealerPref;
      for(const k of Object.keys(prefs))delete prefs[k];
-     Object.assign(prefs,o.prefs);$('#driveMode').hidden=false;
+     Object.assign(prefs,o.prefs);$('#driveMode').hidden=false;$('#liveRivals').hidden=true;$('#race').classList.remove('multiRace');
    }
  }
  async function share(native){
    const s=session;if(!s)return;
-   if(native&&navigator.share)try{await navigator.share({title:'BLR Highway Rush',text:'Join my Bengaluru race!',url:s.url});return}catch(e){if(e.name==='AbortError')return}
+   if(native&&navigator.share)try{await navigator.share({title:'Highway Rush',text:'Join my '+routes[s.d.track].city+' race!',url:s.url});return}catch(e){if(e.name==='AbortError')return}
    try{await navigator.clipboard.writeText(s.url);$('[data-cmd=copyRoom]').textContent='Copied!'}
    catch{const field=$('#inviteUrl');field?.focus();field?.select()}
  }
+ function stopWatch(){if(spectator){clearTimeout(spectator.timer);spectator=null}}
+ async function watch(){
+   stopWatch();
+   const w=spectator={room:invite};panel='spectate';
+   sheet('Live spectator','<div class="routeDiagram"><canvas id="spectatorMap" aria-label="Rival locations on route"></canvas></div><div id="spectatorRows"></div><p id="spectatorInfo" class="note">Connecting…</p>'+btn('close','Back to garage'));
+   async function update(){
+     if(spectator!==w||panel!=='spectate')return;
+     try{
+       const d=await call({op:'watch',room:w.room});
+       if(spectator!==w||panel!=='spectate')return;
+       $('#spectatorRows').innerHTML=d.players.some(p=>!p)?seats(d):seats(d,true)+seriesHTML(d);
+       $('#spectatorInfo').textContent=d.start?'Round '+(d.round||1)+' · Live standings':'Waiting for the starting grid';
+       const r=runRoute(d.track,false,null,d.reverse);
+       drawRouteMap($('#spectatorMap'),r,0,false,-1,d.players.map((p,i)=>p?{fraction:p.z/d.metres,colour:colours[i],label:String(i+1)}:null).filter(Boolean));
+     }catch(e){if(spectator===w&&$('#spectatorInfo'))$('#spectatorInfo').textContent=e.message}
+     if(spectator===w)w.timer=setTimeout(update,1200)
+   }
+   update()
+ }
+ async function fillBots(){
+   const s=session;if(!s||s.d.me!==0||s.d.start)return;
+   try{s.d=await call({op:'fill',room:s.room,token:s.token});if(session===s){drawLobby(s);schedule(s,0)}}catch(e){if($('#roomInfo'))$('#roomInfo').textContent=e.message}
+ }
  function action(cmd){
+   if(cmd==='multiHistory'){history();return true}
+   if(cmd==='watchRace'){watch();return true}
+   if(cmd==='fillBots'){fillBots();return true}
+   if(cmd==='toggleChat'&&g?.multi){const menu=$('#chatMenu');menu.hidden=!menu.hidden;return true}
+   if(/^say[1-4]$/.test(cmd)&&g?.multi&&session){session.chat=Number(cmd.slice(-1));$('#chatMenu').hidden=true;schedule(session,0);return true}
+
    if(cmd==='rematch'&&session?.complete&&!session.d.left&&mode==='done'){
      const {room,token}=session;
      quit();
      enter({op:'rematch',room,token})
    }
+   else if(cmd==='backLobby'){leave();dismiss();grid.show(true)}
    else if(cmd==='joinRace')enter({op:'join',room:invite});
    else if(cmd==='copyRoom'||cmd==='sendRoom')share(cmd==='sendRoom');
    else if(cmd==='ready'&&session){rushRadio.drive();sound.init();session.ready=true;drawLobby(session);schedule(session,0)}
@@ -296,7 +408,8 @@ const duel=(()=>{
    return true
  }
  window.addEventListener('pagehide',()=>{if(session&&!session.done){if(g?.multi)quit();else{leave();dismiss()}}});
- return {create,action,boot,bind,delay,step,hud,finish,leave}
+ function mapPeers(){return session?.started?session.d.players.map((p,i)=>({p,i})).filter(({p,i})=>p&&i!==session.d.me&&!p.left).map(({p,i})=>({fraction:p.z/session.d.metres,colour:team(session.d)?i%2?'#ff7781':'#5aeaff':colours[i],label:String(i+1)})):[];}
+ return {create,action,boot,bind,delay,step,hud,finish,leave,stopWatch,mapPeers,loaner:()=>!!session?.started}
 })();
 
 ;
@@ -529,6 +642,24 @@ var {streetTick,streetItems,roadSUV}=(()=>{
  }
  const cache=new Map();
  function streetItems(g,near,far,items){
+   const r=g.route;
+   // Sidewalk walkers are scenery only. Parallel walking is separate from
+   // the crossing collision solver and is also visible in multiplayer.
+   if((r.urban||r.theme==='local')&&!r.deck){
+     for(const side of [-1,1]){
+       const spacing=94,travel=(g.time||0)*1.25*side,offset=side<0?17:59;
+       const start=Math.floor((near-travel-offset)/spacing);
+       for(let i=start;i<start+7;i++){
+         const z=i*spacing+travel+offset;
+         if(z<=near||z>=far||z<2||z>r.length||r.marks.some(m=>Math.abs(z-m)<18)||
+            g.path?.features?.some(f=>z>f.from-15&&z<f.to+15)||g.works?.some(w=>z>w.start-10&&z<w.end+10))continue;
+         const u={type:'person',kind:'person',side,sidewalk:true,direction:side,x:side*(r.lanes*1.825+1.9),z,w:.84,elapsed:(g.time||0)+i*.53,speed:1.25};
+         const frame=((Math.floor(u.elapsed*10)%8)+8)%8,key=['person',side,frame,!!g.night].join('.');
+         if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
+         items.push({streetUser:u,x:u.x,z,w:u.w,art:cache.get(key),road:true})
+       }
+     }
+   }
    for(const u of g.streetUsers||[]){
      if(u.z<=near||u.z>=far||u.z<g.dist-.35)continue;
      const frame=u.type==='person'||u.type==='cycle'?Math.floor(u.elapsed*10)%8:0;
@@ -809,16 +940,16 @@ const cityPosts=(()=>{
 
  function plan(g){
   const route=g.route,prior=plans.get(g);
-  if(prior&&prior.works===g.works&&prior.fuel===g.fuel&&prior.route===route&&prior.group===route.group)return prior;
+  if(prior&&prior.works===g.works&&prior.service===g.service&&prior.route===route&&prior.group===route.group)return prior;
   const rows=posts,dayKey=day(),edition=rows[0].key;
   const prev=typeof storage==='undefined'?null:storage.get('nextBanner',null);
   // A new edition always leads. Between editions, short runs carry on
   // from the last building passed, even when the day rolls over.
   const first=route.group===4&&edition===bundled[0].handle+':'+bundled[0].text?1:0;
   const offset=prev?.edition===edition&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:first;
-  const p={rows,route,group:route.group,works:g.works,fuel:g.fuel,spots:[],cursor:0,edition,day:dayKey};
+  const p={rows,route,group:route.group,works:g.works,service:g.service,spots:[],cursor:0,edition,day:dayKey};
   plans.set(g,p);
-  if(route.theme==='country')return p;
+  if(route.theme==='country'||route.city!=='Bengaluru')return p;
   const step=route.group===3||route.group===4?165:285;
   for(let base=63;base<route.length;base+=step){
    for(const delta of [0,38,-34,71,-50,96]){
@@ -829,7 +960,7 @@ const cityPosts=(()=>{
        route.stops?.at(-1)==='Hebbal'&&route.length-z<330))continue;
     if(z<48||z>route.length-14||z-(p.spots.at(-1)?.z??-200)<100||
        g.works?.some(w=>z>=w.start-18&&z<=w.end+18)||
-       g.fuel?.stations?.some(s=>Math.abs(z-s)<55)||
+       g.service?.stations?.some(s=>Math.abs(z-s)<55)||
        g.gates?.some(s=>Math.abs(z-s.z)<16))continue;
     const n=p.spots.length,index=(n+offset)%rows.length;
     const side=n%2&&route.id!=='hosur'?1:-1;
@@ -1015,7 +1146,7 @@ const cityLandmarks=(()=>{
    if(a<0||b<0||Math.abs(a-b)!==1)return;
    const z=Math.round(r.marks[a]+t*(r.marks[b]-r.marks[a]));
    if(z<near||z>far||g.works?.some(w=>z>=w.start-14&&z<=w.end+14)||
-     g.fuel?.stations?.some(p=>Math.abs(z-p)<50))return;
+     g.service?.stations?.some(p=>Math.abs(z-p)<50))return;
    const board=cityPosts.inRange(g,z-65,z+65)[0];
    if(board)side=-board.side;
    else if(a>b)side*=-1;
@@ -1143,7 +1274,7 @@ const foodTrail=(()=>{
  const planned=new WeakMap(),tiles=new Map();
  function plan(g){
   const prev=planned.get(g);
-  if(prev&&prev.route===g.route&&prev.works===g.works&&prev.fuel===g.fuel)return prev.spots;
+  if(prev&&prev.route===g.route&&prev.works===g.works&&prev.service===g.service)return prev.spots;
   const spots=[];
   // Plan existing storefronts first so adding coffee cannot displace one.
   const stops=list(g.route);
@@ -1154,7 +1285,7 @@ const foodTrail=(()=>{
     const z=spot.z+d;
     if(z<g.route.marks[spot.leg]+25||z>g.route.marks[spot.leg+1]-25||
        g.works?.some(w=>z>=w.start-20&&z<=w.end+20)||
-       g.fuel?.stations?.some(s=>Math.abs(s-z)<56)||g.gates?.some(s=>Math.abs(s.z-z)<20))continue;
+       g.service?.stations?.some(s=>Math.abs(s-z)<56)||g.gates?.some(s=>Math.abs(s.z-z)<20))continue;
     const neighbours=[...cityPosts.inRange(g,z-80,z+80),...cityLandmarks.inRange(g,z-75,z+75),
       ...spots.filter(s=>Math.abs(s.z-z)<90)];
     const side=[spot.side,-spot.side].find(n=>neighbours.every(s=>s.side!==n));
@@ -1163,7 +1294,7 @@ const foodTrail=(()=>{
    }
   }
   spots.sort((a,b)=>a.z-b.z);
-  planned.set(g,{spots,route:g.route,works:g.works,fuel:g.fuel});return spots
+  planned.set(g,{spots,route:g.route,works:g.works,service:g.service});return spots
  }
  // Signs are part of the building. The photo panels show the two city
  // scenes in the game, independent of the restaurants' real architecture.
@@ -1385,7 +1516,7 @@ const powertrain=(()=>{
   const heat=Number.isFinite(saved?.heat)?clamp(saved.heat,0,1):0;
   const count=typeof transmission!=='undefined'?transmission[id]?.[2]:undefined;
   const [idle,onset,change,lag,duration,cut,floor]=profiles[id]||profiles.a4;
-  g.motorState={heat,hot:!!saved?.hot&&heat>.27,petrol,na,gear:1,rpm:idle,rev:0,
+  g.motorState={manual:!g.multi&&!g.daily&&!!(typeof prefs!=='undefined'&&prefs.gearbox==='manual'),heat,hot:!!saved?.hot&&heat>.27,petrol,na,gear:1,rpm:idle,rev:0,
     idle,onset,change,lag,duration,cut,floor,fill:0,spool:0,shift:0,loaded:false,coast:0,cvt:false,
     gears:na?manualFive[id]:count===6||id==='compass'||id==='octavia'?six:count===8||['a4','q7','q7old','cayenne','bmw'].includes(id)?eight:seven};
   read(g);
@@ -1396,7 +1527,7 @@ const powertrain=(()=>{
   const scale=s.petrol?8000:6000;
   let rpm;
   const wasCVT=s.cvt;
-  s.cvt=g.car.id==='a4'&&!sport;
+  s.cvt=g.car.id==='a4'&&!sport&&!s.manual;
   if(s.cvt){
    // Multitronic D follows the pedal instead of pretending to change gear.
    // Hold a power band as road speed rises, then lengthen the ratio on lift.
@@ -1411,8 +1542,10 @@ const powertrain=(()=>{
    // holding a gear near a crest doesn't produce repeated false shifts.
    const point=(sport?1.065:comfort?.87:1)*(s.coast>.55?.72:1);
    let gear=s.gear;
-   while(gear<up.length-1&&ratio>up[gear]*point)gear++;
-   while(gear>1&&ratio<up[gear-1]*point*.86)gear--;
+   if(!s.manual){
+     while(gear<up.length-1&&ratio>up[gear]*point)gear++;
+     while(gear>1&&ratio<up[gear-1]*point*.86)gear--;
+   }
    if(gear!==s.gear&&!wasCVT&&s.loaded&&s.rpm>s.idle&&Math.abs(gear-s.gear)===1){
     s.shift=1;s.from=s.rpm;
    }else if(gear!==s.gear||wasCVT)s.shift=0;
@@ -1459,7 +1592,7 @@ const powertrain=(()=>{
  }
  function hud(g){
   const s=g.motorState,el=$('#tach');
-  const text=(s.na?'M':prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
+  const text=(s.manual||s.na?'M':prefs.drive===2||g.boost?'S':'D')+(s.cvt?'':s.gear)+' · '+Math.round(s.rpm/50)*50+' RPM';
   if(el.textContent!==text)el.textContent=text;
   const status=s.hot?'hot':s.heat>.51?'warm':'';
   const wrap=$('#powerInfo');
@@ -1482,9 +1615,19 @@ const powertrain=(()=>{
   const road=prefs.drive===0&&!g.boost?.73:1;
   // Short first and second gears help the small petrol saloons off the line.
   const leverage=s.na&&s.gear<3?1.06:1;
-  return thermal*torque*leverage*fall*(1-s.cut*s.shift)*road
+  const envelope=typeof engineEnvelope==='function'?engineEnvelope(g.car,s.rpm):1;
+  const limiter=s.manual&&g.v/(g.car.top||g.stats.top)>s.gears[s.gear]*1.08?.13:s.manual&&s.rpm<s.onset*.72?.55:1;
+  return limiter*thermal*torque*leverage*fall*(1-s.cut*s.shift)*road*envelope
  }
- return {setup,step,hud,read,power}
+ function shift(g,dir){
+    const s=g.motorState;if(!s||g.multi||g.daily)return false;
+    const target=clamp(s.gear+dir,1,s.gears.length-1);
+    if(dir<0&&g.v/(g.car.top||g.stats.top)>s.gears[target]*1.19)return false;
+    s.manual=true;s.cvt=false;
+    if(target!==s.gear){s.from=s.rpm;s.shift=1;s.gear=target}
+    return true
+ }
+ return {setup,step,hud,read,power,shift}
 })();
 
 // A horn is an explicit sound request even when the continuous engine
@@ -1501,7 +1644,9 @@ const horn=(()=>{
     bus.connect(c.destination);
     bus.gain.setValueAtTime(.0001,t);bus.gain.linearRampToValueAtTime(.052,t+.015);
     bus.gain.setValueAtTime(.047,t+.173);bus.gain.exponentialRampToValueAtTime(.0001,t+.24);
-    for(const freq of (large?[340,425]:[410,510])){
+    const style=prefs.hornStyle||'city';
+    const frequencies=style==='truck'?[252,315]:style==='sport'?[500,630]:large?[340,425]:[410,510];
+    for(const freq of frequencies){
      const o=c.createOscillator();o.type='sawtooth';
      o.frequency.setValueAtTime(freq*.957,t);o.frequency.linearRampToValueAtTime(freq,t+.02);
      o.connect(bus);o.start(t);o.stop(t+.25)
@@ -1535,6 +1680,7 @@ const horn=(()=>{
    heldBy=id;$('#honk').classList.add('active');toot();
    repeat=setInterval(toot,460)
  }
+ function settings(){return '<div class="region">Horn sound</div>'+presets('hornStyle',[['city','City'],['sport','Sport'],['truck','Deep']],prefs.hornStyle||'city')}
  function bind(){
    const b=$('#honk');
    b.addEventListener('pointerdown',e=>{
@@ -1546,23 +1692,20 @@ const horn=(()=>{
    window.addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)start('key')});
    window.addEventListener('keyup',e=>{if(e.code==='KeyH')stop('key')})
  }
- return {bind,stop,toot}
+ return {bind,stop,toot,settings}
 })();
 
 ;
-/* fuel.js */
+/* service.js */
 'use strict';
-// Long-drive arcade fuel. Distances compress tank range for play and do not
-// represent real-world consumption, or the locations of real filling stations.
-const fuel=(()=>{
- const APPROACH=420,GRACE=32,BAY=29,RESERVE=62,MAX_BRAKE=63;
+// Optional roadside repairs. No consumption, tank range, reserve power or refuelling.
+const repairService=(()=>{
+ const APPROACH=420,GRACE=32,BAY=29,MAX_BRAKE=63;
  const clip=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
- const levels=g=>g?.fuel;
- const level=g=>levels(g)?.level??1;
  const distance=d=>d>=1000?(d/1000).toFixed(1)+' km':Math.max(0,Math.round(d))+' m';
  const palettes=new Map();
  let ui;
-
+ const damaged=g=>Math.max(0,Number(g.damage?.total)||0);
  // Keep forecourts off signal lines and works. Derive the same sequence for
  // each driver on the same route, including a reversed or shortened section.
  function plan(g){
@@ -1587,141 +1730,116 @@ const fuel=(()=>{
   }
   return places
  }
- function setup(g,saved){
-  if(!g.route?.longDrive){g.fuel=null;if(ui)ui.button.hidden=true;return}
-  const car=g.car,petrol=car.fuel?/petrol|gasoline/i.test(car.fuel):
-    /petrol|tfsi|tsi|gasoline/i.test(car.engine)||['macan','bmw','compasspetrol'].includes(car.id);
-  const stations=plan(g),prior=saved?.fuel;
-  const first=stations.findIndex(z=>z>=g.dist-GRACE);
-  const next=first===-1?stations.length:first;
-  const f=g.fuel={
-    kind:petrol?'Petrol':'Diesel',level:.82,stations,next,last:g.dist,queued:false,
-    range:clip(g.route.length*1.40,4600,35000)*clip(1.07-(car.weight-1550)*.00022,.84,1.12)*(petrol?.88:1),
-    duration:0,elapsed:0,from:0,goal:1,notice:0,stops:0
-  };
-  if(!prior||!Number.isFinite(prior.level))return;
-  f.level=clip(prior.level,0,1);
+
+ function setup(g,saved,challenge=false){
+  if(!g.route||g.daily||g.multi||challenge){g.service=null;if(ui)ui.button.hidden=true;return}
+  const stations=plan(g),prior=saved?.service||saved?.fuel;
+  const first=stations.findIndex(z=>z>=g.dist-GRACE), next=first===-1?stations.length:first;
+  const f=g.service={stations,next,queued:false,duration:0,elapsed:0,notice:0,stops:0,repairing:false,repaired:0,paid:0,towing:false};
+  // A saved fuel stop without damage is discarded; a saved repair still completes.
+  if(!prior||!damaged(g))return;
   if(Number.isInteger(prior.next))f.next=clip(prior.next,next,stations.length);
   f.queued=!!prior.queued&&stations[f.next]-g.dist<=APPROACH;
   f.stops=Number.isInteger(prior.stops)?Math.max(0,prior.stops):0;
-  if(prior.duration>0&&prior.duration<=8&&Number.isFinite(prior.elapsed)&&Number.isFinite(prior.from)&&Number.isFinite(prior.goal)){
+  if(prior.repairing&&prior.duration>0&&prior.duration<=14&&Number.isFinite(prior.elapsed)){
     f.duration=prior.duration;f.elapsed=clip(prior.elapsed,0,prior.duration);
-    f.from=clip(prior.from,0,1);f.goal=clip(prior.goal,f.from,1)
+    f.repairing=true;f.towing=!!prior.towing;f.queued=false
   }
  }
  function save(g){
-  if(!g.fuel)return {};
-  const {level,next,queued,duration,elapsed,from,goal,stops}=g.fuel;
-  return {fuel:{level,next,queued,duration,elapsed,from,goal,stops}}
+  if(!g.service)return {};
+  const {next,queued,duration,elapsed,stops,repairing,towing}=g.service;
+  return {service:{next,queued,duration,elapsed,stops,repairing,towing}}
  }
- function gap(g){return (g.fuel.stations[g.fuel.next]??Infinity)-g.dist}
- function eligible(g){return gap(g)<=APPROACH&&gap(g)>=-GRACE}
+ function gap(g){return (g.service.stations[g.service.next]??Infinity)-g.dist}
+ function eligible(g){return damaged(g)>0&&gap(g)<=APPROACH&&gap(g)>=-GRACE}
  function limit(g){
-  const f=g.fuel;
-  if(!f)return Infinity;
+  const f=g.service;if(!f)return Infinity;
   if(f.duration)return 0;
-  const max=f.level>0?Infinity:RESERVE;
-  // Braking from km/h at MAX_BRAKE km/h/s, stopping just before the pumps.
-  return f.queued?Math.min(max,Math.sqrt(7.2*MAX_BRAKE*Math.max(0,gap(g)-BAY))):max
+  return f.queued?Math.sqrt(7.2*MAX_BRAKE*Math.max(0,gap(g)-BAY)):Infinity
  }
- function power(g){
-  const f=g.fuel;
-  return !f?1:f.duration?0:f.level>0?1:.59
- }
+ function power(g){return g.service?.duration?0:1}
  function tone(hz){if(typeof sound!=='undefined')sound.tick(hz,.14,'sine',.13,hz*1.19)}
- function begin(g,van){
-  const f=g.fuel;
-  f.from=f.level;f.goal=van?.36:1;f.duration=van?7:1.45+(1-f.from)*1.65;f.elapsed=0;
-  if(!van){f.next++;f.stops++}
-  f.queued=false;g.v=0;g.brake=true;g.boost=false;tone(520)
+ function begin(g){
+  const f=g.service;
+  if(!damaged(g)){f.queued=false;return}
+  f.repairing=true;f.repaired=0;
+  f.duration=2.15+Math.min(3.9,damaged(g)*.045);f.elapsed=0;
+  f.next++;f.stops++;f.queued=false;g.v=0;g.brake=true;g.boost=false;tone(520)
  }
  function use(){
-  if(typeof mode==='undefined'||mode!=='drive'||!g?.fuel||g.dist>=g.route.length)return;
-  const f=g.fuel;
-  if(f.duration||f.queued)return;
-  if(eligible(g)){
-    f.queued=true;tone(740)
-  }else if(f.level===0)begin(g,true);
-  else return;
-  hud(g)
+  if(typeof mode==='undefined'||mode!=='drive'||!g?.service||g.dist>=g.route.length)return;
+  const f=g.service;if(f.duration||f.queued||!eligible(g))return;
+  f.queued=true;tone(740);hud(g)
  }
  function step(g,dt){
-  const f=g.fuel;if(!f)return;
-  const travel=Math.max(0,g.dist-f.last);f.last=g.dist;
+  const f=g.service;if(!f)return;
   if(f.notice>0)f.notice=Math.max(0,f.notice-dt);
   if(f.duration){
-   g.v=0;g.brake=true;g.boost=false;g.inv=Math.max(.28,g.inv||0);
-   f.elapsed=Math.min(f.duration,f.elapsed+dt);
-   f.level=f.from+(f.goal-f.from)*f.elapsed/f.duration;
-   if(f.elapsed>=f.duration){
-    f.level=f.goal;f.duration=0;f.elapsed=0;f.notice=2.25;tone(990)
-   }
-   return
+    g.v=0;g.brake=true;g.boost=false;g.inv=Math.max(.28,g.inv||0);
+    f.elapsed=Math.min(f.duration,f.elapsed+dt);
+    if(f.elapsed>=f.duration){
+      f.duration=0;f.elapsed=0;f.notice=2.25;
+      if(f.repairing&&typeof collisionDamage!=='undefined'){
+        f.repaired=collisionDamage.repair(g);
+        f.paid=g.mission&&typeof career!=='undefined'?career.charge(career.repairCost(f.repaired)+(f.towing?900:0)):0;
+        if(g.motorState){g.motorState.heat=0;g.motorState.hot=false}
+        if(f.repaired&&typeof message==='function')message('Repaired · '+(f.paid?'₹'+f.paid+' paid':'ready to drive'),'bonus',1.8)
+      }
+      f.towing=false;f.repairing=false;tone(990)
+    }
+    return
   }
-  // Idling and waiting in queues cost nothing. Speed, boost, hard launches
-  // and engine tunes affect the amount used for each metre actually driven.
-  const v=g.v/170,mod=(g.stats?.hp||g.car.hp[0])/g.car.hp[0];
-  const rate=(.79+.29*v*v+(g.boost?.65:0)+.26*Math.max(0,g.longG||0))*(1+.19*(mod-1));
-  f.level=Math.max(0,f.level-travel*rate/f.range);
   if(f.queued){
-   const d=gap(g);
-   if(d<=BAY+.25||(d<52&&g.v<8)){begin(g,false);return}
-   if(g.v>limit(g)){g.v=limit(g);g.brake=true;g.boost=false}
+    const d=gap(g);
+    if(d<=BAY+.25||(d<52&&g.v<8)){begin(g);return}
+    if(g.v>limit(g)){g.v=limit(g);g.brake=true;g.boost=false}
   }else while(gap(g)<-GRACE)f.next++
  }
  function mount(){
   const button=document.createElement('button');
-  button.type='button';button.id='fuelGauge';button.setAttribute('aria-keyshortcuts','F');
-  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V4q0-2 2-2h8q2 0 2 2v17M1 21h16M6 5h6v5H6zM15 12h1q2 0 2 2v3a2 2 0 0 0 4 0V8l-4-4m4 4h-3v3h3"/></svg><span id="fuelReadout"></span><i><b id="fuelBar"></b></i><span id="fuelHint"></span><kbd>F</kbd>';
-  const live=document.createElement('span');live.id='fuelLive';live.setAttribute('role','status');
+  button.type='button';button.id='repairPrompt';button.setAttribute('aria-keyshortcuts','F');
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5a6 6 0 0 1-8 8L5 21a2.1 2.1 0 0 1-3-3l8-8a6 6 0 0 1 8-8l-4 4 4 4z"/></svg><span id="repairTitle"></span><span id="repairHint"></span><kbd>F</kbd>';
+  const live=document.createElement('span');live.id='repairLive';live.setAttribute('role','status');
   const get=id=>document.querySelector('#'+id);
   get('race').append(button);get('race').append(live);
-  ui={button,live,value:get('fuelReadout'),bar:get('fuelBar'),hint:get('fuelHint')};
+  ui={button,live,value:get('repairTitle'),hint:get('repairHint')};
   button.addEventListener('click',e=>{e.stopPropagation?.();use()});
-  // A second finger can tap while the first finger holds gas. Pointer down
-  // avoids mobile browsers suppressing the synthetic click for multi-touch.
   button.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();use()});
  }
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
-   if(e.code!=='KeyF'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||typeof mode==='undefined'||mode!=='drive'||!g?.fuel)return;
+   if(e.code!=='KeyF'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||typeof mode==='undefined'||mode!=='drive'||!g?.service||!eligible(g))return;
    e.preventDefault();use()
  });
  function hud(g){
-  const f=g.fuel;
-  if(!f){if(ui)ui.button.hidden=true;return}
+  const f=g.service;
+  // The repair prompt stays entirely hidden on an undamaged car.
+  if(!f||!(f.duration||f.queued||f.notice||eligible(g))){if(ui){ui.button.hidden=true;ui.key='';ui.live.textContent=''}return}
   if(!ui)mount();
-  const d=gap(g),remaining=g.route.length-g.dist,available=eligible(g),empty=!f.level;
-  const key=f.duration?'fill':f.queued?'queue':available?'pump':empty?'empty':f.notice?'ready':f.level<.22?'low':'drive';
-  const pct=Math.ceil(f.level*100),t=key==='fill'?Math.ceil(f.duration-f.elapsed):0;
-  const can=key==='pump'||key==='empty';
-  let hint;
-  if(key==='fill')hint=g.awaitThrottle?'Accelerate':(f.goal===1?'Filling':'Fuel van')+' · '+t+' s';
-  else if(key==='queue')hint=(g.v<3?'Drive':'Stop')+' in '+distance(d-BAY);
-  else if(key==='pump')hint='Tap to fill';
-  else if(key==='empty')hint='Call fuel van';
-  else if(key==='ready')hint='Accelerate';
-  else hint=Number.isFinite(d)?'Pump · '+distance(d):'Finish · '+distance(remaining);
-  const title=key==='empty'?'Reserve · '+RESERVE:f.kind+' '+pct+'%';
+  const d=gap(g),key=f.duration?'repair':f.queued?'queue':f.notice?'ready':'available';
+  const can=key==='available';
+  const title=key==='repair'?(f.towing?'Recovery truck':'Repairing'):key==='queue'?'Service stop':key==='ready'?'Car repaired':'Repair available';
+  const hint=key==='repair'?Math.ceil(f.duration-f.elapsed)+' s remaining':key==='queue'?'Stop in '+distance(d-BAY):key==='ready'?(f.paid?'₹'+f.paid+' paid':'Ready to drive'):(g.mission&&typeof career!=='undefined'?career.money(career.repairCost(damaged(g)))+' game credits · ':'')+distance(d)+' ahead';
   const stamp=title+'|'+hint+'|'+key;
   if(ui.stamp===stamp&&!ui.button.hidden)return;
   ui.stamp=stamp;ui.button.hidden=false;
   ui.button.dataset.state=key;ui.button.setAttribute('aria-disabled',String(!can));
-  ui.button.setAttribute('aria-label',f.kind+' '+pct+'%. '+(key==='pump'?'Refuel at this pump':hint)+(can?'. Tap or press F.':''));
-  ui.button.title=key==='empty'?'Reserve power · F for a 7 second fuel delivery':'Tap or press F within 420 m to stop for '+f.kind.toLowerCase();
-  ui.value.textContent=title;ui.hint.textContent=hint;ui.bar.style.width=pct+'%';
-  if(ui.key!==key){
-   ui.key=key;
-   ui.live.textContent=({pump:f.kind+' pump ahead. Tap to fill or press F.',queue:'Stopping for fuel.',fill:'Refuelling.',ready:'Fuel added. Accelerate to leave.',low:'Low fuel. '+hint,empty:'Reserve power. Press F for the fuel van.'})[key]||''
-  }
+  ui.button.setAttribute('aria-label',title+'. '+hint+(can?'. Tap or press F.':''));
+  ui.button.title=can?'Tap or press F to stop for repairs':title;
+  ui.value.textContent=title;ui.hint.textContent=hint;
+  if(ui.key!==key){ui.key=key;ui.live.textContent=title+'. '+hint}
  }
- // Cache the two pump palettes and their night variants. The road renderer
+ // Cache service workshop artwork for day and night. The road renderer
  // projects these tiles with the same depth sorting as trees and vehicles.
- function paint(kind,night){
-  const tint=kind==='Petrol'?'#00a979':'#127ed0',dark=night?'#101c2a':'#23384c',hi=night?'#d4e5ed':'#f6f9f9',gold='#ffca27';
+ function paint(night){
+  const tint='#127ed0',dark=night?'#101c2a':'#23384c',hi=night?'#d4e5ed':'#f6f9f9',gold='#ffca27';
   function sign(c,x,y,s){
-   c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#fff';
-   c.fillRect(0,0,26,48);c.fillRect(-4,45,34,5);c.fillStyle=tint;c.fillRect(4,5,18,14);
-   c.beginPath();c.moveTo(25,24);c.bezierCurveTo(37,24,24,41,35,41);c.lineTo(38,39);c.lineTo(38,13);c.lineTo(31,6);c.strokeStyle='#fff';c.lineWidth=4;c.stroke();c.restore()
+   c.save();c.translate(x,y);c.scale(s,s);
+   c.strokeStyle='#fff';c.fillStyle='#fff';c.lineCap='round';c.lineWidth=7;
+   c.beginPath();c.moveTo(12,39);c.lineTo(35,15);c.stroke();
+   c.lineWidth=5;c.beginPath();c.arc(36,10,10,.14,Math.PI*1.16);c.stroke();
+   c.beginPath();c.arc(10,42,6,0,Math.PI*2);c.fill();
+   c.restore()
   }
   const station=makeTile(680,370,c=>{
     const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
@@ -1739,15 +1857,17 @@ const fuel=(()=>{
     box(16,81,648,20,dark);box(57,101,565,18,night?'#a1a6ac':'#778b98');
     for(const x of [78,565]){box(x,100,30,238,hi);box(x+22,100,8,238,'#8595a3');box(x,280,30,58,tint)}
     for(const x of [131,310,482]){box(x,102,66,7,'#fffcd1');box(x-5,98,76,17,'#ffffbe4d')}
+    // Three open repair bays, lift posts, tool cabinets and wheel stacks.
     for(const x of [140,309,478]){
-      box(x-17,325,111,13,hi);box(x,229,71,96,dark);box(x+3,232,65,90,hi);
-      box(x,202,71,27,tint);box(x+8,242,54,31,dark);box(x+13,246,43,11,'#99f7ce');
-      box(x+12,262,10,6,gold);box(x+26,262,10,6,'#ceebf4');box(x,282,71,41,tint);
-      sign(c,x+24,288,.55);c.beginPath();c.moveTo(x+67,258);c.bezierCurveTo(x+93,266,x+88,382,x+74,241);
-      c.strokeStyle='#101e28';c.lineWidth=5;c.stroke();line(x+71,237,x+78,255,gold)
+      box(x-26,179,127,159,'#19242f');box(x-23,185,121,149,night?'#343e47':'#586775');
+      box(x-20,192,10,145,tint);box(x+83,192,10,145,tint);
+      box(x-20,301,112,9,'#ffca27');box(x-8,314,95,12,'#99aab6');
+      box(x+45,244,34,64,'#ae3635');for(let y=252;y<295;y+=12)box(x+49,y,26,2,'#e5e5e5');
+      for(let y=301;y>263;y-=13){box(x+3,y,32,12,'#101820');box(x+7,y+3,24,2,'#64727e')}
+      box(x-11,184,95,6,'#f5f3dd');
     }
     box(0,5,680,80,dark);box(3,8,674,72,tint);box(3,70,674,10,gold);box(3,72,674,2,'#ffe59a');
-    sign(c,162,15,1);c.font='700 68px Cond,Arial,sans-serif';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(kind.toUpperCase(),228,33,301);
+    sign(c,162,15,1);c.font='700 68px Cond,Arial,sans-serif';c.textBaseline='middle';c.fillStyle='#fff';c.fillText('AUTO SERVICE',219,33,310);c.font='700 24px Arial';c.fillText('REPAIRS · TYRES · RECOVERY',219,61,310);
     for(let j=0;j<3;j++){
       c.fillStyle=gold;c.beginPath();c.moveTo(547+j*24,19);c.lineTo(562+j*24,19);c.lineTo(542+j*24,56);c.lineTo(527+j*24,56);c.fill()
     }
@@ -1755,17 +1875,17 @@ const fuel=(()=>{
   const board=makeTile(210,330,c=>{
     c.fillStyle=dark;c.fillRect(92,166,26,164);c.fillStyle='#91a3b2';c.fillRect(95,166,7,163);
     c.fillStyle=dark;c.fillRect(0,0,210,214);c.fillStyle=hi;c.fillRect(5,5,200,204);c.fillStyle=tint;c.fillRect(11,11,188,141);
-    sign(c,54,23,2.38);c.fillStyle=dark;c.textAlign='center';c.font='700 51px Cond,Arial,sans-serif';c.fillText(kind.toUpperCase(),105,196,180)
+    sign(c,54,23,2.38);c.fillStyle=dark;c.textAlign='center';c.font='700 51px Cond,Arial,sans-serif';c.fillText('REPAIR',105,196,180)
   });
   return {station,board}
  }
  function items(g,near,far,list){
-  const f=g.fuel;if(!f)return;
+  const f=g.service;if(!f)return;
   const side=g.route.deck==='elevated'?1:-1,R=g.half||g.route.lanes*1.825+.49;
   for(let i=Math.max(0,f.next-1);i<f.stations.length;i++){
     const z=f.stations[i];if(z<=near)continue;if(z-164>=far)break;
-    const k=f.kind+g.night;
-    if(!palettes.has(k))palettes.set(k,paint(f.kind,g.night));
+    const k=!!g.night;
+    if(!palettes.has(k))palettes.set(k,paint(g.night));
     const art=palettes.get(k);
     // Clear nearby shrub/advert sprites from the forecourt only.
     for(let j=list.length-1;j>=0;j--){
@@ -1776,7 +1896,13 @@ const fuel=(()=>{
     for(const p of [z-164,z-64])if(p>near&&p<far)list.push({z:p,x:side*(R+1.86),w:3.1,art:art.board,road:true})
   }
  }
- return {setup,step,hud,save,level,power,limit,items}
+
+ function tow(g){
+   if(!g?.service||g.service.duration||damaged(g)<45)return false;
+   const f=g.service;f.duration=10+Math.min(4,damaged(g)/30);
+   f.elapsed=0;f.repairing=true;f.towing=true;f.queued=false;g.v=0;g.brake=true;g.boost=false;g.awaitThrottle=false;return true
+ }
+ return {setup,step,hud,save,power,limit,items,tow}
 })();
 
 ;
@@ -1866,7 +1992,7 @@ const pursuit=(()=>{
    }
    const next=Math.max(0,pace+change)*3.6;
    g.vx=clamp(vx+kick,-7,7);
-   if(fresh&&closing>.28&&!g.fuel?.duration){
+   if(fresh&&closing>.28&&!g.service?.duration){
      impact(Math.min(1,next/Math.max(.01,g.v)),true);
      p.hits++;
      const force=clamp(Math.hypot(change,kick)/11,.08,1);
@@ -1898,7 +2024,7 @@ const pursuit=(()=>{
    p.cooldown=Math.max(0,p.cooldown-dt);
    const gap=p.z-g.dist,pace=g.v/3.6,closing=pace-p.speed;
    const near=Math.max(10,1.1*closing+5);
-   const yielding=!!g.fuel?.duration||g.v<18||blocked(g,p.z,p.x);
+   const yielding=!!g.service?.duration||g.v<18||blocked(g,p.z,p.x);
    if(p.phase==='approach'&&!yielding&&gap>=near&&gap<=Math.max(20,1.65*closing+6)&&
        !g.inv&&!blocked(g,p.z,p.x,g.x)&&!blocked(g,p.z+pace*.55,p.x,g.x)){
      // Commit to the player's OLD line and speed. A reaction must work:
@@ -1943,7 +2069,7 @@ const pursuit=(()=>{
    if((gap>=-8&&blocked(g,p.z,p.x,p.x+dx))||
       (p.phase!=='cut'&&Math.abs(gap)<7&&Math.abs(p.x+dx-g.x)<Math.min(2.35,Math.abs(p.x-g.x))))dx=0;
    p.x+=dx;p.lean=dx/dt*.009;
-   if(g.v<18||g.fuel?.duration)desired=0;
+   if(g.v<18||g.service?.duration)desired=0;
    if(gap<0&&Math.abs(g.x-p.x)<2.25)desired=Math.min(desired,pace);
    // Keep ordinary vehicles, crossings and stop lines authoritative.
    // Behind the camera use a catch-up pace, then wait for real
@@ -1994,7 +2120,7 @@ const pursuit=(()=>{
 'use strict';
 // Scripted exchanges only. No network, driver names, microphones or chat.
 const driverTalk=(()=>{
- const modes=[['mix','Mix'],['kn','Kannada'],['hi','Hinglish'],['en','English'],['ta','Tamil'],['off','Off']];
+ const modes=[['mix','Mix'],['kn','Kannada'],['hi','Hinglish'],['bn','Bangla'],['en','English'],['ta','Tamil'],['off','Off']];
  const lines={
   kn:{
    auto:[['Guru, meter haakthira?','Ninge one and half!'],['Anna, side kodi!','Meter mele eshtu?']],
@@ -2012,6 +2138,14 @@ const driverTalk=(()=>{
    car:[['Indicator Diwali pe jalega?','Tu patakhe la!'],['Bhai, so gaya kya?','Tera wait kar raha tha!'],['Abe, chal na!','Dhakka de na!'],['Gaadi hai ya bailgaadi?','Phir bhi tu peeche tha!']],
    incoming:[['Bhai, picnic pe hai?','Tu jaa, signal pe mil!'],['Gaadi dhakka maang rahi?','Tu utar, laga de!'],['Race karega, hero?','Pehle EMI bhar le!']]
   },
+  bn:{
+   auto:[['দাদা, মিটারে যাবেন?','না দাদা, ডবল লাগবে!'],['একটু সাইড দিন না!','আগে ভাড়া বলুন!']],
+   bus:[['দাদা, পুরো রাস্তাটা কি আপনার?','টিকিটটা দেখান!'],['বাস না লোকাল ট্রেন?','পিছনে আরও দুটো আসছে!']],
+   suv:[['কি দাদা, হর্নটা কি গিফট পেয়েছেন?','ফ্রি ছিল, তাই বাজাচ্ছি!'],['রাস্তাটা কেনা নাকি?','না, ভাড়া নিয়েছি!']],
+   bike:[['ও দাদা, গ্যাপটা কোথায়?','এই তো বানিয়ে নিলাম!'],['রকেট নাকি?','তোমার খাবার ঠান্ডা হয়ে যাবে!']],
+   car:[['ইন্ডিকেটরটা পুজোয় জ্বালাবেন?','সারপ্রাইজ, দাদা!'],['কি রে, ঘুমিয়ে পড়ছিস?','তোর জন্যই দাঁড়িয়ে আছি!'],['দাদা, একটু সাইড দিন!','কাল বেরোলেই হতো!'],['রেস করবি নাকি?','সিগন্যালে দেখা হবে!']],
+   incoming:[['ও দাদা, পিকনিক করছেন নাকি?','সিগন্যালে দেখা হবে!'],['গাড়িটা ঠেলা লাগবে?','তুমি নেমে ঠেলো!'],['কি রে, এখনও ফার্স্ট গিয়ার?','পেট্রোলের দাম দেখেছিস?']]
+  },
   ta:{
    auto:[['Anna, meter poduveengala?','Unakku double, pa!'],['Anna, konjam vazhi!','Extra ambadhu kudu!']],
    bus:[['Anna, ella lane-um ungalukka?','Ticket eduthiya, thambi?'],['Bus ah, train ah?','Pinnaadi innum rendu irukku!']],
@@ -2027,6 +2161,35 @@ const driverTalk=(()=>{
    bike:[['That gap was imaginary!','So was your indicator!'],['Who ordered a rocket?','You ordered hot dosas!']],
    car:[['Saving that blinker for Diwali?','Saving it for you!'],['Wake up, sleeping beauty!','You were in my blind spot.'],['Is that thing pedal powered?','Still made you work for it!'],['Nice parking, genius.','Thanks. Yours is next!']],
    incoming:[['Need a push, boss?','See you at the next red!'],['Did you leave the brake on?','Just admiring the view!'],['Enjoying the walking tour?','You missed your turn!']]
+  }
+ };
+ // Place-specific replies are deliberately short enough for a passing car.
+ const local={
+  Bengaluru:{
+   kn:{
+    bus:[['Anna, Silk Board ge?','Traffic bittre hogona!'],['Guru, swalpa side!','Next stop alli, maga!']],
+    auto:[['Indiranagar ge barthira?','Return khaali, guru!'],['Meter haaki, anna!','Meter ge break, saar!']],
+    car:[['Silk Board daatbitra?','Innu alle iddini!']]
+   },
+   en:{bus:[['Does this go to Silk Board?','Eventually.']],auto:[['Straight to Koramangala?','Via three shortcuts, boss!']]}
+  },
+  Kolkata:{
+   bn:{
+    cab:[['দাদা, হাওড়া যাবেন?','ব্রিজ পেরোলেই তো!'],['মিটারে যাবেন তো?','আগে জ্যামটা কাটুক!'],['দাদা, সল্টলেক যাবেন?','কোন ব্লক বলুন!']],
+    bus:[['দাদা, নামব কোথায়?','ধর্মতলায় নামিয়ে দেব!'],['বাসটা একটু থামবে?','আস্তে, লেডিস নামবে!']],
+    auto:[['করুণাময়ী যাবেন?','আর একজন হলেই ছাড়ব!']],
+    car:[['পুজোর ভিড় নাকি?','এ তো রোজকার জ্যাম!']]
+   },
+   en:{cab:[['Howrah before my train?','Depends on the bridge!']],bus:[['Room for one more?','Move inside, dada!']]}
+  },
+  Delhi:{
+   hi:{
+    bus:[['Bhai, AIIMS kab aayega?','Pehle jam toh khulega!'],['DTC hai ya express?','Ticket toh le, boss!']],
+    auto:[['Bhaiya, Munirka chaloge?','U-turn ka extra lagega!']],
+    car:[['Ring Road pe race?','Ashram pe milte hain!'],['Flyover se chalein?','Neeche bhi jam hai!']],
+    suv:[['Bhai, dikh raha hai!','High beam band karun?']]
+   },
+   en:{bus:[['Does this stop at AIIMS?','At every red on the way!']],car:[['Another flyover?','Welcome to Ring Road!']]}
   }
  };
  const names={auto:'Auto',bus:'BMTC',school:'Bus',van:'Van',truck:'Truck',cab:'Cab',bike:'Bike',thar:'Thar',creta:'Creta',swiggy:'Swiggy',blinkit:'Blinkit',zepto:'Zepto',zomato:'Zomato'};
@@ -2050,12 +2213,19 @@ const driverTalk=(()=>{
  }
  function dialogue(game,t,incoming){
   const kind=t.rival?'rival':t.type;
-  const label=t.rival?'AI rival':kind==='bus'&&game.route.city==='Delhi'?'Bus':names[kind]||'Driver';
+  const city=game.route.city;
+  const label=t.rival?'AI rival':kind==='bus'&&city==='Kolkata'?'City bus':kind==='bus'&&city==='Delhi'?'DTC':kind==='cab'&&city==='Kolkata'?'Taxi':names[kind]||'Driver';
   const group=incoming?'incoming':kind==='auto'?'auto':['bus','school'].includes(kind)?'bus':['thar','creta'].includes(kind)?'suv':
     ['swiggy','blinkit','zomato','zepto','bike'].includes(kind)?'bike':'car';
-  const cycle=language()!=='mix'?[choice]:game.route.city==='Delhi'?['hi','en']:['kn','hi','en','ta'];
-  const lang=cycle[serial%cycle.length],menu=lines[lang][group];
-  const [first,second]=menu[Math.floor(serial++/cycle.length)%menu.length];
+  const cycle=language()!=='mix'?[choice]:city==='Kolkata'?['bn','bn','hi','en']:city==='Delhi'?['hi','hi','en']:['kn','hi','en','ta'];
+  const lang=cycle[serial++%cycle.length],extra=incoming?null:local[city]?.[lang]?.[kind==='cab'?'cab':group];
+  const menu=extra?extra.concat(lines[lang][group]):lines[lang][group];
+  // Advance by speaker and language. Two Bangla slots in Mix give two
+  // exchanges, even when the same taxi is still the nearest vehicle.
+  const s=state(game),key=lang+'/'+(kind==='cab'&&!incoming?'cab':group);
+  const turns=s.turns??=new Map(),index=turns.get(key)||0;
+  turns.set(key,index+1);
+  const [first,second]=menu[index%menu.length];
   return {label,lang,first,second,otherFirst:incoming}
  }
  function clear(game,t){
@@ -2104,7 +2274,7 @@ const driverTalk=(()=>{
   const msg=dialogue(game,target||{type:'car'},false);
   s.next=null;s.live={...msg,manual:true,until:now+3.15};s.cool=now+7;
   if(canChase(game)){
-   s.meter=Math.min(4,s.meter+1);s.decay=now+10;
+   s.meter=Math.min(4,s.meter+1);s.decay=now+12;
    if(s.meter===4&&typeof pursuit!=='undefined'&&pursuit.start(game)){
     s.meter=0;s.live=null;
     if(typeof message==='function'&&game.message<=0)message('Thar chase · Dodge for 22s','hit',1.5)
@@ -2112,7 +2282,7 @@ const driverTalk=(()=>{
   }
  }
  function cool(s,now){
-  while(s.meter&&now>=s.decay){s.meter--;s.decay+=4}
+  if(s.meter&&now>=s.decay){s.meter=0;s.live=null;s.next=null;}
  }
  function step(game,blocked){
   const s=state(game),now=game.time;
@@ -2134,11 +2304,14 @@ const driverTalk=(()=>{
  }
  function settings(preview=false){
   return (preview?'':'<div class="region">Driver banter</div>')+'<div class="talkModes">'+presets('banter',modes,language())+'</div>'+
-    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
+    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. The meter resets after 12 seconds without Slang. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
  }
+ const previewCar={route:{}};
  function sample(){
-  const text=language()==='off'?null:dialogue({route:{city:'Bengaluru'}},{type:'thar'},false);
-  return text?'<div class="talkSample"><p><b>You</b>'+text.first+'</p><p><b>Thar</b>'+text.second+'</p></div>':'<p>Driver banter and the Slang button are off.</p>'
+  const city=typeof routes!=='undefined'&&typeof ri!=='undefined'?routes[ri]?.city:'Bengaluru';
+  previewCar.route.city=city;
+  const text=language()==='off'?null:dialogue(previewCar,{type:city==='Kolkata'?'cab':'bus'},false);
+  return text?'<div class="talkSample"><p><b>You</b>'+text.first+'</p><p><b>'+text.label+'</b>'+text.second+'</p></div>':'<p>Driver banter and the Slang button are off.</p>'
  }
  function open(){
   panel='banter';

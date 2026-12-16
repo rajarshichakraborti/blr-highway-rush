@@ -22,3 +22,16 @@ For this game they were DC-corrected, resampled from 48 to 24 kHz, grouped into 
 - "Porsche 911 Turbo (992) with Kline exhaust - engine and exhaust sound (YouTube 8tknvHMRiLQ)" by Kline Innovation, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_(992)_with_Kline_exhaust_-_engine_and_exhaust_sound_(YouTube_8tknvHMRiLQ).opus (changes: excerpts pitch-flattened to constant rpm, looped, level-matched)
 - "Porsche 911 Turbo S (991) with Armytrix exhaust - engine and exhaust sound (YouTube dSxwdW02c2M)" by ARMYTRIX OFFICIAL SECOND CHANNEL, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_S_(991)_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_dSxwdW02c2M).opus (changes: excerpts pitch-flattened to constant rpm, looped, level-matched)
 
+
+## Default engine-family layers and passing traffic
+Petrol: "motor048.ogg", Honda CR-V engine recording by AndrewAlexander (CC0 1.0).
+Bus: "motor148.ogg", bus engine recording by qubodup (CC0 1.0).
+Source archive: https://github.com/JustGoscha/omg-audio/tree/master/demo/assets
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+Diesel: modern diesel car start/idle by phenoxy (Freesound 195451, CC BY).
+https://freesound.org/people/phenoxy/sounds/195451/
+ESC-50 source file: https://github.com/karolpiczak/ESC-50/blob/master/audio/4-195451-A-44.wav
+Adaptations: trimmed to idle, resampled to 24kHz mono PCM, level balanced and crossfaded for looping. The recordings represent engine families, not exact vehicle variants. Modelled RPM, gear shifts and turbo sounds are layered with these real clips.
+
+## Highway FM studio masters
+Hooghly After Hours, NICE Night Run, Airport Express (2026): original instrumental scores composed for Highway Rush, synthesized and mixed from scratch in stereo by scripts/studio-radio.py. No third-party samples or melodies. Mastered to a moderate loudness so the engine and warnings remain audible. The original in-game stations and external streaming shortcuts are retained.

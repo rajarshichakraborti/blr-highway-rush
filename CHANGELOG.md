@@ -1,6 +1,69 @@
-# BLR Highway Rush · 15 December 2026
+# Highway Rush changelog
 
-## 23 · A4 road dynamics and motion steering (candidate)
+## Rush 2.0 · v42 · 16 December 2026
+
+[Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Events](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=events) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league)
+
+The GitHub update brings the previous v23 browser build through v42. Milestones 39–42 shipped together. The current garage has 15 cars and the three cities have 27 routes and 15 missions.
+
+### v42 · Gate Rush and 14 events
+
+- **Gate Rush** has 12 gates per sprint on NICE Road, Sector V or Delhi Ring Road. Tap the accelerator once to start. Pass a gate and press Boost or Space within 1.35 seconds for a surge. Chain gates, clean passes and drifts for up to 5× points. A collision breaks the chain.
+- Save a best score on this device or send a challenge link. Arcade points stay separate from Story cash, live races and ranked times.
+- **Events** adds nine city challenges and five special events. Take the wet KR Puram crossing in Monsoon Madness, race within the ₹15 Lakh Garage budget, brake at Terminal 2 in Airport Emergency or keep the Macan spotless on Sunday Morning Runs.
+- **The Great Indian Road Trip** saves progress between three separate Jeep stages in Bengaluru, Kolkata and Delhi. The special expressway is fictional.
+- Buses, taxis and their dialogue reflect the city, including BMTC, Kolkata city buses and yellow taxis, and Delhi’s DTC.
+
+### v41 · Office League
+
+- Create an invite-only league with up to **16 drivers**. After joining, new City Cup times sync automatically. The open standings refresh every 12 seconds. A browser can belong to one league at a time.
+- Drivers can race at different times. The board ranks cities completed first, then the combined time of each driver's best runs. View weekly winners and eight earlier weeks.
+- Existing personal records and ghost recordings stay private. The server validates submitted results, but times still come from players' devices. Live rooms remain a separate **2–4 player** mode.
+
+### v40 · Driver levels and garage
+
+- Earn XP on this browser. Story starts with the Audi A4, Jeep Compass diesel and Škoda Octavia. Unlock plates at level 5, wheels at 10 and optional Story Club Stage 1 tuning at 15.
+- Garage lighting unlocks at 20, liveries at 30 and the City Legend badge at 50. Career purchases apply to Story. The regular Solo, Race and Multiplayer car selectors offer all 15 cars. Challenges can specify a loaner.
+
+### v39 · Driving feel and highlights
+
+- Updated camera movement, suspension response, engine sounds, road spray, smoke and visible lamp damage. Added adjustable motion effects and haptics on supported devices.
+- Eligible local drives can replay a short highlight from recent driving history. Multiplayer participants are excluded.
+
+### v38 · City Cup
+
+- Drive one fixed sprint per city every week, with 27 possible combinations rotating on Mondays at midnight in India. Keep your best time per city, chase a medal and share a ghost or time challenge.
+- Collisions add three seconds each and red lights add five. The cup uses all three results, so improving the slowest medal can change the trophy.
+
+### v24–v37 · City, career and multiplayer updates
+
+| Version | What changed |
+| --- | --- |
+| v37 | Reworked the launch menu, small-screen layouts, settings scrolling and the placement of the map, rank and timer. |
+| v36 | Added three original radio tracks, automatic multiplayer timing updates, request limits and server-side input checks. |
+| v35 | Improved city weather caching and fallback when the weather provider is unavailable. |
+| v34 | Added local city time and weather, engine recordings, driving adjustments and three Story starters. Separated Story ownership from regular car selection and displayed used-car price references. |
+| v33 | Moved driving preferences to the start screen and carried saved settings into Quick Drive. |
+| v32 | Removed fuel consumption, gauges and refuelling. Stations offer damage repairs. An old empty-tank save no longer limits driving. |
+| v31 | Refined streets, roadside signs, cockpit details and city scenery. |
+| v30 | Added garage upgrades and resale, tyre and alignment damage, workshop repairs and more visible pursuit feedback. |
+| v29 | Added individual car choices in a room, rival map markers, Bangla banter, busy buses and limited low-speed kerb driving. |
+| v28 | Added three- and four-driver individual races, front-page invites, impact jolts, sparks, vehicle deformation and autos that slow down and signal before merging. |
+| v27 | Added Story jobs, credits and unlocks, AI races, 1v1 and 2v2 rooms, rematches and three lanes on Bengaluru’s NICE Road. |
+| v26 | Added VIP Road through Baguiati and Salt Lake Stadium to Sector V, with original relief-wall and neighbourhood scenery. |
+| v25 | Gave Kolkata buses, stops and signs their own city treatment. |
+| v24 | Introduced Kolkata with Howrah, North Kolkata, New Town and South Kolkata drives, local traffic and timed deliveries. |
+
+### GitHub release details
+
+- Added the full application, worker, database schema, migrations, assets, source tests and build scripts under [site/](site/). The static game stays at the repository root. The existing [billboard feed](billboards.json) and earlier release frames are preserved.
+- Added a repeatable export and a check for drift between the application and static game. Updated the Silk Board invite preview and let the GitHub Pages client use the weather provider directly.
+- Fixed the normal-drive boost flag after release and updated regression checks for the 27 routes, repair stops, traffic, audio and current controls. These GitHub fixes are separate from the existing hosted build.
+- Personal saves, player records, deployment credentials and live database contents are excluded.
+
+## Earlier releases · 15 December 2026
+
+### 23 · A4 road dynamics and motion steering (candidate)
 
 - A4 WebGL quick launch selects Stage 1, detailed bodywork and cockpit; chase remains selectable.
 - Unranked WebGL A4 drives use a fixed 100 Hz step, front-axle load transfer and combined tyre traction, less exaggerated braking, and damped pitch/roll/heave. Ranked and mission driving retain the prior handling map.
@@ -8,11 +71,11 @@
 - Optional Immersive driving display reduces the radio and idle banter overlay; Full controls preserves the existing UI.
 - Optional tilt steering uses explicit permission, orientation-aware calibration, sensitivity, stale-reading protection and keyboard/touch override. The garage retains the existing 15 cars.
 
-## 22 · Faster startup
+### 22 · Faster startup
 
 - Group the 62 scripts and 17 stylesheets into 12 browser requests. Keep Three.js separately cacheable. Check load order and generated content before release.
 
-## 21 · Cinematic and Darshini
+### 21 · Cinematic and Darshini
 
 - The earlier car artwork returns in the Cinematic chase view with richer shadows, reflective windows, body lean and traffic that signals its moves. WebGL remains available. Saved choices carry over.
 - Visit Darshini from the garage for filter coffee, private driving history, personal bests and a shortcut to the food run. The optional save prompt appears after a run or when you return. Daily submissions stay separate.
@@ -22,7 +85,7 @@
 - Three clean passes refill 35% boost in regular solo driving. A hit or red light resets the chain. Steering, braking, wet grip and impact feedback vary by car and condition.
 - Daily runs add sector feedback and a personal ghost retry. Multiplayer offers rematches. Scoring keeps points separate from contact and red-light time penalties.
 
-## 20 · Original cars and wider traffic view
+### 20 · Original cars and wider traffic view
 
 - **Original** is the default across all 15 garage choices. It brings back the earlier rear glass, badges, lights and bumper artwork. In WebGL the artwork follows the 3D body when the car turns, brakes or takes damage. The two Jeep Compass engines share one finish.
 - The earlier traffic models and wider chase camera are back. Cars grow into view more gradually on narrow screens. In Classic, a car alongside stays visible even after the game awards the pass.
@@ -39,7 +102,7 @@
 
 These are scripted captures from the game renderer with the HUD hidden. The portrait comparison uses a 390 × 844 viewport at double resolution. Image quality varies by device.
 
-## 19 · Car models and chase camera
+### 19 · Car models and chase camera
 
 - All 15 garage choices now use revised 3D bodywork with model-specific rooflines, lights and trim. The two Compass engines share a body style. Side glass, seat silhouettes, number plates, wheel wells and exhausts have more detail. The bodies are built in code, with simulated cabin depth.
 - A lower chase camera frames the car using its length and roof height. A longer portrait lens keeps the roof and tail in proportion. The game can recover sharpness after a sustained stretch of smooth frames.
@@ -54,14 +117,14 @@ These are scripted captures from the game renderer with the HUD hidden. The port
 
 Both pairs show the same car at 350 m in daylight, at the same resolution. These are offscreen renders from the game with scripted traffic and the HUD hidden. The comparison uses Mesa software rendering. [View the Q7 at dusk](release/q7.jpg).
 
-## 18 · Instant replay
+### 18 · Instant replay
 
 - Pause a local drive and open **Photo mode**. Press **Replay** to review up to 80 recent moments, about eight seconds of movement. Drag the timeline to pick an exact frame. Long waits at a signal are skipped.
 - Change the camera, turn the caption on or off and save a photo. Its speed and distance come from the selected frame. Closing the viewer always returns to the original position, time and damage.
 - Captures stay in memory for the current drive. Multiplayer has no rewind. There is no change to scoring.
 - Removed background blur in the photo preview and kept the car in frame when zooming in Classic mode.
 
-## 17 · Clean streak and photo mode
+### 17 · Clean streak and photo mode
 
 - Start a solo drive and go 100 m without a collision, pothole or red-light violation. Each target gets longer. Your best distance is saved on this device per route and traffic level. Switch the challenge off in Drive settings.
 - Open **Pause → Photo mode** during a local drive. Drag to orbit the car in WebGL, zoom in and save a JPEG with or without the caption. Classic graphics offer chase and cockpit framing. Return to exactly the point where you paused.
@@ -72,7 +135,7 @@ Both pairs show the same car at 350 m in daylight, at the same resolution. These
 
 These frames use the shipping scene renderer with scripted traffic and the HUD hidden, rendered offscreen with Mesa.
 
-## 16 · Drive Bengaluru in WebGL
+### 16 · Drive Bengaluru in WebGL
 
 [Choose how to play](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [ORR East, sunset](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=webgl&car=a4)
 
@@ -87,7 +150,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 
 [Choose a car](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cars) · [Cooke Town](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=boards) · [Delhi](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=delhi) · [Airport fuel run](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=long) · [Radio](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=songs)
 
-## 3D streets, brake drifting and Mysuru
+### 3D streets, brake drifting and Mysuru
 
 [3D drive](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=3d&car=city) · [Drift practice](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drift) · [Challenges](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=missions) · [Coffee stops](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=coffee)
 
@@ -97,21 +160,21 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - Added Airport Drop, Airport Pickup and SAPA Run, with six timed missions in total. Shared links restore direction and mission. The Mysuru route brings the total to 21 routes.
 - Added four Bengaluru coffee stops, directions and map markers, plus the Mysuru bakery. Preserved all 17 of Sahil’s picks.
 
-## Car damage and Slang reset
+### Car damage and Slang reset
 
 - The chase Thar stays solid during approach, cut-in and recovery. A door scrape costs less speed than a direct hit. Once the cars separate, another hit counts again.
 - Club and Pro AI cars make contact. A heavy bus, a light bike and a barrier have different effects. Replay ghosts and online opponents still pass through.
 - All 13 cars show direction-specific damage. Watch for scuffed panels, cracked lamps or steam. Open Pause to see the effect on acceleration and top speed. Resuming a long drive keeps the damage. Starting fresh repairs the car.
 - Tap **Reset** above Slang, press **X** or use Pause to cancel an ordinary chase without losing your drive. Damage and hit counts stay. Taking damage clears partial bars. Exiting the timed Thar challenge returns to the garage without a score.
 
-## The Škoda Octavia and the Thar chase
+### The Škoda Octavia and the Thar chase
 
 - [Drive the 2019 Škoda Octavia 2.0 TDI L&K](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=octavia). Tap the price to open its KR Puram OLX details. Car 13 brings its own exterior, cockpit, diesel power curve, six-speed DSG and eight setups. You can select it in private races and see its play count.
 - Trade short, local comebacks with passing traffic. Choose English, Tamil, Kannada, Hinglish, Mix or Off in Drive settings. No text goes to another player.
 - Tap **Slang** or press **B** anywhere. The third tap warns you. Fill all four bars and a red-tagged Thar tries to sideswipe you for up to 22 seconds. It waits for gaps in traffic. Brake or move across before it reaches you. Automatic captions never charge the meter. In multiplayer the Thar only chases the player who triggered it.
 - [Dodge the Thar](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=banter&car=octavia) starts with a full meter. Cover 400 m on Airport Road in 22 seconds without taking a Thar hit. The results show distance, attempts, hits and peak speed. You can retry without changing your route records.
 
-## Browser and multiplayer safeguards
+### Browser and multiplayer safeguards
 
 - Both game links now load scripts from their own host. The game limits background connections to its own services, the billboard feed and the traffic provider. Links to Sahil’s blog still open in a new tab.
 - The hosted game restricts embedding, disables camera, microphone, USB and payment access, and keeps location permission optional. The GitHub Pages version shares the browser content policy but does not set those additional hosting headers.
@@ -119,7 +182,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - Newly created multiplayer rooms expire after 15 minutes of inactivity or two hours in total. Published counts cover only visits, plays, finishes and the 13 known car models.
 - Daily times and activity totals still rely on game clients. Treat them as game stats, not verified identities or cheat-proof results.
 
-## Sahil’s food picks and Bengaluru street photos
+### Sahil’s food picks and Bengaluru street photos
 
 [Open the food guide](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=food) · [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/?play=food)
 
@@ -131,7 +194,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - Two original Bengaluru road photographs appear on city route cards, in the guide and on shopfronts. Tap the photograph to switch between the shaded street and the rainy flyover. Both web copies omit camera and location metadata.
 - Placements are illustrative and the dishes reflect the posts at the time of writing. The guide does not track current menus or opening hours.
 
-## Engine recordings, city traffic and daily leaderboard
+### Engine recordings, city traffic and daily leaderboard
 
 [Preview engine sounds](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sound) · [Play Airport Road](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=rowdy) · [See the top 20](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=leaderboard)
 
@@ -145,7 +208,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - **Highway radio.** Six original tracks play continuously with crossfades, shuffle or repeat. Use the dashboard or J, K and N. Local audio plays within the session. [Save playlist links](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fm=playlist) to open Spotify or YouTube Music in their own players.
 - **Verification.** 27 client suites plus four integration suites passed. This included simulated 30, 60 and 120 Hz driving, audio transitions, 99 daily leaderboard requests, multiplayer and counter tests. Also checked Chrome at desktop and phone viewport sizes. No physical phone certification.
 
-## Cinematic graphics
+### Cinematic graphics
 
 [Drive KIA Airport Road at dusk](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=sunset) or choose **Dusk** in Drive settings on any route.
 
@@ -153,7 +216,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - **Standard** reduces graphics work on slower devices. Switch styles during a drive under **Pause → Drive settings**.
 - The original Canvas effects draw inspiration from [SkyGfx](https://github.com/aap/skygfx). This browser build includes no GTA assets or PC mod binaries.
 
-## Steering update
+### Steering update
 
 [Adjust steering sensitivity](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=steering) in the garage or under **Pause → Drive settings**. The choice stays on your device, separate from the car and its drive mode.
 
@@ -162,7 +225,7 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - Extra sensitivity fades between 100 and 155 km/h. Tyre grip, the centre dead zone and maximum lock are unchanged.
 - In a steady 80 km/h test, a stock A4 in Auto at half joystick travel first crossed the next lane centre in 2.29 seconds on Classic, 2.06 on Responsive and 1.91 on Quick. Tests covered 12 cars, three modes and three sensitivity settings. A 220 km/h bend still exceeded available grip in all three settings.
 
-## Cars, streets and radio
+### Cars, streets and radio
 
 - Pick any of 12 used cars before driving. The direction screen shows the actual selection and lets you switch. Daily and shared challenges lock their setup for a fair race. Choose **Change car** to drive freely.
 - The chase camera preserves the full resolution of the car artwork. Vehicle-specific brake lamps, centre lights, tyre contact shadows and wet-road reflections react to the drive. The graphics use layered original illustrations projected onto the road.
@@ -170,19 +233,19 @@ These frames use the shipping scene renderer with scripted traffic and the HUD h
 - Building banners launch with 24 excerpts from [@sahilk](https://x.com/sahilk) and [@lightroastguy](https://x.com/lightroastguy), including posts unrelated to Bengaluru. They appear on urban drives in both cities. The pause and dashboard lists are gone. The game checks a shared text feed, keeps the current drive stable and falls back to bundled posts if offline. Public indexing gives partial coverage.
 - The radio links to Espresso, With You, Sleepless, Dracula, Careless Whisper and other picks. Use your own YouTube Music or Spotify account in the external player. The original instrumentals play inside the game.
 
-## Driving changes
+### Driving changes
 
 - Tap **Horn** or press **H**. A vehicle ahead may make room when safe. Three quick honks trigger a Kannada or Hindi response. Stopped queues and other players cannot be moved by honking.
 - The accelerator is labelled **Accelerator**. **Dynamic** uses S mode and responds faster. Speed, gear, revs and engine sound share a gearbox model. Sustained high RPM can limit power and disable boost on ordinary drives. Lift off to cool down. Daily, multiplayer and mission challenges keep their existing rules.
 - Long drives have petrol or diesel stops. When a pump is within 420 m, tap the prompt or press **F** to stop automatically. If you run out, use the fuel van or continue at reduced speed. The fuel range and station locations are game mechanics.
 
-## Round steering joystick
+### Round steering joystick
 
 The left and right touch buttons have been replaced with one round joystick. Hold Accelerator with your right thumb and drag the joystick sideways with your left. Short drags make small corrections. Drag to the edge for full lock. The stick returns to centre when released. Arrow keys and A/D still work.
 
 Tests covered partial steering, full lock, multiple fingers, releasing the pedal and joystick independently, interruptions and automatic centring. Touch input was simulated. Both directions were also checked in a desktop browser.
 
-## The Bengaluru commute
+### The Bengaluru commute
 
 - **Traffic jams.** Pick a direction and tap **Drive in traffic**. Brake when the queue appears. Brake assist helps you stop behind it. Hold for three to five seconds, then take the indicated left or right gap. Queues return along the route. Switch to Adaptive traffic to race again.
 - **Blinkit riders** wear yellow and green. They join Swiggy, Zomato, Zepto and autos pulling out into city traffic. Look out for wrong-way bikes, electric two-wheelers, sudden crossings and SUVs cutting in.
@@ -190,26 +253,26 @@ Tests covered partial steering, full lock, multiple fingers, releasing the pedal
 - **Game challans** appear during the drive and on the results screen. A staffed red light costs ₹500, speeding ₹1,000, repeat speeding ₹1,500 and pedestrian contact ₹2,000. These are fictional amounts. No payments, real tickets or additional time deductions. The daily challenge keeps its original rules.
 - In regular play, the final second of amber earns 50 points. An unstaffed red earns 15 points but still adds five seconds. Dodge a pothole for 25 points. Short Kannada and Hindi reactions follow impacts.
 
-## Race together
+### Race together
 
 - **1 vs 1 and 2 vs 2.** Pick the direction, create a private room, share the invite and have everyone tap **Ready**. Players join alternating teams with the same stock car and conditions. Rivals pass through each other. Traffic and barriers still affect your car.
 - A collision adds three seconds and a red light adds five. Clean passes earn 10 points. Every 100 points takes one second off, capped at 15 seconds. The lower combined time wins. An early departure leaves the race incomplete.
 - **Practice.** Pick Solo or one to three AI rivals for a sprint. Long drives remain solo. Existing daily invites and ghost replays still work.
 
-## Handling and graphics
+### Handling and graphics
 
 - Impact speed, angle and vehicle mass determine how much momentum you lose. In a controlled 140 km/h test the car retained 35 km/h after bus contact, 80 after cab contact, 104 after bike contact and 117 after clipping the kerb. These are game test results.
 - Audi saloons respond more readily to steering at normal speeds. Hard cornering at speed can still overwhelm the tyres. Road motion, pitch and braking feedback follow the simulated speed and acceleration.
 - The skyline changes along the route, with tech parks, neighbourhoods, water, open fields and airport approaches. KR Puram bridge cables anchor outside the road. Rain reflections, trees and cockpit details draw on Bengaluru references. The scenery is illustrated.
 - A [sample tech park hoarding](https://ring-rush-india.raj-chakraborti.chatgpt.site/?sponsor=orr) shows where a partner could appear.
 
-## Routes, traffic and radio
+### Routes, traffic and radio
 
 - Choose either direction across 20 routes. The lane view shows the next 150 metres of traffic and hazards.
 - **Use my location** finds nearby stops on your device with your permission. Adaptive traffic uses recent corridor bus speeds where available, then hourly profiles or estimates. Vehicles, queues and signal cycles are simulated. No GPS permission is needed to play.
 - **ಮಳೆ ಹನಿ · Male Hani** is an original Kannada-inspired instrumental. Music starts with the drive if enabled. Station and mute settings persist. Streaming picks open in their own services.
 
-## Test coverage
+### Test coverage
 
 - The automated drive suite covered 20 long routes totalling 671.5 simulated km. It also checked keyboard and touch inputs, frame-rate changes, saved journeys, missions, collisions and vehicle setups.
 - Route checks covered 4,706 section links in each direction. Jam checks covered five routes, including two full drives. The suite also covered repeat challans, speed thresholds, seven daily races and four synthesized audio tracks.

@@ -118,6 +118,24 @@ var {streetTick,streetItems,roadSUV}=(()=>{
  }
  const cache=new Map();
  function streetItems(g,near,far,items){
+   const r=g.route;
+   // Sidewalk walkers are scenery only. Parallel walking is separate from
+   // the crossing collision solver and is also visible in multiplayer.
+   if((r.urban||r.theme==='local')&&!r.deck){
+     for(const side of [-1,1]){
+       const spacing=94,travel=(g.time||0)*1.25*side,offset=side<0?17:59;
+       const start=Math.floor((near-travel-offset)/spacing);
+       for(let i=start;i<start+7;i++){
+         const z=i*spacing+travel+offset;
+         if(z<=near||z>=far||z<2||z>r.length||r.marks.some(m=>Math.abs(z-m)<18)||
+            g.path?.features?.some(f=>z>f.from-15&&z<f.to+15)||g.works?.some(w=>z>w.start-10&&z<w.end+10))continue;
+         const u={type:'person',kind:'person',side,sidewalk:true,direction:side,x:side*(r.lanes*1.825+1.9),z,w:.84,elapsed:(g.time||0)+i*.53,speed:1.25};
+         const frame=((Math.floor(u.elapsed*10)%8)+8)%8,key=['person',side,frame,!!g.night].join('.');
+         if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
+         items.push({streetUser:u,x:u.x,z,w:u.w,art:cache.get(key),road:true})
+       }
+     }
+   }
    for(const u of g.streetUsers||[]){
      if(u.z<=near||u.z>=far||u.z<g.dist-.35)continue;
      const frame=u.type==='person'||u.type==='cycle'?Math.floor(u.elapsed*10)%8:0;

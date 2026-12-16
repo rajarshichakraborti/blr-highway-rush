@@ -22,8 +22,10 @@ async function main(){
   assert.equal(api.get().length,initialCount);
   assert.equal(request.options.credentials,'omit');
   assert.match(request.url,/github\.io\/blr-highway-rush\/billboards\.json/);
-  let drive={route:{group:3,length:4200},works:[]};const spots=g=>api.inRange(g,0,4200);
+  let drive={route:{city:'Bengaluru',theme:'city',id:'cooke',group:3,length:4200},works:[]};const spots=g=>api.inRange(g,0,4200);
   assert.equal(new Set(spots(drive).map(x=>x.index)).size,initialCount);
+  assert.equal(spots({...drive,route:{...drive.route,city:'Kolkata'}}).length,0);
+  assert.equal(spots({...drive,route:{...drive.route,city:'Delhi'}}).length,0);
   response=JSON.stringify([{handle:'sahilk',text:'Sample in test only'},...rows]);
   await api.refresh();assert.equal(count,1);clock+=86400000;
   await api.refresh();assert.equal(api.get().length,rows.length+1);

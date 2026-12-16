@@ -102,16 +102,16 @@ const cityPosts=(()=>{
 
  function plan(g){
   const route=g.route,prior=plans.get(g);
-  if(prior&&prior.works===g.works&&prior.fuel===g.fuel&&prior.route===route&&prior.group===route.group)return prior;
+  if(prior&&prior.works===g.works&&prior.service===g.service&&prior.route===route&&prior.group===route.group)return prior;
   const rows=posts,dayKey=day(),edition=rows[0].key;
   const prev=typeof storage==='undefined'?null:storage.get('nextBanner',null);
   // A new edition always leads. Between editions, short runs carry on
   // from the last building passed, even when the day rolls over.
   const first=route.group===4&&edition===bundled[0].handle+':'+bundled[0].text?1:0;
   const offset=prev?.edition===edition&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:first;
-  const p={rows,route,group:route.group,works:g.works,fuel:g.fuel,spots:[],cursor:0,edition,day:dayKey};
+  const p={rows,route,group:route.group,works:g.works,service:g.service,spots:[],cursor:0,edition,day:dayKey};
   plans.set(g,p);
-  if(route.theme==='country')return p;
+  if(route.theme==='country'||route.city!=='Bengaluru')return p;
   const step=route.group===3||route.group===4?165:285;
   for(let base=63;base<route.length;base+=step){
    for(const delta of [0,38,-34,71,-50,96]){
@@ -122,7 +122,7 @@ const cityPosts=(()=>{
        route.stops?.at(-1)==='Hebbal'&&route.length-z<330))continue;
     if(z<48||z>route.length-14||z-(p.spots.at(-1)?.z??-200)<100||
        g.works?.some(w=>z>=w.start-18&&z<=w.end+18)||
-       g.fuel?.stations?.some(s=>Math.abs(z-s)<55)||
+       g.service?.stations?.some(s=>Math.abs(z-s)<55)||
        g.gates?.some(s=>Math.abs(z-s.z)<16))continue;
     const n=p.spots.length,index=(n+offset)%rows.length;
     const side=n%2&&route.id!=='hosur'?1:-1;
@@ -308,7 +308,7 @@ const cityLandmarks=(()=>{
    if(a<0||b<0||Math.abs(a-b)!==1)return;
    const z=Math.round(r.marks[a]+t*(r.marks[b]-r.marks[a]));
    if(z<near||z>far||g.works?.some(w=>z>=w.start-14&&z<=w.end+14)||
-     g.fuel?.stations?.some(p=>Math.abs(z-p)<50))return;
+     g.service?.stations?.some(p=>Math.abs(z-p)<50))return;
    const board=cityPosts.inRange(g,z-65,z+65)[0];
    if(board)side=-board.side;
    else if(a>b)side*=-1;

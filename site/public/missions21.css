@@ -1,0 +1,32 @@
+/* The photo changes with the destination. Shared controls keep a consistent
+   hit target in short landscape and small-screen portrait layouts. */
+#modal[data-panel="jobs"]{width:min(565px,94vw)}
+#modal .stampProgress{display:flex;gap:4px;margin:-7px 0 17px}
+#modal .stampProgress i{height:5px;background:#ffffff25;border-radius:2px;flex:1}
+#modal .stampProgress .earned{background:var(--lime)}
+#modal .tourCard.canopy{--view:url(art/canopy.webp)}
+#modal .tourCard.night{--view:url(art/night.webp)}
+#modal .tourCard.villa{--view:url(art/villa.webp)}
+#modal .tourCard.nightsky{--view:url(art/nightsky.webp)}
+#modal .tourCard.court{--view:url(art/court.webp)}
+#modal .tourCard.sky0{--view:url(art/sky0.webp)}
+#modal .tourCard.city{--view:url(art/blr.webp)}
+#modal .tourCard{padding:15px 17px;gap:4px;background:linear-gradient(0deg,#0c121cf7 2%,#0c121cc9 51%,#0c121c2e 92%),linear-gradient(90deg,#090e18ef,#090e1852 80%),var(--view) center 45% / cover}
+#modal .tourCard.night{background-position:center 42%}
+#modal .tourCard .venueLine{gap:5px}
+#modal .tourCard .venueLine b{font:700 13px Body;letter-spacing:.075em}
+#modal .tourCard .venueLine em{font-size:18px}
+#modal .tourCard strong{line-height:1.1}
+#modal .tourCard small{line-height:1.38}
+#modal .tourCard .missionBest{margin-top:5px}
+#modal .tourCard:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+#modal .routeStamps{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+#modal .routeStamps button,#modal .missionStamp{display:inline-flex;width:auto;border:1px solid #c4ff4659;border-radius:6px;padding:5px 9px;font:700 12px Body;color:var(--lime);background:#bfff2811}
+#modal .missionStamp{margin:0 5px 6px 0}
+#modal .routeStamps button{min-height:35px}
+@media(max-height:500px),(max-width:380px){
+ #modal .tourCard{padding:10px 12px;gap:3px}
+ #modal .tourCard strong{font-size:20px}
+ #modal .tourCard .venueLine b,#modal .tourCard small,#modal .tourCard span{font-size:12px}
+ #modal .tourCard .venueLine em{font-size:16px}
+}

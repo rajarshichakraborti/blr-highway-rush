@@ -68,8 +68,8 @@ const drivePhoto=(()=>{
    redraw=0;gesture=null;stopReplay();
    sheetNode.close();$('#race').classList.remove('framing');
    prefs.view=session.oldView;
-   world.style.transform='';world.style.transformOrigin='';delete g.photo;session=null;
-   drawFrame(g);openPage('pause')
+   world.style.transform='';world.style.transformOrigin='';const page=session.returnPage;delete g.photo;session=null;
+   drawFrame(g);openPage(page)
  }
  function capture(){
    if(!session)return;
@@ -163,10 +163,10 @@ const drivePhoto=(()=>{
    return d
  }
  function open(){
-   if(mode!=='paused'||!g||g.multi||session)return;
+   if(!['paused','done'].includes(mode)||!g||g.multi||session)return;
    dismiss();panel='photo';
    sheetNode??=controls();
-   session=g.photo={gl:world.dataset.renderer==='webgl2',yaw:325,elevation:.19,zoom:1,
+   session=g.photo={returnPage:mode==='done'?'result':'pause',gl:world.dataset.renderer==='webgl2',yaw:325,elevation:.19,zoom:1,
     cockpit:prefs.view==='cockpit',oldView:prefs.view,stamp:true,
     frames:typeof driveMemory!=='undefined'?driveMemory.length(g):0,offset:0};
    sheetNode.querySelector('.memoryBar').hidden=!session.frames;

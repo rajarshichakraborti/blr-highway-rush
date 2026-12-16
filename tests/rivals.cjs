@@ -30,10 +30,22 @@ for(const level of ['club','pro'])for(const id of ['cooke','east'])for(const cou
  b.key('KeyP');b.key('KeyW');b.wait(500);
  assert.ok(bots(g).every((o,i)=>o.z>positions[i]));
 }
-for(const [level,count,id] of [['club',2,'square'],['pro',3,'east']]){
+for(const [level,count,id,steer] of [['club',2,'square',false],['club',2,'square',true],['pro',3,'east',true]]){
  const b=grid(count,level,id),{a}=b,g=a.state;
  b.key('KeyW');
- for(let j=0;j<6000&&a.mode==='drive';j++)b.tick(50);
+ // Actually steer around slower traffic. A gas-only driver can spend the
+ // entire 300 s time limit following one bus with no chance to overtake.
+ for(let j=0;j<6000&&a.mode==='drive';j++){
+   if(!steer){b.tick(50);continue}
+   const lane=(g.route.lanes-1)*1.825;
+   const lead=g.traffic.find(t=>t.z>=g.dist-1&&t.z<g.dist+100);
+   const target=(lead?(lead.x>=0?-1:1):(g.x<=0?-1:1))*lane;
+   const dx=g.x+g.vx*.18-target;
+   b.key('KeyA',dx>.32);b.key('KeyD',dx<-.32);
+   b.tick(50)
+ }
+ assert.equal(g.dist,g.route.length);
+ if(steer)assert.ok(g.passes>0);
  assert.equal(a.mode,'done');
  assert.ok(g.rank>=1&&g.rank<=count+1);
  assert.ok(b.el('#modalInner').innerHTML.includes('P'+g.rank+' / '+(count+1)));

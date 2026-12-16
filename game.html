@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; form-action 'none'; connect-src 'self' https://api.reclaim.city/traffic/v1/ https://api.open-meteo.com/v1/forecast https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json https://ring-rush-india.raj-chakraborti.chatgpt.site/api/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; form-action 'none'; connect-src 'self' https://api.reclaim.city/traffic/v1/ https://api.open-meteo.com/v1/forecast https://rajarshichakraborti.github.io/blr-highway-rush/billboards.json https://ring-rush-india.raj-chakraborti.chatgpt.site/api/">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0d10">
-<title>BLR Highway Rush · Bengaluru & Delhi</title>
+<title>Highway Rush · Bengaluru, Kolkata & Delhi</title>
+<link rel="manifest" href="rush.webmanifest">
+<link rel="apple-touch-icon" href="rush-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%230a0b0d' width='48' height='48' rx='9'/%3E%3Cpath fill='%23c6ff25' d='M5 38 17 10h27L37 26h-9l7 12H23l-7-15h13l2-5h-7l-9 20z'/%3E%3C/svg%3E">
 <link rel="preload" href="art/blr.webp" as="image">
 <link rel="preload" href="art/a4.webp" as="image">
@@ -16,32 +18,44 @@
 <link rel="stylesheet" href="race.css">
 <link rel="stylesheet" href="drive.css">
 <link rel="stylesheet" href="radio.css">
-<meta name="description" content="Drive Bengaluru’s ring roads and flyovers. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
+<meta name="description" content="Drive the streets and flyovers of Bengaluru, Kolkata and Delhi. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
 <link rel="stylesheet" href="challenge.css">
 <link rel="stylesheet" href="city.css">
 <link rel="stylesheet" href="nearby.css">
 <link rel="stylesheet" href="grid.css">
-<link rel="stylesheet" href="fuel.css">
+<link rel="stylesheet" href="service.css">
 <link rel="stylesheet" href="food.css">
 <link rel="stylesheet" href="banter.css">
 <link rel="stylesheet" href="welcome.css">
+<link rel="stylesheet" href="career.css">
 <link rel="stylesheet" href="photo.css">
 <link rel="stylesheet" href="streak.css">
 <link rel="stylesheet" href="missions21.css">
 <link rel="stylesheet" href="timelog.css">
 <link rel="stylesheet" href="weekend.css">
+<link rel="stylesheet" href="city-cup.css">
+<link rel="stylesheet" href="drama.css">
+<link rel="stylesheet" href="highlights.css">
+<link rel="stylesheet" href="driver.css">
+<link rel="stylesheet" href="leagues.css">
+<link rel="stylesheet" href="festival.css">
+<link rel="stylesheet" href="launch42.css">
+<link rel="stylesheet" href="arcade.css">
 <meta property="og:type" content="website">
-<meta property="og:title" content="BLR Highway Rush">
-<meta property="og:description" content="One car. One Bengaluru commute. Race the clock, then share your ghost and see who beats your time.">
+<meta property="og:title" content="Highway Rush">
+<meta property="og:description" content="Three cities. Race your friends live, run a private league or drive the Great Indian Road Trip.">
 <meta property="og:image" content="https://rajarshichakraborti.github.io/blr-highway-rush/art/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image:alt" content="A white Audi A4 on a Bengaluru highway at sunset in BLR Highway Rush.">
+<meta name="twitter:image:alt" content="A white Audi A4 on a Bengaluru highway at sunset in Highway Rush.">
 </head>
 <body>
-<div id="ignition"><div role="status"><strong>BLR HIGHWAY <em>RUSH</em></strong><i></i>Loading Bengaluru…</div><a href="./">Reload game</a></div>
+<div id="ignition"><div role="status"><strong>HIGHWAY <em>RUSH</em></strong><i></i>Loading road network…</div><a href="./">Reload game</a></div>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="driverIcon" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2c0-3.5 3.5-5 8-5s8 1.5 8 5v2Z"/></symbol>
+<symbol id="leagueIcon" viewBox="0 0 24 24"><path d="M2 20V10h6m0 10V5h8v15m0-7h6v7H2M10.5 9.5 12 8v5"/></symbol>
+<symbol id="eventIcon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></symbol>
 <symbol id="gamepad" viewBox="0 0 24 24"><path d="M9 5h6c5-1 6 3 7 11 .6 4-2 5-4.5 2.2L15.4 16H8.6l-2.1 2.2C4 21 1.4 20 2 16 3 8 4 4 9 5Z"/><path d="M6 10.5h5m-2.5-2.6V13m7-1h.1m2-3h.1" stroke-width="2.3"/></symbol>
 <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v6c0 8-10 8-10 0Zm0 2H3c0 5 1 6 5 6m9-6h4c0 5-1 6-5 6m-4 4v5m-4 1h8"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
@@ -72,10 +86,10 @@
 <main id="home">
   <div id="setting"></div><div id="shade"></div>
   <header>
-    <div class="brand" aria-label="BLR Highway Rush"><svg viewBox="0 0 64 42"><path d="M0 38 17 4h7L7 38zm12 0L29 4h8L20 38zm14 0 17-34h18L44 38z" fill="currentColor"/></svg><span>BLR HIGHWAY</span>RUSH</div>
+    <div class="brand" aria-label="Highway Rush"><svg viewBox="0 0 64 42"><path d="M0 38 17 4h7L7 38zm12 0L29 4h8L20 38zm14 0 17-34h18L44 38z" fill="currentColor"/></svg><span>HIGHWAY</span>RUSH</div>
     <nav>
       <button id="daily" data-cmd="daily" class="how" aria-label="Daily challenge"><svg><use href="#timer"/></svg><span>Daily<span class="wide"> challenge</span></span></button>
-      <button id="jobs" data-cmd="jobs" class="how" aria-label="Missions"><svg><use href="#pin"/></svg><span>Missions</span></button>
+      <button id="jobs" data-cmd="jobs" class="how" aria-label="Story Mode"><svg><use href="#pin"/></svg><span>Story Mode</span></button>
       <button data-cmd="settings" class="how driveSet" title="Drive settings" aria-label="Drive settings"><svg><use href="#dial"/></svg><span id="driveLabel">Drive mode</span></button>
       <button data-cmd="radio" class="how" title="Radio" aria-label="Radio"><svg><use href="#radioIcon"/></svg><span>Radio</span></button>
       <button data-cmd="help" class="how" aria-label="How to play"><svg><use href="#gamepad"/></svg><span>How to play</span></button>
@@ -91,13 +105,13 @@
   <section id="spec" aria-label="Selected car">
     <div class="eyebrow"><i class="stripes"></i><span id="variant"></span></div>
     <h1 id="name">Audi A4</h1>
-    <button class="meta" data-cmd="detail" title="View listing and tune details"><strong id="price"></strong><i></i><span id="km"></span><svg><use href="#info"/></svg></button>
-    <div id="performance"></div>
+    <button class="meta" data-cmd="detail" title="OLX asking price reference · click for listing and tune details"><strong id="price"></strong><i></i><span id="km"></span><svg><use href="#info"/></svg></button>
+    <div id="careerCarState"></div><button id="careerPurchase" data-cmd="careerUnlock" hidden></button><button class="workshopButton" id="careerWorkshop" data-cmd="careerWorkshop" hidden>Workshop · upgrades &amp; resale</button><div id="performance"></div>
     <div id="tune" role="group" aria-label="Engine tune"><button data-tune="0">Stock</button><button data-tune="1"><svg><use href="#bolt"/></svg>Stage 1</button><button data-tune="2">Stage 2</button><button data-cmd="tuning" aria-label="Tune setup" title="Tune setup"><svg><use href="#tuneIcon"/></svg></button></div>
   </section>
   <div id="dock">
     <div id="garage">
-      <div class="deck-title"><h2>Select car</h2><span id="index"></span><div class="rule"></div>
+      <div class="deck-title"><h2>Select car</h2><span id="index"></span><span id="careerWallet"></span><div class="rule"></div>
         <button id="plays" data-cmd="activity" title="Game activity" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m7 7V3m7 13v-5" stroke-width="2.8" stroke-linecap="round"/></svg><span></span><b></b></button>
         <button data-cmd="prev" aria-label="Previous car"><svg><use href="#prev"/></svg></button>
         <button data-cmd="next" aria-label="Next car"><svg><use href="#next"/></svg></button>
@@ -106,7 +120,7 @@
     </div>
     <section id="raceoptions" aria-label="Race options">
       <button id="route" data-cmd="routes"></button>
-      <button class="primary" data-cmd="grid"><svg><use href="#flag"/></svg>Start race</button>
+      <button class="primary" data-cmd="raceMode"><svg><use href="#flag"/></svg>Race Mode</button>
     </section>
   </div>
 </main>
@@ -125,9 +139,10 @@
       <button data-cmd="pause" aria-label="Pause"><svg><use href="#pause"/></svg></button>
     </nav>
   </div>
+  <div id="liveRivals" hidden aria-label="Live multiplayer standings"></div>
   <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
-  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div><div id="damage" hidden></div></div>
-  <div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
+  <div id="rush"><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><span id="driveFeedback" data-state="stopped">Stopped</span><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div><div id="damage" hidden></div></div>
+  <div id="simControls" aria-label="Cockpit controls"><button data-cmd="gearDown" title="Downshift (Q)">−</button><button data-cmd="gearAuto" id="gearState">AUTO</button><button data-cmd="gearUp" title="Upshift (E)">+</button><button data-cmd="wipers" id="wiperState" title="Wipers (V)">WIPER</button><button data-cmd="turnL" aria-label="Left turn indicator">◀</button><button data-cmd="turnR" aria-label="Right turn indicator">▶</button></div><div id="quickChat" hidden><button data-cmd="toggleChat" aria-label="Quick chat">Chat</button><div id="chatMenu" hidden><button data-cmd="say1">Nice pass!</button><button data-cmd="say2">Sorry!</button><button data-cmd="say3">Good race!</button><button data-cmd="say4">On your left!</button></div></div><div id="roomChat" hidden role="status"></div><div id="policeStatus" hidden role="status"></div><div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
     <div id="driverTalk" role="status" aria-atomic="true" hidden>
       <p><b id="speakerOne"></b><i id="lineOne"></i></p>
       <p><b id="speakerTwo"></b><i id="lineTwo"></i></p>
@@ -194,6 +209,7 @@
 <script src="tuning.js"></script>
 <script src="handling.js"></script>
 <script src="adaptive.js"></script>
+<script src="cityweather.js"></script>
 <script src="conditions.js"></script>
 <script src="missions.js"></script>
 <script src="cityart.js"></script>
@@ -202,6 +218,7 @@
 <script src="ghost.js"></script>
 <script src="leaderboard.js"></script>
 <script src="daily.js"></script>
+<script src="city-cup.js"></script>
 <script src="nearby.js"></script>
 <script src="grid.js"></script>
 <script src="duel.js"></script>
@@ -210,7 +227,7 @@
 <script src="boards.js"></script>
 <script src="food.js"></script>
 <script src="instruments.js"></script>
-<script src="fuel.js"></script>
+<script src="service.js"></script>
 <script src="pursuit.js"></script>
 <script src="banter.js"></script>
 <script src="three-r180.js"></script>
@@ -226,5 +243,15 @@
 <script src="streak.js"></script>
 <script src="weekend.js"></script>
 <script src="timelog.js"></script>
+<script src="career.js"></script>
+<script src="simulation.js"></script>
+<script src="drama.js"></script>
+<script src="highlights.js"></script>
+<script src="driver.js"></script>
+<script src="leagues.js"></script>
+<script src="festival.js"></script>
+<script src="arcade-sound.js"></script>
+<script src="arches.js"></script>
+<script src="arcade.js"></script>
 <script src="game.js"></script>
 </body></html>

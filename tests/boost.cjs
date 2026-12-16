@@ -2,7 +2,7 @@
 // against the real boost meter, input listeners and HUD in the city harness.
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const env=fs.readFileSync(__dirname+'/qa-city.cjs','utf8').split('const problems=[]')[0].replace("'missions','game'","'missions','instruments','game'");
+const env=fs.readFileSync(__dirname+'/qa-city.cjs','utf8').split('const problems=[]')[0].replace("'missions','game'","'missions','instruments','service','game'");
 const createBrowser=new Function('require',env+';return createBrowser')(require);
 for(const touch of [false,true]){
  const b=createBrowser(),a=b.a;
@@ -28,7 +28,20 @@ for(const touch of [false,true]){
  b.key('ArrowDown');b.tick(50);assert.equal(label(),'Release brake');assert.ok(!g.boost);
  b.key('ArrowDown',false);b.tick(30);
  g.motorState.hot=true;a.updateHUD();assert.match(label(),/Engine hot/);
- g.motorState.hot=false;g.fuel={duration:2};a.updateHUD();assert.equal(label(),'Refuelling');
- g.fuel=null;a.updateHUD();assert.equal(label(),'Speed mode');
+ // A damaged car can now stop for repairs. Holding boost throughout a
+ // stop must not spend charge, move the vehicle or prevent the repair.
+ g.motorState.hot=false;
+ g.service.stations=[g.dist+29];g.service.next=0;
+ g.damage.total=10;g.damage.front=20;
+ b.key('KeyF');b.key('KeyF',false);b.tick(50);
+ assert.ok(g.service.repairing&&g.service.duration>2);
+ assert.equal(label(),'Repairing');assert.equal(g.boost,false);
+ const stoppedAt=g.dist,storedCharge=g.charge;
+ b.wait(1700);
+ assert.equal(g.dist,stoppedAt);assert.equal(g.v,0);assert.equal(g.charge,storedCharge);
+ assert.equal(label(),'Repairing');
+ b.wait(1100);
+ assert.equal(g.service.duration,0);assert.equal(g.damage.total,0);
+ assert.equal(label(),'Speed mode');assert.ok(g.boost&&g.v>0);
 }
-console.log('PASS Space and touch boost depletion, charging, release, restart, brakes, heat and pump hints.');
+console.log('PASS Space and touch boost depletion, charging, release, brakes, heat, repair stops and restart.');

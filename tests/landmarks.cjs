@@ -19,7 +19,7 @@ for(const r of routes)for(const long of [false,true]){
   }
   if(route.id==='cooke'&&!long&&!route.reverse){
    assert.match(spots[0].name,/THOM.S BAKERY/);assert.equal(spots[0].z,142);
-   assert.equal(land.add({...g,fuel:{stations:[151]}},1,[]).length,0);
+   assert.equal(land.add({...g,service:{stations:[151]}},1,[]).length,0);
    assert.equal(land.add({...g,works:[{start:110,end:210}]},1,[]).length,0);
    assert.equal(list(runRoute(r.i,false,{route:r.i,from:2,to:6})).length,0)
   }

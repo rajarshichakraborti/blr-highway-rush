@@ -20,12 +20,13 @@ function trafficHotspot(route,i) {
 // Integrate a travel-time axis q. Travelling one unit of q covers less road
 // at a junction. Approaching vehicles slow and bunch together; the queue
 // naturally opens up again as they leave it, with no mid-screen spawning.
-function trafficRoad(route,light) {
+const kolkataQueues=new Set(['Howrah Station','Burrabazar','Esplanade','Gariahat','Ruby Crossing','Baguiati','Karunamoyee','Salt Lake Sector V','Ultadanga']);
+function trafficRoad(route,light,city='') {
   const step=16, n=light?2:Math.ceil((route.length+860)/(.8*step))+2;
   const z=new Float64Array(n), pressure=new Float32Array(n);
   const stops=[];
   for(let i=0;i<route.marks.length;i++){
-    if(trafficHotspot(route,i))stops.push(route.marks[i])
+    if(trafficHotspot(route,i)||city==='Kolkata'&&kolkataQueues.has(route.stops[i]))stops.push(route.marks[i])
   }
   const urban=!!route.urban,local=route.theme==='local',rural=route.theme==='country';
   let cursor=0;
@@ -87,6 +88,10 @@ function prepareTraffic(g,density='normal'){
   if(density==='empty')return;
   const r=g.route, lanes=r.lanes;
   const live=density==='live',light=density==='light';
+  // Keep the replay, network, jam, and mission clocks on their original grids.
+  // Keep shared multiplayer, timed Cup and daily replay traffic consistent.
+  const region=(!g.daily||g.daily.event||g.daily.arcade)&&!g.multi&&!g.mission&&!g.tharRun&&(live||density==='normal')?r.city:'';
+  const del=region==='Delhi',kol=region==='Kolkata',blr=region==='Bengaluru';
   const country=r.theme==='country',local=r.theme==='local';
   const highway=r.deck==='airport'||r.deck==='elevated'||r.deck==='double';
   // Preserve the original timed Silk Board replay. Other city routes have
@@ -95,18 +100,20 @@ function prepareTraffic(g,density='normal'){
   // Replay and mission timings rely on their original grids.
   const cityFlow=merging&&!g.daily&&!g.mission;
   const riders=cityFlow?['swiggy','zomato','zepto','auto','blinkit']:['swiggy','zomato','zepto','auto'];
-  const base=country?21:highway?19:local?10:r.urban?12:15;
+  const base=country?21:highway?19:local?10:r.urban?12:del?19:15;
   const spacing=light?Math.min(228,r.traffic*1.85):cityFlow?Math.max(123,r.traffic):Math.max(140,r.traffic+12);
   const h=gameHour(),school=(h>=7&&h<=10)||(h>=14&&h<=17);
   const mix=country?['truck','truck','van','cab','truck','cab']:
     highway?['cab','van','cab','van','bus']:
+    del?['cab','van','cab','bus','cab','auto','bike','van','cab','bus']:
+    kol?['cab','auto','cab','bike','bus','cab','swiggy','cab','bus',school?'school':'auto']:
     r.urban?['auto','cab','swiggy','cab','bike','zomato',school?'school':'bus','bus','cab']:
     local||r.city==='Delhi'?['auto','cab','van','auto','cab']:
     ['auto','cab','bus','van','cab',school?'school':'bus','cab','swiggy','zomato','bus'];
   const seed=851+Math.imul(r.i+1,124953);
-  const road=trafficRoad(r,light);
+  const road=trafficRoad(r,light,region);
   const stops=cityFlow&&!g.multi&&r.theme!=='local'&&(live||density==='normal')?busStops(g,road):[];
-  const f=g.trafficFlow={road,live,light,spacing,base,speed:base,cityFlow,stops,
+  const f=g.trafficFlow={road,region,live,light,spacing,base,speed:base,cityFlow,stops,
     time:g.time||0,pressure:0};
   // All vehicles in a packet share an escape lane. On three-lane roads an
   // outer pair can leave the middle open; a middle packet leaves both edges
@@ -129,7 +136,7 @@ function prepareTraffic(g,density='normal'){
     const extra=urban?demand*(.42+traffic*.65+Math.min(.92,road.heat(origin)*1.65)):0;
     const count=(light||packet===-1?1:1+Math.floor(traffic*2.95+extra+rng()))+Number(joins);
     const depot=generator(seed^Math.imul(packet+23,0xd1b54a35));
-    const service=urban&&count>1&&(packet===1||depot()<.22+.33*traffic);
+    const service=urban&&count>1&&(packet===1||depot()<(blr?.56:.39)+.33*traffic);
     if(back)slot-=count-1;
     const vehicles=[];
     for(let i=0;i<count;i++){
@@ -156,7 +163,9 @@ function prepareTraffic(g,density='normal'){
         const home=x,side=Math.sign(x)||Math.sign(vehicles[0].x)||(depot()<.5?-1:1);
         if(home)x=side*(lanes*1.825-widths.bus*.55);
         pullOut={home,from:x,to:home?home-side*(1.06+depot()*.27):side*(1.65+depot()*.53),
-          wait:43+depot()*20,seconds:1.15+depot()*.45,hold:.8+depot()*1.25,elapsed:0};
+          wait:46+depot()*23,seconds:1.08+depot()*.46,hold:.85+depot()*1.65,elapsed:0};
+        // Give the player an earlier turn signal before the quicker BMTC sweep.
+        if(blr){pullOut.wait+=10;pullOut.seconds=Math.max(.98,pullOut.seconds-.12)}
       }
       const q=origin+i*15;
       vehicles.push({slot:slot+i,packet,q,x,type,merge,
@@ -181,6 +190,27 @@ function prepareTraffic(g,density='normal'){
         suv.type=packet%3===0?'thar':'creta';
         suv.rowdy={side:(packet+r.i)%2?1:-1}
       }
+    }
+    // A yellow cab in the first ordinary pack. Keep the merge slots intact.
+    if(kol&&packet===0&&!back&&!vehicles.some(t=>t.type==='cab')){
+      const localCab=vehicles.find(t=>!t.merge&&!t.pullOut&&!t.boarding);
+      if(localCab){localCab.type='cab';delete localCab.rowdy}
+    }
+    if(kol&&!back&&packet>=0&&packet%2===0){
+      // Passenger pickup on the left, never on a flyover, signal or bridge.
+      // Stop once, in the same lane. The normal queue solver brakes followers.
+      const taxi=vehicles.find(t=>t.type==='cab'&&!t.merge&&t.x<0);
+      if(taxi){
+        const stop=taxi.q+78,z=road.world(stop);
+        if(z<r.length-100&&!r.marks.some(m=>Math.abs(m-z)<55)&&
+           !g.path?.features?.some(f=>z>f.from-20&&z<f.to+20)&&
+           !g.works?.some(w=>z>w.start-40&&z<w.end+45)){
+          taxi.boarding={q:stop,left:1.75+.85*traffic};taxi.pickup=true
+        }
+      }
+    }else if(!kol&&!back&&!g.daily&&!g.multi&&!g.mission&&(r.urban||r.theme==='local')&&packet%4===1){
+      const taxi=vehicles.find(t=>t.type==='cab'&&!t.merge&&t.x<0);
+      if(taxi){taxi.boarding={q:taxi.q+65,left:2.4};taxi.pickup=true}
     }
     return vehicles
   };
@@ -255,7 +285,23 @@ function moveTraffic(g,dt){
     }
     const wave=t.phase+f.time*t.omega;
     let desired=f.speed+(f.light?9:2)*t.omega*Math.cos(wave);
+    // The right-hand lane picks up speed on open stretches of Delhi's ring
+    // roads. Blend back to the pack at junctions and during live congestion.
+    if(f.region==='Delhi'&&t.x>1&&t.type!=='auto'&&t.type!=='bus'){
+      desired*=1+.19*clamp(1-road.heat(t.q)*1.8-f.load*.7,0,1)
+    }
     if(!original&&t.damage)desired*=1-t.damage.total*.0014;
+    // Express buses surge between stops, then brake distinctly as they
+    // prepare to swing out. Still obey the queue solver and avoid contact.
+    if(t.type==='bus'&&!g.daily){
+      const pulse=.5+.5*Math.sin(wave*2.35);
+      desired*=t.pullOut?(t.pullOut.elapsed>0?.73:.89):f.region==='Bengaluru'?.82+.36*pulse:.84+.22*pulse;
+    }
+    if(!original&&!g.jam&&['bike','swiggy','zomato','zepto','blinkit'].includes(t.type))bikeFilter(g,t,dt,lights);
+    if(t.type==='auto'&&!g.daily&&!g.jam){
+      autoStep(g,t,dt,lights);
+      desired*=autoSpeed(t);
+    }
     let limit=Infinity;
     let brakes=0;
     if(lead){
@@ -288,7 +334,7 @@ function moveTraffic(g,dt){
     // down on the same tick. Dwell starts on arrival, not in an upstream jam.
     const b=t.boarding;
     if(b){
-      if(t.hit||t.type!=='bus'||t.x>=0)t.boarding=null;
+      if(t.hit||!['bus','cab'].includes(t.type)||t.x>=0)t.boarding=null;
       else if(b.q<=limit){
         if(b.q-t.q<.02&&t.v<.2)b.left=Math.max(0,b.left-dt);
         if(b.left>0){limit=b.q;brakes=0}
@@ -308,7 +354,16 @@ function moveTraffic(g,dt){
     if(t.type==='bus'||t.merge)trafficSoundCue(g,t);
 
     if(t.merge)mergeFromKerb(g,t,dt);
-    if(t.pullOut)busPullOut(g,t,dt);
+    if(t.pullOut){
+      busPullOut(g,t,dt);
+      if(!g.daily&&t.pullOut?.elapsed>0&&t.z-g.dist<65&&!t.hit){
+        const m=t.pullOut,n=m.toots||0;
+        if(n<3&&m.elapsed>=[.02,.38,.75][n]){
+          m.toots=n+1;t.hornUntil=f.time+.27;
+          if(typeof sound!=='undefined'&&sound.enabled&&sound.ctx){sound.tick(270,.19,'triangle',.21,244);sound.tick(330,.17,'sawtooth',.09,295)}
+        }
+      }
+    }
     else if(t.returnLane!==undefined)busReturn(g,t,dt);
     if(t.rowdy)rowdyStep(g,t,dt,lights);
     if(t.yielding)moveAside(g,t,dt,lights);
@@ -349,9 +404,11 @@ function moveTraffic(g,dt){
         g.passes++;
         if(typeof driverTalk!=='undefined')driverTalk.pass(g,t);
         const close=dx<width*.5+.6;
-        if(sound.enabled)sound.motor?.pass(close);
+        if(sound.enabled)sound.motor?.pass(close,t.type,t.x-g.x);
         g.charge=Math.min(1,g.charge+(close?.25:.09));
         if(close && !g.inv) {
+          if(typeof rushFeel!=='undefined')rushFeel.pass(g,t);
+          if(typeof rushHighlights!=='undefined')rushHighlights.pass(g,t,dx-width*.5);
           message('Near miss  +25%','bonus',.65);
           sound.tick(650,.2,'sine',.16,1120);
         }
@@ -407,6 +464,8 @@ function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
 // Predict the same distance threshold the solver uses. These cues are
 // cosmetic only. No RNG draws, changes to positions or replay clock events.
 function trafficIntent(g,t){
+ const a=t.autoMove;
+ if(a?.to!=null&&!t.hit&&!t.passed&&!a.done)return {dir:Math.sign(a.to-a.from),check:1,until:.85-a.elapsed};
  const m=t.pullOut||t.merge;
  if(!m||t.hit||t.passed||t.speed<1)return;
  const bus=!!t.pullOut,closing=Math.max(0,g.v/3.6-t.speed);
@@ -469,6 +528,51 @@ function rowdyCanMove(g,t,dest,lights,recovering=false){
    !g.holes?.some(h=>h.z>t.z-4&&h.z<t.z+32)&&
    !g.traffic.some(block)&&!g.streetUsers?.some(block)&&
    !block(g.rival)&&!g.extraRivals?.some(block)
+}
+// Autorickshaws sometimes ease off to scan for passengers, then make a
+// signalled lane change only when the swept lane and the player are clear.
+// Two-wheelers bias toward an available lane edge in slow city traffic.
+// Their longitudinal leader solver remains unchanged.
+function bikeFilter(g,t,dt,lights){
+ if(dt<=0||t.hit||t.merge||t.pullOut||t.yielding||t.deflect||!(g.route.urban||g.route.theme==='local'))return;
+ const gap=t.z-g.dist;if(gap<18||gap>82||t.speed>16||Math.abs(t.slot||0)%3!==1)return;
+ const f=t.filterMove??={home:t.x,side:t.x>=0?-1:1,elapsed:0};
+ if(f.elapsed>5.5)return;f.elapsed+=dt;
+ const envelope=Math.sin(Math.PI*clamp(f.elapsed/5.5,0,1)),target=f.home+f.side*1.05*envelope;
+ if(!rowdyCanMove(g,t,target,lights)||Math.abs(gap)<Math.max(12,(g.v/3.6-t.speed)*1.4))return;
+ t.x+=(target-t.x)*Math.min(1,dt*2.6);t.lean=(target-t.x)*.1;
+}
+function autoSpeed(t){
+ const a=t.autoMove;if(!a||a.done)return 1;
+ return a.elapsed<4.7?.63+.10*Math.sin(a.elapsed*1.1):1;
+}
+function autoStep(g,t,dt,lights){
+ if(dt<=0||t.hit||t.passed||t.merge||t.pullOut||t.yielding||t.deflect)return;
+ const gap=t.z-g.dist;
+ if(!t.autoMove){
+   if(Math.abs(t.slot||0)%3===2||gap<24||gap>86||t.speed<3)return;
+   const local=g.trafficFlow?.region==='Bengaluru';
+   t.autoMove={elapsed:0,from:t.x,to:null,done:false,scan:local?.95:1.25,sweep:local?1.16:1.35};
+ }
+ const a=t.autoMove;if(a.done)return;
+ a.elapsed+=dt;
+ if(a.elapsed>5.8){a.done=true;t.lean=0;return}
+ const edge=(g.route.lanes-1)*1.825;
+ const clear=dest=>rowdyCanMove(g,t,dest,lights)&&
+   !(Math.abs(gap)<Math.max(18,(g.v/3.6-t.speed)*1.8+12)&&Math.abs(g.x-clamp(g.x,Math.min(t.x,dest),Math.max(t.x,dest)))<(g.car.width+widths.auto)*.5+.7);
+ if(a.to==null&&a.elapsed>a.scan&&a.elapsed<3.6){
+   const lane=Math.round((t.x+edge)/3.65)*3.65-edge;
+   const options=[lane-3.65,lane+3.65].filter(x=>x>=-edge-.01&&x<=edge+.01);
+   const dest=options.find(clear);
+   if(dest!=null){a.from=t.x;a.to=dest;a.elapsed=0;}
+ }
+ if(a.to!=null){
+   if(!clear(a.to)){t.lean=0;a.done=true;return}
+   const p=clamp((a.elapsed-.85)/a.sweep,0,1);
+   t.x=a.from+(a.to-a.from)*p*p*(3-2*p);
+   t.lean=(a.to-a.from)*.035*Math.sin(p*Math.PI);
+   if(p===1){t.lean=0;a.done=true}
+ }
 }
 function rowdyStep(g,t,dt,lights){
  const m=t.rowdy;
@@ -544,7 +648,7 @@ function yieldClear(g,t,target){
  const blocked=u=>u&&u!==t&&!u.finishTime&&Math.abs(u.z-t.z)<9&&
    Math.abs(u.x-clamp(u.x,Math.min(t.x,target),Math.max(t.x,target)))<
      (widths[t.type]+(u.w||widths[u.type]||2))*.5+.35;
- return !g.traffic.some(blocked)&&!blocked(g.rival)&&!g.extraRivals?.some(blocked)&&
+ return !g.traffic?.some(blocked)&&!blocked(g.rival)&&!g.extraRivals?.some(blocked)&&
    !g.streetUsers?.some(blocked)&&!g.works?.some(w=>w.start<t.z+14&&w.end>t.z)
 }
 function moveAside(g,t,dt,lights){
@@ -581,6 +685,7 @@ function busReturn(g,t,dt){
  const gap=t.z-g.dist,away=t.returnLane-t.x;
  const separating=gap>2&&away*(t.x-g.x)>0;
  if(t.speed<1||Math.abs(t.deflect||0)>.01)return;
+ if(!g.multi&&!g.daily&&!g.mission&&!yieldClear(g,t,t.returnLane))return;
  if(!separating&&gap>-12&&gap<Math.max(12,(g.v/3.6-t.speed)*1.4))return;
  t.deflect=0;
  t.x+=clamp(away,-dt*1.35,dt*1.35);
@@ -598,6 +703,7 @@ function busPullOut(g,t,dt){
  if(t.speed<1){t.lean=0;return}
  m.elapsed+=dt;
  const returning=m.elapsed>m.seconds+m.hold;
+ if(!g.daily&&!g.multi&&!g.mission&&!yieldClear(g,t,returning?m.home:m.to)){m.elapsed-=dt;t.lean=0;return}
  const p=clamp((m.elapsed-(returning?m.seconds+m.hold:0))/m.seconds,0,1);
  const a=returning?m.to:m.from,b=returning?m.home:m.to;
  t.x=a+(b-a)*p*p*(3-2*p);

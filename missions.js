@@ -1,5 +1,10 @@
 'use strict';
 const errands=[
+ {id:'kolkatafood',route:'kol-north',name:'Kolkata Food Express',venue:'Park Street',district:'Central Kolkata',seconds:240,photo:'kolkata-city',stamp:'Kolkata food',story:'A fictional takeaway delivery from Allen Kitchen to Park Street near Olypub.',goal:'Deliver before the timer runs out.',brief:'Deliver on time',win:'Order delivered!'},
+ {id:'kolkataart',route:'kol-south',name:'Art Courier',venue:'Deshapriya Park',district:'South Kolkata',seconds:285,photo:'kolkata-city',stamp:'Kolkata art',story:'Pick up a fictional artwork parcel near Kolkata Centre for Creativity and deliver it across town.',goal:'Finish on time with at least 75% passenger comfort.',comfort:75,brief:'Smooth ride ≥ 75%',win:'Artwork delivered!'},
+ {id:'kolkatajazz',route:'kol-south',name:'Jazz Night Drop',venue:'Skinny Mo’s Jazz Club / Deshapriya Park',district:'South Kolkata',seconds:300,photo:'kolkata-city',stamp:'Kolkata jazz',story:'Take a fictional jazz-night passenger via Gariahat and Skinny Mo’s toward Deshapriya Park.',goal:'Finish the ride at 50 km/h or less.',limit:50,brief:'Finish ≤ 50 km/h',win:'Ready for jazz!'},
+ {id:'courier',route:'east',name:'First Delivery',venue:'Silk Board',district:'Silk Board',seconds:280,photo:'canopy',stamp:'Courier',story:'Your first courier job. Deliver the parcel from the flyover pickup to Silk Board.',goal:'Reach the finish before the deadline.',brief:'Deliver on time',win:'First delivery complete!'},
+ {id:'documents',route:'cooke',name:'Office Express',venue:'Koramangala',district:'Koramangala',seconds:265,photo:'city',stamp:'Office',story:'A local office needs an urgent document. Drop it at reception.',goal:'Reach the destination before the deadline.',brief:'Deliver on time',win:'Documents delivered!'},
  {id:'breakfast',route:'cooke',name:'Breakfast Run',venue:'Koramangala 5th Block',district:'Koramangala',seconds:214,photo:'canopy',stamp:'Breakfast',pickups:true,
   story:'Collect pastries at Thom’s and coffee at Lucid Dreams.',goal:'Slow to 30 km/h in each pickup zone. Spills cost 4 s.',brief:'2 pickups ≤ 30 km/h',win:'Breakfast is here!'},
  {id:'bar',route:'bsf',name:'Bar Pickup',venue:'Bar Spirit Forward',district:'Lavelle Road',seconds:144,photo:'night',stamp:'Lavelle',side:-1,hold:2,
@@ -28,12 +33,12 @@ const missionKm=(m,r)=>r.km+(m.id==='concert'?.35:0);
 function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
  const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
- sheet('Missions','<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
+ sheet('Story Mode',(typeof career==='undefined'?'':career.banner())+'<p>Start with three free cars: Audi A4, Jeep Compass 2.0 Diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p>'+btn('careerGarage','Open Story garage')+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
   const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
-  return (i===4?'<div class="region">More drives</div>':'')+
-  '<button class="venueCard photoCard tourCard '+picture+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(missionKm(m,r))+'</span><small>'+m.story+' '+m.goal+'</small>'+(best[m.id]?'<b class="missionBest">✓ Stamp earned · '+raceTime(best[m.id])+'</b>':'')+'</button>'
+  return (i===3?'<div class="region">Bengaluru missions</div>':'')+
+  '<button class="venueCard photoCard tourCard '+picture+'" data-job="'+m.id+'"><span class="venueLine"><b>'+m.name+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span><strong>'+m.venue+'</strong><span>'+(m.reverse?r.stops.at(-1):r.stops[0])+' → '+m.district+' · '+kmLabel(missionKm(m,r))+'</span><small>'+m.story+' '+m.goal+'</small>'+(typeof career==='undefined'?'':'<b class="careerJobPay">+'+career.money(career.payout(m))+' · '+(!career.read().jobs[m.id]?'₹1,000 first-clear bonus':'Replayable')+'</b>')+(best[m.id]?'<b class="missionBest">✓ Stamp earned · '+raceTime(best[m.id])+'</b>':'')+'</button>'
  }).join('')+
  '<p class="note">Choose a mission, then pick your car. Each contact adds 3 seconds. Passing a red light adds 5. Stops and distances are simplified. All events are fictional.</p>'+
  (prefs.job?btn('free','Return to free drive'):'')+btn('close','Back to garage',true))
@@ -71,7 +76,7 @@ function setJob(id){
  const i=routes.findIndex(r=>r.id===(m.route||m.id));if(i<0)return;
  Object.assign(prefs,{job:id,reverse:!!m.reverse,longDrive:false,section:null});
  if(['empty','light','jam'].includes(prefs.density))prefs.density='live';
- storage.set('prefs',prefs);dismiss();showRoute(i)
+ if(typeof career!=='undefined')career.setBrowse(true);storage.set('prefs',prefs);dismiss();showRoute(i)
 }
 function jobClock(){
  return g.time+g.reds*5+g.hits*3+(g.arrival?.penalty||0)
@@ -231,14 +236,14 @@ function finishMission(){
  const extras=trip?.penalty?' · '+(m.pickups?'Spills':'Queue')+' +'+trip.penalty+' s':'';
  sheet(issue?'Try again':m.win||'Delivered!', '<div class="region">'+m.name+' · '+m.venue+'</div><div class="bigtime">'+raceTime(t)+'</div>'+
   '<p>'+(issue||'On time · '+(m.seconds-t).toFixed(1)+' seconds to spare')+'</p>'+
-  (earned?'<span class="missionStamp">✓ New stamp · '+(m.stamp||m.name)+'</span>':'')+
+  (typeof career==='undefined'?'':career.award(g,m,!issue))+(earned?'<span class="missionStamp">✓ New stamp · '+(m.stamp||m.name)+'</span>':'')+
   (!issue&&m.pickups&&!trip?.spills?'<span class="missionStamp">Perfect delivery</span>':'')+
   (!issue&&m.id==='concert'&&!g.hits&&!g.reds&&!trip?.queue?'<span class="missionStamp">Clean arrival</span>':'')+
   (typeof timeLog==='undefined'?'':timeLog.result(g,t,!issue))+
   '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','More missions')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','Continue story')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);
@@ -251,7 +256,7 @@ function annotateJobRoute(r){
  $('#route .routeText small').textContent=kmLabel(missionKm(m,r))+' · '+raceTime(m.seconds).slice(0,5)+' target'
 }
 function clearJob(){
- prefs.job=null;storage.set('prefs',prefs);dismiss();showRoute(ri)
+ prefs.job=null;if(typeof career!=='undefined')career.setBrowse(false);storage.set('prefs',prefs);dismiss();showRoute(ri)
 }
 
 // Roadside clues use local artwork on the same scene list as the traffic.

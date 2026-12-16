@@ -7,10 +7,13 @@ function setAssist(value){welcome.setAssisted(value)}
 
 const welcome=(()=>{
  let screen,backButton,assist;
+ const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
+ const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
+ function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
  const preferences={
   handling:[['easy','Easy'],['standard','Standard']],
   traffic:[['empty','Clear'],['light','Light'],['normal','Regular'],['live','Adaptive'],['jam','Jam']],
-  weather:[['clock','Auto'],['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
+  weather:[['live','Live city'],['clock','By time'],['route','Route'],['dusk','Sunset'],['day','Day'],['night','Night'],['rain','Monsoon']]
  };
  const assisted=()=>assist??=storage.get('assist',true)!==false;
  function setAssisted(value){
@@ -24,37 +27,47 @@ const welcome=(()=>{
     '</select>'+icon('down')+'</label>'
  }
  function tile(action,symbol,label,caption){
-  return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+symbol+
-   '<span><strong>'+label+'</strong><small id="start-'+action+'">'+caption+'</small></span>'+icon('next')+'</button>'
+  return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+
+   '<span>'+symbol+'<strong>'+label+'</strong></span><small id="start-'+action+'">'+caption+'</small></button>'
  }
  function draw(){
-  const road=routes.find(r=>r.id==='east');
+  const road=quickRoad(routes[ri]?.city);
   const garageIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12M6 19v-4l1.6-4.2h8.8L18 15v4H6zm0-4h12M7 20v1m10-1v1"/></svg>';
-  const locateIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
   return '<div class="startStage">'+
-   '<div class="startTools">'+
-     '<div class="startMark"><i class="stripes"></i>Bengaluru<span lang="kn">ಬೆಂಗಳೂರು</span></div>'+
+   '<div class="startTools" role="banner">'+
+     '<h1 class="startBrand" id="startTitle"><i class="stripes"></i><span>Highway <em>Rush</em></span></h1>'+
+     '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
+     '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
-       '<button data-launch="daily" aria-label="Daily challenge">'+icon('timer')+'Daily<span> challenge</span></button>'+
-       '<button data-cmd="radio" title="Choose music" aria-label="Choose music">'+icon('radioIcon')+'<span>Radio</span></button>'+
-       '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>How to play</span></button>'+
+       '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span></button>'+
+       '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
+       '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
      '</nav>'+
    '</div>'+
-   '<h1 id="startTitle" aria-label="BLR Highway Rush"><span>BLR</span> <span>Highway</span> <span>Rush</span></h1>'+
-   '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
-   '<section class="startRun" aria-label="Quick drive setup">'+
-     '<button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
-       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span>'+
-       '<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M4 5l7 7-7 7m10-14 7 7-7 7" stroke-width="3"/></svg>'+
-     '</button>'+
-     '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+   '<div class="launchGrid">'+
+     '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
+     '<div class="heroCarInfo"><div><h2 id="heroCarName"></h2><small id="heroCarVariant"></small></div><button data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'Garage</button></div>'+
+     '<section class="startRun" aria-label="Drive setup">'+
+      '<div class="driveBar"><button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings">'+icon('tuneIcon')+'<span><strong>Drive settings</strong><small id="startSettingsSummary"></small></span></button>'+
+      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">Tilt steering</button></div>'+
+      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
+      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+      '<div class="quickPair"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
+       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span></button>'+
+      '<button id="gateEntry" data-launch="arcade" aria-label="Gate Rush" title="Gate Rush · Arcade sprint">'+icon('bolt')+'<span><strong>Gate Rush</strong><small>Arcade sprint</small></span></button></div>'+
+     '</section>'+
+   '</div>'+
+   '<section class="startModes" aria-label="Game modes">'+
+      tile('online',icon('gamepad'),'Multiplayer','2–4 players · live times')+
+      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
+      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
+      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
+      tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
+      tile('jobs',icon('pin'),'Story Mode','Missions & deliveries')+
    '</section>'+
-   '<section class="startModes" aria-label="More ways to play">'+
-      tile('jobs',icon('timer'),'Missions',errands.length+' timed challenges')+
-      tile('nearby',locateIcon,'Use my location','Weather & nearby routes')+
-      tile('garage',garageIcon,'Garage',cars.length+' cars · '+routes.length+' routes · Darshini')+
-   '</section>'+
+   '<footer class="startBottom"><div id="startRadio" class="startRadio"><button data-cmd="radio" aria-label="Open radio">'+icon('radioIcon')+'<span><small>Highway FM</small><b id="startRadioTrack">Choose a station</b></span></button>'+
+   '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div><button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
   '</div>'
  }
  function show(focus=false){
@@ -62,27 +75,53 @@ const welcome=(()=>{
   const car=cars[ci],hero=screen.querySelector('.startMotor img');
   hero.src='art/'+(car.sprite||car.id)+'.webp';
   hero.alt=car.year+' '+car.name+' '+car.engine;
-  const quick=storage.get('quickDrive',{});
-  for(const name of ['traffic','weather']){
-   const input=screen.querySelector('[name='+name+']');
-   input.value=preferences[name].some(([id])=>id===quick[name])?quick[name]:name==='traffic'?'live':'clock'
-  }
-  screen.querySelector('#quickHandling').value=assisted()?'easy':'standard';
+  screen.querySelector('#heroCarName').textContent=car.name;
+  screen.dataset.longName=String(car.name.length>10);
+  screen.querySelector('#heroCarVariant').textContent=car.year+' · '+car.engine+' · OLX ₹'+car.price+' L';
   $('#home').hidden=true;
   sound.sync();
   screen.hidden=false;
   if(typeof timeLog!=='undefined')timeLog.welcome(screen);
-  paintTime();
+  if(typeof cityCup!=='undefined')cityCup.sync();
+  if(typeof driverProfile!=='undefined')driverProfile.sync();
+  if(typeof festival!=='undefined')festival.sync?.();
+  paintCity();syncOptions();if(typeof rushRadio!=='undefined')rushRadio.syncWelcome?.();
   screen.scrollTop=0;
   if(focus)screen.querySelector('#quickDrive').focus({preventScroll:true})
  }
+ // The welcome controls and the full settings panel share one set of
+ // preferences, so opening the garage or a race never resets them.
+ function syncOptions(){
+  if(!screen||screen.hidden)return;
+  $('#quickTraffic').value=preferences.traffic.some(([id])=>id===prefs.density)?prefs.density:'live';
+  $('#quickWeather').value=(typeof cityWeather!=='undefined'&&cityWeather.live())?'live':prefs.rain?'rain':preferences.weather.some(([id])=>id===prefs.light)?prefs.light:'clock';
+  $('#quickHandling').value=assisted()?'easy':'standard';
+  $('#startSettingsSummary').textContent=driveModes[prefs.drive].name+' · '+(prefs.view==='cockpit'?'Cockpit':'Chase');
+  if(typeof gyroSteering!=='undefined'){const el=$('#quickGyro'),info=$('#quickGyroInfo');if(el){el.setAttribute('aria-pressed',String(gyroSteering.isEnabled()));el.setAttribute('aria-label','Tilt steering · '+(gyroSteering.isEnabled()?'on':'off'))}if(info)info.textContent=gyroSteering.info()}
+  paintTime();
+ }
  function paintTime(){
   if(!screen||screen.hidden)return;
-  const weather=$('#quickWeather').value,now=new Date(),h=now.getHours();
-  const clock=String(h).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  const tag=$('#dayLabel');
-  if(tag)tag.textContent=weather==='clock'?'Sky · '+clock:'Sky';
-  screen.dataset.sky=weather==='clock'?(h>=19||h<6?'night':h>=17||h===6?'dusk':'day'):weather
+  const weather=$('#quickWeather').value,tag=$('#dayLabel');
+  if(tag)tag.textContent='Weather';
+  const time=$('#heroClock');if(time)time.textContent=localClock()+(typeof indiaClock==='function'&&indiaClock()?' IST':'');
+  screen.dataset.sky=prefs.rain?'rain':lighting();
+  const status=$('#cityWeatherStatus');
+  if(status&&typeof cityWeather!=='undefined')status.textContent=cityWeather.status(cityWeather.cityOf(routes[ri]))
+
+ }
+ function applyQuick(name,value){
+  if(name==='handling')setAssisted(value==='easy');
+  else if(name==='traffic')changePref('density',value);
+  else if(name==='weather'){
+   // The combined shortcut is intentional; independent lighting, time
+   // and rain remain available in Drive settings.
+   if(value==='live'&&typeof cityWeather!=='undefined')cityWeather.setMode('live');
+   else {prefs.weatherMode='manual';prefs.rain=Number(value==='rain');prefs.light=value==='rain'?'day':value}
+   storage.set('prefs',prefs);
+   showRoute(ri);
+  }
+  syncOptions();
  }
  function garage(){
   screen.hidden=true;
@@ -92,13 +131,13 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
+  if(['cup','events','league','arcade'].includes(action)){command(action);return}
   garage();
+  if(action!=='jobs'&&typeof career!=='undefined'){career.setBrowse(false);if(prefs.job)clearJob();career.refresh()}
   if(action==='quick'){
-   const weather=$('#quickWeather').value;
-   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo',
-    density:$('#quickTraffic').value,hour:-1,clockZone:'device',light:weather==='rain'?'day':weather,rain:Number(weather==='rain')});
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
    storage.set('prefs',prefs);
-   showRoute(routes.findIndex(r=>r.id==='east'));
+   showRoute(routes.indexOf(quickRoad($('#rushCity').value)));
    command('start')
   }else if(action!=='garage')command(action)
  }
@@ -137,21 +176,31 @@ const welcome=(()=>{
    if(button){event.stopPropagation();launch(button.dataset.launch)}
   });
   screen.addEventListener('change',event=>{
-   paintTime();
-   if(event.target.name==='handling')setAssisted(event.target.value==='easy');
-   else storage.set('quickDrive',{traffic:$('#quickTraffic').value,weather:$('#quickWeather').value})
+   if(event.target.name==='city'){if(typeof career!=='undefined')career.setBrowse(false);Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false});showRoute(routes.indexOf(quickRoad(event.target.value)));paintCity();syncOptions();return}
+   if(preferences[event.target.name])applyQuick(event.target.name,event.target.value)
   });
   window.addEventListener('keydown',keydown,true);
   window.addEventListener('hashchange',()=>{
    if(!screen.hidden&&/ghost=|daily=/.test(window.location.hash))garage()
   });
-  const refresh=()=>{if(!document.hidden&&mode==='home')paintTime()};
+  const refresh=()=>{if(!document.hidden&&mode==='home'){paintTime();if(typeof cityWeather!=='undefined')cityWeather.syncHome(routes[ri])}};
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
   if(typeof window.setInterval==='function')window.setInterval(refresh,10000);
   const url=new URL(window.location.href);
-  if(!fromSetup&&!['play','car','fm','sponsor','room','daily','race'].some(key=>url.searchParams.has(key))
-   &&!/ghost=|daily=|route=/.test(url.hash))show()
+  if(!fromSetup&&!['play','car','fm','sponsor','room','league','daily','race'].some(key=>url.searchParams.has(key))
+   &&!/ghost=|daily=|route=/.test(url.hash)){
+   // Import the old separate quick-drive choices once for existing users.
+   if(!storage.get('unifiedDrivePrefs',false)){
+    const quick=storage.get('quickDrive',{});
+    if(preferences.traffic.some(([id])=>id===quick.traffic))prefs.density=quick.traffic;
+    if(preferences.weather.some(([id])=>id===quick.weather)&&quick.weather!=='clock'&&quick.weather!=='live'){
+     prefs.weatherMode='manual';prefs.rain=Number(quick.weather==='rain');prefs.light=quick.weather==='rain'?'day':quick.weather
+    }
+    storage.set('prefs',prefs);storage.set('unifiedDrivePrefs',true);showRoute(ri)
+   }
+   show()
+  }
  }
- return {boot,assisted,setAssisted}
+ return {boot,assisted,setAssisted,show,syncOptions}
 })();

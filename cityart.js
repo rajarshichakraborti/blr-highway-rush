@@ -4,7 +4,8 @@
 const cityArt = (() => {
   let cache;
   function prepare(g){
-    if(!cache||cache.night!==g.night)cache=paletteFor(g.night);
+    const kol=g.route.city==='Kolkata';
+    if(!cache||cache.night!==g.night||cache.kol!==kol)cache=paletteFor(g.night,kol);
     const venue=g.mission?.venue;
     g.street={...cache,signs:new Map(),venue:venue?cache.stage(String(venue).toUpperCase(),true):null,
       marquee:venue?cache.marquee(String(venue).toUpperCase()):null};
@@ -26,7 +27,7 @@ const cityArt = (() => {
     }
     art('scooter');art('villa');
   }
-  function paletteFor(night){
+  function paletteFor(night,kol=false){
     let c,random;
     const tone=(day,dark)=>night?dark:day;
     function tile(w,h,seed,paint){
@@ -210,10 +211,10 @@ const cityArt = (() => {
         ellipse(333,153,31,31,'#ffcd83');
         for(let i=0;i<12;i++)rect(284+i*8,164-random()*21,10,46,'#203754');
         rect(283,189,103,27,'#0f2338');
-        text('NAMMA',335,92,24,87);text('BLR',335,118,33,88);text('ಬೆಂಗಳೂರು',335,202,16,88,'white','Kannada,Arial');
+        text(kol?'CITY':'NAMMA',335,92,24,87);text(kol?'KOL':'BLR',335,118,33,88);text(kol?'KOLKATA':'ಬೆಂಗಳೂರು',335,202,16,88,'white',kol?'Arial':'Kannada,Arial');
         rect(4,4,408,58,'#0d273d');rect(0,1,415,9,steel);rect(1,54,413,6,'#b6b8bd');
-        rect(17,16,78,33,'#bc3e2c');text('BMTC',56,33,25,70);
-        text('BUS STOP',223,33,37,204,'#fffcef');text('201',367,33,28,47,'#ffc355');
+        rect(17,16,78,33,'#bc3e2c');text(kol?'KOL':'BMTC',56,33,25,70);
+        text('BUS STOP',223,33,37,204,'#fffcef');text(kol?'CITY':'201',367,33,28,47,'#ffc355');
         if(night){rect(21,61,372,5,'#fff5dc');halo(219,67,206,91,'#9ddeff',.35)}
       })
     }
@@ -242,7 +243,7 @@ const cityArt = (() => {
         rect(4,6,402,120,'#131a24');rect(6,5,398,114,'#173c77');
         c.strokeStyle='#e4efee';c.lineWidth=4;c.strokeRect(11,10,388,104);
         const kan=kannada[name]||{'Cooke Town':'ಕುಕ್ ಟೌನ್','Koramangala':'ಕೋರಮಂಗಲ','Frazer Town':'ಫ್ರೇಜರ್ ಟೌನ್','Ulsoor':'ಹಲಸೂರು','Indiranagar':'ಇಂದಿರಾನಗರ','MG Road':'ಎಂ ಜಿ ರಸ್ತೆ'}[name];
-        text(kan||'BENGALURU',205,38,kan?30:25,363,'#c1e0ff',kan?'Kannada,Arial':'Body,Arial');
+        text(kol?'KOLKATA':kan||'BENGALURU',205,38,kan&&!kol?30:25,363,'#c1e0ff',kan&&!kol?'Kannada,Arial':'Body,Arial');
         text(name.toUpperCase(),205,82,50,367,'#ffffff');
         if(night)halo(214,24,245,135,'#86c6ff',.22);
       })
@@ -318,7 +319,7 @@ const cityArt = (() => {
         for(let j=0;j<260;j++)ellipse(random()*512,random()*80,2+random()*4,1.5,'#00000085')
       })
     }
-    return {night,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
+    return {night,kol,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
   }
   return {prepare};
 })();

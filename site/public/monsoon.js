@@ -1,0 +1,249 @@
+// Rain is clocked to the race. A pause, camera switch or restart does not
+// change where a raindrop is, or which part of the glass was just wiped.
+var {drawWetRoad, drawMonsoon} = (() => {
+  const pi = Math.PI, unit = v => Math.max(0, Math.min(1, v));
+  let seed = 945184;
+  const rand = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
+  const field = Array.from({length: 240}, () => ({
+    x:rand(), y:rand(), start:rand(), size:rand(), speed:.68 + .66*rand()
+  }));
+  const trafficWidth = {swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
+  let images, glass;
+  function surface(w,h) {
+    const a = document.createElement('canvas');
+    a.width=w; a.height=h;
+    return a.getContext('2d');
+  }
+
+  // Bake very small textures for surface ripples and refracted highlights.
+  function glint(tint,core) {
+    const c=surface(48,96);c.scale(.5,.5);
+    c.save();c.scale(1,2);
+    const halo=c.createRadialGradient(48,41,2,48,41,48);
+    halo.addColorStop(0,tint);halo.addColorStop(1,tint+'00');
+    c.globalAlpha=.37;c.fillStyle=halo;c.fillRect(0,0,96,96);
+    c.restore();
+    for(let i=0;i<350;i++){
+      const y=rand(), a=Math.sin((.16+.84*y)*pi);
+      const breadth=5+rand()*(17+14*y);
+      const x=48+(rand()-.5)*(14+28*y);
+      c.fillStyle=i%7?tint:core;
+      c.globalAlpha=(.05+.43*rand())*a;
+      c.fillRect(x-breadth*.5,192*y,breadth,.6+rand()*2);
+    }
+    return c.canvas;
+  }
+  function artwork(){
+    if(images)return images;
+    // Wet glass scatters a brake lamp into a hot centre and a wider red veil.
+    const bloom=surface(96,96),warm=bloom.createRadialGradient(48,48,0,48,48,48);
+    for(const [r,tint] of [[0,'#fff6d7'],[.09,'#ff8b52ed'],[.21,'#ff3b18b0'],[.48,'#ff311449'],[1,'#ff301100']])warm.addColorStop(r,tint);
+    bloom.fillStyle=warm;bloom.fillRect(0,0,96,96);
+    const c=surface(16,20);c.scale(.5,.5);
+    const rim=c.createLinearGradient(0,2,5,36);
+    rim.addColorStop(0,'#fcffffd5');rim.addColorStop(.28,'#789bb52a');
+    rim.addColorStop(.59,'#0e233434');rim.addColorStop(.81,'#06101cd6');
+    rim.addColorStop(1,'#bce4ffb5');
+    c.fillStyle=rim;
+    c.beginPath();c.moveTo(15,2);
+    c.bezierCurveTo(25,1,31,17,28,27);c.bezierCurveTo(24,40,5,39,3,25);
+    c.bezierCurveTo(1,17,7,4,15,2);c.fill();
+    c.strokeStyle='#06122191';c.lineWidth=1.5;c.stroke();
+    c.strokeStyle='#efffff';c.lineCap='round';c.lineWidth=3;
+    c.beginPath();c.moveTo(8,15);c.quadraticCurveTo(9,10,14,8);c.stroke();
+    c.fillStyle='#ffffff';c.beginPath();c.arc(21,29,2,0,pi*2);c.fill();
+    return images={bead:c.canvas,bloom:bloom.canvas,red:glint('#ff391e','#ffba75'),
+      amber:glint('#ffd68e','#fffbe1'),silver:glint('#b3dbff','#f2fcff')};
+  }
+
+  function drawWetRoad(c,w,h,g,project,hor,back){
+    const a=artwork(),d=g.dist, R=g.half, night=g.night;
+    const near=d-.74*back, rows=[near,d,d+2,d+4,d+7,d+11,d+17,d+25,d+36,d+52,d+75].map(project);
+    c.save();
+    c.beginPath();
+    for(const p of rows)c.lineTo(p.x-R*p.u,p.y);
+    for(let i=rows.length-1;i>=0;i--){
+      const p=rows[i];c.lineTo(p.x+R*p.u,p.y);
+    }
+    c.closePath();c.clip();
+    const wash=c.createLinearGradient(0,hor,0,h);
+    wash.addColorStop(0,night?'#a4c8f41d':'#c8eaff4e');
+    wash.addColorStop(.34,night?'#4d7eab27':'#9cbcdd3a');
+    wash.addColorStop(1,'#03132669');
+    c.fillStyle=wash;c.fillRect(0,0,w,h);
+
+    // Shallow puddles follow world coordinates instead of the screen.
+    for(let k=Math.floor(d/13);k<=(d+42)/13;k++){
+      const q=field[((k%field.length)+field.length)%field.length],z=k*13+q.start*10;
+      if(z<near||q.speed<.27)continue;
+      const p=project(z),b=project(z+1.2+q.size*2),x=p.x+(q.x*2-1)*(R-.9)*p.u;
+      const rx=Math.max(1,p.u*(.25+q.size*.85)),ry=Math.max(.5,(p.y-b.y)*.6);
+      c.globalAlpha=night?.24:.30;c.fillStyle=night?'#101c2a':'#354f65';c.beginPath();c.ellipse(x,(p.y+b.y)/2,rx,ry,0,0,pi*2);c.fill();
+      c.globalAlpha=.16;c.strokeStyle='#b6d7e9';c.lineWidth=Math.max(.5,Math.min(1.5,p.u*.02));c.stroke();
+    }
+    // Broken longitudinal highlights, locked to the asphalt as it scrolls.
+    for(let k=Math.floor(near*.5);k<=(d+29)*.5;k++){
+      const q=field[(k+field.length)%field.length],z=k*2+q.start*1.9;
+      if(z<near)continue;
+      const p=project(z), b=project(z+1+q.size*3.2);
+      const sw=p.u*(1+q.speed),sh=Math.max(1,p.y-b.y);
+      c.globalAlpha=(night?.09:.17)*q.speed;
+      c.drawImage(a.silver,p.x+R*(2*q.x-1)*p.u-sw*.5,b.y,sw,sh);
+      c.drawImage(a.silver,p.x+R*(2*q.y-1)*p.u-sw*.25,b.y,sw*.5,sh*1.3);
+    }
+    if(night && g.route.deck!=='double'){
+      const spacing=g.route.theme==='country'?80:g.route.theme==='local'?30:40;
+      for(let z=Math.max(spacing,Math.ceil(d/spacing)*spacing);z<d+133;z+=spacing){
+        const p=project(z), sw=2.9*p.u;
+        c.globalAlpha=.72*unit((133-z+d)/45);
+        for(const n of [-1,1]){
+          c.drawImage(a.amber,p.x+n*(R-.6)*p.u-sw*.5,p.y,sw,p.u*10);
+        }
+      }
+    }
+    function tail(p,x,sw,alpha){
+      c.globalAlpha=alpha;
+      for(const n of [-1,1])c.drawImage(a.red,x+n*.345*sw-.27*sw,p.y-.055*sw,.54*sw,1.16*sw);
+    }
+    for(const t of g.traffic){
+      if(t.passed||t.z<d-.4||t.z>d+75)continue;
+      const p=project(t.z);
+      const x=p.x+t.x*p.u,sw=p.u*(trafficWidth[t.type]||1.9);
+      const stop=unit(1-(t.v??t.speed??6)/5),shine=unit((75-t.z+d)/30);
+      const alpha=shine*((night?.72:.39)+stop*.26);
+      const scooter=trafficWidth[t.type]<1;
+      if(scooter){c.globalAlpha=alpha;c.drawImage(a.red,x-.26*p.u,p.y,.52*p.u,1.1*p.u)}
+      else tail(p,x,sw,alpha);
+      // Lamp offsets measured from each sprite's ground anchor in body widths.
+      if(stop>0&&t.z>d&&t.z<d+34&&x>-sw&&x<w+sw){
+        const [offset,height]=lampOffsets[t.type]||[0,.78];
+        const size=Math.min(scooter?sw:sw*.6,h*.19),y=p.y-sw*height;
+        c.globalAlpha=stop*unit((34-t.z+d)/16)*(night?.91:.69);
+        if(scooter)c.drawImage(a.bloom,x+(t.lean||0)*sw*height-size/2,y-size/2,size,size);
+        else {
+          for(const n of [-1,1])c.drawImage(a.bloom,x+n*sw*offset-size/2,y-size/2,size,size);
+          if(t.type==='cab'||t.type==='van')c.drawImage(a.bloom,x-size*.35,p.y-sw*(t.type==='cab'?.49:1)-size*.35,size*.7,size*.7);
+        }
+      }
+    }
+    if(g.rival&&!g.rival.finishTime&&g.rival.z>=d&&g.rival.z<d+75){
+      const o=g.rival,p=project(o.z);
+      tail(p,p.x+o.x*p.u,p.u*o.w,(night?.86:.45)*unit((75-o.z+d)/30)*unit((o.z-d)/3));
+    }
+    if(back>2){
+      const p=rows[1];
+      tail(p,p.x+g.x*p.u,p.u*g.car.width,g.brake?.92:night?.62:.23);
+    }
+    c.restore();
+  }
+  const lampOffsets={auto:[.38,.37],bus:[.415,.35],school:[.415,.38],truck:[.42,.28],cab:[.325,.35],van:[.39,.36]};
+
+  // Return phase of the outbound pass. Each blade sweeps a circular sector.
+  // Precompute these crossings on resize so the per-frame wipe is a time test.
+  function windscreen(w,h){
+    if(glass && glass.w===w && glass.h===h)return glass;
+    const twin=w/h>1.22, radius=twin?Math.min(.446*w,.687*h):.66*h;
+    const pivots=twin?[.485*w,.945*w]:[.78*w];
+    const base=.12, angle=twin?1.425:1.755, pivotY=.765*h;
+    const drops=field.map(q=>{
+      const x=q.x*w, y=q.y*.754*h, crossings=[];
+      for(const pivot of pivots){
+        const dx=pivot-x,dy=pivotY-y,r=Math.hypot(dx,dy);
+        const arc=(Math.atan2(dy,dx)-base)/angle;
+        if(r<radius*.12||r>radius||arc<0||arc>1)continue;
+        const at=Math.acos(1-2*arc)/(2*pi)*.77;
+        crossings.push(at,.77-at);
+      }
+      return {x,y,crossings};
+    });
+    return glass={w,h,pivots,radius,pivotY,angle,base,drops};
+  }
+
+  function wipe(c,s,phase){
+    const r=s.radius, t=Math.min(phase/.77,1);
+    const angle=s.base+s.angle*(.5-.5*Math.cos(t*2*pi));
+    c.lineCap='round';c.lineJoin='round';
+    for(const pivot of s.pivots){
+      c.save();c.translate(pivot,s.pivotY);
+      // Narrow fan of water displaced at the leading edge.
+      if(t<1){
+        c.beginPath();c.arc(0,0,r,pi+s.base,pi+angle);
+        c.strokeStyle='#d7ebff3c';c.lineWidth=r*.004;c.stroke();
+      }
+      c.rotate(angle+pi);c.scale(r,r);
+      function stroke(color,width){
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+      c.beginPath();c.moveTo(.126,0);c.quadraticCurveTo(.58,.008,1,0);
+      if(t<1)stroke('#c8e8ff48',.027);
+      stroke('#0a0e15',.013);stroke('#363f49',.004);
+      c.beginPath();c.moveTo(0,0);c.lineTo(.25,-.023);c.lineTo(.545,0);
+      stroke('#10151b',.021);stroke('#434e58',.006);
+      c.fillStyle='#080c10';c.fillRect(.498,-.012,.078,.026);
+      c.fillStyle='#647284';c.fillRect(.51,-.008,.055,.004);
+      c.restore();
+    }
+  }
+
+  function drawMonsoon(c,w,h,g,hor,cabin){
+    const night=g.night,time=g.time,velocity=unit(g.v/235);
+    const size=Math.min(w,h), end=cabin?h*.76:h;
+    const a=artwork();
+    c.save();
+    const mist=c.createLinearGradient(0,0,0,h);
+    mist.addColorStop(0,night?'#0211278a':'#12294091');
+    mist.addColorStop(hor/h*.82,night?'#334d6b36':'#58748c56');
+    mist.addColorStop(hor/h,night?'#a2c9ff31':'#d0e4ec53');
+    mist.addColorStop(hor/h+.15,'#617d9212');
+    mist.addColorStop(1,night?'#02132e2c':'#10294239');
+    c.fillStyle=mist;c.fillRect(0,0,w,end);
+
+    // Three batches of streaks. Distance advances their phase continuously
+    // under acceleration. The streaks fan away from the vanishing point.
+    const count=size<560?40:65;
+    const drift=.027+.012*Math.sin(time*.83);
+    const clock=time*1.23+g.dist*.012;
+    for(let band=0;band<3;band++){
+      const length=(.013+.009*band)*(1+velocity*.82);
+      c.lineWidth=Math.max(.62,size*(.00075+band*.00046));
+      c.strokeStyle=night?'#daeeff':'#f1fbff';
+      c.globalAlpha=(.13+band*.063)*(cabin?.78:1);
+      c.beginPath();
+      for(let i=0;i<count;i++){
+        const q=field[i+band*65],t=(q.start+clock*q.speed)%1;
+        const y=(t*1.13-.085)*end;
+        const slope=(q.x-.5)*velocity*1.24-drift;
+        const x=q.x*w+(t-.48)*slope*size;
+        const len=length*q.speed;
+        c.moveTo(x,y);c.lineTo(x+len*slope*size,y+len*size);
+      }
+      c.stroke();
+    }
+    const off=g.wiper===0,phase=off?.845:((g.wipeClock??time)/(g.wiper===2?.75:1.55)+.845)%1;
+    const s=cabin?windscreen(w,h):null;
+    const n=cabin?(size<520?99:148):58;
+    for(let i=0;i<n;i++){
+      const q=field[i], drop=s?.drops[i];
+      const x=cabin?drop.x:q.x*w;
+      const edge=Math.max(Math.abs(q.x-.5)*2,Math.abs(q.y-.46)*1.8);
+      if(!cabin && edge<.74)continue;
+      const age=(q.start+time*(.35+q.speed*.15))%1;
+      let opacity=unit(age*12)*unit((1-age)*6);
+      if(cabin&&!off){
+        for(const at of drop.crossings){
+          const elapsed=(phase-at+1)%1;
+          opacity*=unit((elapsed-.08-q.size*.28)*4);
+        }
+      }
+      if(opacity<.05)continue;
+      const y=cabin?drop.y:q.y*h+age*age*size*.026;
+      const r=Math.max(1.9,size*(.0034+q.size*q.size*.012));
+      c.globalAlpha=opacity*(.32+.54*edge);
+      c.drawImage(a.bead,x-r*.5,y-r*.65,r,r*1.26);
+    }
+    c.globalAlpha=1;
+    if(cabin)wipe(c,s,phase);
+    c.restore();
+  }
+  return {drawWetRoad,drawMonsoon};
+})();

@@ -238,8 +238,9 @@ const roadCars3D=(()=>{
    }
    function passenger(){
      const jeep=type==='thar',van=type==='van',taxi=type==='cab',creta=type==='creta';
+     const yellow=taxi&&!o.police&&g.route?.city==='Kolkata';
      const suv=jeep||creta||['q3','q5','q7','q7old','compass','cayenne','macan'].includes(type);
-     const c=jeep?0x33383f:creta?0xe0e2dd:van?0xa9b2b9:taxi?0xeaeae5:finish[type]||0x526a7e;
+     const c=jeep?0x33383f:creta?0xe0e2dd:van?0xa9b2b9:yellow?0xf9b914:taxi?0xeaeae5:finish[type]||0x526a7e;
      const w=W*(o.car ? .47 : .445),r=jeep?.37:suv?.344:van?.292:taxi?.294:.314;
      const roof=jeep?1.84:van?1.875:suv?1.647:taxi?1.497:1.437;
      const belt=jeep?1.165:van?1.063:suv?1.114:taxi?.977:.95;
@@ -337,7 +338,7 @@ const roadCars3D=(()=>{
          box(frame,s*(w+.012),sill+.013,0,.164,.053,1.603);
          box(ink,s*(w-.009),belt-.266,.03,.038,.041,2.38)
        }
-       if(taxi)box(0xce922c,s*(w-.018),belt-.244,0,.012,.022,1.69);
+       if(taxi)box(yellow?0x153973:0xce922c,s*(w-.018),belt-.244,0,.012,yellow?.065:.022,yellow?2.7:1.69);
        if(suv&&!jeep)box(steel,s*top*.78,roof+.019,(a+b)/2,.051,.043,b-a-.34);
        for(const z of van?[-.849,.416]:jeep?[-.035]:[-.048,.817]){
          box(steel,s*(w-.018),belt-.151,z,.026,.033,.15);
@@ -430,7 +431,11 @@ const roadCars3D=(()=>{
        grille(nose-.019,belt-.245,w*.811,.215,4);
        box(alloy,0,belt-.139,nose-.021,w*.829,.017,.024)
      }
-     const plateId=taxi?'KA 03 C 2648':van?'KA 02 V 3012':jeep?'KA 05 M 4488':creta?'KA 04 R 9012':'KA 01 GT 2288';
+     if(yellow){
+       pod(ink,0,roof+.071,0,.454,.141,.217,.04);
+       for(const s of sides)sign('TAXI','#ffdf54','#192435',0,roof+.068,s*.111,.362,.105,s)
+     }
+     const plateId=taxi?(yellow?'WB 04 D 2876':g.route?.city==='Delhi'?'DL 1R T 2648':'KA 03 C 2648'):van?'KA 02 V 3012':jeep?'KA 05 M 4488':creta?'KA 04 R 9012':'KA 01 GT 2288';
      plate(nose-.011,sill+.218,plateId,taxi||van);
      if(jeep||van){
        for(const s of sides)rearStack(s*(w-.15),belt-.308,rear+.004,.106,van?.435:.286);
@@ -513,8 +518,9 @@ const roadCars3D=(()=>{
      }
    }
    function coach(){
-     const school=type==='school',w=W*.463,c=school?0xe7b433:blue;
-     const band=school?ink:0xe4e7e6,roof=school?3.07:3.13,b=Z-.043;
+     const school=type==='school',kol=!school&&g.route?.city==='Kolkata',del=!school&&g.route?.city==='Delhi';
+     const w=W*.463,c=school?0xe7b433:kol?0x245d92:del?0xce3128:blue;
+     const band=school?ink:kol?0xe9b942:0xe4e7e6,roof=school?3.07:3.13,b=Z-.043;
      chassis(w,.456,[-Z+1.794,Z-2.026],.303);
      shell(c,[
        [.26,w-.1,-b+.014,b-.014,.205],
@@ -522,13 +528,13 @@ const roadCars3D=(()=>{
        [.495,w,-b,b,.145,school?steel:0x193b65],
        [.538,w-.014,-b+.018,b-.018,.145,ink],
        [1.278,w,-b,b,.145,c,.66,1.11],
-       [1.344,w,-b,b,.145,school?c:0x94bed3],
+       [1.344,w,-b,b,.145,school?c:kol?0xe2b949:del?0xf79e82:0x94bed3],
        [1.388,w,-b,b,.145,band],
-       [1.537,w,-b,b,.145,school?c:0x64a5d3],
+       [1.537,w,-b,b,.145,school?c:kol?0xdcae41:del?0xe2433b:0x64a5d3],
        [1.59,w,-b,b,.145,c],
        [roof-.12,w,-b,b,.145,ink],
        [roof-.026,w-.076,-b+.061,b-.061,.166,c],
-       [roof,w-.154,-b+.154,b-.154,.185,school?gold:0xb5d5e6]
+       [roof,w-.154,-b+.154,b-.154,.185,school||kol?gold:0xb5d5e6]
      ]);
      const cells=school?7:8,pitch=(2*b-.52)/cells;
      // Shadowed seat backs, sliding panes, entrance steps and grab rails.
@@ -610,8 +616,8 @@ const roadCars3D=(()=>{
        routeText='CITY SERVICE';
        // Recessed engine hatch, service latches and twin louvres.
        panel(ink,0,.936,b+.012,1.637,.675);
-       panel(blue,0,.934,b+.018,1.603,.645);
-       sign('BMTC','#edf4f8','#194880',0,1.109,b+.022,.721,.178);
+       panel(c,0,.934,b+.018,1.603,.645);
+       sign(kol?'KOLKATA':del?'DTC':'BMTC','#edf4f8',del?'#a11c24':'#194880',0,1.109,b+.022,kol?1.13:.721,.178);
        for(const k of sides){
          panel(alloy,k*.642,1.129,b+.023,.131,.038);
          panel(steel,k*.642,1.129,b+.026,.106,.02);
@@ -622,7 +628,7 @@ const roadCars3D=(()=>{
        for(let j=0;j<8;j++)box(steel,0,roof+.146,j*.15,.962,.012,.05)
      }
      grille(-b-.029,.985,1.296,.408,5);
-     const id=school?'KA 01 S 0261':'KA 57 F 1046';
+     const id=school?'KA 01 S 0261':kol?'WB 04 F 1046':del?'DL 1P C 1046':'KA 57 F 1046';
      for(const s of sides)plate(s*(b+.014),.389,id,true,0,.532);
      mirrors(w,2.153,-b+.236,ink,true)
    }
@@ -935,9 +941,9 @@ const roadCars3D=(()=>{
          // On a tall flat gate use a uniform shear. It keeps the display,
          // door, painted slats and glass in their original depth order.
          const pinch=(commercial||jeep||auto||!exposed) ? .63-.22*x/W : sat(1-Math.abs(x)/W);
-         p[i]-=Math.sign(x)*side*(.095+.042*Math.sin(z*5));
+         p[i]-=Math.sign(x)*side*(.16+.065*Math.sin(z*5));
          p[i+1]+=end*(x*.089-.036)+.029*side*Math.cos(z*3.6);
-         p[i+2]-=Math.sign(z)*end*(.293*pinch+.032*y);
+         p[i+2]-=Math.sign(z)*end*(.46*pinch+.045*y);
          if(!lit)p[i+2]+=Math.sign(z)*end*.014;
          if(lit){
            const fade=1-sat((end+side)*(.55+.32*fold));
@@ -977,7 +983,7 @@ const roadCars3D=(()=>{
        // the painted row when a parked pool entry gains a new driver.
        if(atlas&&(o.rival||o.slot!=null)){
          const serial=o.rival?type.charCodeAt(0)*36+(type.charCodeAt(1)||0)+(o.i||0)*13:Math.abs(o.slot)*71;
-         for(const [id,row] of prints)if(/^KA .* [0-9]{4}$/.test(id)){
+         for(const [id,row] of prints)if(/^(KA|WB|DL) .* [0-9]{4}$/.test(id)){
            const n=String((+id.slice(-4)+serial)%10000).padStart(4,'0');
            const bg=['truck','school','bus','cab','van','auto'].includes(type)?'#ffcb34':'#e2e9ea';
            stamp(id.slice(0,-4)+n,'#121926',bg,row)
@@ -999,6 +1005,7 @@ const roadCars3D=(()=>{
        if(Math.floor(now*3)%2===0){
          const b=o.boarding,m=o.pullOut||o.merge;
          if(b&&b.q-o.q<42)turn=b.left<.65?1:-1;
+         else if(o.autoMove?.to!=null&&!o.autoMove.done)turn=Math.sign(o.autoMove.to-o.autoMove.from);
          else if(m&&m.elapsed>0)turn=Math.sign(((m.home!=null&&m.elapsed>m.seconds+m.hold)?m.home:m.to)-o.x)
        }
        const state=(stop?1:0)+(night?2:0)+(turn+1)*4+(o.damage?.rear>48?12:0);

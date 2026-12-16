@@ -42,6 +42,32 @@ for(const car of cars){
  if(map){car.hp.push(map[0]);car.nm.push(map[1])}
 }
 
+// Engine-family metadata uses the shape of Proxima's vehicle-spec API
+// (cc, fuel_type, hp), backed by the existing offline garage presets.
+// Displacements and torque bands are approximate family-level simulation data,
+// not API responses or measurements of the particular classified cars.
+const engineFamilies={
+ a4:[1968,'diesel',4,'turbo',1750,2500],q5:[1968,'diesel',4,'turbo',1750,3000],
+ a6:[1968,'diesel',4,'turbo',1750,3000],q3:[1968,'diesel',4,'turbo',1750,3000],
+ q7:[2967,'diesel',6,'turbo',1500,3000],q7old:[2967,'diesel',6,'turbo',1750,2500],
+ merc:[2143,'diesel',4,'turbo',1400,2800],bmw:[1998,'petrol',4,'turbo',1550,4400],
+ macan:[1984,'petrol',4,'turbo',1600,4500],cayenne:[2967,'diesel',6,'turbo',1750,2750],
+ compasspetrol:[1368,'petrol',4,'turbo',2100,4000],compass:[1956,'diesel',4,'turbo',1750,2500],
+ octavia:[1968,'diesel',4,'turbo',1750,3000],rapid:[1598,'petrol',4,'naturally aspirated',3750,4100],
+ city:[1497,'petrol',4,'naturally aspirated',4300,4800]
+};
+for(const c of cars){
+ const [cc,fuel_type,cylinders,aspiration,torqueStart,torqueEnd]=engineFamilies[c.id];
+ c.engineSpec={cc,fuel_type,cylinders,aspiration,torqueStart,torqueEnd,hp:c.hp[0],nm:c.nm[0]};
+}
+function engineEnvelope(car,rpm){
+ const p=car.engineSpec;if(!p)return 1;
+ const rise=clamp((rpm-850)/Math.max(1,p.torqueStart-850),0,1);
+ const below=p.aspiration==='turbo'?.83+.17*rise:.78+.22*rise;
+ const above=1-.15*clamp((rpm-p.torqueEnd)/(p.fuel_type==='diesel'?1900:2600),0,1);
+ return below*above
+}
+
 ;
 /* damage.js */
 'use strict';
@@ -52,7 +78,7 @@ const collisionDamage=(()=>{
  const percent=n=>Number.isFinite(n)?clamp(n,0,100):0;
  function setup(g,saved){
    g.damage={};g.wheelShock=0;
-   for(const key of ['total',...zones])g.damage[key]=percent(saved?.damage?.[key]);
+   for(const key of ['total','tyre','alignment',...zones])g.damage[key]=percent(saved?.damage?.[key]);
  }
  function wear(g,{zone,loss=0,side=0,mass=1600,kind}){
    if(!zones.includes(zone))return;
@@ -66,6 +92,10 @@ const collisionDamage=(()=>{
    const amount=clamp((.65+change*.25+change*change*.0036)*scale,.5,49);
    d.total=percent(d.total+amount);
    d[zone]=percent(d[zone]+amount*2.25);
+   if(zone==='left'||zone==='right'||kind==='kerb'){
+     d.tyre=percent((d.tyre||0)+amount*(kind==='kerb'?1.35:.9));
+     d.alignment=percent((d.alignment||0)+amount*.63);
+   }
    return true
  }
  // The shared car catalogue and sprite cache must remain pristine. Attach
@@ -75,8 +105,11 @@ const collisionDamage=(()=>{
    if(!o||o.hidden||o.ghost||o.finishTime)return;
    wear(o,{zone:reverse?opposite[zone]:zone,loss,side,mass})
  }
+ function repair(g){if(!g.damage)return 0;const before=g.damage.total;setup(g);return before}
  function add(g,event){
    if(!wear(g,event))return;
+   const energy=Math.hypot(event.loss||0,(event.side||0)*4.8),force=clamp(energy/65,.08,1);
+   g.crashFX={t:g.time||0,force,zone:event.zone,metal:(event.mass||1600)>300};
    // A side impact can kick the wheels out of alignment for a moment. An
    // ordinary brush or a bike contact should leave only panel marks.
    if((event.zone==='left'||event.zone==='right')&&(event.mass??1600)>=800){
@@ -97,18 +130,42 @@ const collisionDamage=(()=>{
  function speed(g){return 1-.22*wearLoad(g)}
  function cooling(g){return 1-.48*clamp((percent(g.damage.front)-24)/76,0,1)}
  function hotRisk(g){return !g.daily&&!g.mission&&!g.multi&&cooling(g)<.96}
+ function grip(g){return 1-.23*percent(g.damage?.tyre)/100-.09*percent(g.damage?.alignment)/100}
  function summary(g){
    if(!g.damage?.total)return '';
    let details=wearLoad(g)?' · Acceleration −'+Math.round((1-power(g))*100)+'% · Top speed −'+Math.round((1-speed(g))*100)+'%':' · Cosmetic only';
    if(hotRisk(g))details+=' · Cooling −'+Math.round((1-cooling(g))*100)+'%';
+   if(g.damage.tyre>3)details+=' · Tyres '+Math.round(g.damage.tyre)+'% worn';
+   if(g.damage.alignment>3)details+=' · Alignment '+Math.round(g.damage.alignment)+'% off';
    if(Math.abs(g.wheelShock||0)>.1)details+=' · Steering recovering';
    return '<p class="wearNote">Damage '+Math.round(g.damage.total)+'%'+details+'</p>'
  }
+ // Short-lived deterministic impact particles, in both 3D and classic.
+ // No extra physics impulses; the actual collision solver remains authoritative.
+ function sparks(c,g,w,h,cabin){
+   const fx=g.crashFX;if(!fx)return;
+   const age=g.time-fx.t;
+   if(age<0||age>.72)return;
+   const a=1-age/.72,side=fx.zone==='left'?-1:fx.zone==='right'?1:0;
+   const x=w*(.5+side*(cabin?.28:.13)),y=h*(cabin?.64:fx.zone==='rear'?.79:.62);
+   const scale=Math.min(w,h)*(.11+.22*fx.force);
+   c.save();c.globalCompositeOperation='screen';
+   for(let i=0;i<Math.ceil(5+24*fx.force);i++){
+     const theta=i*2.39996,reach=.35+(i%7)*.11;
+     const vx=Math.cos(theta)*reach+side*.35,vy=Math.sin(theta)*reach*.62-.18;
+     const px=x+vx*scale*age*2.7,py=y+vy*scale*age*2.7+age*age*scale*.78;
+     c.globalAlpha=a*(1-i%5*.11);
+     c.strokeStyle=fx.metal?(i%3?'#ffbd55':'#fff3c4'):'#c3c4bb';c.lineWidth=Math.max(1,scale*.01);
+     c.beginPath();c.moveTo(px-vx*scale*.10*a,py-vy*scale*.1*a);c.lineTo(px,py);c.stroke()
+   }
+   c.restore()
+ }
+ function cameraJolt(g){const f=g.crashFX,age=f?g.time-f.t:1;return f&&age>=0&&age<.56?f.force*Math.exp(-age*5)*Math.sin(age*43)*.021:0}
  function hud(g){
    const meter=$('#damage');
    if(!meter)return;
    const value=Math.round(g.damage.total);
-   const label=Math.abs(g.wheelShock||0)>.1?'Wheel hit':hotRisk(g)?'Radiator hit':'Damage';
+   const label=Math.abs(g.wheelShock||0)>.1?'Wheel hit':hotRisk(g)?'Radiator hit':g.damage.tyre>18?'Tyre wear':'Damage';
    const key=label+value;
    if(meter.dataset.value===key)return;
    meter.dataset.value=key;
@@ -116,7 +173,7 @@ const collisionDamage=(()=>{
    meter.classList.toggle('severe',value>=60);
    meter.textContent=value+'% · '+label
  }
- return {setup,add,vehicle,power,speed,cooling,summary,hud}
+ return {setup,repair,add,vehicle,power,speed,cooling,grip,summary,hud,sparks,cameraJolt}
 })();
 
 ;
@@ -226,10 +283,10 @@ niceRoad.fit(sectors.nice);
 const stitch=(...segments)=>segments.flatMap((s,j)=>j?s.slice(1):s);
 const orr=stitch(sectors.north,sectors.east,sectors.south,sectors.west);
 const featureNames={interchange:'Interchange',flyover:'Flyover',underpass:'Underpass',bridge:'Cable bridge',crossing:'Crossing',toll:'Toll plaza',double:'Double decker',elevated:'Elevated road'};
-const groups=['Ring roads','Flyovers','Highways','City drives','Delhi'];
+const groups=['Ring roads','Flyovers','Highways','City drives','Delhi','Kolkata'];
 const routes=[];
 function defineRoute(id,name,group,points,km,longKm,tag,art,theme,about,settings={}){
- const i=routes.length,city=group===4?'Delhi':'Bengaluru',stops=points.map(p=>p[0]);
+ const i=routes.length,city=group===4?'Delhi':group===5?'Kolkata':'Bengaluru',stops=points.map(p=>p[0]);
  const spans=points.map((p,j)=>j?Math.hypot(p[1]-points[j-1][1],p[2]-points[j-1][2]):0);
  const sum=spans.reduce((a,b)=>a+b,0);
  let fraction=0;
@@ -248,7 +305,7 @@ defineRoute('fly','Electronic City Elevated',1,sectors.elevated,4.3,10,'NH 44','
 defineRoute('bridge','KR Puram Bridge',1,sectors.cable,2.1,5,'OMR','sky0','city','Take the Old Madras Road approach and pass under the cable fans over the railway.',{lanes:2,turns:.82});
 defineRoute('hebbal','Hebbal Flyover',1,sectors.kia.slice(0,7),3.1,8.3,'NH 44','sky0','city','Join the northbound airport highway and climb the Yelahanka elevated stretch.',{deck:'airport',turns:.81});
 defineRoute('airport','KIA Airport Road',2,sectors.kia,6.5,30,'NH 44','sky1','airport','From the Hebbal interchange via Yelahanka and Sadahalli Toll to Terminal 2.',{deck:'airport',traffic:148,turns:.78});
-defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:2,at:niceRoad.at});
+defineRoute('nice','NICE Road',2,sectors.nice,6.4,41,'NICE','sky2','country','Sweep around the southwest bypass from Hosur Road to Tumakuru Road.',{traffic:164,turns:.79,lanes:3,at:niceRoad.at});
 defineRoute('square','Chico Square',3,sectors.square,1.4,2.7,'BLR','nightsky','local','A fictional neighborhood lap with shaded lanes, parked scooters and two dogs on the pavement.',{loop:true,lanes:2,traffic:174,turns:1.1});
 defineRoute('ring-del','Ring Road',4,sectors.delhi,3.9,17,'RR','delsky','city','The southern arc via AIIMS, Moolchand and Ashram.',{traffic:105,turns:1.17});
 defineRoute('outer-del','Outer Ring Road',4,sectors.delhiOuter,4.4,14,'ORR','delsky','city','A run across South Delhi from Munirka to Modi Mill.',{traffic:115,turns:1.04});
@@ -286,6 +343,36 @@ defineRoute('sapa','Bengaluru to SAPA, Mysuru',2,[
  // Approximate game kilometres, with room for a final approach to the bakery.
  at:[0,6,11,15,23,40,53,71,90,107,117,131,135.5,140].map(km=>km/140)
 });
+// Kolkata diagrams: compact, fictionalized road geometry. Place spellings follow
+// the audit approach in samitchaudhuri/wrangle-maps (Kolkata OSM extract).
+// Only public road/place names are used; no historical raw map dump is shipped.
+const kolkataName=name=>name.trim().replace(/\bRd\.?$/i,'Road').replace(/Saltlake/i,'Salt Lake');
+const kolkataPoints=points=>points.map(([name,...p])=>[kolkataName(name),...p]);
+sectors.kolkataCentral=kolkataPoints([
+ ['Howrah Station',-3.0,-1.0],['Howrah Bridge',-2.0,-.65,'bridge','lake'],['Burrabazar',-1.1,-.5],['Central Avenue',-.65,.1],['B.B.D. Bagh',-.5,.85],['Esplanade',0,1.95],['Jawaharlal Nehru Road',.15,2.8],['Park Street · Olypub',.85,3.1]
+]);
+sectors.kolkataNorth=kolkataPoints([
+ ['Allen Kitchen',1.3,-3.0],['Shobhabazar',.95,-2.8],['Girish Park',.8,-1.55],['Central Avenue',.6,-.2],['Bowbazar',.5,.75],['Esplanade',0,1.95],['Park Street · Olypub',.85,3.1]
+]);
+sectors.kolkataEast=kolkataPoints([
+ ['Salt Lake Sector V',8.2,-1.5,'','tech'],['Mahishbathan',9.35,-1.3],['Major Arterial Road',10.7,-1.5,'flyover','tech'],['Biswa Bangla Gate',11.3,-2.05,'','tech'],['Eco Park',11.1,-4.1,'','lake']
+]);
+sectors.kolkataSouth=kolkataPoints([
+ ['Kolkata Centre for Creativity',5.1,8.8],['EM Bypass',4.9,7.4,'flyover','tech'],['Ruby Crossing',4.0,7.1,'crossing'],['Rashbehari Avenue',2.6,6.75],['Gariahat',1.7,6.4],['Skinny Mo’s Jazz Club',.7,5.6,'','local'],['Oudh 1590 · Deshapriya Park',-.1,6.4,'','local']
+]);
+defineRoute('kol-howrah','Howrah Bridge to Park Street',5,sectors.kolkataCentral,3.8,7.1,'KOL','sky0','city','A fictional sprint across the Hooghly and into central Kolkata, ending near Olypub on Park Street.',{urban:true,lanes:2,traffic:117,turns:1.12});
+defineRoute('kol-north','North Kolkata Food Run',5,sectors.kolkataNorth,3.2,6.2,'KOL','sky0','local','Collect a fictional order near Allen Kitchen and head south through Central Avenue and Esplanade.',{urban:true,lanes:2,traffic:109,turns:1.22});
+defineRoute('kol-newtown','Salt Lake to New Town',5,sectors.kolkataEast,4.0,8.0,'KOL','sky2','tech','Sector V, Mahishbathan, Major Arterial Road, Biswa Bangla Gate and Eco Park. Simplified gameplay alignment.',{lanes:3,traffic:105,turns:.88});
+defineRoute('kol-south','South Kolkata Culture Drive',5,sectors.kolkataSouth,4.5,9.2,'KOL','sky0','city','Drive from the KCC area past EM Bypass and Gariahat towards Skinny Mo’s and Deshapriya Park.',{urban:true,lanes:2,traffic:108,turns:1.17});
+// Geometry of this VIP Road and Salt Lake grid is intentionally compressed.
+sectors.kolkataVIP=kolkataPoints([
+ ['Ultadanga',3.8,-2.25],['Lake Town Clock Tower',4.6,-3.5],['VIP Road',5.5,-4.15],['Baguiati',6.9,-5.3],['Teghoria',7.9,-6.4],['Haldiram Crossing',8.6,-7.3,'flyover']
+]);
+sectors.kolkataSaltLake=kolkataPoints([
+ ['Salt Lake Stadium',4.3,2.0,'','lake'],['Broadway',5.5,1.1,'','local'],['City Centre Salt Lake',5.1,-.6,'','local'],['Central Park',6.25,-.65,'','lake'],['Karunamoyee',7.0,-.65,'crossing'],['Salt Lake Sector V',8.2,-1.5,'','tech']
+]);
+defineRoute('kol-vip','VIP Road · Baguiati',5,sectors.kolkataVIP,4.1,7.4,'VIP','sky0','city','Follow VIP Road from Ultadanga past the Lake Town Clock Tower and Baguiati towards Haldiram Crossing.',{urban:true,lanes:3,traffic:123,turns:1.0});
+defineRoute('kol-saltlake','Salt Lake · Stadium to Sector V',5,sectors.kolkataSaltLake,3.6,6.0,'KOL','sky0','local','An illustrated Salt Lake grid drive through green blocks, Central Park and Karunamoyee to Sector V.',{urban:true,lanes:2,traffic:104,turns:1.25});
 function runRoute(index,longDrive,section=null,reverse=false){
  const route=routes[index],fullLength=Math.round(1000*(longDrive?route.longKm:route.km));
  const last=route.points.length-1;
@@ -564,11 +651,13 @@ function makeTraffic() {
   grit(330,109);
   // Bengaluru BMTC. Keep the blue roof, waistband and large fleet lettering
   // visible at a distance so it reads differently from the yellow school coach.
-  start('bus',485);
+  // Shared structure and lamps, distinct local paint, fleet markings and plates.
+  for(const del of [false,true]){
+  start(del?'delbus':'bus',485);
   base(46,404,52,80);
-  box(2,2,396,445,31,v(2,445,'#499cff',[.08,'#1161d7'],[.46,'#0043b3'],[.59,'#1a7bf1'],[.85,'#0647ca'],'#022866'),steel,3);
+  box(2,2,396,445,31,del?v(2,445,'#ffd7b9','#e7342f','#862120','#a11d20'):v(2,445,'#499cff',[.08,'#1161d7'],[.46,'#0043b3'],[.59,'#1a7bf1'],[.85,'#0647ca'],'#022866'),steel,3);
   box(2,5,396,441,28,contour());
-  line('M32 10Q200 4 368 10','#86c2ff',4);
+  line('M32 10Q200 4 368 10',del?'#ffcdad':'#86c2ff',4);
   box(17,19,366,222,19,'#0a1c33','#00276d',4);
   glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
   box(93,27,214,37,3,'#110f12','#445260',2);
@@ -599,12 +688,12 @@ function makeTraffic() {
   path('M32 75H164L69 213H32Z M208 75H244L173 222H143Z','#b2d8f826');
   line('M34 76H366','#fff4bfcc',2);
   });
-  box(3,247,394,161,1,v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
+  box(3,247,394,161,1,del?v(247,161,'#f75943','#d43130','#bd2526','#7c141a'):v(247,161,'#267df5','#0956e5','#0746cf','#03318a'));
   path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#f4faff');
   box(3,248,394,160,0,contour());
-  box(63,289,274,117,6,v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
+  box(63,289,274,117,6,del?v(289,117,'#c42325','#9d1920','#71121a'):v(289,117,'#1464ec','#0348cc','#023599'),'#05286e',2);
   line('M70 292H330','#4b9aff',2);
-  word('BMTC',200,343,48,'#ffffff',195);
+  word(del?'DTC':'BMTC',200,343,48,'#ffffff',195);
   pair(()=>{
     box(75,315,15,3,1,metal());
     line('M11 283H389 M7 405H393','#012358',1.1);
@@ -614,12 +703,79 @@ function makeTraffic() {
     box(40,447,73,31,2,'#121318a1');
     line('M15 88V242 M17 266V293','#91c6ff63',2)
   });
-  word('KA 57     •     1046',200,284,11,'#e0eaff',96);
+  word(del?'DL 1P     •     1046':'KA 57     •     1046',200,284,11,'#e0eaff',96);
   box(243,401,33,4,1,steel);
 
   for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
   box(2,410,396,35,10,v(410,35,'#3279ef','#063988','#03286e','#0f1625'),black,2);
-  plate(147,414,106,'KA 57 F 1046');
+  plate(147,414,106,del?'DL 1P C 1046':'KA 57 F 1046');
+  pair(()=>{
+    box(16,297,35,103,14,'#151925','#67788c',2);
+    lamp(21,303,25,21,'#ff8a00');lamp(21,328,25,32);
+    box(21,365,25,13,3,'#d5e0d9');lamp(21,383,25,11);
+    box(23,419,95,10,2,'#dd3236',black,2);
+    dot(75,328,3,metal());
+  });
+
+  grit(346,99);
+  }
+  // Kolkata blue-and-yellow city bus, with fictional destination boards.
+  start('kolbus',485);
+  base(46,404,52,80);
+  box(2,2,396,445,31,v(2,445,'#ffdf81',[.08,'#d4a23a'],[.46,'#c59b38'],[.59,'#edc054'],[.85,'#d1a844'],'#765822'),steel,3);
+  box(2,5,396,441,28,contour());
+  line('M32 10Q200 4 368 10','#fff0b2',4);
+  box(17,19,366,222,19,'#0a1c33','#00276d',4);
+  glass('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',75,152);
+  box(93,27,214,37,3,'#110f12','#445260',2);
+  word('KOLKATA',200,54,25,'#ffb838',192);
+  for(let x=96;x<306;x+=4)box(x,30,1,31,0,'#15160955');
+  for(let y=201;y<228;y+=10)box(33,y,334,4,1,'#02090e88');
+  pair(()=>{
+    lamp(22,26,37,14);
+    line('M32 69L367 69','#4e6471',1);
+    path('M30 82L146 119V157L30 191Z',v(83,108,'#9bb6c6','#596976','#9d9475'));
+    line('M33 109L150 132 M67 90V185M112 101V177','#101c26',5);
+    line('M78 221V81M107 79L158 118','#d1cb9b',3);
+    line('M127 123V203','#4f5251',3);
+    line('M82 100H49V185','#263442',5);
+    box(45,167,80,40,10,'#152435');
+    line('M47 175Q49 167 58 167H108','#42505e',2);
+
+  });
+  clip('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',()=>{
+  path('M94 75H306L247 124H154Z',v(75,49,'#203040','#38414a','#262a31'));
+  path('M121 75L161 110H167L143 75Z M263 75L229 110H235L282 75Z','#f8f4bb96');
+  box(154,121,92,25,2,'#8494a2');
+  passenger(232,143,12,'#2a3946');passenger(174,145,13,'#192537');
+  passenger(99,156,23,'#383842');passenger(264,161,19,'#463a38');passenger(325,174,19,'#101a26');
+  box(31,191,338,9,1,'#0d1520');
+  line('M31 192H369','#9bacb54a',2);
+  path('M30 75H370V216Q370 227 359 227H41Q30 227 30 216Z',v(75,151,'#a4b8ce8a','#4b648668','#18203526','#08101a5a'));
+  path('M32 75H164L69 213H32Z M208 75H244L173 222H143Z','#b2d8f826');
+  line('M34 76H366','#fff4bfcc',2);
+  });
+  box(3,247,394,161,1,v(247,161,'#2b6fa4','#1f5f98','#245b8b','#1d385b'));
+  path('M3 252Q125 278 197 261T397 253V265Q280 255 197 273T3 264Z','#edc34b');
+  box(3,248,394,160,0,contour());
+  box(63,289,274,117,6,v(289,117,'#245e94','#194a78','#173a61'),'#05286e',2);
+  line('M70 292H330','#7fa2c5',2);
+  word('KOLKATA',200,343,33,'#ffffff',195);
+  pair(()=>{
+    box(75,315,15,3,1,metal());
+    line('M11 283H389 M7 405H393','#012358',1.1);
+    for(let y=0;y<3;y++)box(105,295+y*4,93,2.1,1,'#0f306a');
+    box(21,274,56,5,1,'#f1f7ff94');
+    box(27,49,28,7,3,'#d78b26');
+    box(40,447,73,31,2,'#121318a1');
+    line('M15 88V242 M17 266V293','#91c6ff63',2)
+  });
+  word('WB 04     •     1046',200,284,11,'#e0eaff',96);
+  box(243,401,33,4,1,steel);
+
+  for(let y=360;y<400;y+=7)box(79,y,242,4,1,'#001d54','#4688ee',.8);
+  box(2,410,396,35,10,v(410,35,'#d3a547','#af7d23','#7a5119','#0f1625'),black,2);
+  plate(147,414,106,'WB 04 F 1046');
   pair(()=>{
     box(16,297,35,103,14,'#151925','#67788c',2);
     lamp(21,303,25,21,'#ff8a00');lamp(21,328,25,32);
@@ -786,6 +942,36 @@ function makeTraffic() {
     dot(93,213,2.8,'#69707a')
   });
   grit(196,59);
+  // Kolkata's rounded yellow taxi. The headroom, wide arches and chrome
+  // bumper fit the cab's standard footprint and retain the common lamp anchors.
+  start('kolcab',292);
+  base(33,215,46,76);
+  g.save();g.translate(0,76);mirrors();g.restore();
+  const shell='M22 219L24 148Q26 119 55 105L74 54Q87 14 136 10Q200 5 264 10Q313 14 326 54L345 105Q374 119 376 148L378 219Q379 253 337 258H63Q21 253 22 219Z';
+  path(shell,v(8,250,'#fff1a4','#ffcd35','#ec9c07','#ffd135','#dc870c','#814009'),steel,3);
+  path(shell,contour());
+  glass('M78 97L98 53Q105 32 132 32Q200 27 268 32Q295 32 302 53L322 97Q327 110 310 110H90Q73 110 78 97Z',33,77);
+  passenger(155,72,16,'#374658');passenger(246,75,14,'#6e5741');
+  path('M98 57Q106 31 143 33H272L202 79L77 102Z','#dbeefa32');
+  box(152,1,96,23,5,'#192435','#ffd550',2);
+  word('TAXI',200,19,20,'#ffdf54',78);
+  line('M57 111Q200 122 343 111','#fffaca',3);
+  path('M63 155Q85 123 149 122H251Q315 123 337 155L325 223Q302 241 98 241L75 223Z',v(122,118,'#ffec87','#eda20b','#ffc026','#e29102'),'#81520d',2);
+  pair(()=>{
+    path('M24 215Q11 118 61 111Q99 116 86 225Z',v(114,111,'#fff08c','#f2ba18','#de8b03','#944909'),'#87540b',2);
+    line('M24 127Q48 113 80 135','#1e466a',9);
+    box(37,139,32,72,14,metal(),steel,2);
+    lamp(41,144,24,17,'#ff8b11');lamp(41,163,24,26);
+    box(42,192,22,12,5,'#e8e9dd');
+    box(84,200,26,9,4,'#ac2724',steel,1);
+  });
+  box(117,149,166,43,6,'#252929',metal(),3);
+  plate(137,155,126,'WB 04 D 2876');
+  box(166,136,68,6,3,metal(),steel,1);
+  word('NO REFUSAL',200,214,15,'#20334b',136);
+  box(20,227,360,29,12,v(227,29,'#eeeeda','#9baab2','#233242','#c2c7c0'),steel,2);
+  pair(()=>box(79,218,19,44,6,metal(),steel,2));
+  grit(205,57);
   // Silver compact van
   start('van',423);
   base(46,347,48,75);
@@ -1040,9 +1226,24 @@ function makeTraffic() {
 // Destination pairs informed by historical BMTC route directories (not a
 // timetable). See github.com/openbangalore/bmtc, data/2014/routes_2014.csv
 // and data/misc/bmtc_{big_10,vaayu_vajra}_routes_details_2012.csv.
+function localTrafficSprite(art,city,type){
+  if(city==='Kolkata'){
+    if(type==='cab')return art.kolcab||art.cab;
+    if(type==='bus')return art.kolbus||art.bus;
+  }
+  return city==='Delhi'&&type==='bus'?(art.delbus||art.bus):art[type]
+}
 function busDestination(r,z){
   const back=r.reverse;
   switch(r.id){
+    case 'ring-del':return back?'DHAULA KUAN':'SARAI KALE KHAN';
+    case 'outer-del':return back?'MUNIRKA':'MODI MILL';
+    case 'kol-howrah':return back?'HOWRAH':'PARK STREET';
+    case 'kol-north':return back?'SHOBHABAZAR':'ESPLANADE';
+    case 'kol-newtown':return back?'SECTOR V':'NEW TOWN';
+    case 'kol-south':return back?'EM BYPASS':'GARIAHAT';
+    case 'kol-vip':return back?'ULTADANGA':'HALDIRAM';
+    case 'kol-saltlake':return back?'STADIUM':'SECTOR V';
     case 'airport':case 'hebbal':return back?'8   E-CITY':'8   AIRPORT';
     case 'north':return back?'500D  HEBBAL':'500D  SILK BOARD';
     case 'east':return back?'500C  KR PURAM':'500C  SILK BOARD';
@@ -1116,7 +1317,7 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
  panel('#10121c63',0,.008,1,.008,1,.077,0,.082);
  // The roof and underbody run across the full width. Their rear ends
  // disappear naturally behind the original rear sprite.
- const shade=g.night;
+ const shade=g.night,kol=g.route?.city==='Kolkata',del=g.route?.city==='Delhi';
  const across=(p,q,v1,v2,rear,front,color)=>{
    c.fillStyle=color;c.beginPath();
    for(const [depth,high,edge] of [[p,v1,rear],[q,v2,front],[q,v2,1-front],[p,v1,1-rear]]){
@@ -1129,21 +1330,21 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
  across(0,.99,.104,.10,0,.02,'#141925');
  if(taxi){
    // Draw front-to-back so that a high camera sees the roof over the windscreen.
-   across(.765,.975,.59,.524,.015,.055,shade?'#717f90':'#c2caca');
+   across(.765,.975,.59,.524,.015,.055,kol?(shade?'#ad7320':'#e5a521'):shade?'#717f90':'#c2caca');
    across(.579,.765,.898,.59,.034,.02,'#556576');
-   across(.25,.59,.921,.898,.007,.028,shade?'#a1aec7':'#ebece6');
-   across(.25,.59,.921,.898,.053,.084,shade?'#9dacc2':'#f6f6f1');
-   across(0,.29,.604,.92,.028,.006,shade?'#8896ab':'#b3bcca');
+   across(.25,.59,.921,.898,.007,.028,kol?(shade?'#ba8228':'#ffd849'):shade?'#a1aec7':'#ebece6');
+   across(.25,.59,.921,.898,.053,.084,kol?(shade?'#cd9534':'#ffe179'):shade?'#9dacc2':'#f6f6f1');
+   across(0,.29,.604,.92,.028,.006,kol?(shade?'#9b6320':'#e2a215'):shade?'#8896ab':'#b3bcca');
    across(.049,.262,.643,.9,.065,.062,shade?'#27374d':'#657789')
- }else if(bus)across(0,.954,.965,.97,.015,.016,g.night?'#254582':'#5186c8');
+ }else if(bus)across(0,.954,.965,.97,.015,.016,kol?(shade?'#96722b':'#e1bc65'):del?(shade?'#b65b51':'#f18673'):(shade?'#254582':'#5186c8'));
  else across(0,.795,.953,.947,.045,.025,g.night?'#b99537':'#f1c34c');
  const trim=shade?'#556483':'#85949b';
  const dark='#101b29', pane=shade?'#232f4b':'#34485b';
  if(bus){
-   panel(shade?'#153975':'#1050a0',0,.092,.986,.092,1,.3,.997,.88,.954,.973,0,.966);
+   panel(del?(shade?'#851819':'#cf2926'):shade?'#153975':'#1050a0',0,.092,.986,.092,1,.3,.997,.88,.954,.973,0,.966);
    band('#172235',0,1,.086,.148);
-   band('#09336c',0,.994,.165,.291);
-   band(shade?'#a6bbc9':'#e5e6d7',0,.99,.438,.472);
+   band(del?'#841519':'#09336c',0,.994,.165,.291);
+   band(kol?'#e6bb4a':shade?'#a6bbc9':'#e5e6d7',0,.99,.438,.472);
    band('#101924',0,.989,.49,.895);
    for(let i=0;i<8;i++){
       const q=i*.12+.011,u=q+.109;
@@ -1154,15 +1355,15 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
       band('#1c2a3a',q+.018,u-.023,.522,.602+(i%3)*.028);
       band('#17202a73',q,u,.317,.325)
    }
-   band('#6ba2cf',0,.954,.94,.966);
+   band(kol?'#eec34f':del?'#e44135':'#6ba2cf',0,.954,.94,.966);
    for(const q of [.08,.48,.91])band('#ed9337',q,q+.022,.212,.242)
  }else if(taxi){
-   panel(shade?'#8693a9':'#c6ccd0',-.02,.158,.977,.158,1,.452,.95,.535,.765,.594,.581,.894,.278,.92,.055,.617,-.01,.587);
+   panel(kol?(shade?'#af741b':'#efb115'):shade?'#8693a9':'#c6ccd0',-.02,.158,.977,.158,1,.452,.95,.535,.765,.594,.581,.894,.278,.92,.055,.617,-.01,.587);
    panel(pane,.105,.605,.301,.88,.56,.855,.724,.594);
    panel('#839bb2',.165,.685,.301,.88,.56,.855,.59,.797);
    panel(dark,.38,.606,.421,.871,.45,.868,.417,.596);
    band('#586370',0,.943,.167,.215);
-   band('#73818e',.05,.941,.542,.56);
+   band(kol?'#16426b':'#73818e',.05,.941,kol?.504:.542,.56);
    band('#ffffffa6',0,.928,.56,.583);
    for(const q of [.22,.46])band('#65707c',q,q+.077,.48,.498);
    band('#394151',.644,.746,.603,.673)
@@ -1195,7 +1396,7 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
 // motion signals visible when the player has switched the sound off.
 function localTrafficDetail(c,g,o,x,y,w,h,img){
  const bus=o.type==='bus',auto=o.type==='auto',cab=o.type==='cab';
- const cue=o.merge&&typeof trafficIntent==='function'&&trafficIntent(g,o);
+ const cue=typeof trafficIntent==='function'&&trafficIntent(g,o);
  if(!(bus||cab||auto||cue))return;
  c.save();c.translate(x,y);c.transform(1,0,-(o.lean||0),1,0,0);
  c.scale(w/400,w/400);c.translate(-200,-img.height*200/img.width);
@@ -1207,6 +1408,14 @@ function localTrafficDetail(c,g,o,x,y,w,h,img){
    c.fillStyle=g.night?'#d7def923':'#dbe9ec2a';
    c.beginPath();c.moveTo(px,b);c.lineTo(px+span*.17,b);
    c.lineTo(px-span*.03,base);c.lineTo(px-span*.2,base);c.fill();c.restore()
+ }
+ if(cab&&g.route?.city==='Kolkata'&&o.pickup&&o.boarding&&o.boarding.q-o.q<42&&Math.floor(g.time*4)%2===0){
+   // Amber indicator and stop lamps while a taxi collects a fare.
+   const dir=o.boarding.left<.65?1:-1;
+   c.fillStyle='#ffad22';c.fillRect(200+dir*147-12,144,24,17);
+   if(o.speed<.5){
+     c.fillStyle='#ff4d3d';c.fillRect(41,163,24,26);c.fillRect(335,163,24,26);
+   }
  }
  if(cue&&cue.dir){
    c.translate(200,0);c.scale(cue.dir,1);
@@ -1254,12 +1463,13 @@ function trafficHotspot(route,i) {
 // Integrate a travel-time axis q. Travelling one unit of q covers less road
 // at a junction. Approaching vehicles slow and bunch together; the queue
 // naturally opens up again as they leave it, with no mid-screen spawning.
-function trafficRoad(route,light) {
+const kolkataQueues=new Set(['Howrah Station','Burrabazar','Esplanade','Gariahat','Ruby Crossing','Baguiati','Karunamoyee','Salt Lake Sector V','Ultadanga']);
+function trafficRoad(route,light,city='') {
   const step=16, n=light?2:Math.ceil((route.length+860)/(.8*step))+2;
   const z=new Float64Array(n), pressure=new Float32Array(n);
   const stops=[];
   for(let i=0;i<route.marks.length;i++){
-    if(trafficHotspot(route,i))stops.push(route.marks[i])
+    if(trafficHotspot(route,i)||city==='Kolkata'&&kolkataQueues.has(route.stops[i]))stops.push(route.marks[i])
   }
   const urban=!!route.urban,local=route.theme==='local',rural=route.theme==='country';
   let cursor=0;
@@ -1321,6 +1531,10 @@ function prepareTraffic(g,density='normal'){
   if(density==='empty')return;
   const r=g.route, lanes=r.lanes;
   const live=density==='live',light=density==='light';
+  // Keep the replay, network, jam, and mission clocks on their original grids.
+  // Keep shared multiplayer, timed Cup and daily replay traffic consistent.
+  const region=(!g.daily||g.daily.event||g.daily.arcade)&&!g.multi&&!g.mission&&!g.tharRun&&(live||density==='normal')?r.city:'';
+  const del=region==='Delhi',kol=region==='Kolkata',blr=region==='Bengaluru';
   const country=r.theme==='country',local=r.theme==='local';
   const highway=r.deck==='airport'||r.deck==='elevated'||r.deck==='double';
   // Preserve the original timed Silk Board replay. Other city routes have
@@ -1329,18 +1543,20 @@ function prepareTraffic(g,density='normal'){
   // Replay and mission timings rely on their original grids.
   const cityFlow=merging&&!g.daily&&!g.mission;
   const riders=cityFlow?['swiggy','zomato','zepto','auto','blinkit']:['swiggy','zomato','zepto','auto'];
-  const base=country?21:highway?19:local?10:r.urban?12:15;
+  const base=country?21:highway?19:local?10:r.urban?12:del?19:15;
   const spacing=light?Math.min(228,r.traffic*1.85):cityFlow?Math.max(123,r.traffic):Math.max(140,r.traffic+12);
   const h=gameHour(),school=(h>=7&&h<=10)||(h>=14&&h<=17);
   const mix=country?['truck','truck','van','cab','truck','cab']:
     highway?['cab','van','cab','van','bus']:
+    del?['cab','van','cab','bus','cab','auto','bike','van','cab','bus']:
+    kol?['cab','auto','cab','bike','bus','cab','swiggy','cab','bus',school?'school':'auto']:
     r.urban?['auto','cab','swiggy','cab','bike','zomato',school?'school':'bus','bus','cab']:
     local||r.city==='Delhi'?['auto','cab','van','auto','cab']:
     ['auto','cab','bus','van','cab',school?'school':'bus','cab','swiggy','zomato','bus'];
   const seed=851+Math.imul(r.i+1,124953);
-  const road=trafficRoad(r,light);
+  const road=trafficRoad(r,light,region);
   const stops=cityFlow&&!g.multi&&r.theme!=='local'&&(live||density==='normal')?busStops(g,road):[];
-  const f=g.trafficFlow={road,live,light,spacing,base,speed:base,cityFlow,stops,
+  const f=g.trafficFlow={road,region,live,light,spacing,base,speed:base,cityFlow,stops,
     time:g.time||0,pressure:0};
   // All vehicles in a packet share an escape lane. On three-lane roads an
   // outer pair can leave the middle open; a middle packet leaves both edges
@@ -1363,7 +1579,7 @@ function prepareTraffic(g,density='normal'){
     const extra=urban?demand*(.42+traffic*.65+Math.min(.92,road.heat(origin)*1.65)):0;
     const count=(light||packet===-1?1:1+Math.floor(traffic*2.95+extra+rng()))+Number(joins);
     const depot=generator(seed^Math.imul(packet+23,0xd1b54a35));
-    const service=urban&&count>1&&(packet===1||depot()<.22+.33*traffic);
+    const service=urban&&count>1&&(packet===1||depot()<(blr?.56:.39)+.33*traffic);
     if(back)slot-=count-1;
     const vehicles=[];
     for(let i=0;i<count;i++){
@@ -1390,7 +1606,9 @@ function prepareTraffic(g,density='normal'){
         const home=x,side=Math.sign(x)||Math.sign(vehicles[0].x)||(depot()<.5?-1:1);
         if(home)x=side*(lanes*1.825-widths.bus*.55);
         pullOut={home,from:x,to:home?home-side*(1.06+depot()*.27):side*(1.65+depot()*.53),
-          wait:43+depot()*20,seconds:1.15+depot()*.45,hold:.8+depot()*1.25,elapsed:0};
+          wait:46+depot()*23,seconds:1.08+depot()*.46,hold:.85+depot()*1.65,elapsed:0};
+        // Give the player an earlier turn signal before the quicker BMTC sweep.
+        if(blr){pullOut.wait+=10;pullOut.seconds=Math.max(.98,pullOut.seconds-.12)}
       }
       const q=origin+i*15;
       vehicles.push({slot:slot+i,packet,q,x,type,merge,
@@ -1415,6 +1633,27 @@ function prepareTraffic(g,density='normal'){
         suv.type=packet%3===0?'thar':'creta';
         suv.rowdy={side:(packet+r.i)%2?1:-1}
       }
+    }
+    // A yellow cab in the first ordinary pack. Keep the merge slots intact.
+    if(kol&&packet===0&&!back&&!vehicles.some(t=>t.type==='cab')){
+      const localCab=vehicles.find(t=>!t.merge&&!t.pullOut&&!t.boarding);
+      if(localCab){localCab.type='cab';delete localCab.rowdy}
+    }
+    if(kol&&!back&&packet>=0&&packet%2===0){
+      // Passenger pickup on the left, never on a flyover, signal or bridge.
+      // Stop once, in the same lane. The normal queue solver brakes followers.
+      const taxi=vehicles.find(t=>t.type==='cab'&&!t.merge&&t.x<0);
+      if(taxi){
+        const stop=taxi.q+78,z=road.world(stop);
+        if(z<r.length-100&&!r.marks.some(m=>Math.abs(m-z)<55)&&
+           !g.path?.features?.some(f=>z>f.from-20&&z<f.to+20)&&
+           !g.works?.some(w=>z>w.start-40&&z<w.end+45)){
+          taxi.boarding={q:stop,left:1.75+.85*traffic};taxi.pickup=true
+        }
+      }
+    }else if(!kol&&!back&&!g.daily&&!g.multi&&!g.mission&&(r.urban||r.theme==='local')&&packet%4===1){
+      const taxi=vehicles.find(t=>t.type==='cab'&&!t.merge&&t.x<0);
+      if(taxi){taxi.boarding={q:taxi.q+65,left:2.4};taxi.pickup=true}
     }
     return vehicles
   };
@@ -1489,7 +1728,23 @@ function moveTraffic(g,dt){
     }
     const wave=t.phase+f.time*t.omega;
     let desired=f.speed+(f.light?9:2)*t.omega*Math.cos(wave);
+    // The right-hand lane picks up speed on open stretches of Delhi's ring
+    // roads. Blend back to the pack at junctions and during live congestion.
+    if(f.region==='Delhi'&&t.x>1&&t.type!=='auto'&&t.type!=='bus'){
+      desired*=1+.19*clamp(1-road.heat(t.q)*1.8-f.load*.7,0,1)
+    }
     if(!original&&t.damage)desired*=1-t.damage.total*.0014;
+    // Express buses surge between stops, then brake distinctly as they
+    // prepare to swing out. Still obey the queue solver and avoid contact.
+    if(t.type==='bus'&&!g.daily){
+      const pulse=.5+.5*Math.sin(wave*2.35);
+      desired*=t.pullOut?(t.pullOut.elapsed>0?.73:.89):f.region==='Bengaluru'?.82+.36*pulse:.84+.22*pulse;
+    }
+    if(!original&&!g.jam&&['bike','swiggy','zomato','zepto','blinkit'].includes(t.type))bikeFilter(g,t,dt,lights);
+    if(t.type==='auto'&&!g.daily&&!g.jam){
+      autoStep(g,t,dt,lights);
+      desired*=autoSpeed(t);
+    }
     let limit=Infinity;
     let brakes=0;
     if(lead){
@@ -1522,7 +1777,7 @@ function moveTraffic(g,dt){
     // down on the same tick. Dwell starts on arrival, not in an upstream jam.
     const b=t.boarding;
     if(b){
-      if(t.hit||t.type!=='bus'||t.x>=0)t.boarding=null;
+      if(t.hit||!['bus','cab'].includes(t.type)||t.x>=0)t.boarding=null;
       else if(b.q<=limit){
         if(b.q-t.q<.02&&t.v<.2)b.left=Math.max(0,b.left-dt);
         if(b.left>0){limit=b.q;brakes=0}
@@ -1542,7 +1797,16 @@ function moveTraffic(g,dt){
     if(t.type==='bus'||t.merge)trafficSoundCue(g,t);
 
     if(t.merge)mergeFromKerb(g,t,dt);
-    if(t.pullOut)busPullOut(g,t,dt);
+    if(t.pullOut){
+      busPullOut(g,t,dt);
+      if(!g.daily&&t.pullOut?.elapsed>0&&t.z-g.dist<65&&!t.hit){
+        const m=t.pullOut,n=m.toots||0;
+        if(n<3&&m.elapsed>=[.02,.38,.75][n]){
+          m.toots=n+1;t.hornUntil=f.time+.27;
+          if(typeof sound!=='undefined'&&sound.enabled&&sound.ctx){sound.tick(270,.19,'triangle',.21,244);sound.tick(330,.17,'sawtooth',.09,295)}
+        }
+      }
+    }
     else if(t.returnLane!==undefined)busReturn(g,t,dt);
     if(t.rowdy)rowdyStep(g,t,dt,lights);
     if(t.yielding)moveAside(g,t,dt,lights);
@@ -1583,9 +1847,11 @@ function moveTraffic(g,dt){
         g.passes++;
         if(typeof driverTalk!=='undefined')driverTalk.pass(g,t);
         const close=dx<width*.5+.6;
-        if(sound.enabled)sound.motor?.pass(close);
+        if(sound.enabled)sound.motor?.pass(close,t.type,t.x-g.x);
         g.charge=Math.min(1,g.charge+(close?.25:.09));
         if(close && !g.inv) {
+          if(typeof rushFeel!=='undefined')rushFeel.pass(g,t);
+          if(typeof rushHighlights!=='undefined')rushHighlights.pass(g,t,dx-width*.5);
           message('Near miss  +25%','bonus',.65);
           sound.tick(650,.2,'sine',.16,1120);
         }
@@ -1641,6 +1907,8 @@ function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
 // Predict the same distance threshold the solver uses. These cues are
 // cosmetic only. No RNG draws, changes to positions or replay clock events.
 function trafficIntent(g,t){
+ const a=t.autoMove;
+ if(a?.to!=null&&!t.hit&&!t.passed&&!a.done)return {dir:Math.sign(a.to-a.from),check:1,until:.85-a.elapsed};
  const m=t.pullOut||t.merge;
  if(!m||t.hit||t.passed||t.speed<1)return;
  const bus=!!t.pullOut,closing=Math.max(0,g.v/3.6-t.speed);
@@ -1703,6 +1971,51 @@ function rowdyCanMove(g,t,dest,lights,recovering=false){
    !g.holes?.some(h=>h.z>t.z-4&&h.z<t.z+32)&&
    !g.traffic.some(block)&&!g.streetUsers?.some(block)&&
    !block(g.rival)&&!g.extraRivals?.some(block)
+}
+// Autorickshaws sometimes ease off to scan for passengers, then make a
+// signalled lane change only when the swept lane and the player are clear.
+// Two-wheelers bias toward an available lane edge in slow city traffic.
+// Their longitudinal leader solver remains unchanged.
+function bikeFilter(g,t,dt,lights){
+ if(dt<=0||t.hit||t.merge||t.pullOut||t.yielding||t.deflect||!(g.route.urban||g.route.theme==='local'))return;
+ const gap=t.z-g.dist;if(gap<18||gap>82||t.speed>16||Math.abs(t.slot||0)%3!==1)return;
+ const f=t.filterMove??={home:t.x,side:t.x>=0?-1:1,elapsed:0};
+ if(f.elapsed>5.5)return;f.elapsed+=dt;
+ const envelope=Math.sin(Math.PI*clamp(f.elapsed/5.5,0,1)),target=f.home+f.side*1.05*envelope;
+ if(!rowdyCanMove(g,t,target,lights)||Math.abs(gap)<Math.max(12,(g.v/3.6-t.speed)*1.4))return;
+ t.x+=(target-t.x)*Math.min(1,dt*2.6);t.lean=(target-t.x)*.1;
+}
+function autoSpeed(t){
+ const a=t.autoMove;if(!a||a.done)return 1;
+ return a.elapsed<4.7?.63+.10*Math.sin(a.elapsed*1.1):1;
+}
+function autoStep(g,t,dt,lights){
+ if(dt<=0||t.hit||t.passed||t.merge||t.pullOut||t.yielding||t.deflect)return;
+ const gap=t.z-g.dist;
+ if(!t.autoMove){
+   if(Math.abs(t.slot||0)%3===2||gap<24||gap>86||t.speed<3)return;
+   const local=g.trafficFlow?.region==='Bengaluru';
+   t.autoMove={elapsed:0,from:t.x,to:null,done:false,scan:local?.95:1.25,sweep:local?1.16:1.35};
+ }
+ const a=t.autoMove;if(a.done)return;
+ a.elapsed+=dt;
+ if(a.elapsed>5.8){a.done=true;t.lean=0;return}
+ const edge=(g.route.lanes-1)*1.825;
+ const clear=dest=>rowdyCanMove(g,t,dest,lights)&&
+   !(Math.abs(gap)<Math.max(18,(g.v/3.6-t.speed)*1.8+12)&&Math.abs(g.x-clamp(g.x,Math.min(t.x,dest),Math.max(t.x,dest)))<(g.car.width+widths.auto)*.5+.7);
+ if(a.to==null&&a.elapsed>a.scan&&a.elapsed<3.6){
+   const lane=Math.round((t.x+edge)/3.65)*3.65-edge;
+   const options=[lane-3.65,lane+3.65].filter(x=>x>=-edge-.01&&x<=edge+.01);
+   const dest=options.find(clear);
+   if(dest!=null){a.from=t.x;a.to=dest;a.elapsed=0;}
+ }
+ if(a.to!=null){
+   if(!clear(a.to)){t.lean=0;a.done=true;return}
+   const p=clamp((a.elapsed-.85)/a.sweep,0,1);
+   t.x=a.from+(a.to-a.from)*p*p*(3-2*p);
+   t.lean=(a.to-a.from)*.035*Math.sin(p*Math.PI);
+   if(p===1){t.lean=0;a.done=true}
+ }
 }
 function rowdyStep(g,t,dt,lights){
  const m=t.rowdy;
@@ -1778,7 +2091,7 @@ function yieldClear(g,t,target){
  const blocked=u=>u&&u!==t&&!u.finishTime&&Math.abs(u.z-t.z)<9&&
    Math.abs(u.x-clamp(u.x,Math.min(t.x,target),Math.max(t.x,target)))<
      (widths[t.type]+(u.w||widths[u.type]||2))*.5+.35;
- return !g.traffic.some(blocked)&&!blocked(g.rival)&&!g.extraRivals?.some(blocked)&&
+ return !g.traffic?.some(blocked)&&!blocked(g.rival)&&!g.extraRivals?.some(blocked)&&
    !g.streetUsers?.some(blocked)&&!g.works?.some(w=>w.start<t.z+14&&w.end>t.z)
 }
 function moveAside(g,t,dt,lights){
@@ -1815,6 +2128,7 @@ function busReturn(g,t,dt){
  const gap=t.z-g.dist,away=t.returnLane-t.x;
  const separating=gap>2&&away*(t.x-g.x)>0;
  if(t.speed<1||Math.abs(t.deflect||0)>.01)return;
+ if(!g.multi&&!g.daily&&!g.mission&&!yieldClear(g,t,t.returnLane))return;
  if(!separating&&gap>-12&&gap<Math.max(12,(g.v/3.6-t.speed)*1.4))return;
  t.deflect=0;
  t.x+=clamp(away,-dt*1.35,dt*1.35);
@@ -1832,6 +2146,7 @@ function busPullOut(g,t,dt){
  if(t.speed<1){t.lean=0;return}
  m.elapsed+=dt;
  const returning=m.elapsed>m.seconds+m.hold;
+ if(!g.daily&&!g.multi&&!g.mission&&!yieldClear(g,t,returning?m.home:m.to)){m.elapsed-=dt;t.lean=0;return}
  const p=clamp((m.elapsed-(returning?m.seconds+m.hold:0))/m.seconds,0,1);
  const a=returning?m.to:m.from,b=returning?m.home:m.to;
  t.x=a+(b-a)*p*p*(3-2*p);
@@ -1941,15 +2256,16 @@ function trafficImpact(g,t,gap,dx,width,range,drift=0){
 /* streetscape.js */
 'use strict';
 // House creative only. No third-party logos, beacons or clickable overlays.
-function paintHoarding(c,x,y,w,h,index,night){
+function paintHoarding(c,x,y,w,h,index,night,city='Bengaluru'){
  c.save();c.translate(x,y);c.scale(w/480,h/140);
  c.fillStyle='#08131d88';c.fillRect(-6,-3,498,158);
  c.fillStyle='#121b27';c.fillRect(-6,-6,492,152);
- const [base,ink,accent,head,foot]=[
+ const labels=city==='Kolkata'?[['#12343a','#fcfcf4','#ffe09a','KOLKATA','CITY OF JOY'],['#642650','#fff6dd','#ffae68','KOL RADIO','CITY LO-FI'],['#153043','#ffffff','#61eeed','SALT LAKE','DRIVE THE CITY']]:city==='Delhi'?[['#12343a','#fcfcf4','#ffe09a','DELHI','CAPITAL REGION'],['#642650','#fff6dd','#ffae68','DELHI RADIO','CITY LO-FI'],['#153043','#ffffff','#61eeed','RING ROAD','DRIVE THE CITY']]:null;
+ const [base,ink,accent,head,foot]=(labels||[
   ['#12343a','#fcfcf4','#ffe09a','ಬೆಂಗಳೂರು','BENGALURU    /    560 001'],
   ['#642650','#fff6dd','#ffae68','BLR RADIO','KANNADA LO-FI   /   76 BPM'],
   ['#153043','#ffffff','#61eeed','SILK BOARD','BEAT   00:58.34']
- ][index];
+ ])[index];
  c.fillStyle=base;c.fillRect(0,0,480,140);
  c.beginPath();c.rect(0,0,480,140);c.clip();
  c.strokeStyle=accent;c.lineWidth=6;
@@ -1963,7 +2279,7 @@ function paintHoarding(c,x,y,w,h,index,night){
      c.moveTo(a,-1);c.lineTo(a+35,-1);c.lineTo(a+74,70);c.lineTo(a+35,141);c.lineTo(a,141);c.lineTo(a+39,70);c.fill()
    }
  }
- c.fillStyle=ink;c.font=index===0?'700 51px Kannada,Arial':'italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
+ c.fillStyle=ink;c.font=index===0&&city==='Bengaluru'?'700 51px Kannada,Arial':'italic 900 54px Arial,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillText(head,20,53,310);
  c.fillStyle=accent;c.font='bold 22px Arial,sans-serif';c.fillText(foot,23,104,294);
  c.fillStyle='#fff3';c.fillRect(0,0,480,3);
  if(night){c.fillStyle='#fff1';c.fillRect(0,0,480,140)}
@@ -1987,7 +2303,8 @@ function sponsorSheet(){
  draw()
 }
 /* Bengaluru roadside art. Draw once on a palette change, then use as billboard sprites. */
-function makeStreetscape(night=false){
+function makeStreetscape(night=false,city='Bengaluru'){
+  const kol=city==='Kolkata',blr=city==='Bengaluru';
   let ctx,state;
   const PI=Math.PI,TAU=2*PI,sin=Math.sin,cos=Math.cos;
   const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
@@ -2311,13 +2628,17 @@ function makeStreetscape(night=false){
     })
   }
 
-  const shopsData=[
+  const shopsData=kol?[
+    [['TEA STALL','চায়ের দোকান','TEA & SNACKS','#a13421','#ffe486'],['SWEET SHOP','মিষ্টি','FRESH SWEETS','#15665f','#fff2cd'],['BAKERY','বেকারি','FRESH BREAD','#dc9a2d','#452314']],
+    [['FRUITS','ফল','FRESH DAILY','#456226','#f2efa6'],['GROCERY','মুদি দোকান','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ওষুধের দোকান','MEDICINES','#087767','#ffffff']],
+    [['HOTEL','ভাতের হোটেল','RICE & CURRY','#822624','#ffd87b'],['CHA','চা','MILK TEA','#492c26','#ffe5ae'],['GARAGE','গ্যারেজ','SERVICE & TYRES','#184275','#ffe38b']]
+  ]:[
     [['DARSHINI','ದರ್ಶಿನಿ','PURE VEG','#a13421','#ffe486'],['CHAI','ಚಹಾ','TEA & SNACKS','#15665f','#fff2cd'],['BAKERY','ಬೇಕರಿ','FRESH BREAD','#dc9a2d','#452314']],
     [['FRUITS','ಹಣ್ಣುಗಳು','FRESH DAILY','#456226','#f2efa6'],['SUPERMARKET','ಸೂಪರ್ ಮಾರ್ಕೆಟ್','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ಔಷಧಿ','24 HOURS','#087767','#ffffff']],
     [['TIFFIN ROOM','ತಿಂಡಿ ಮನೆ','SOUTH INDIAN','#822624','#ffd87b'],['COFFEE','ಕಾಫಿ','FILTER KAAPI','#492c26','#ffe5ae'],['GARAGE','ಗ್ಯಾರೇಜ್','SERVICE & TYRES','#184275','#ffe38b']]
   ];
   function shopBay(x,y,w,h,data,type){
-    const [name,kn,english,bg,fg]=data;
+    let [name,kn,english,bg,fg]=data;if(!blr&&!kol){name=name==='DARSHINI'?'SNACKS':name==='TIFFIN ROOM'?'DHABA':name;english=english==='FILTER KAAPI'?'FRESH COFFEE':english;}
     const top=y+47;
     // Recessed shop front, grilles, shelves and aluminium framing.
     rect(x,top-3,w,h-42,vgrad(top,h,'#28201f','#7d6246','#211d18'));
@@ -2361,9 +2682,10 @@ function makeStreetscape(night=false){
       rect(x-2,y-1,w+4,47,'#34343a');
       rect(x,y,w,43,bg);rect(x,y,w,43,vgrad(y,43,'#ffedc92a','#ffedc900','#150c193a'));
       rect(x,y,w,1,'#f9eac0');rect(x,y+42,w,1,'#f4d0a7');
-      ctx.font='700 13px "Kannada",sans-serif';
-      const hasKn=ctx.measureText('ರ').width!==ctx.measureText('ಶ').width;
-      label(hasKn?kn:english,x+w/2,y+11,hasKn?13:12,fg,w-9,hasKn?'"Kannada",sans-serif':textFont);
+      const localFont=kol?'Arial,sans-serif':'"Kannada",sans-serif';
+      ctx.font='700 13px '+localFont;
+      const hasLocal=kol?ctx.measureText('ক').width!==ctx.measureText('আ').width:blr&&ctx.measureText('ರ').width!==ctx.measureText('ಶ').width;
+      label(hasLocal?kn:english,x+w/2,y+11,hasLocal?13:12,fg,w-9,hasLocal?localFont:textFont);
       label(name,x+w/2,y+29,26,fg,w-11);
       if(night)glow(x+w/2,y+22,w*.9,38,fg,.15)
     };
@@ -2522,7 +2844,7 @@ function makeStreetscape(night=false){
       }
       if(night)glow(w/2,h-22,101,48,'#f4b263',.32)
       const [bx,by,bw]=[[26,119,197],[15,151,177],[16,263,178]][i];
-      if(!bare)paintHoarding(ctx,bx,by,bw,bw*140/480,i,night)
+      if(!bare)paintHoarding(ctx,bx,by,bw,bw*140/480,i,night,city)
     })
   }
 
@@ -2544,8 +2866,8 @@ function makeStreetscape(night=false){
         for(let k=0;k<23;k++){
           const a=TAU*k/23;line('#faefe064',1.5,386,146,386+cos(a)*110,146+sin(a)*110)
         }
-        label('BENGALURU',31,57,21,'#ffd28f',204,'Arial,sans-serif','left');
-        label('FILTER KAAPI',27,114,63,'#fff0c9',238,textFont,'left');
+        label(city.toUpperCase(),31,57,21,'#ffd28f',204,'Arial,sans-serif','left');
+        label(blr?'FILTER KAAPI':'FRESH CHAI',27,114,63,'#fff0c9',238,textFont,'left');
         label('Brewed fresh daily',33,163,17,'#ffdc9c',221,'Arial,sans-serif','left');
         const metal=grad(287,0,143,0,'#4f352a','#c6a36c','#fbdfaa','#98744b','#efdc9d','#8b5b35','#452c24');
         oval(360,184,79,13,'#55251364');
@@ -2567,7 +2889,7 @@ function makeStreetscape(night=false){
           ctx.lineTo(463,211);ctx.closePath();ctx.fillStyle=['#778f80','#376764','#1f4950','#102e3b'][j];ctx.fill()
         }
         label('WEEKEND ESCAPE',32,52,18,'#fffbd9',220,'Arial,sans-serif','left');
-        label('NANDI HILLS',28,93,52,'#ffffff',235,textFont,'left');
+        label(blr?'NANDI HILLS':kol?'ECO PARK':'INDIA GATE',28,93,52,'#ffffff',235,textFont,'left');
         for(const [x,y] of [[280,56],[306,72],[267,69]])line('#112f40',2,x-7,y-3,x,y,x+8,y-4)
       }else{
         rect(8,21,440,178,grad(0,0,440,180,'#121127','#331c54','#c43e66'));
@@ -2575,7 +2897,7 @@ function makeStreetscape(night=false){
           const x=269+k*4.6,len=(61+19*sin(k*.37))*num(.13,1);
           rect(x,110-len,2.8,len*2,k<18?'#ff749e':'#ffc2ad')
         }
-        label('BLR',27,93,105,'#cdff24',170,textFont,'left');
+        label(blr?'BLR':kol?'KOL':'DEL',27,93,105,'#cdff24',170,textFont,'left');
         label('RADIO',32,158,48,'#ffffff',185,'Arial,sans-serif','left');
         line('#d1f678',2,206,69,206,126)
       }

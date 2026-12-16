@@ -1,0 +1,86 @@
+#mini,.mapBox.trafficSplit{display:flex;align-items:stretch;background:#0c1726}
+#flowMap,.trafficSplit #flowAtlas{width:38%;height:100%;min-width:0;border-right:1px solid #ffffff24}
+#mini #miniMap{width:62%;min-width:0}
+.trafficSplit #flowAtlas{width:27%}.trafficSplit #atlas{width:73%;min-width:0}
+.flowLegend{font-size:13px;color:#c7d0da;line-height:1.5}
+.flowLegend b{color:#ffbf48}.flowLegend i{color:#ff7982;font-style:normal}.flowLegend strong{color:#52e8ff}
+.routeDiagram{height:clamp(110px,21dvh,246px);border:1px solid #ffffff29;border-radius:10px;overflow:hidden}
+#gridRoute{display:block;width:100%;height:100%}
+.gridline,.pitRow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;margin:10px 0}
+.gridline span,.pitRow b{color:var(--lime);white-space:nowrap}
+#modal .goPlaces{text-align:center;font-weight:bold;color:#f4f8ff;margin:10px 0;font-size:15px}
+.gridDirs button{line-height:1.15;gap:6px}
+.gridDirs button span{font-size:21px}
+.teamModes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.teamModes .secondary{min-height:46px;font-size:15px;line-height:1.15;gap:6px}
+.teamModes .secondary svg{width:18px;flex:none}
+#modal .mapOther{margin:13px auto 0;font-size:14px;font-weight:700;color:#b6c4d2;gap:5px;padding:6px}
+.mapOther svg{width:17px}
+#modal .pitRow{background:#ffffff0a;border:1px solid #ffffff19;border-left:4px solid #54deff;padding:11px 14px;border-radius:8px}
+#modal .pitRow.red{border-left-color:#ff6c71}
+.pitRow span{color:#bec6d1;font-size:14px}
+.pitRow em{color:white;font-style:normal;font-weight:bold}
+#modal .connect{color:var(--lime);font-weight:bold}
+#modal .roomLink{background:#070d14;border:1px solid #ffffff40;border-radius:6px;padding:10px;color:white;width:100%;user-select:all;display:block;font-size:14px}
+#modal [disabled]{opacity:.62;cursor:default}
+#modal .inviteSummary{display:flex;align-items:center;gap:10px}
+.inviteSummary img{display:block;width:37%;object-fit:contain;max-height:116px}
+.inviteSummary small{display:block;font-size:14px;line-height:1.5;color:#b8c3cf;margin-top:4px}
+#modal button[data-cmd=online]{color:#8deaff}
+#modal .matchTip{background:#162233;color:#daeaff;border-radius:10px;font-size:14px;line-height:1.45;padding:12px}
+#callout.hit{font-size:clamp(19px,min(6.1vw,4.2vh),58px)}
+@media(max-height:550px) and (orientation:landscape){#modal:is([data-panel=grid],[data-panel=online]){width:min(90vw,840px)}.routeDiagram{float:left;width:39%;height:45dvh;margin-right:15px}#modal .gridDirs{display:flex}#modal .teamModes{clear:both}#modal .mapOther{margin:5px auto 0}#modal .goPlaces{margin:5px 0}.teamModes .secondary{min-height:34px}}
+@media(max-width:415px){.gridDirs button{font-size:13px;padding:.25em}#modal .teamModes .secondary{font-size:13px}}
+.gauge{position:relative;height:4px;margin:.35rem 0 .25rem;background:#10203188;border-radius:2px}
+.gauge::after{content:"";height:8px;width:2px;position:absolute;top:-2px;left:50%;background:#fff9}
+#motion{position:absolute;top:0;height:100%;border-radius:2px}
+#motion.gaining{left:50%;background:var(--lime)}
+#motion.slowing{right:50%;background:#ff6b52}
+#jamCue{color:#ffd468}
+@media(max-width:540px){.presets:has([data-value=jam]){flex-wrap:wrap}.presets:has([data-value=jam]) button{flex:1 0 26%}}
+#modal .gridCar{display:flex;gap:10px;align-items:center;width:100%;padding:5px 10px 5px 4px;border-radius:10px;background:#1b2532;margin-bottom:10px;text-align:left}
+.gridCar img{width:66px;height:39px;object-fit:contain}
+.gridCar b{font-size:15px;flex:1}.gridCar small{display:block;font:12px Body;color:#c7d1da}
+.gridCar strong{color:var(--lime);font-size:13px}
+.carGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:.75rem 0}
+#modal .carGrid button{width:auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#182331;border:1px solid #ffffff27;border-radius:9px;min-width:0;padding:8px;gap:3px}
+#modal .carGrid button[aria-pressed=true]{border-color:var(--lime);background:#253023}
+.carGrid button img{align-self:center;width:100%;height:clamp(50px,8dvh,82px);object-fit:contain}
+.carGrid strong{font-size:14px}.carGrid span{font-size:11px;line-height:1.35;color:#c9d3da}
+@media(max-width:470px){.carGrid{grid-template-columns:repeat(2,1fr)}.gridCar img{width:48px}.gridCar b{font-size:13px}}
+@media(max-height:550px) and (orientation:landscape){.carGrid{grid-template-columns:repeat(4,1fr)}#modal[data-panel=pickCar]{width:90vw}}
+#controls #honk{position:absolute;left:calc(clamp(140px,14.3vw,270px) + 2vw);bottom:5px;height:clamp(53px,5.3vw,90px);width:clamp(53px,5.3vw,90px);border-radius:50%;font:700 clamp(12px,1.1vw,18px)/1 Cond;text-transform:uppercase}
+#controls #honk svg{height:1.6em;stroke-width:2.15}
+#controls #honk.active{background:#fed05b;color:#171405}
+#hornReply{position:absolute;left:calc(clamp(140px,14.3vw,270px) + 1.8vw);bottom:calc(clamp(53px,5.3vw,90px) + 20px);border-radius:9px 9px 9px 0;padding:7px 12px;color:white;background:#0b1118df;max-width:30vw;text-align:center;font:700 clamp(14px,1.35vw,22px)/1.15 Cond}
+#hornReply.chat{background:#ffda81;color:#151009}
+#controls [data-control=gas] span{font:700 clamp(12px,1.09vw,20px)/1.2 Cond}
+#powerInfo{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:#fff;position:relative;font:700 clamp(12px,1.16vw,18px)/1.1 Cond;letter-spacing:.035em;padding-bottom:3px}
+#powerInfo #heatLine{position:absolute;left:0;bottom:0;height:2px;background:currentColor}
+#powerInfo.warm{color:#ffd66e}#powerInfo.hot{color:#ffaea0}
+#temperature:empty{display:none}
+#temperature{font-size:.92em;background:#160f0df2;padding:2px 5px;border-radius:4px}
+@media(max-height:540px) and (min-aspect-ratio:6/5){
+ #controls #honk{left:23vw;bottom:1.5vh;width:clamp(44px,7.6vw,68px);height:clamp(44px,7.6vw,68px)}
+ #hornReply{left:23vw;bottom:calc(2.5vh + clamp(44px,7.6vw,68px));max-width:23vw}
+ #controls [data-control=gas] span{font-size:clamp(10px,1.75vw,14px)}
+ #powerInfo{font-size:11px}
+}
+@media(max-aspect-ratio:1/1){
+ #controls #honk{left:45vw;transform:translateX(-50%);bottom:2dvh;width:clamp(44px,12vw,75px);height:clamp(44px,12vw,75px);font-size:clamp(10px,3vw,15px)}
+ #hornReply{left:45vw;transform:translateX(-50%);bottom:calc(3dvh + clamp(44px,12vw,75px));max-width:28vw}
+ #controls [data-control=gas] span{font-size:clamp(11px,3.5vw,16px)}
+ #powerInfo{font-size:12px}
+ #powerInfo.hot,#powerInfo.warm{width:max-content;float:right;min-width:100%}
+ #rush .gauge{clear:both}
+}
+
+/* Keep the starting hint below the street signs and across the bonnet. */
+#race #callout.launchHint{top:55%;font-size:clamp(17px,min(3.5dvh,5.3vw),36px);background:#08111dde;padding:.22em .54em;border-radius:.22em;letter-spacing:.022em}
+.roomCarSelect input{width:100%;box-sizing:border-box;background:#111d2a;color:#fff;border:1px solid #5c697f;border-radius:8px;padding:10px;margin-top:5px;font:inherit}
+#fillBots{width:100%;margin:8px 0;padding:10px}
+#quickChat{position:absolute;top:130px;right:10px;z-index:9;pointer-events:auto}
+#quickChat button{border:1px solid #6f8095;background:#19283af2;color:#fff;border-radius:7px;padding:8px;font-weight:700;font-size:12px}
+#chatMenu{position:absolute;right:0;top:38px;width:130px;display:grid;gap:4px}
+#quickChat[hidden],#chatMenu[hidden],#roomChat[hidden],#fillBots[hidden]{display:none!important}
+#roomChat{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#0d2035e8;color:#fff;z-index:7;padding:8px 12px;border-radius:8px;max-width:70vw;font-size:12px}
