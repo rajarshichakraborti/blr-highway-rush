@@ -252,7 +252,21 @@ const roadFeed = (() => {
     // than the open highway, even with no traffic feed available.
     const builtUp=route.id==='sapa'&&['Nayandahalli','Kengeri','Mysuru','Gokulam','SAPA'].includes(name);
     const base=builtUp?1:route.theme==='country'?.58:route.theme==='airport'?.80:1;
-    const congestion=unit((.09+rush+local+(busy?.07:0)+.032*Math.sin(z/280))*base);
+    // Fictional rush-hour profiles for the game only. Keep observations
+    // from the feed untouched and report these values as estimates.
+    let district=0;
+    if(route.city==='Kolkata'){
+      if(/Howrah Station|Burrabazar|Esplanade|Gariahat|Baguiati/.test(name))
+        district=.09*peak(11.5,3.1)+.13*peak(19.1,2.6);
+      else if(/Sector V|Karunamoyee|New Town|Biswa Bangla/.test(name))
+        district=weekend?-.08*peak(10,3):.14*peak(10,1.8)+.12*peak(18.8,2.2);
+    }else if(route.city==='Delhi'){
+      district=(weekend?.06:.11)*peak(19,2.1);
+      if(/Dhaula Kuan|AIIMS|Nehru Place|Ashram/.test(name))district+=.09*peak(9.6,2.2);
+    }else if(!weekend&&/Manyata|Ecospace|Electronic City|Bellandur/.test(name)){
+      district=.11*peak(9.7,1.6)+.10*peak(18,1.6);
+    }
+    const congestion=unit((.09+rush+local+district+(busy?.07:0)+.032*Math.sin(z/280))*base);
     return {live:false,typical:false,congestion,speed:null,name,age:0}
   }
   // All playable cities share UTC+05:30 year round. UTC accessors avoid

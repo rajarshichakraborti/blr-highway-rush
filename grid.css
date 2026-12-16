@@ -84,3 +84,22 @@
 #chatMenu{position:absolute;right:0;top:38px;width:130px;display:grid;gap:4px}
 #quickChat[hidden],#chatMenu[hidden],#roomChat[hidden],#fillBots[hidden]{display:none!important}
 #roomChat{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#0d2035e8;color:#fff;z-index:7;padding:8px 12px;border-radius:8px;max-width:70vw;font-size:12px}
+#modal .liveActions{margin:0 0 10px}
+#modal .liveActions button{margin-top:0}
+#modal .liveActions [data-cmd=pasteRoom]{border-color:#c1ff2996;color:var(--lime)}
+#modal .lastRoom{display:flex;justify-content:space-between;text-align:left;width:100%;padding:11px 13px;margin:0 0 10px;border:1px solid #71deff60;background:#113042;border-radius:10px;color:#cdf8ff;font:700 15px/1.25 Body,Arial}
+.lastRoom small{display:block;margin-top:3px;color:#c1d6e0;font:400 12px/1.4 Body,Arial}
+#modal .recentGap{display:block;color:var(--lime);font:700 13px/1.4 Body,Arial;margin:8px 0}
+#modal .pitOptions{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:10px}
+#modal .pitOptions label{margin:0 0 6px}
+#modal .roomCarSelect :is(input,select){margin:0;width:100%;min-width:0;height:44px;font-size:16px}
+#modal .roomCarSelect input{user-select:text;-webkit-user-select:text}
+#modal .pitRow em,#modal .historyRace .lineItem span{overflow-wrap:anywhere}
+#modal[data-panel=waiting] .pitRow{margin:5px 0;padding:8px 9px;font-size:14px}
+#modal[data-panel=waiting] .pitRow span{font-size:12px;text-align:right;flex:1}
+#modal[data-panel=waiting] #roomInfo{font-size:14px;margin:9px 0}
+#modal[data-panel=waiting] #inviteUrl{margin-top:6px}
+#modal[data-panel=waiting] #fillBots{font-size:16px;min-height:42px;margin-bottom:0}
+#modal .roomRules summary{cursor:pointer;font:700 13px/1.3 Body,Arial;padding:12px 0;color:#c6d5e1}
+#modal[data-panel=online] .routeDiagram{height:clamp(94px,15dvh,160px)}
+@media(max-width:400px){#modal .pitOptions{grid-template-columns:1fr 1fr;gap:6px}#modal[data-panel=waiting] .pitRow span{font-size:11px}}

@@ -16,6 +16,51 @@ async function until(fn,description,ms=30000){
  while(Date.now()<deadline){try{last=await fn();if(last)return last}catch(e){last=e}await pause(150)}
  throw Error(description+' timed out; last result: '+String(last))
 }
+// Inspect actual browser hit areas after layout, including scrollable menus.
+function layout45(home){
+ const root=document.querySelector(home?'#welcome':'#race'),issues=[];
+ const stage=home?root.querySelector('.startStage'):root;
+ for(const node of new Set([document.documentElement,root,stage])){
+  if(node.scrollWidth>node.clientWidth+1)issues.push((node.id||node.className||'page')+' overflows by '+(node.scrollWidth-node.clientWidth)+'px')
+ }
+ const required=home?['#quickDrive','[data-launch=online]','#startSettings']:
+  ['#steering','[data-control=gas]','[data-control=brake]','[data-control=boost]','[data-cmd=pause]'];
+ const controls=home?[...root.querySelectorAll('button,select')]:required.map(sel=>root.querySelector(sel));
+ const visible=[];
+ for(const sel of required){
+  const el=root.querySelector(sel),r=el?.getBoundingClientRect();
+  if(!r||r.width<1||r.height<1||r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5){
+   issues.push(sel+' outside viewport '+JSON.stringify(r));continue
+  }
+  const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  if(el.disabled||!el.contains(hit))issues.push(sel+' obscured by '+(hit?.id||hit?.tagName))
+ }
+ for(const el of controls){
+  if(!el||getComputedStyle(el).visibility==='hidden')continue;
+  const r=el.getBoundingClientRect();
+  if(!r.width||!r.height)continue;
+  const name=el.id||el.dataset.launch||el.dataset.cmd||el.dataset.control||el.tagName;
+  if(r.left<-.5||r.right>innerWidth+.5)issues.push(name+' exceeds width');
+  for(const [other,b] of visible){
+   const dx=Math.min(r.right,b.right)-Math.max(r.left,b.left),dy=Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top);
+   if(dx>1&&dy>1)issues.push(name+' overlaps '+other+' by '+Math.round(dx)+'x'+Math.round(dy))
+  }
+  visible.push([name,r])
+ }
+ if(home){
+  const car=root.querySelector('.startMotor img'),r=car.getBoundingClientRect();
+  if(!car.naturalWidth||r.width<1||r.height<1||r.bottom<=0||r.top>=innerHeight)issues.push('car not visible');
+  const last=root.querySelector('.startModes button:last-child');
+  if(!last?.getClientRects().length)issues.push('missing mode buttons');
+  else if(last.getBoundingClientRect().bottom>innerHeight+1){
+   last.scrollIntoView({block:'center',behavior:'instant'});
+   const b=last.getBoundingClientRect();
+   if(b.top<0||b.bottom>innerHeight+1)issues.push('last mode unreachable');
+   root.scrollTop=0;stage.scrollTop=0;last.closest('.startModes').scrollTop=0
+  }
+ }
+ return {size:[innerWidth,innerHeight],issues}
+}
 async function main(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'rush-webgl-'));
  const server=http.createServer((req,res)=>{
@@ -49,9 +94,85 @@ async function main(){
   };
   await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
   await send('Network.setBlockedURLs',{urls:['https://api.reclaim.city/*','https://api.open-meteo.com/*','https://rajarshichakraborti.github.io/*','https://ring-rush-india.raj-chakraborti.chatgpt.site/*']});
-  await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true,screenWidth:844,screenHeight:390,screenOrientation:{type:'landscapePrimary',angle:90}});
-  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
-  await send('Page.navigate',{url:address+'/?play=webgl&car=a4&qa=1'});
+  const key=(type,code,key,windowsVirtualKeyCode)=>send('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode});
+  async function size(width,height){
+   const mobile=width<1000,portrait=height>width;
+   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height,
+    screenOrientation:{type:portrait?'portraitPrimary':'landscapePrimary',angle:portrait?0:90}});
+   await send('Emulation.setTouchEmulationEnabled',mobile?{enabled:true,maxTouchPoints:2}:{enabled:false})
+  }
+  async function open(query){
+   const url=address+'/?qa=1&'+query;
+   await send('Page.navigate',{url});
+   await until(()=>evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"&&typeof mode!=="undefined"'),'load '+query);
+   await evaluate('document.fonts.ready.then(()=>true)')
+  }
+  async function press(selector,mobile){
+   const pt=await evaluate('(()=>{const el=document.querySelector('+JSON.stringify(selector)+');'+
+    'el.scrollIntoView({block:"nearest",behavior:"instant"});const b=el.getBoundingClientRect();'+
+    'const x=b.left+b.width/2,y=b.top+b.height/2;return el.contains(document.elementFromPoint(x,y))?{x,y}:null})()');
+   assert.ok(pt,selector+' must be clickable');
+   if(mobile){
+    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...pt,id:1}]});
+    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   }else{
+    for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{...pt,type,button:'left',clickCount:1})
+   }
+  }
+  // Capture only the public game in a temporary profile on the loopback server.
+  async function frame45(label){
+   if(process.env.GITHUB_ACTIONS!=='true')return;
+   assert.equal(await evaluate('location.origin'),address);
+   const [width,height]=await evaluate('[innerWidth,innerHeight]');
+   const clip={x:0,y:0,width,height,scale:Math.min(1,800/Math.max(width,height))};
+   const shot=await send('Page.captureScreenshot',{format:'jpeg',quality:55,clip,captureBeyondViewport:false});
+   assert.ok(shot.data.startsWith('/9j/')&&shot.data.length>3000,label+' JPEG missing');
+   for(let i=0;i<shot.data.length;i+=8000)console.log('RUSH45_'+label+' '+shot.data.slice(i,i+8000))
+  }
+  const detail=async()=>assert.deepEqual(await evaluate('[visualStyle,prefs.carLook,activeCarLook()]'),['3d','detail','detail']);
+  for(const [width,height] of [[1360,900],[1280,720],[390,844],[360,740],[844,390]]){
+   const label=width+'x'+height,mobile=width<1000;
+   await size(width,height);
+   await open('viewport='+label);
+   await until(()=>evaluate("!document.querySelector('#welcome').hidden&&document.querySelector('#welcome .startMotor img')?.naturalWidth>0"),label+' home');
+   await pause(550); // Let the entrance animation settle before measuring.
+   if(width===1360||width===390)await frame45(width===1360?'HOME_DESKTOP':'HOME_PORTRAIT');
+   const checkLayout=async home=>{
+    const report=await evaluate('('+layout45.toString()+')('+home+')');
+    assert.deepEqual(report.size,[width,height],label+' actual CSS viewport');
+    assert.deepEqual(report.issues,[],label+(home?' home':' drive'))
+   };
+   await checkLayout(true);await detail();
+   // Observe the countdown inside the real click event, before the first
+   // animation frame. Wall-clock assertions would depend on GPU speed.
+   await evaluate("document.querySelector('#welcome').addEventListener('click',()=>{window.__rushReady=[mode,g?.quickStart,g?.wait,document.querySelector('#callout').textContent]},{once:true})");
+   await press('#quickDrive',mobile);
+   const ready=await until(()=>evaluate('window.__rushReady'),label+' Quick drive');
+   assert.deepEqual(ready,['count',true,.72,'Ready'],label+' short countdown');
+   await until(()=>evaluate("mode==='drive'&&g.awaitThrottle&&document.querySelector('#world').dataset.renderer==='webgl2'"),label+' WebGL 2 launch',45000);
+   assert.deepEqual(await evaluate('[g.time,g.dist,prefs.view]'),[0,0,'chase']);
+   await checkLayout(false);
+   await key('rawKeyDown','KeyW','w',87);
+   await until(()=>evaluate('g.time>0&&g.v>6&&g.dist>.25'),label+' movement',45000);
+   await key('keyUp','KeyW','w',87);
+   await press('#race [data-cmd=pause]',mobile);
+   await until(()=>evaluate("mode==='paused'&&panel==='pause'&&modal.open"),label+' pause');
+   await press('#modal [data-cmd=home45]',mobile);
+   await until(()=>evaluate("mode==='home'&&!modal.open&&!document.querySelector('#welcome').hidden&&g===null"),label+' main menu');
+   assert.deepEqual(errors,[],label+' uncaught exceptions');
+   console.log('PASS Quick drive, movement, pause and main menu '+label);
+   if(width===1360)await evaluate("storage.set('visualStyle','standard');storage.set('carLook','legacy')")
+  }
+  // Old bookmarks may still choose a car, but cannot restore a retired skin.
+  for(const query of ['play=cinematic&look=legacy','play=sunset&look=original','play=3d&car=city&look=original']){
+   await open(query);
+   await until(()=>evaluate("!!document.querySelector('[data-cmd=gridGo]')"),query+' grid');
+   await detail();
+   await evaluate("changePref('visualStyle','cinematic');changePref('carLook','original')");
+   await detail()
+  }
+  await open('play=webgl&car=a4&look=original');
+  await detail();
   await until(()=>evaluate("document.querySelector('[data-cmd=gridGo]')!==null"),'A4 starting grid');
   assert.equal(await evaluate('cars.length'),15);assert.equal(await evaluate('cars[ci].id'),'a4');
   assert.equal(await evaluate('prefs.view'),'cockpit');assert.equal(await evaluate('prefs.carLook'),'detail');
@@ -61,7 +182,6 @@ async function main(){
   await until(()=>evaluate("document.querySelector('#world')?.dataset.renderer==='webgl2'"),'actual WebGL 2 renderer',45000);
   assert.equal(await evaluate('g.a4Sim'),true);
   assert.equal(await evaluate('g.stats.map.stage'),1);
-  const key=(type,code,key,windowsVirtualKeyCode)=>send('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode});
   await key('rawKeyDown','KeyW','w',87);
   await until(()=>evaluate('g.v>12&&g.dist>2'), 'Audi keyboard acceleration',45000);
   // Candidate frame evidence: only the public game, no account or user data.
@@ -80,7 +200,7 @@ async function main(){
   await evaluate("command('camera')");
   assert.equal(await evaluate('prefs.view'),'chase');
   const carshot=await send('Page.captureScreenshot',{format:'png'});
-  await evidence('chase');
+  await evidence('chase');await frame45('CHASE');
   assert.ok(carshot.data.length>10000,'chase frame should not be empty');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true,screenWidth:390,screenHeight:844,screenOrientation:{type:'portraitPrimary',angle:0}});
   await pause(800);
@@ -91,6 +211,7 @@ async function main(){
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await until(()=>evaluate("!held('gas')"),'touch release');
   await evaluate("command('settings')");
+  assert.equal(await evaluate("document.querySelectorAll('#modal [data-pref=visualStyle],#modal [data-pref=carLook]').length"),0);
   assert.equal(await evaluate("!!document.querySelector('[data-cmd=gyroEnable]')"),true);
   assert.equal(await evaluate("document.querySelectorAll('[data-pref=gyroSensitivity]').length"),3);
   await evaluate("changePref('hudStyle','full')");assert.equal(await evaluate("document.querySelector('#race').classList.contains('immersive')"),false);

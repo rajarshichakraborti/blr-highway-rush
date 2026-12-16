@@ -33,20 +33,39 @@ function brakeForce(g){
 // A4 road mode: front tyres share lateral and longitudinal demand. A
 // longitudinal load transfer calculation puts less weight on the driven axle
 // on launch, unlike an AWD car. Existing competition rules use the legacy map.
-function a4Traction(g,requested){
+// Hydraulic brakes have immediate bite, then build to the existing tyre
+// limit. Letting either pedal go cuts the command immediately. Boost, brake
+// assist and service-stop limits retain their priority over pedal smoothing.
+function pedalForce(g,requested,dt){
+ const s=g.chassis;
+ if(!s||!dt)return requested;
+ const gas=requested>0&&!g.brake&&!g.boost;
+ s.throttle=gas?1-(1-s.throttle)*Math.exp(-dt*(prefs.drive===0?17:prefs.drive===2?36:24)):0;
+ s.brake=g.brake?1-(1-s.brake)*Math.exp(-dt*38):0;
+ if(g.brake&&requested<0){
+   const bite=.69+.31*s.brake;
+   if(g.brakeUse!=null)g.brakeUse*=bite;
+   return requested*bite
+ }
+ return gas?requested*(.66+.34*s.throttle):requested
+}
+function a4Traction(g,requested,dt){
  if(!g.a4Sim&&!g.roadSim)return requested;
+ requested=pedalForce(g,requested,dt);
  if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
  const gravity=9.81,mu=gripLimit(g)/gravity;
- const wheelbase=2.808,cg=g.car.weight>2000?.69:.54,staticFront=g.car.axle==='RWD'?.50:g.car.axle==='AWD'?.54:.59;
+ const s=g.chassis,wheelbase=s?.wheelbase??2.808,cg=s?.height??(g.car.weight>2000?.69:.54);
+ const allDriven=g.car.axle==='AWD'||g.car.axle==='4×4';
+ const staticFront=s?.front??(g.car.axle==='RWD'?.50:allDriven?.54:.59);
  const target=requested/3.6;
- const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
+ const frontLoad=clamp(staticFront-(s?.transfer??(cg/wheelbase*target/gravity)),.38,.73);
  const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
-   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-staticFront:staticFront);
- const driven=g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(allDriven?1:g.car.axle==='RWD'?1-staticFront:staticFront);
+ const driven=allDriven?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
  const combined=mu*gravity*driven;
  const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
  // The small floor models controlled wheelspin/trailing throttle rather than
- // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
+ // an abrupt cut at the friction limit. Only unranked road drives use this.
  const capped=Math.min(target,Math.max(.24,available));
  g.a4TractionLoss=clamp(1-capped/Math.max(.01,target),0,1);
  return capped*3.6
@@ -80,8 +99,12 @@ function tunedForce(g,ratio){
 // This leaves the maximum steering force and both tyre limits untouched.
 function cityShoulder(g){
  const r=g.route;if(!r||g.daily||g.tharRun||r.deck||!(r.urban||r.theme==='local'))return 0;
- if(g.path?.features?.some(f=>g.dist>f.from-8&&g.dist<f.to+8)||g.works?.some(w=>g.dist>w.start-10&&g.dist<w.end+10))return 0;
- return .86;
+ // Narrow the shoulder before a bridge or works instead of snapping a
+ // driver on the kerb back into traffic when the paved strip disappears.
+ let clearance=16;
+ for(const f of g.path?.features||[])clearance=Math.min(clearance,Math.max(f.from-g.dist,g.dist-f.to)-8);
+ for(const w of g.works||[])clearance=Math.min(clearance,Math.max(w.start-g.dist,g.dist-w.end)-10);
+ return .86*Math.max(0,clearance)/16;
 }
 function steeringGain(g){
  const feel=typeof steeringFeel==='undefined'?'responsive':steeringFeel;
@@ -118,6 +141,27 @@ function brakeSlide(g,dt,input,desired,cap,assist){
  }
  return Math.abs(slide)
 }
+// A single, speed-sensitive steering rack. Countersteering first unwinds
+// the previous lock, then eases into the new direction. Releasing a stick
+// must produce zero, not a tiny residual input that defeats tyre damping.
+function rack(g,dt,input,response){
+ const s=g.chassis,turn=Math.abs(input),opposite=input*g.steer<0;
+ const city=clamp((170-g.v)/95,0,1);
+ const feel=steeringGain(g);
+ const target=input*(1+.095*feel*(1-turn));
+ const unwind=opposite?1.72:turn<.001?1.93:1;
+ const rate=response*unwind*(1+.135*city+.10*feel*(1-turn));
+ g.steer+=(target-g.steer)*(1-Math.exp(-rate*dt));
+ if(!turn&&Math.abs(g.steer)<.0003)g.steer=0;
+ // Acceleration moves weight off the front wheels, braking loads them.
+ // Clamp collision spikes and use the damped load for both powered axles.
+ const tilt=clamp((g.longG||0)*s.height/s.wheelbase,-.185,.14);
+ s.transfer+=(tilt-s.transfer)*(1-Math.exp(-dt*14));
+ const coast=clamp(1-turn/.12,0,1);
+ s.centre+=(coast-s.centre)*(1-Math.exp(-dt*(coast>s.centre?32:48)));
+ const correction=input*g.vx<0?Math.min(1,turn*2.3):0;
+ s.reversal+=(correction-s.reversal)*(1-Math.exp(-dt*30))
+}
 function handleCar(g,dt,profile,ratio,input,throttle){
  const speed=g.v/3.6, i=Math.floor(g.dist), limit=gripLimit(g);
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
@@ -140,7 +184,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const reversing=input*g.steer<0;
  const response=(9.6+2.1*bite)/(1+ratio*.93)*(heavy?.89:1)*
    (1+steeringGain(g)*(reversing?.48:input?.24:.23));
- g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
+ const chassis=g.chassis;
+ if(chassis)rack(g,dt,input,response);
+ else g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=steeringDemand(g,speed,profile);
  // Abrupt reversal and lift off transfer weight to the front axle.
@@ -153,8 +199,11 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  g.brakeUse=null;
  const frontUse=clamp(brake+(.55-.135*bite)*gain*(push?1:rear?.15:.48)*load*power,0,brake?.99:.86);
  const rearUse=clamp(.83*brake+.66*gain*(rear?1:push?.08:.57)*load*power,0,.9);
- const capF=limit*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
- const capR=limit*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
+ // Use a modest fraction of the longitudinal weight shift. At full
+ // braking the ellipse already accounts for most of the available grip.
+ const shift=chassis?chassis.transfer*(1-.65*brake):0;
+ const capF=limit*(1-.63*shift)*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
+ const capR=limit*(1+.63*shift)*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
  // As the rear-drive car comes off power, the loaded front axle briefly
  // tightens the line. This only acts while the driver is turning into a bend.
  const trail=rear&&!drive&&input*demand>0?g.transfer*.22:0;
@@ -182,10 +231,23 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const settle=heavy?4.7:rear?10.5:8.1;
  g.bodyRoll=lean+((g.bodyRoll||0)-lean)*Math.exp(-settle*dt);
  const force=clamp(actual-demand,-15,15);
- const resistance=(g.assist?(input?1.85:7.3):input?1.66:4.85)*(1-.46*g.over)*(1-.26*slide);
+ const settleGrip=(1-.46*g.over)*(1-.26*slide);
+ const resistance=chassis?
+   ((g.assist?1.85:1.66)+(g.assist?6.05:4.38)*chassis.centre+3.86*chassis.reversal)*settleGrip:
+   (g.assist?(input?1.85:7.3):input?1.66:4.85)*settleGrip;
  const slipSide=g.yaw*load*22*(1-.78*slide);
  const drift=clamp(demand,-14,14)*(g.assist?.037:.105)*load*(1-.47*bite);
- g.vx+=dt*((force+slipSide-drift)-resistance*g.vx);
+ // Integrate linear tyre resistance in seconds. Distinct return damping
+ // arrests the old lateral velocity before a rapid lane change reverses it.
+ const lateralStep=chassis?-Math.expm1(-resistance*dt)/resistance:dt;
+ g.vx+=lateralStep*((force+slipSide-drift)-resistance*g.vx);
+ if(chassis){
+   const frontLoad=Math.hypot(front/limit,frontUse),rearLoad=Math.hypot(back/limit,rearUse);
+   const usage=Math.max(frontLoad,rearLoad);
+   chassis.usage+=(usage-chassis.usage)*(1-Math.exp(-dt*13));
+   const pressed=g.v>48&&Math.abs(g.steer)>.19&&chassis.usage>.93;
+   chassis.gripTime=clamp(chassis.gripTime+(pressed?dt:-dt*1.5),0,.44);
+ }
  if(speed<4)g.vx*=Math.exp(-(4-speed)*dt*2.8);
  g.vx=clamp(g.vx,-8,8);g.x+=g.vx*dt;
  g.v=Math.max(0,g.v-dt*(g.under*24+g.over*29+Math.max(0,Math.abs(demand)-limit)*2.4));
@@ -224,6 +286,8 @@ function gripHUD(g){
    s='Front traction limited';kind='slip'
   }else if(next.best<g.v+4&&next.target<g.v-1){
    s=(next.dir<0?'Left':'Right')+' · Brake to '+next.target;kind='caution'
+  }else if(g.chassis?.gripTime>.25&&!g.brake){
+   s=g.wetness>.5||prefs.rain?'Wet road · ease off':'Grip limit · ease off';kind='caution'
   }
  }
  if(el.textContent!==s)el.textContent=s;

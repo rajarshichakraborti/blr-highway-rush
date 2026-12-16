@@ -24,7 +24,7 @@ const cinema=(()=>{
  }
  // Reuse one small, road-width texture. It stores an overlay rather than an
  // opaque road so the deck colours, shadows and weather can still vary.
- function asphalt(lanes,grain){
+ function asphalt(lanes,grain,wet){
   const rnd=generator(19742+lanes),w=512,h=512,span=3.65*lanes+.98;
   return makeTile(w,h,c=>{
    const image=c.createImageData(w,h),pixels=image.data;
@@ -35,18 +35,33 @@ const cinema=(()=>{
     const wear=Math.max(0,1-Math.abs(track-.81)*1.86);
     const verge=Math.max(0,1-edge*.82);
     const line=(rnd()-.5)*.057;
-    const seam=Math.min(1,Math.abs((m-.49)%3.65)*14);
+    const fromLine=Math.abs((m-.49)%3.65);
+    const seam=Math.min(1,Math.min(fromLine,3.65-fromLine)*14);
+    const crown=1-clamp((track-.55)*1.4,0,1);
     let streak=0;
     for(let y=0;y<h;y++){
      streak=.904*streak+.096*(rnd()-.5);
      const scatter=grain?grain[y*w+x]*.029+(rnd()-.5)*.095:(rnd()-.5)*.28;
-     const level=scatter+streak*.59+line-wear*.162-verge*.31-(1-seam)*.19;
+     // Rain fills the wheel channels. Broken longitudinal highlights
+     // retain the same world positions when braking or changing camera.
+     const film=wet?(.21*wear-.13*crown+.056*Math.sin(.29*x+.054*y+streak))*(.72+.28*Math.cos(y*.02454+x*.072)):0;
+     const level=scatter*(wet?.62:.90)+streak*.51+line-wear*.16-verge*.38-(1-seam)*.19+film;
      const i=(y*w+x)*4;
      pixels[i]=level>0?163:7;pixels[i+1]=level>0?168:13;
      pixels[i+2]=level>0?172:25;pixels[i+3]=Math.abs(level)*255
     }
    }
    c.putImageData(image,0,0);
+   // Narrow repairs run between the tyre paths, breaking into short
+   // offshoots. The repeating tile also carries subtle edge drainage.
+   for(let lane=0;lane<lanes;lane++){
+     let x=(.49+(lane+.5)*3.65)*w/span,y=(.15+.28*rnd())*h;
+     c.strokeStyle=wet?'#a9d5ea38':'#0a101f55';c.lineWidth=.8;c.beginPath();c.moveTo(x,y);
+     for(let j=0;j<19;j++){x+=(rnd()-.5)*6;y+=3+5*rnd();c.lineTo(x,y);
+      if(j%7===3){c.lineTo(x+(rnd()-.5)*14,y+9);c.moveTo(x,y)}
+     }
+     c.stroke()
+   }
    // Short tar joints, repairs and flecks of exposed aggregate. All marks
    // stay faint so a repair cannot be mistaken for a gameplay pothole.
    for(let j=0;j<23;j++){
@@ -94,8 +109,13 @@ const cinema=(()=>{
   const high=typeof visualStyle!=='undefined'&&(visualStyle==='3d'||visualStyle==='cinematic');
   if(high&&!surface)loadSurface();
   const grain=high?aggregate:null;
-  if(paving?.lanes!==g.route.lanes||paving.grain!==grain)paving={lanes:g.route.lanes,grain,tile:asphalt(g.route.lanes,grain)};
-  if(g.night&&!beams)beams=lowBeams();
+  const wet=!!prefs.rain;
+  if(paving?.lanes!==g.route.lanes||paving.grain!==grain||paving.wet!==wet)
+    paving={lanes:g.route.lanes,grain,wet,tile:asphalt(g.route.lanes,grain,wet)};
+  const litRoad=g.night||wet;
+  if(litRoad&&!beams)beams=lowBeams();
+  const damaged=litRoad&&g.damage?.total>0&&typeof rushFeel!=='undefined';
+  const left=damaged?rushFeel.lamp(g,-1):1,right=damaged?rushFeel.lamp(g,1):1;
   const visible=Math.min(dh,h-top),length=b.z-a.z;
   const count=Math.ceil(visible/(scale>.86?7:12)),step=visible/count;
   const sourceY=((32-b.z%32)%32)*16;
@@ -116,18 +136,94 @@ const cinema=(()=>{
     c.globalAlpha=amplitude;
     c.drawImage(paving.tile,0,sourceY+start*length*16,512,(finish-start)*length*16,centre-sz*.5,y,sz,size)
    }
-   if(g.night&&m>2.9){
+   if(litRoad&&m>2.9){
     const z=m-(start+finish)*length*.5;
-    const axis=w*.5+(g.x-camX+aim*z)*u;
+    const axis=w*.5+(g.x-camX+aim*z+(right-left)*(.48+.044*z))*u;
     const x1=Math.max(0,centre-sz*.5,axis-12*u),x2=Math.min(w,centre+sz*.5,axis+12*u);
     if(x2>x1){
-     c.globalAlpha=1;
+     c.globalAlpha=(left+right)*.5*(g.night?1:.34);
      c.drawImage(beams,96+8*(x1-axis)/u,4*(52-m+start*length),8*(x2-x1)/u,4*(finish-start)*length,x1,y,x2-x1,size)
     }
    }
    start=finish;y=next
   }
   c.globalAlpha=1
+ }
+ // A single reusable ambient occlusion tile follows wheel contact, not
+ // body roll or the shake of the chase camera. A second, directional
+ // shadow is the actual vehicle's silhouette projected away from the sun.
+ // No per-frame readbacks, blurs or offscreen allocations.
+ let patch;
+ const masks=new WeakMap();
+ function contact(c,g,car,x,y,w,h,day,cast,quality){
+   if(!(w>0&&h>0))return;
+   if(!patch)patch=makeTile(192,64,(q,W,H)=>{
+    const pixels=q.createImageData(W,H);
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+      const dx=Math.abs((i+.5)/W-.5)*1.64,dz=((j+.5)/H-.5)*.48;
+      const a=Math.max(0,dx-.31),b=Math.max(0,Math.abs(dz+.036)-.038);
+      const shade=Math.exp(-23*a*a-151*b*b);
+      const tyre=Math.exp(-(((dx-.4)/.091)**2+((dz-.025)/.038)**2));
+      const k=(i+j*W)*4;pixels.data[k+2]=11;
+      pixels.data[k+3]=Math.round(246*Math.min(1,shade*.83+tyre*.72))
+    }
+    q.putImageData(pixels,0,0)
+   });
+   if(quality&&!g.night&&!prefs.rain&&car?.naturalWidth){
+     let mask=masks.get(car);
+     if(!mask){
+       mask=makeTile(144,108,(q,W,H)=>{
+         q.translate(0,H);q.scale(1,-1);q.drawImage(car,0,0,W,H);
+         q.globalCompositeOperation='source-in';q.fillStyle='#060d1b';q.fillRect(0,0,W,H)
+       });
+       masks.set(car,mask)
+     }
+     const shadow=cast?.some(f=>g.dist>=f.start&&g.dist<=f.end&&g.half-g.x*f.dir<f.reach)
+       ||cast?.overhead?.some(f=>Math.abs(g.dist-f.mid)<10);
+     const direction=g.route.reverse?1:-1;
+     c.save();
+     c.globalAlpha=shadow?.08:day?.26:.35;
+     c.translate(x,y);c.transform(1,0,direction*(day?.3:.67),day?.17:.26,0,0);
+     c.drawImage(mask,-w*.5,0,w,h);
+     c.restore()
+   }
+   c.drawImage(patch,x-w*.82,y-w*.265,w*1.64,w*.48)
+ }
+ // Reflectors are projected at fixed distances, with a short motion trail
+ // following the real bend into the distance. Fade the trail for calm mode.
+ function studs(c,g,a,project,half,day,motion){
+   const z=a.z-g.dist;
+   if(z>54||z<-1.6||a.u<3)return;
+   const strength=motion*clamp((g.v-54)/121,0,1),len=.11+strength*1.04;
+   const b=project(a.z+len);
+   if(b.y>=a.y)return;
+   const dark=g.night||prefs.rain;
+   const fill=dark?'#ffdf94':day?'#f9df91':'#ffc57c';
+   const width=Math.max(1,a.u*.108),height=Math.max(1,a.u*.04);
+   for(const sign of [-1,1]){
+     const centre=sign*(half-.18),x=a.x+centre*a.u;
+     if(x<-width||x>W+width)continue;
+     if(strength>.02)strip(a,b,centre-.043,centre+.043,dark?'#ffe3b28a':'#fff0cc5c');
+     c.fillStyle='#1a1d29';c.fillRect(x-width*.71,a.y-height*.8,width*1.42,height*1.6);
+     c.fillStyle=fill;c.fillRect(x-width*.5,a.y-height*.75,width,height);
+     if(dark&&width>2)c.drawImage(exposure.warm,x-width*2.4,a.y-height*2,width*4.8,height*4)
+   }
+ }
+ // Keep the driver's sightline clear. Side details follow perspective
+ // rays from the next bend. Distance alone sets phase for pause/replay.
+ function speed(c,g,w,h,vanish,hor,velocity,surge,scale,pixel){
+   const k=clamp((velocity-.64)*.86+surge*.51,0,1);
+   if(!k)return;
+   const fx=clamp(vanish,w*.27,w*.73);
+   c.save();c.globalCompositeOperation='lighter';
+   for(let j=0;j<(scale>.8?26:14);j++){
+     const t=(j*.61803+g.dist*.022)%1,xx=j%2?w-fx:-fx,yy=h*(.21+(j*.753)%1*.72)-hor;
+     const reach=.64-.12*surge+t*t*.52,tail=reach+.014+k*(.05+.14*t);
+     c.globalAlpha=k*(.084+.22*surge)*Math.sin(t*Math.PI);
+     c.strokeStyle=j%3===0?(g.night?'#ffc764':'#ffdbac'):'#bfe5ff';c.lineWidth=pixel*(j%4===0?3.2:1.24);
+     c.beginPath();c.moveTo(fx+xx*reach,hor+yy*reach);c.lineTo(fx+xx*tail,hor+yy*tail);c.stroke()
+   }
+   c.restore()
  }
  function palette(g,day){
   return g.night?'night':prefs.rain?'rain':day?'day':'sunset'
@@ -323,9 +419,9 @@ const cinema=(()=>{
   c.save();
   const k=palette(g,day),key=[k,w,h,!!prefs.rain].join('/');
   if(lit?.key!==key){
-   const colours=k==='night'?['#334f98','#556ebb','#7478af','#35446f']:
-    k==='rain'?['#415f84','#7690a4','#687b8e','#405168']:
-    day?['#5882aa','#e19752','#c48e69','#46587c']:['#714886','#f88041','#ee9956','#514279'];
+   const colours=k==='night'?['#244785','#5c77ae','#8b86a4','#315575']:
+    k==='rain'?['#395e81','#7ca5b4','#7b8790','#364f65']:
+    day?['#4b83a7','#dfb67e','#aa9083','#42667b']:['#674782','#ef9552','#e09764','#475074'];
    lit={key,tint:ramp(c,0,0,0,h,colours)}
   }
   c.globalCompositeOperation='soft-light';c.fillStyle=lit.tint;
@@ -333,5 +429,5 @@ const cinema=(()=>{
   if(scale>.76)bloom(c,w,h,g.night,day,prefs.rain);
   c.restore()
  }
- return {sky,distance,shadows,shadowBand,leafBand,bodyShade,pavement,finish}
+ return {sky,distance,shadows,shadowBand,leafBand,bodyShade,pavement,contact,studs,speed,finish}
 })();

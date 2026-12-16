@@ -32,16 +32,17 @@ const grid=(()=>{
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
   sheet(online?'Live multiplayer':'Race setup',
+   (online?'<div class="teamModes liveActions">'+btn('pasteRoom',icon('linkIcon')+'Join with link')+btn('multiHistory',icon('trophy')+'Race results')+'</div>'+(typeof duel!=='undefined'&&duel.lastButton?duel.lastButton():''):'')+
    (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="league">'+icon('leagueIcon')+'<span>Office League<small>Race on your own time · weekly standings</small></span>'+icon('next')+'</button>':'')+
-   '<div class="gridline"><b>'+r.name+(typeof visualStyle!=='undefined'&&visualStyle==='3d'?' · 3D':'')+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
+   '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
    (typeof engineRoom==='undefined'?'':engineRoom.button())+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
    '<p class="goPlaces">'+r.stops[0]+' → '+(r.loop?'via '+r.stops[1]:r.stops.at(-1))+'</p>'+
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
-   (online?'<p>Invite friends to race the full sprint. Players choose their own stock race cars in the lobby. The route, traffic and weather are shared. Everyone taps Ready to start together.</p>'+
+   (online?'<p class="note">Choose a format to create a private room. Share one link. Everyone picks a car and taps Ready.</p>'+
      '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
-     '<p class="note">Share one invite link with your friends. Individual races rank by time; team races combine times. Contacts +3s, red lights +5s.</p>'+
+     '<p class="note">Everyone gets the same weather and traffic. Teams combine times. Hits +3s · red lights +5s.</p>'+
      btn('practice','Practise with AI')+btn('backMenu','Back to main menu'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
      (density==='empty'&&!bots?'<p class="matchTip">Practise a drift. Build speed, steer and tap Brake. Release it and steer the other way to catch the slide.</p>':'')+
@@ -132,24 +133,71 @@ const duel=(()=>{
    }).join('')
  }
  const historyKey='multiplayerBoardsV1';
+ // Keep only public race settings, the local driver's slot and displayed
+ // standings. A repeat creates a fresh room. Neither the old invite nor the
+ // player's credential ever enters the saved result or shared summary.
+ function recent(){
+   const list=storage.get(historyKey,[]);
+   return Array.isArray(list)?list.filter(v=>v&&Array.isArray(v.results)).slice(0,12):[]
+ }
+ function setupOf(d){
+   return {track:d.track,car:d.self.car??d.car,reverse:!!d.reverse,hour:d.hour,rain:!!d.rain,contact:!!d.contact,size:d.size,format:team(d)?'team':'individual'}
+ }
+ function validSetup(t){
+   return t&&Number.isInteger(t.track)&&routes[t.track]&&Number.isInteger(t.car)&&cars[t.car]&&Number.isInteger(t.hour)&&t.hour>=0&&t.hour<24&&
+     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&t.format==='team')&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
+ }
+ function bestTime(setup,records){
+   const times=records.filter(r=>r.setup&&Object.keys(setup).every(k=>r.setup[k]===setup[k])).map(r=>r.results.find(p=>p.me)?.seconds).filter(t=>Number.isFinite(t)&&t>0);
+   return times.length?Math.min(...times):null
+ }
+ function compare(previous,seconds){
+   if(!Number.isFinite(seconds))return '';
+   if(!previous)return 'First time on this setup';
+   const gap=Math.round(seconds*100)-Math.round(previous*100);
+   return !gap?'Matched your recent best':(Math.abs(gap)/100).toFixed(2)+'s '+(gap<0?'faster than':'off')+' your recent best'
+ }
  function rememberBoard(s){
    const d=s.d;if(!s.complete||s.savedBoard)return;s.savedBoard=true;
-   const recent=storage.get(historyKey,[]);const records=Array.isArray(recent)?recent.filter(x=>x?.id!==d.start+'-'+(d.round||1)):[];
-   records.unshift({id:d.start+'-'+(d.round||1),date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,
-    results:ranked(d).filter(({p})=>p).map(({p,i})=>({name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot}))});
-   storage.set(historyKey,records.slice(0,12))
+   const id=d.start+'-'+(d.round||1),records=recent().filter(x=>x.id!==id),setup=setupOf(d);
+   const results=ranked(d).filter(({p})=>p).map(({p,i})=>({name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot,me:i===d.me}));
+   const seconds=results.find(p=>p.me)?.seconds;
+   const comparison=compare(bestTime(setup,records),seconds);
+   s.board={id,date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
+   storage.set(historyKey,[s.board,...records].slice(0,12))
  }
- function history(){
-   const saved=storage.get(historyKey,[]),records=Array.isArray(saved)?saved:[];
+ function lastSetup(){
+   const t=recent().find(r=>validSetup(r.setup))?.setup;
+   return t&&{track:t.track,car:t.car,reverse:t.reverse,hour:t.hour,rain:t.rain,contact:t.contact,size:t.size,format:t.format}
+ }
+ function lastButton(){
+   const t=lastSetup();if(!t)return '';
+   return '<button class="lastRoom" data-cmd="repeatRoom"><span>Host last setup<small>'+esc(routes[t.track].name)+' · '+(team(t)?'2 vs 2':t.size+' drivers')+' · '+(t.contact?'Contact on':'Ghost')+'</small></span>'+icon('next')+'</button>'
+ }
+ function pastRaces(){
+   const records=recent();
    panel='multiHistory';
-   sheet('Multiplayer race results',(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
-     (Array.isArray(r.results)?r.results.map((p,i)=>'<div class="lineItem"><span>'+String(i+1)+'. '+esc(p.name)+(p.bot?' · Bot':'')+'<small>'+esc(p.car)+'</small></span><strong>'+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')+'</strong></div>').join(''):'')+'</div>').join(''):'<p>No completed multiplayer races on this device yet. Create an invite and finish a race to save the standings automatically.</p>')+
-     '<p class="note">Live times update inside each invite race. Completed room standings stay on this device; no private room names are posted to a public board.</p>'+btn('close','Done',true))
+   sheet('Multiplayer race results',lastButton()+(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+     (r.comparison?'<small class="recentGap">'+esc(r.comparison)+'</small>':'')+
+     r.results.map((p,i)=>'<div class="lineItem"><span>'+String(i+1)+'. '+esc(p.name)+(p.me?' · You':p.bot?' · Bot':'')+'<small>'+esc(p.car)+'</small></span><strong>'+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')+'</strong></div>').join('')+'</div>').join(''):'<p>Finish a live race to see your standings and compare runs on the same setup.</p>')+
+     '<p class="note">The last 12 races stay on this device. Comparisons use the same route, direction, car, conditions and race format.</p>'+btn('newRoom','New multiplayer race',true)+btn('close','Done'))
  }
-
+ function parseInvite(value){
+   let id=String(value||'').trim();
+   if(!/^[a-f0-9]{32}$/i.test(id)){
+     try{const url=new URL(id);if(!['http:','https:'].includes(url.protocol))return '';id=url.searchParams.get('room')||''}catch{return ''}
+   }
+   return /^[a-f0-9]{32}$/i.test(id)?id.toLowerCase():''
+ }
+ function pasteInvite(){
+   panel='invite';
+   sheet('Join a race','<label class="roomCarSelect">Private room link or code<input id="pasteRoom" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your friend’s invite"></label><p class="note" id="pasteInfo" role="status">Check the invite before joining. You can also watch without taking a seat.</p>'+btn('openInvite','Continue',true)+btn('online','Back to multiplayer'))
+   const input=$('#pasteRoom');input.focus();
+   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();action('openInvite')}})
+ }
  const aliasOf=v=>String(v||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,18);
  const series=d=>d.players.map((p,i)=>({i,score:(d.series?.[i]||0)+(p?.done&&d.players.every(q=>q?.done)?d.size-d.players.filter(q=>q&&total(q)<total(p)).length:0)})).sort((a,b)=>b.score-a.score);
- function seriesHTML(d){return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+name(i,d)+'</span><b>'+score+' pts</b></div>').join('')}
+ function seriesHTML(d){return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+esc(name(i,d))+'</span><b>'+score+' pts</b></div>').join('')}
 
  function boot(id){
    if(!/^[a-f0-9]{32}$/.test(id))return failed('This invite looks incomplete.');
@@ -157,10 +205,10 @@ const duel=(()=>{
    sheet('Race your friends','<div class="region">Invite only · Live multiplayer</div><p>Join to see the route, team and car. The countdown starts when everyone taps Ready.</p><p class="note">Your game position, score and race time are shared with this room. No account or GPS required.</p>'+btn('joinRace','Join race',true)+btn('watchRace','Watch live · spectator')+btn('close','Back to garage'))
  }
  function clearURL(){
-   if(new URL(location.href).searchParams.has('room'))history.replaceState(null,'',location.pathname)
+   if(new URL(location.href).searchParams.has('room'))window.history.replaceState(null,'',location.pathname)
  }
- function failed(reason){
-   panel='invite';sheet('Race unavailable','<p id="roomError"></p>'+btn('online','Create another race',true)+btn('close','Back to garage'));$('#roomError').textContent=reason
+ function failed(reason,canWatch=false){
+   panel='invite';sheet('Race unavailable','<p id="roomError"></p>'+(canWatch?btn('watchRace','Watch as spectator'):'')+btn('online','Create another race',true)+btn('close','Back to garage'));$('#roomError').textContent=reason
  }
  async function call(body,keep=false){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
@@ -175,27 +223,32 @@ const duel=(()=>{
  function create(size,reverse,format){return enter({op:'create',size,format,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain,contact:prefs.roomContact==='on'})}
  async function enter(body){
    const ticket=++requestNo;
+   clearURL();
    panel='waiting';sheet('Connecting…','<p>Setting up the starting grid.</p>'+btn('close','Cancel'));
    const at=clock();
    try{
      const d=await call(body);
      if(ticket!==requestNo){call({op:'leave',room:d.room,token:d.token},true).catch(()=>{});return}
-     clearURL();
-     const s=session={room:d.room,token:d.token,ready:false,alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     const lastCar=body.op==='join'?storage.get('roomLastCar',null):null;
+     const s=session={room:d.room,token:d.token,ready:false,alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
      const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;s.ping=clock()-at;
      lobby(s);schedule(s,550)
-   }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.')}
+   }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.',body.op==='join'&&e.permanent)}
  }
  function lobby(s){
-   const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=carOf(d.self,d);
+   const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=cars[s.carChoice];
    const options=cars.map((v,i)=>({v,i}));
    panel='waiting';
    sheet('Round '+(d.round||1)+' · '+label(d),
      '<div class="inviteSummary"><img id="roomCarImage" src="art/'+(c.sprite||c.id)+'.webp" alt=""><div><b>'+r.stops[0]+' → '+(r.loop?r.stops[1]:r.stops.at(-1))+'</b><small><span id="roomCarName">'+c.name+'</span> · Stock · '+kmLabel(r.km)+'<br>'+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+directionLabel(r,d.reverse)+'</small></div></div>'+
-     '<label class="roomCarSelect">Driver name<input id="roomAlias" maxlength="18" autocomplete="nickname" placeholder="Your display name"></label><label class="roomCarSelect">Your race car<select id="roomCar" aria-label="Your race car">'+options.map(({v,i})=>'<option value="'+i+'"'+(s.carChoice===i?' selected':'')+'>'+v.name+' · '+v.engine+'</option>').join('')+'</select></label><p class="note">Choose your own stock car before Ready. All cars are available at no cost in multiplayer. Story ownership stays separate.</p><div id="seats"></div><div id="cupLobby"></div><div id="sharing"><input type="text" id="inviteUrl" class="roomLink" readonly aria-label="Room link">'+
-     '<div class="teamModes">'+btn('copyRoom','Copy link')+btn('sendRoom','Share invite')+'</div></div>'+
-     '<div class="raceLinkStatus"><span id="raceLinkLabel">Network</span><strong id="racePing">Connecting</strong></div><p class="connect" role="status" id="roomInfo"></p><p class="matchTip">Hold Accelerator or ↑ at GO. Drag the joystick or use ← → to steer. '+(d.contact?'Contact ON · close fresh position matches can cause shared damage.':'Ghost contact OFF · avoid lag crashes.')+' Traffic crashes damage your own car. The clock keeps running if you pause. Each hit adds 3s, each red adds 5s. Lowest total time wins. Points are for bragging rights.</p>'+
-     (d.me===0?'<button class="secondary" data-cmd="fillBots" id="fillBots">Fill vacant seats with pace bots</button>':'')+btn('ready','Ready',true)+btn('backLobby','Leave room · Back'),false);
+     '<div id="sharing"><div class="teamModes">'+btn('copyRoom','Copy room link')+btn('sendRoom','Share invite')+'</div><input type="text" id="inviteUrl" class="roomLink" readonly hidden aria-label="Room link"></div>'+
+     '<p class="connect" role="status" id="roomInfo"></p>'+
+     '<div class="pitOptions"><label class="roomCarSelect">Driver name<input id="roomAlias" maxlength="18" autocomplete="nickname" placeholder="Your display name"></label><label class="roomCarSelect">Your race car<select id="roomCar" aria-label="Your race car">'+options.map(({v,i})=>'<option value="'+i+'"'+(s.carChoice===i?' selected':'')+'>'+v.name+' · '+v.engine+'</option>').join('')+'</select></label></div>'+
+     '<div id="seats"></div>'+btn('ready','Ready',true)+
+     (d.me===0?'<button class="secondary" data-cmd="fillBots" id="fillBots">Fill vacant seats with pace bots</button>':'')+
+     '<div id="cupLobby"></div><div class="raceLinkStatus"><span id="raceLinkLabel">Network</span><strong id="racePing">Connecting</strong></div>'+
+     '<details class="roomRules"><summary>'+(d.contact?'Contact on':'Ghost racing')+' · How to race</summary><p class="matchTip">Choose any stock car for free, then tap Ready. At GO, hold Accelerator or ↑. Drag the joystick or use ← → to steer. '+(d.contact?'Contact can damage both cars.':'Rival cars can pass through each other.')+' Traffic can damage your car. The clock keeps running during pauses. Hits add 3s and red lights add 5s. Lowest '+(team(d)?'combined team ':'')+'time wins. Arcade points are separate.</p></details>'+
+     btn('backLobby','Leave room · Back'),false);
    $('#inviteUrl').value=s.url;
    $('#roomAlias').value=s.alias;$('#roomAlias').addEventListener('input',e=>{s.alias=aliasOf(e.target.value);storage.set('roomAlias',s.alias);schedule(s,0)});
    $('#roomCar').addEventListener('change',e=>{if(s.ready)return;s.carChoice=Number(e.target.value);const v=cars[s.carChoice];$('#roomCarImage').src='art/'+(v.sprite||v.id)+'.webp';$('#roomCarName').textContent=v.name;schedule(s,0)});
@@ -215,7 +268,10 @@ const duel=(()=>{
    const n=d.players.filter(p=>!p||p.pending).length;
    const fill=$('#fillBots');if(fill)fill.hidden=d.joined||d.rematch;
    const cup=$('#cupLobby');if(cup&&d.round>1)cup.innerHTML=seriesHTML(d);
-   $('#roomInfo').textContent=n&&d.rematch?'Waiting for '+n+' to choose Rematch. Same race conditions.':n?'Send this link to '+n+' more '+(n===1?'driver':'drivers')+'.':s.ready?'Waiting for everyone to tap Ready…':'Everyone is here. Tap Ready.';
+   const waiting=d.players.filter(p=>p&&!p.pending&&!p.ready).length;
+   const tip=n&&d.rematch?'Waiting for '+n+' to accept the rematch.':n?(d.size-n)+'/'+d.size+' joined · invite '+n+' more '+(n===1?'driver':'drivers'):s.ready?(waiting?'Waiting for '+waiting+' to tap Ready…':'Starting together…'):'Grid full · pick your car and tap Ready';
+   if($('#roomInfo').textContent!==tip)$('#roomInfo').textContent=tip;
+   $('[data-cmd=sendRoom]').textContent=n&&!d.rematch?'Share invite':'Invite spectators';
    const b=$('[data-cmd=ready]');b.disabled=s.ready;$('#roomAlias').disabled=s.ready;const choose=$('#roomCar');if(choose)choose.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
  }
  function schedule(s,ms){
@@ -266,6 +322,7 @@ const duel=(()=>{
  function launch(s){
    const d=s.d;
    s.original={ri,ci,tune,dealerPref,prefs:{...prefs}};
+   storage.set('roomLastCar',d.self.car??d.car);
    s.started=true;ci=d.self.car??d.car;ri=d.track;tune=0;
    Object.assign(prefs,{hour:d.hour,light:'clock',density:'normal',job:null,rain:+d.rain,drive:1,longDrive:false,autoGas:0,section:null,reverse:d.reverse,opponent:'solo'});
    start()
@@ -328,17 +385,22 @@ const duel=(()=>{
    let summary=!s.complete?'Waiting for the remaining drivers…':missing.some(Boolean)?'A driver left before finishing.':d.size===4?'Combined time · Blue '+raceTime(sums[0])+' / Red '+raceTime(sums[1]):'Margin · '+Math.abs(margin).toFixed(2)+'s';
    if(!team(d)&&s.complete){
      const ranked=d.players.map((p,i)=>({p,i})).filter(({p})=>p.done).sort((a,b)=>total(a.p)-total(b.p));
-     title=ranked.length?(ranked[0].i===d.me?'You win!':name(ranked[0].i,d)+' wins!'):'Race incomplete';
-     summary=ranked.map(({p,i},k)=>'P'+(k+1)+' '+name(i,d)+' · '+raceTime(total(p))).join(' | ');
+     const tied=ranked.length>1&&total(ranked[0].p)===total(ranked[1].p);
+     title=tied?'Dead heat':ranked.length?(ranked[0].i===d.me?'You win!':name(ranked[0].i,d)+' wins!'):'Race incomplete';
+     const closest=ranked.find(q=>q.i!==d.me);
+     const gap=closest?total(d.self)-total(closest.p):0;
+     summary=!closest?'Only finisher':gap===0?'Level with '+name(closest.i,d):Math.abs(gap).toFixed(2)+'s '+(gap<0?'ahead of ':'behind ')+name(closest.i,d);
    }
    const rematch=s.complete&&!d.left;
+   const comparison=s.board?.comparison||'';
+   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d);
    if(s.resultShown){
      $('#rematchPanel').hidden=!rematch;
-     $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=seats(d,true)+seriesHTML(d);return
+     $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=standings;return
    }
    s.resultShown=true;
-   sheet(title,'<div id="standings">'+seats(d,true)+seriesHTML(d)+'</div><p id="roomInfo" class="connect" role="status">'+summary+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
-     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Next tournament round',true)+'<p class="matchTip">Same route and race format. Cup points carry forward. Choose cars, then tap Ready.</p></div>'+
+   sheet(esc(title),'<div id="standings">'+standings+'</div><p id="roomInfo" class="connect" role="status">'+esc(summary)+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Rematch · Round '+((d.round||1)+1),true)+'<p class="note">Everyone taps Rematch. Keep your points and change cars before Ready.</p></div>'+
      btn('quit','Back to garage'),false)
  }
  function finish(){
@@ -360,13 +422,13 @@ const duel=(()=>{
  }
  async function share(native){
    const s=session;if(!s)return;
-   if(native&&navigator.share)try{await navigator.share({title:'Highway Rush',text:'Join my '+routes[s.d.track].city+' race!',url:s.url});return}catch(e){if(e.name==='AbortError')return}
-   try{await navigator.clipboard.writeText(s.url);$('[data-cmd=copyRoom]').textContent='Copied!'}
-   catch{const field=$('#inviteUrl');field?.focus();field?.select()}
+   if(native&&navigator.share)try{await navigator.share({title:'Highway Rush',text:(s.d.joined?'Watch':'Join')+' my '+routes[s.d.track].city+' race · '+label(s.d)+'. '+(s.d.joined?'Choose Watch live.':'Choose your car and tap Ready.'),url:s.url});return}catch(e){if(e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(s.url);if(session===s&&panel==='waiting')$('[data-cmd=copyRoom]').textContent='Link copied ✓'}
+   catch{if(session!==s)return;const field=$('#inviteUrl');if(field){field.hidden=false;field.focus();field.select()}}
  }
  function stopWatch(){if(spectator){clearTimeout(spectator.timer);spectator=null}}
  async function watch(){
-   stopWatch();
+   stopWatch();clearURL();
    const w=spectator={room:invite};panel='spectate';
    sheet('Live spectator','<div class="routeDiagram"><canvas id="spectatorMap" aria-label="Rival locations on route"></canvas></div><div id="spectatorRows"></div><p id="spectatorInfo" class="note">Connecting…</p>'+btn('close','Back to garage'));
    async function update(){
@@ -388,7 +450,19 @@ const duel=(()=>{
    try{s.d=await call({op:'fill',room:s.room,token:s.token});if(session===s){drawLobby(s);schedule(s,0)}}catch(e){if($('#roomInfo'))$('#roomInfo').textContent=e.message}
  }
  function action(cmd){
-   if(cmd==='multiHistory'){history();return true}
+   if(cmd==='multiHistory'){pastRaces();return true}
+   if(cmd==='pasteRoom'&&panel==='online'){pasteInvite();return true}
+   if(cmd==='openInvite'&&panel==='invite'){
+     const id=parseInvite($('#pasteRoom').value);
+     if(id)boot(id);else $('#pasteInfo').textContent='Paste the full race invite or a 32-character room code.';
+     return true
+   }
+   if((cmd==='repeatRoom'||cmd==='newRoom')&&mode==='home'&&['multiHistory','online'].includes(panel)){
+     $('#welcome').hidden=true;$('#home').hidden=false;
+     const setup=cmd==='repeatRoom'&&lastSetup();
+     if(setup)enter({op:'create',...setup});else grid.show(true);
+     return true
+   }
    if(cmd==='watchRace'){watch();return true}
    if(cmd==='fillBots'){fillBots();return true}
    if(cmd==='toggleChat'&&g?.multi){const menu=$('#chatMenu');menu.hidden=!menu.hidden;return true}
@@ -409,7 +483,7 @@ const duel=(()=>{
  }
  window.addEventListener('pagehide',()=>{if(session&&!session.done){if(g?.multi)quit();else{leave();dismiss()}}});
  function mapPeers(){return session?.started?session.d.players.map((p,i)=>({p,i})).filter(({p,i})=>p&&i!==session.d.me&&!p.left).map(({p,i})=>({fraction:p.z/session.d.metres,colour:team(session.d)?i%2?'#ff7781':'#5aeaff':colours[i],label:String(i+1)})):[];}
- return {create,action,boot,bind,delay,step,hud,finish,leave,stopWatch,mapPeers,loaner:()=>!!session?.started}
+ return {create,action,boot,lastButton,bind,delay,step,hud,finish,leave,stopWatch,mapPeers,loaner:()=>!!session?.started}
 })();
 
 ;

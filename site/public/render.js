@@ -414,7 +414,7 @@ function makeBlock(g,k){
     items.push({art:a,z:z+offset,x:x*n,w,road,rise})
    }
    const waterside=lake&&n<0;
-   const service=typeof visualStyle!=='undefined'&&visualStyle==='cinematic'&&!local&&!rural&&!lake&&g.route.theme!=='airport'&&g.path.elev[z]<.05;
+   const service=typeof visualStyle!=='undefined'&&visualStyle!=='standard'&&!local&&!rural&&!lake&&g.route.theme!=='airport'&&g.path.elev[z]<.05;
    const highrise=theme==='tech'||airport&&r()>.65;
    const urban=!(rural||waterside||airport&&!highrise||terminal);
    if(urban&&b%3===0){
@@ -522,6 +522,7 @@ function visibleItems(g,near,far,depth=false,chase=false){
   if(!g.blocks.has(k)){
    const block=cityLandmarks.add(g,k,cityPosts.add(g,k,makeBlock(g,k)));
    const local=typeof foodTrail==='undefined'?block:foodTrail.add(g,k,block);
+   if(typeof cityArt!=='undefined')cityArt.verge?.(g,k,local);
    g.blocks.set(k,laneLife.add(g,k,local))
   }
   for(const it of g.blocks.get(k))if(it.z>near&&it.z<far&&(!it.roadDetail||it.z-g.dist<(renderScale<.8?76:125)))items.push(it)
@@ -662,7 +663,7 @@ function drawStructure(g,p,f,c=ctx){
     c.fillStyle=dark?'#27262e':'#807972';c.fillRect(post-.65,-y,1.3,y+11);
     c.fillStyle=dark?'#44434b':'#aa9784';c.fillRect(post-.58,-y,.32,y+11);
     c.fillStyle=dark?'#30313d':'#786d63';c.fillRect(post-1.22,-y,2.44,1.2);
-    if(visualStyle==='cinematic'&&s>8)paintPier(c,post,-y,1.3,y,dark)
+    if(visualStyle!=='standard'&&s>8)paintPier(c,post,-y,1.3,y,dark)
   }
   c.fillStyle=dark?'#141922':'#443e3b';c.fillRect(-230,-y-1.3,460,1.35);
   c.fillStyle=dark?'#383c48':'#988678';c.fillRect(-230,-y-1.73,460,1.09);
@@ -797,7 +798,7 @@ function deck(a,b,R,seq,night,covered){
   side(a,b,x,top+.32,top+.45,night?'#525062':'#bc9b79');
   side(a,b,x,top+1.15,top+1.43,covered?'#eabe2a':night?'#555567':'#baa48b')
  }
- if(visualStyle==='cinematic'&&a.u>7){
+ if(visualStyle!=='standard'&&a.u>7){
   for(const x of covered?[near,far]:[near]){
    side(a,b,x,top+.82,top+.91,'#28211930');
    if(seq%3===0){
@@ -818,7 +819,7 @@ function deck(a,b,R,seq,night,covered){
     c.fillStyle=night?'#2f313f':'#5c5856';c.fillRect(a.x+(x-.45)*a.u,a.y-a.u*top,a.u*.95,a.u*(top+(covered?0:7)));
     c.fillStyle=night?'#464558':'#8c7866';c.fillRect(a.x+(x-.43)*a.u,a.y-a.u*top,a.u*.29,a.u*(top+(covered?0:7)));
     c.fillStyle=night?'#535463':'#a98a73';c.fillRect(a.x+(x-1.15)*a.u,a.y-a.u*top,a.u*2.3,a.u*.52);
-    if(visualStyle==='cinematic'&&a.u>7)
+    if(visualStyle!=='standard'&&a.u>7)
      paintPier(c,a.x+x*a.u,a.y-a.u*top,a.u,top*a.u,night)
   }
  }
@@ -1050,7 +1051,7 @@ function drawClassic(g){
  const F=Math.min(w*(cabin?.87:1.03),h*(cabin?1.04:1.16))*(1-feel.gain*(.105*speed+surge*.065+pitch*.016)-feel.zoom);
  const foot=h*((portrait?.737:.81)+pitch*.011),hor=h*(pitch*.017+feel.pitch*.47)+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
  const seat=g.car.id.startsWith('compass')?1.66:g.car.id==='macan'?1.68:g.car.id==='cayenne'?1.82:g.car.id.startsWith('q')?1.8:1.48;
- const camera=(cabin?seat:portrait?clamp(2.12/aspect,3.6,5.9):3.43)+(ride?ride.heave:0)+feel.heave;
+ const camera=(cabin?seat:portrait?clamp(1.96/aspect,3.48,5.9):3.08)+(ride?ride.heave:0)+feel.heave;
  const yaw=g.yaw||0,look=yaw*(cabin?.58:.14);
  const back=cabin?1.45:F*camera/(foot-hor),camX=(cabin?g.x+.2:g.x*(portrait?.88:.68)-yaw*.85)-g.vx*.028+feel.pan,dir=path.heading[idx];
  const baseX=path.x[idx]+(d-idx)*dir,baseY=path.y[idx]+(d-idx)*(path.y[idx+1]-path.y[idx]);
@@ -1091,7 +1092,7 @@ function drawClassic(g){
  const rows=stations.map(project),items=visibleItems(g,near,d+far,false,!cabin);
  if(visualStyle==='3d')street3D.begin(w,h,F,hor,day,dir+look,renderScale);
  const roadColor=night?['#282e3a','#282d37']:day?['#54575b','#52555a']:['#454650','#43444e'];
- const paint=visualStyle==='cinematic'?(night?'#c7ced2':'#efede5e2'):(night?'#c3c8cb':'#f0eee5'),railDark=night?'#202531':day?'#353639':'#292831',railGold=night?'#bf8835':day?'#efaf28':'#dc9226';
+ const paint=visualStyle!=='standard'?(night?'#c7ced2':prefs.rain?'#dbe8ece0':day?'#f5f0e2db':'#f8e8cfda'):(night?'#c3c8cb':'#f0eee5'),railDark=night?'#202531':day?'#353639':'#292831',railGold=night?'#bf8835':day?'#efaf28':'#dc9226';
  const film=(visualStyle==='cinematic'||visualStyle==='3d');
  const detailed=film&&renderScale>.72;
  const cast=detailed?cinema.shadows(g,items,day):[];
@@ -1099,7 +1100,7 @@ function drawClassic(g){
  let ix=items.length-1;
  const workZones=g.works.filter(w=>w.end>=near&&w.start<=d+far);
  const nearby=path.features.filter(f=>f.to>=near&&f.from<d+far);
- if(detailed&&visualStyle==='cinematic')cast.overhead=nearby.filter(f=>['underpass','crossing','toll','interchange'].includes(f.kind));
+ if(detailed)cast.overhead=nearby.filter(f=>['underpass','crossing','toll','interchange'].includes(f.kind));
  for(let i=rows.length-2;i>=0;i--){
   const a=rows[i],b=rows[i+1],seq=Math.floor((a.z+.00001)/2),f=nearby.find(f=>a.z>=f.from&&a.z<f.to);
   if(distant&&a.z-d<76){cinema.distance(c,g,w,h,hor,day);distant=false}
@@ -1118,7 +1119,7 @@ function drawClassic(g){
    }
    // The service roads, poured shoulder and drainage joints continue under
    // the outer ring viaduct. Use the same station spacing as the main road.
-   if(detailed&&visualStyle==='cinematic'&&land&&!street&&!cut&&!lake&&!rural&&!local&&route.theme!=='airport'&&a.z<d+120){
+   if(detailed&&visualStyle!=='standard'&&land&&!street&&!cut&&!lake&&!rural&&!local&&route.theme!=='airport'&&a.z<d+120){
     for(const n of [-1,1]){
      const x=n*(R+3.52);
      strip(a,b,n*(R+.23),x,night?'#242930':day?'#9a8f7e':'#7f736a');
@@ -1135,7 +1136,7 @@ function drawClassic(g){
    if(hosur)hosurSurface(a,b,R,seq,night,street,roadColor[seq>>1&1],paint);
    else if(street)cityPavement(a,b,R,seq,night);
    const half=R-.49;
-   const faded=detailed&&visualStyle==='cinematic'&&(urban||local)&&!night&&seq%23<6;
+   const faded=detailed&&visualStyle!=='standard'&&(urban||local)&&!night&&seq%23<6;
    if(!local&&((seq%6+6)%6<3||a.z>=d+142))
     for(let l=1;l<route.lanes;l++){
      const x=l*3.65-half;strip(a,b,x-.081,x+.081,faded?'#e2dfd4aa':paint)
@@ -1144,8 +1145,9 @@ function drawClassic(g){
     strip(a,b,n*(half-.09),n*(half+.036),local?'#c8c1af':paint);
     strip(a,b,n*(half+.04),n*R,night?'#20252d':day?'#494b4c':'#383841');
     if(local&&seq%2===0)strip(a,b,n*R,n*(R+3.3),'#392a2b2d',.122);
-    if(!local&&seq%9===0){c.fillStyle='#ffe895';c.fillRect(a.x+n*(half-.14)*a.u,a.y,a.u*.11,a.u*.038)}
+    if(!detailed&&!local&&seq%9===0){c.fillStyle='#ffe895';c.fillRect(a.x+n*(half-.14)*a.u,a.y,a.u*.11,a.u*.038)}
    }
+   if(detailed&&!local&&seq%6===0&&a.z>near+.2)cinema.studs(c,g,a,project,half,day,feel.gain);
    if(g.arrival&&typeof missionRoadPaint==='function')missionRoadPaint(g,a,b,seq);
    // Worn wheel paths and retroreflective studs taper into the distance.
    if(a.z<d+49){
@@ -1153,7 +1155,7 @@ function drawClassic(g){
        const mid=(lane+.5)*3.65-half;
        for(const offset of [-.84,.84])strip(a,b,mid+offset-.24,mid+offset+.24,night?'#09122916':'#19232e12')
      }
-     if(seq%9===0&&!local&&g.v>65){
+     if(!detailed&&seq%9===0&&!local&&g.v>65&&feel.gain){
        const len=clamp((g.v-65)/230,0,1);
        const tip=project(a.z+len*2.7);
        for(const n of [-1,1])strip(a,tip,n*(half-.14),n*(half-.06),night?'#ffd44a88':'#ffdf6c55')
@@ -1207,7 +1209,7 @@ function drawClassic(g){
     if(a.z<d+95){
      strip(a,b,n*R,n*(R+.34),night?'#716b65':'#b69d7b',tall);
      side(a,b,n*R,0,.12,'#211e22');
-     if(visualStyle==='cinematic'&&a.u>10)kerbWear(a,b,n*R,tall,seq);
+     if(visualStyle!=='standard'&&a.u>10)kerbWear(a,b,n*R,tall,seq);
      if(seq%5===0){c.fillStyle='#fff1ab';c.fillRect(a.x+n*(R-.06)*a.u,a.y-.53*a.u,.09*a.u,.07*a.u)}
     }
    }
@@ -1232,26 +1234,18 @@ function drawClassic(g){
  if(renderScale>.72&&typeof rushFeel!=='undefined')rushFeel.beams(c,g,project);
  const haze=ramp(c,0,hor-h*.018,0,hor+h*.13,['#ffffff00',night?'#a7ccff14':day?'#e3edf534':'#ffb77626','#ffffff00']);
  c.fillStyle=haze;c.fillRect(0,hor-h*.018,w,h*.16);
- if(feel.gain&&(surge>.02||speed>.58)){
-   const k=clamp((speed-.58)*.74+surge*.57,0,1),focus=project(d+42);
-   const fx=clamp(focus.x+g.x*focus.u,w*.27,w*.73);
-   c.save();c.globalCompositeOperation='lighter';
-   for(let j=0;j<38;j++){
-     const a=j*2.39996,t=(j*.3353+d*.0163)%1,xx=Math.cos(a)*w,yy=Math.sin(a)*h;
-     const reach=.265+t*t*.34,tail=reach+.018+k*(.03+.155*t);
-     c.globalAlpha=k*(.14+.23*surge)*Math.sin(t*Math.PI);
-     c.strokeStyle=night&&j%3===0?'#ffd689':'#a8e3ff';c.lineWidth=raster*(j%4===0?2.4:1.02);
-     c.beginPath();c.moveTo(fx+xx*reach,hor+yy*reach);c.lineTo(fx+xx*tail,hor+yy*tail);c.stroke()
-   }
-   c.restore()
+ if(feel.gain&&(surge>.02||speed>.64)&&typeof cinema!=='undefined'){
+   const ahead=project(d+42);
+   cinema.speed(c,g,w,h,ahead.x+g.x*ahead.u,hor,speed,surge,renderScale,raster)
  }
  c.fillStyle=shade;c.fillRect(0,0,w,h);
  const p=project(d),car=g.sprite,cw=p.u*g.car.width*(1.04-.09*surge),ch=cw*(car.naturalHeight/(car.naturalWidth||1));
  if(!cabin&&car.naturalWidth){
    const carX=p.x+g.x*p.u,carY=foot+feel.gain*Math.sin(d*.54)*speed*.0012*h+shake*.38-feel.heave*p.u*.62;
-   c.save();c.translate(carX,carY);
    const detailedBody=prefs.carLook==='detail'&&typeof carProfile!=='undefined'&&carProfile.rear;
-   if(!detailedBody){
+   if(film&&!detailedBody)cinema.contact(c,g,car,carX,p.y,cw,ch,day,cast,detailed);
+   c.save();c.translate(carX,carY);
+   if(!film&&!detailedBody){
    c.save();c.scale(1,.22);const halo=c.createRadialGradient(0,-cw*.14,cw*.15,0,-cw*.14,cw*.68);
    halo.addColorStop(0,'#06070af2');halo.addColorStop(.57,'#060709cd');halo.addColorStop(1,'#00000000');
    c.fillStyle=halo;c.fillRect(-cw,-cw,cw*2,cw*2);c.restore();

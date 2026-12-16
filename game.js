@@ -3,8 +3,8 @@ const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
 // Keep personal controls independent of shared setups and race restores.
-let visualStyle=storage.get('visualStyle','cinematic');
-if(!['3d','standard','cinematic'].includes(visualStyle))visualStyle='cinematic';
+// All entry points use the detailed car and road. GPU fallback is automatic.
+const visualStyle='3d';
 let hudStyle=storage.get('hudStyle','full');
 if(!['full','immersive'].includes(hudStyle))hudStyle='full';
 let steeringFeel=storage.get('steeringFeel','responsive');
@@ -18,8 +18,7 @@ if(!Object.hasOwn(storedPrefs,'weatherMode')){
  storage.set('prefs',prefs)
 }
 // A shared race or a resumed trip must never change another driver's default.
-const savedLook=storage.get('carLook','original');
-Object.defineProperty(prefs,'carLook',{value:['detail','legacy'].includes(savedLook)?savedLook:'original',writable:true,configurable:true,enumerable:false});
+Object.defineProperty(prefs,'carLook',{value:'detail',enumerable:false});
 if(!('hour' in storedPrefs)){
  if(prefs.light==='route')prefs.light='clock';
  if(prefs.density==='normal')prefs.density='live';
@@ -143,28 +142,35 @@ function openPage(p){
  if(p==='settings')return settingsSheet();
  if(p==='radio')return radioSheet();
  if(p==='help'){
-  sheet('How to play','<div class="region">Rush 2.0 · v42</div>'+
-  '<p><b>Gate Rush</b> gives you 12 cyan gates. Tap the accelerator once, steer with the wheel or arrow keys and tap Boost or Space just after a gate for a surge. Brake while steering to drift. Release the brake and straighten up to collect drift points.</p>'+
-  '<p>Open your <b>level badge</b> to see rewards. Try <b>Events</b> for the three-city road trip. Use <b>Office League</b> for weekly City Cup standings or <b>Multiplayer</b> to race live.</p>'+
-  '<p><b>Quick drive</b> starts a solo sprint in the selected city. Aim for 100 m without hitting traffic, barriers or potholes. Stop at red lights to keep your streak. Easy handling helps you slow down for turns and traffic.</p><p>Take a coffee break at Darshini to save your time. Choose Garage to race a blue-marked rival. AI rivals can hit you. Online races default to ghost contact; hosts can enable experimental shared contact before creating a room.</p><p>Playing offline or solo? Open <b>Pause → Photo mode</b> to review recent moments. Replaying a corner won’t change your drive.</p>'+
-  '<p><b>Hold W, ↑ or Accelerator to drive.</b> Hold Space, Shift or Speed Mode for a short boost. When the bolt runs out, release boost and drive above 22 km/h to recharge. Three clean overtakes in a solo drive refill 35% of the boost gauge. A collision or a red light breaks the chain. If the engine gets hot, ease off both controls until it cools.</p>'+
-  [['Accelerate','↑','W'],['Brake','↓','S'],['Steer','←  →','A  D'],['Speed Mode','Space','Shift'],['Horn','H'],['Paddles','Q','E'],['Wipers','V'],['Indicators','Z','T'],['Slang','B'],['Repair damaged car','F'],['Drive mode / Camera','M','C'],['Highway radio','R'],['Previous / Play or pause / Next','J','K','N'],['Route map','Tab'],['Pause','P','Esc']].map(x=>'<div class="lineItem">'+x[0]+'<b>'+x.slice(1).map(k=>'<kbd>'+k+'</kbd>').join(' &nbsp; ')+'</b></div>').join('')+
-  '<p>Hold Accelerator with your right thumb. Drag the round joystick left or right with your left thumb. Release to centre. Adjust steering sensitivity in Drive settings. Tap Horn to ask for space. Riding the horn gets a reaction. Tap Slang or press B to talk back. Fill four bars on any route and a Thar tries to ram you for up to 22 seconds. Change lanes or brake to dodge it. Choose a language or turn banter off in Drive settings. On solo drives and AI races, tap the repair prompt or press F near a workshop when your car is damaged. The stop costs time; Story Mode also uses repair credits. Severe damage allows a recovery truck from Pause; ranked and live multiplayer races disable service. Ease off if high RPM makes the engine hot. The lane view shows traffic and hazards 150 m ahead. Tap it to see the key and next stop. Open Drive settings on the main menu or use the dial in the garage.</p><p class="note">To drift, steer and tap Brake at speed. Release Brake and steer into the slide to catch it. Rear-wheel drive in Dynamic mode slides most. Ease off if the front runs wide, or countersteer if the rear slides. A red light adds 5 seconds. A clean stop restores boost. Avoid a pothole for 25 points. The last second of amber earns 50 pts. A star marks an officer. An unstaffed red earns 15 pts and still costs 5 seconds. In multiplayer only, a clean pass earns 10 pts and 100 pts cuts a second off your time, up to 15 seconds. Gravel reduces grip. Choose Stock, Stage 1 or Stage 2. Tap the sliders for tune options or the price for the OLX listing. Long drives save your most recent trip on this device.</p>'+btn('close','Got it',true))
+  const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  const keys=(a,b)=>'<div class="lineItem"><span>'+a+'</span><strong>'+b+'</strong></div>';
+  sheet('How to play','<div class="region">First drive</div>'+
+    '<p>Choose a city and tap <b>Quick drive</b>. Your first target is 100 metres without a bump or a red light.</p>'+
+    keys('Accelerate',touch?'Hold the right pedal':'Hold W or ↑')+
+    keys('Steer',touch?'Drag the wheel or tilt':'A / D or ← / →')+
+    keys('Brake',touch?'Brake pedal':'S or ↓')+
+    keys('Boost',touch?'Hold Speed mode':'Space or Shift')+
+    keys('Camera',touch?'Camera icon':'C')+keys('Horn',touch?'Horn button':'H')+
+    (touch?'':keys('Pause','P or Esc')+keys('Paddles','Q / E')+keys('Repairs near a station','F'))+
+    '<p>Easy handling helps you slow for traffic, bends and red lights. Boost overrides the assist. Release boost above 22 km/h to recharge.</p>'+
+    '<details><summary>Races and rewards</summary><p>In Gate Rush, tap the accelerator once. Pass a cyan gate and tap Boost or Space when Perfect appears. Brake as you turn and straighten to finish a drift.</p><p>Try Story for deliveries and car unlocks. Race friends live in Multiplayer or compare weekly City Cup runs in Office League. Your level badge shows your next reward.</p><p>Three clean solo overtakes recharge 35% of your boost. Save a time at Darshini, or pause a solo drive to replay a moment in Photo mode.</p></details>'+
+    '<p class="note">Highway Rush · v45</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times',(typeof timeLog==='undefined'?'':timeLog.history())+'<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('leaderboard','Daily leaderboard')+btn('close','Back to garage',true))
  }else if(p==='detail'){
   return usedDetails()
  }else if(p==='pause'){
-  sheet('Drive paused',(typeof roadWorld==='undefined'?'':'<p class="note">'+(visualStyle==='3d'?roadWorld.unavailable()?'Classic 3D · WebGL 2 unavailable':'WebGL 2':visualStyle)+(typeof activeCarLook==='function'?' · '+({original:'Original',legacy:'Early 3D',detail:'Detailed'})[activeCarLook()]:'')+(g.assist?' · Easy handling':' · Standard handling')+'</p>')+(g.tharRun?'<p>Thar challenge · Avoid contact and cover 400 m in 22s.</p>':g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+btn('resume','Resume',true)+
+  sheet('Drive paused','<p class="note">'+(g.assist?'Easy handling':'Standard handling')+'</p>'+(g.tharRun?'<p>Thar challenge · Avoid contact and cover 400 m in 22s.</p>':g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+btn('resume','Resume',true)+
    (g.multi||typeof drivePhoto==='undefined'?'':btn('photo',icon('camera')+' Photo mode'))+(g.service&&g.damage?.total>=45?btn('tow','Call recovery truck'+(g.mission?' · '+career.money(career.repairCost(g.damage.total)+900):'')):'')+
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+'</div>'+
    (typeof driverTalk==='undefined'||g.tharRun?'':btn('resetSlang',g.pursuit?'Reset Slang · End chase':'Reset Slang'))+
-   (g.multi?'<p class="note">Your race clock keeps running. Leaving ends your run.</p>':btn(g.tharRun?'tharRun':'start','Restart'))+(g.arcade?btn('arExit','Back to Gate Rush'):g.daily?.event?btn('festivalExit','Back to events'):g.daily?.cup?btn('cupExit','Back to City Cup'):btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage')),false)
+   (g.multi?'<p class="note">Your race clock keeps running. Leaving ends your run.</p>':btn(g.tharRun?'tharRun':'start','Restart'))+(g.arcade?btn('arExit','Back to Gate Rush'):g.daily?.event?btn('festivalExit','Back to events'):g.daily?.cup?btn('cupExit','Back to City Cup'):g.quickStart?btn('home45','Main menu'):btn('quit',g.route.longDrive&&g.dist>=40?'Save & return to garage':'Back to garage')),false)
  }else if(p==='result'){
   sheet(g.rival?(g.victory?'You won!':g.fieldSize>2?'P'+g.rank+' / '+g.fieldSize:'Second place'):g.record?'New best time':'Finish line','<div class="region">'+g.route.city+' · '+g.route.name+'</div><div class="bigtime">'+raceTime(g.time)+'</div><p>'+g.car.name+' · '+(tuneName())+' · '+(g.route.length/1000).toFixed(1)+' km</p>'+
+  (typeof encore==='undefined'?btn('start',g.rival?'Rematch':'Drive again',true):encore.retry(g))+
   (typeof career==='undefined'?'':career.award(g,null,true))+(typeof timeLog==='undefined'?'':timeLog.result(g,g.time))+rivalResult()+surfaceResult()+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(g.reds?'<p class="note">Red lights · '+g.reds+' (+'+g.reds*5+' s included)</p>':'')+'<div class="resultRow"><span>Peak speed<strong>'+Math.round(g.peak)+' km/h</strong></span><span>Overtakes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
-  btn('start',g.rival?'Rematch':'Drive again',true)+btn('photo','Photo & recent race replay')+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee & times'))+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage'),false)
+  btn('photo','Photo & recent race replay')+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee & times'))+btn('share',icon('linkIcon')+' Copy setup link')+btn('nextRun','Next route · '+routes[(ri+1)%routes.length].name)+btn('quit','Back to garage')+(g.quickStart?btn('home45','Main menu'):''),false)
  }
 }
 function dismiss(){if(typeof rushHighlights!=='undefined')rushHighlights.stop();if(panel==='engine')engineRoom.stop();if(modal.open)modal.close();panel='';if(typeof welcome!=='undefined')welcome.syncOptions()}
@@ -247,6 +253,7 @@ function command(action){
  case 'share':copySetup();break;
  case 'start':start();break;
  case 'pause':pause();break;case 'resume':resume();break;
+ case 'home45':quit();if(typeof welcome!=='undefined')welcome.show(true);break;
  case 'quit':quit();break;
  case 'nextRun':showRoute((ri+1)%routes.length);start();break;
  }
@@ -413,6 +420,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',()=>pause());
 window.addEventListener('resize',()=>{if(mode==='home'){revealCar();if(['grid','online'].includes(panel))grid.paint()}else if(g){resizeWorld();if(typeof drivePhoto!=='undefined'&&drivePhoto.active())drivePhoto.paint();else drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
 function start(saved=null,tharRun=false){
+ const quick=typeof welcome!=='undefined'&&welcome.consumeQuick?.();
  if(typeof roadSim!=='undefined')roadSim.restore(g);
  if(typeof career!=='undefined'&&missionOf(selectedRoute())&&!career.owns(cars[ci])&&!commute.loaner?.()&&!duel.loaner?.()){mode='home';career.unlock();return}
  if(typeof rushRadio!=='undefined'&&!(typeof commute!=='undefined'&&commute.arcade?.()))rushRadio.drive();
@@ -422,6 +430,8 @@ function start(saved=null,tharRun=false){
  g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art((car.sprite||car.id)+'-r'),message:0,checkpoint:0};
  if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
  g.lastSave=g.dist;
+ g.quickStart=!!quick&&!saved&&!tharRun;
+ if(g.quickStart)g.wait=.72;
  if(typeof collisionDamage!=='undefined')collisionDamage.setup(g,saved);
  Object.assign(g,{mission:missionOf(route),yaw:0,under:0,over:0,slip:0,reds:saved?.reds||0});
  if(typeof commute!=='undefined')commute.bind(g);
@@ -437,15 +447,18 @@ function start(saved=null,tharRun=false){
  prepareTraffic(g,prefs.density);if(prefs.density==='jam'&&typeof prepareJam==='function')prepareJam(g);if(!g.multi&&!g.jam)prepareRival(g);g.counted=!!saved;
  $('#home').hidden=true;$('#race').hidden=false;$('#trackName').textContent=route.name;
  $('#nextStop').textContent=route.stops[g.checkpoint]+'  ·  '+route.city;
- $('#callout').className='count';$('#callout').textContent='3';$('#callout').hidden=false;
+ $('#callout').className='count';$('#callout').textContent=g.quickStart?'Ready':'3';
+ $('#race').classList.toggle('ready45',g.quickStart);
+ if(typeof firstDrive!=='undefined')firstDrive.start(g);$('#callout').hidden=false;
  for(const el of $$('.marker'))el.remove();
  route.stops.slice(1,-1).forEach((n,i)=>{const m=document.createElement('i');m.className='marker';m.style.left=route.at[i+1]*100+'%';$('#line').append(m)});
  g.assist=!g.multi&&!g.daily&&!tharRun&&typeof selectedAssist==='function'&&selectedAssist();
  if(tharRun){g.tharRun=true;pursuit.start(g)}
  // The enhanced A4 road model never changes ranked/daily/multiplayer or mission physics.
- g.a4Sim=visualStyle==='3d'&&car.id==='a4'&&!g.daily&&!g.multi&&!g.mission&&!g.tharRun;
+ g.a4Sim=car.id==='a4'&&!g.daily&&!g.multi&&!g.mission&&!g.tharRun;
  g.physicsCarry=0;
  if(typeof cleanRun!=='undefined')cleanRun.start(g);
+ if(typeof encore!=='undefined')encore.start(g,saved);
  prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();if(sound.enabled&&sound.ctx&&sound.pack!=='factory')engineBanks.load(sound.ctx,sound.pack);sound.tick(430,.21);drawFrame(g);updateHUD();requestLoop()
 }
 let timerFrame=0;
@@ -495,10 +508,10 @@ function simulate(dt){
  if(g.multi&&g.awaitThrottle)duel.step(g,dt);
  if(g.awaitThrottle&&!g.arcade?.launch&&!held('gas')&&!held('boost')&&!prefs.autoGas){
    g.message-=dt;
-   if(g.message<=0)message('Hold Accelerator to start','bonus launchHint',.3);
+   if(g.message<=0)message(g.quickStart&&typeof firstDrive!=='undefined'?firstDrive.prompt():'Hold Accelerator to start','bonus launchHint',.3);
    return false
  }
- if(g.awaitThrottle&&$('#callout').textContent==='Hold Accelerator to start')message('GO!','count go',.36);
+ if(g.awaitThrottle&&(g.quickStart||$('#callout').textContent==='Hold Accelerator to start'))message('GO!','count go',.36);
  g.awaitThrottle=false;g.time+=dt;if(typeof roadSim!=='undefined')roadSim.step(g,dt);g.flash=Math.max(0,g.flash-dt);g.inv=Math.max(0,g.inv-dt);g.message-=dt;
  if(g.message<=0)$('#callout').hidden=true;
  g.brake=held('brake');
@@ -519,14 +532,13 @@ function simulate(dt){
  else if(pedal)accel=(p.accel*tunedForce(g,ratio)*profile.response*(1-.75*Math.pow(Math.min(1,ratio),1.65))+(perfect?46:boost?28:0))*
    (g.motorState?powertrain.power(g):1)*(g.service?repairService.power(g):1)*(g.damage?collisionDamage.power(g):1);
  else accel=-6.1-g.v*.022;
- if((g.a4Sim||g.roadSim)&&typeof a4Traction==='function')accel=a4Traction(g,accel);
+ if((g.a4Sim||g.roadSim)&&typeof a4Traction==='function')accel=a4Traction(g,accel,dt);
  const grade=g.path.y[Math.floor(g.dist)+1]-g.path.y[Math.floor(g.dist)];
  if(!g.brake&&g.v>5)accel-=grade*26;
  if(g.assist&&!g.brake&&!boost)accel=assistDriver(g,accel);
  else g.assistBraking=false;
  g.v=clamp(g.v+accel*dt,0,Math.max(g.v>target?g.v:target,0));
- let input=steeringInput();
- if(g.roadSim){g.driverInput=(g.driverInput||0)+(input-(g.driverInput||0))*(1-Math.exp(-dt*24));input=g.driverInput}
+ const input=steeringInput();
  handleCar(g,dt,profile,ratio,input,!!pedal);
  const laneEdge=g.route.lanes*1.825+.175-g.car.width/2;
  // A shallow left-side paved shoulder on city streets: mount the low
@@ -553,6 +565,7 @@ function simulate(dt){
  if(typeof passChain!=='undefined')passChain.step(g);
  if(g.pursuit)pursuit.tick(g,dt);
  if(typeof cleanRun!=='undefined')cleanRun.step(g,dt);
+ if(typeof encore!=='undefined')encore.step(g);
  if(g.tharRun&&!g.pursuit)return true;
  if(g.service)repairService.step(g,dt);
  // Sample the tyre paths by distance so marks cannot grow while stopped.
@@ -588,6 +601,7 @@ function simulate(dt){
 }
 const boostButton=$('#controls [data-control=boost]'),boostLabel=$('#controls [data-control=boost] span');
 function updateHUD(){
+ if(typeof firstDrive!=='undefined')firstDrive.sync(g);
  if(Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
  driveConditions(g);if(g.daily){commute.hud(g);if(g.daily.event)festival.hud(g)}else if(!g.multi)rivalHUD(g);missionHUD();if(typeof cleanRun!=='undefined')cleanRun.hud(g);signalHUD(g);gripHUD(g);surfaceHUD(g);if(g.jam)jamHUD(g);else if($('#jamCue'))$('#jamCue').hidden=true;
  if(typeof driverTalk!=='undefined')driverTalk.hud(g);
@@ -647,7 +661,7 @@ function loop(t){
  let done=false;
  if(mode==='count'){
    const old=Math.ceil(g.wait/.8);if(g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait=g.multi?duel.delay():g.wait-dt;
-   if(g.wait<=0){mode='drive';g.repaint=true;message('GO!','count go',.52);sound.tick(880,.38);if(g.arcade)rushTrack.cue(g,'start')}
+   if(g.wait<=0){$('#race').classList.remove('ready45');mode='drive';g.repaint=true;message('GO!','count go',.52);sound.tick(880,.38);if(g.arcade)rushTrack.cue(g,'start')}
    else if(g.multi){$('#callout').textContent=Math.ceil(g.wait)}
    else if(old!==Math.ceil(g.wait/.8)){$('#callout').textContent=Math.ceil(g.wait/.8);sound.tick(430,.2)}
    if(!g.sprite.naturalWidth&&g.sprite.complete||!g.sky.naturalWidth&&g.sky.complete){quit();sheet('Car art unavailable','<p>Check your connection, then reload the game.</p>'+btn('close','Back',true));return}
@@ -675,7 +689,6 @@ openChallenge();buildCars();showCar(ci);showRoute(ri);sound.sync();activity.laun
 if(typeof window.setInterval==='function')window.setInterval(()=>{if(!document.hidden&&mode==='home')watchGarage(selectedRoute())},60000);
 if(typeof commute!=='undefined'){
  const launch=new URL(window.location.href).searchParams;
- if(['original','legacy','detail'].includes(launch.get('look')))prefs.carLook=launch.get('look');
  const requested=['3d','banter'].includes(launch.get('play'))?launch.get('car'):launch.get('play');
  if(!fromSetup&&!launch.has('room')&&['octavia','rapid','city'].includes(requested)){
    const index=cars.findIndex(c=>c.id===requested);
@@ -704,18 +717,16 @@ if(typeof commute!=='undefined'){
  }
  else if(launch.get('play')==='drift'&&typeof grid!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk',drive:2,density:'empty',opponent:'solo',autoGas:0});
-   visualStyle='3d';tune=0;showCar(cars.findIndex(c=>c.id==='bmw'));
+   tune=0;showCar(cars.findIndex(c=>c.id==='bmw'));
    showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
  }
  else if(['webgl','3d'].includes(launch.get('play'))&&typeof grid!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk',density:'normal',opponent:'club',bots:2});
-   visualStyle='3d';
    if(launch.get('play')==='webgl'){
      prefs.density='light';prefs.opponent='solo';
      const model=cars.findIndex(c=>c.id===(launch.get('car')||'a4'));
      if(model>=0)showCar(model);
      if(cars[ci]?.id==='a4'){
-       if(!launch.has('look'))prefs.carLook='detail';
        tune=1;showCar(ci);
        prefs.view=launch.get('view')==='chase'?'chase':'cockpit';
        hudStyle=launch.get('hud')==='full'?'full':storage.get('hudStyle','immersive')==='full'?'full':'immersive';syncTools()
@@ -724,13 +735,11 @@ if(typeof commute!=='undefined'){
    showRoute(routes.findIndex(r=>r.id==='east'));grid.show()
  }
  else if(launch.get('play')==='cinematic'&&typeof grid!=='undefined'){
-   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'clock',hour:-1,clockZone:'IST',weatherMode:'live',density:'live',opponent:'solo',carLook:'original'});
-   visualStyle='cinematic';
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'clock',hour:-1,clockZone:'IST',weatherMode:'live',density:'live',opponent:'solo'});
    showRoute(routes.findIndex(r=>r.id==='hosur'));grid.show()
  }
  else if(launch.get('play')==='sunset'&&typeof grid!=='undefined'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,view:'chase',rain:0,light:'dusk'});
-   visualStyle='cinematic';
    showRoute(routes.findIndex(r=>r.id==='airport'));grid.show()
  }
  else if(launch.get('play')==='online'&&typeof grid!=='undefined')grid.show(true);

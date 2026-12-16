@@ -56,8 +56,28 @@ var {drawWetRoad, drawMonsoon} = (() => {
       amber:glint('#ffd68e','#fffbe1'),silver:glint('#b3dbff','#f2fcff')};
   }
 
+  // Bake the bottom edge of the real rear texture into a rippled road
+  // reflection. The weak keys let replaced or customised cars be freed.
+  // No framebuffer readback or per-frame per-pixel work.
+  const mirrored=new WeakMap();
+  function reflect(c,img,x,y,width,alpha){
+    if(!img?.width||!img.height||width<18||alpha<=0)return;
+    let tile=mirrored.get(img);
+    if(!tile){
+      const b=surface(88,54);
+      for(let j=0;j<54;j++){
+        const t=j/54,shift=(1+4*t)*Math.sin(j*5.16);
+        b.globalAlpha=(1-t)**1.8*(.61+.34*Math.cos(j*7.66));
+        b.drawImage(img,0,img.height*(1-(j+1)/65),img.width,img.height/54,4+shift,j,80,1)
+      }
+      tile=b.canvas;mirrored.set(img,tile)
+    }
+    c.globalAlpha=alpha;
+    c.drawImage(tile,x-width*.55,y,width*1.1,width*.55)
+  }
   function drawWetRoad(c,w,h,g,project,hor,back){
     const a=artwork(),d=g.dist, R=g.half, night=g.night;
+    const detail=typeof renderScale==='undefined'||renderScale>.78;
     const near=d-.74*back, rows=[near,d,d+2,d+4,d+7,d+11,d+17,d+25,d+36,d+52,d+75].map(project);
     c.save();
     c.beginPath();
@@ -67,19 +87,30 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     c.closePath();c.clip();
     const wash=c.createLinearGradient(0,hor,0,h);
-    wash.addColorStop(0,night?'#a4c8f41d':'#c8eaff4e');
-    wash.addColorStop(.34,night?'#4d7eab27':'#9cbcdd3a');
+    wash.addColorStop(0,night?'#a4c8f41a':'#c8eaff47');
+    wash.addColorStop(.34,night?'#4779a321':'#9fbdd132');
     wash.addColorStop(1,'#03132669');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
 
     // Shallow puddles follow world coordinates instead of the screen.
     for(let k=Math.floor(d/13);k<=(d+42)/13;k++){
       const q=field[((k%field.length)+field.length)%field.length],z=k*13+q.start*10;
-      if(z<near||q.speed<.27)continue;
+      if(z<near||q.size<.16)continue;
       const p=project(z),b=project(z+1.2+q.size*2),x=p.x+(q.x*2-1)*(R-.9)*p.u;
       const rx=Math.max(1,p.u*(.25+q.size*.85)),ry=Math.max(.5,(p.y-b.y)*.6);
-      c.globalAlpha=night?.24:.30;c.fillStyle=night?'#101c2a':'#354f65';c.beginPath();c.ellipse(x,(p.y+b.y)/2,rx,ry,0,0,pi*2);c.fill();
-      c.globalAlpha=.16;c.strokeStyle='#b6d7e9';c.lineWidth=Math.max(.5,Math.min(1.5,p.u*.02));c.stroke();
+      const y=(p.y+b.y)*.5;
+      if(y>h+ry||x+rx<0||x-rx>w)continue;
+      c.globalAlpha=night?.36:.31;c.fillStyle=night?'#0b1931':'#345472';
+      c.beginPath();
+      for(let i=0;i<16;i++){
+        const t=i*pi/8,s=.81+.18*Math.sin((k+i)*3.6)+.09*Math.cos(i*5.43);
+        c.lineTo(x+rx*Math.cos(t)*s,y+ry*Math.sin(t)*s);
+      }
+      c.closePath();c.fill();
+      if(detail){
+        c.save();c.clip();c.globalAlpha=night?.47:.58;
+        c.drawImage(a.silver,x-rx,y-ry,2*rx,2.2*ry);c.restore()
+      }
     }
     // Broken longitudinal highlights, locked to the asphalt as it scrolls.
     for(let k=Math.floor(near*.5);k<=(d+29)*.5;k++){
@@ -112,6 +143,10 @@ var {drawWetRoad, drawMonsoon} = (() => {
       const stop=unit(1-(t.v??t.speed??6)/5),shine=unit((75-t.z+d)/30);
       const alpha=shine*((night?.72:.39)+stop*.26);
       const scooter=trafficWidth[t.type]<1;
+      if(detail&&!scooter&&t.z<d+36&&x>-sw&&x<w+sw&&typeof localTrafficSprite==='function'&&typeof trafficArt!=='undefined'&&trafficArt){
+        const rear=localTrafficSprite(trafficArt,t.police?'':g.route.city,t.type);
+        reflect(c,rear,x,p.y,sw,shine*(night?.30:.43))
+      }
       if(scooter){c.globalAlpha=alpha;c.drawImage(a.red,x-.26*p.u,p.y,.52*p.u,1.1*p.u)}
       else tail(p,x,sw,alpha);
       // Lamp offsets measured from each sprite's ground anchor in body widths.
@@ -132,7 +167,9 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     if(back>2){
       const p=rows[1];
-      tail(p,p.x+g.x*p.u,p.u*g.car.width,g.brake?.92:night?.62:.23);
+      const px=p.x+g.x*p.u,sw=p.u*g.car.width;
+      if(detail)reflect(c,g.sprite,px,p.y,sw,night?.43:.61);
+      tail(p,px,sw,g.brake?.92:night?.62:.23);
     }
     c.restore();
   }
@@ -192,9 +229,10 @@ var {drawWetRoad, drawMonsoon} = (() => {
     c.save();
     const mist=c.createLinearGradient(0,0,0,h);
     mist.addColorStop(0,night?'#0211278a':'#12294091');
-    mist.addColorStop(hor/h*.82,night?'#334d6b36':'#58748c56');
-    mist.addColorStop(hor/h,night?'#a2c9ff31':'#d0e4ec53');
-    mist.addColorStop(hor/h+.15,'#617d9212');
+    const horizon=unit(hor/h);
+    mist.addColorStop(horizon*.82,night?'#334d6b36':'#58748c56');
+    mist.addColorStop(horizon,night?'#a2c9ff31':'#d0e4ec53');
+    mist.addColorStop(unit(horizon+.15),'#617d9212');
     mist.addColorStop(1,night?'#02132e2c':'#10294239');
     c.fillStyle=mist;c.fillRect(0,0,w,end);
 

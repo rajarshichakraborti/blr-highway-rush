@@ -321,7 +321,31 @@ const cityArt = (() => {
     }
     return {night,kol,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
   }
-  return {prepare};
+  // Props are planted only while building a 120 m world block, on both
+  // rendering paths. Reuse the two small food-cart canvases for the city.
+  function verge(g,k,list){
+    const r=g.route;
+    if(typeof scenery==='undefined'||!scenery?.carts||k<0||k%3===2||
+       r.theme==='country'||r.theme==='airport'||r.deck==='double'||r.deck==='elevated')return;
+    const n=Math.floor(k/3)*2+k%3;
+    for(const offset of (k%2?[95,62,34]:[34,62,95])){
+      const z=120*k+offset;
+      if(z>r.length-52||Math.abs(g.path.elev[z]||0)>.14)continue;
+      if(r.marks.some(m=>Math.abs(m-z)<21)||g.path.features.some(f=>z>f.from-5&&z<f.to+5))continue;
+      const theme=themeAt(g,z);
+      if(theme==='lake'||theme==='country'||theme==='airport')continue;
+      const side=onHosur(g,z)||n%4===0||n%4===3?-1:1;
+      if(g.service?.stations?.some(at=>Math.abs(z-at)<44)||
+        list.some(it=>it.road&&it.x*side>0&&Math.abs(it.z-z)<7))continue;
+      // Leave the service lane free beyond the 3.52 m verge. On narrower
+      // urban roads the cart can sit farther back among the shop fronts.
+      const serviceRoad=!r.urban&&theme!=='local';
+      const w=serviceRoad?2.38:3.65,offsetX=serviceRoad?2.27:3.3;
+      list.push({art:scenery.carts[n%2],z,x:side*(g.half+offsetX),w,road:true,roadDetail:true,rise:.13});
+      return
+    }
+  }
+  return {prepare,verge};
 })();
 function prepareCity(g){cityArt.prepare(g)}
 function onHosur(g,z){return z>=g.street?.hosur&&z<g.street.hosurEnd}

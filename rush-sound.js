@@ -775,7 +775,7 @@ function presets(name,choices,active){
 function steeringSettings(){
  return '<div class="region">Steering sensitivity</div>'+
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
-   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'+
+   '<p class="note">Classic gives a gentler turn-in. Responsive and Quick react sooner, then ease back at highway speeds. Release the stick to centre the wheel.</p>'+
    (typeof gyroSteering==='undefined'?'':gyroSteering.settings())
 }
 function usesCarMesh(){
@@ -785,19 +785,9 @@ function activeCarLook(){
  return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
 }
 function graphicsSettings(){
- const mesh=usesCarMesh(),look=activeCarLook();
- const looks=[['original','Original'],['detail','Detailed']];
- if(mesh)looks.splice(1,0,['legacy','Early 3D']);
- const note=look==='legacy'?'The first 3D models and original traffic.':
-   look==='original'?(mesh?'Original car artwork on 3D bodywork.':'Original car artwork and traffic.'):
-   mesh?'Sculpted bodywork, custom wheels and reflections.':'Enhanced glass, mirrors and brake lights.';
- return '<div class="region">Car style</div>'+presets('carLook',looks,look)+
-   '<p class="note">'+note+' Switch graphics below to change the camera framing.</p>'+
-   '<div class="region">Graphics</div>'+
-   presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
-   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
-   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
-   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
+ return (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
+   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
+    '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -806,7 +796,9 @@ function handlingOptions(inRun){
 }
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
+ if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>'+
+ (g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
+ '</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
@@ -856,19 +848,10 @@ function changePref(name,value){
    }
    $('[data-pref=banter][aria-pressed=true]')?.focus({preventScroll:true});return
  }
- if(name==='steeringFeel'||name==='visualStyle'||name==='carLook'){
-  if(name==='carLook'){
-   if(!['original','legacy','detail'].includes(value))return;
-   prefs.carLook=value;
-   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
-  }else if(name==='steeringFeel'){
-   if(!['classic','responsive','quick'].includes(value))return;
-   steeringFeel=value
-  }else{
-   if(!['3d','cinematic','standard'].includes(value))return;
-   visualStyle=value;
-   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
-  }
+ if(name==='visualStyle'||name==='carLook')return;
+ if(name==='steeringFeel'){
+  if(!['classic','responsive','quick'].includes(value))return;
+  steeringFeel=value;
   storage.set(name,value);
   if(panel==='settings'){
    const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll;
@@ -1679,10 +1662,11 @@ function createDriveAudio(ctx, master) {
     const s=scene;
     // Smooth targets at a fixed upper control rate, even on 120 Hz displays.
     if(t-s.last<.022)return;
+    const elapsed=s.last>=0?t-s.last:0;
     s.last=t;
     const speed=Math.max(0,g.v||0), ratio=speed/(g.stats?.top||235);
     const road=unit(speed/210), roll=unit(speed/35);
-    const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake?1:0;
+    const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake&&!g.assistBraking?1:0;
     const drive=profile?.engine||1;
     s.ratio=ratio;
     const gears=multiJet?manual:type==='cayenne'?eight:up;
@@ -1702,9 +1686,16 @@ function createDriveAudio(ctx, master) {
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
     const rpm=g.motorState?.rpm||((type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle));
     const spool=g.car?.na?0:unit(g.motorState?.spool??gas*rev),muffle=cabin?.68:1;
-    const load=gas*shift, hard=g.brake?1:0;
+    // Capture the last loaded pressure before the motor model winds down.
+    // Short attack on throttle and a falling hiss on lift, reusing the
+    // existing intake and turbo voices. Both envelopes use audio-clock time.
+    const lift=s.gas===1&&!gas,attack=s.gas===0&&gas;
+    s.snap=attack?.55+.45*rev:(s.snap||0)*Math.exp(-elapsed/.115);
+    s.vent=g.car?.na||gas?0:lift?s.pressure*roll:(s.vent||0)*Math.exp(-elapsed/.17);
+    s.pressure=spool;s.gas=gas;s.cabin=cabin;
+    const load=gas*shift, hard=g.brake?1:g.assistBraking?.55:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
-    const spray=rain?1:0;
+    const spray=rain?1:unit(g.wetness||0)*.63;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
     target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
@@ -1713,9 +1704,9 @@ function createDriveAudio(ctx, master) {
     const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
     const highLift=id==='city'?unit((rpm-4450)/750):0;
     const cracked=unit(((g.damage?.front||0)-34)/66);
-    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift);
+    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift+.65*s.snap);
     target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
-    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked)*(s.samples?.15:1),.034);
+    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
     const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
     target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
     if(s.recorded){
@@ -1724,16 +1715,24 @@ function createDriveAudio(ctx, master) {
       target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
     }
     // Spool rises with manifold pressure, then hisses briefly on lift.
-    target(s.turbo.hz,820+spool*1210+rev*940,.055);
-    target(s.turbo.level,muffle*spool*(.082+.11*rev+(gas?0:.29))*(s.samples?.42:1),.046);
+    target(s.turbo.hz,muffle*(720+spool*(gas?1230:370)+rev*840+s.vent*2350),.03);
+    target(s.turbo.level,muffle*(spool*(.07+.12*rev)+s.vent*.48)*(s.samples?.42:1),lift?.01:.043);
     if(s.samples)s.samples.update(rpm,load,amount*3.22,cabin);
-    target(s.air.hz,300+660*road+620*boost,.12);
+    // Roadwork chatter follows wheel travel. A bridge joint or kerb
+    // changes the body resonance without scheduling more buffer sources.
+    const grit=g.onShoulder?.95:g.rough?.75:0;
+    const tread=grit*(.68+.32*Math.cos((g.dist||0)*2.8));
+    const impact=unit(g.bump||0),surface=unit(tread+impact);
+    const elevated=g.path?.elev?.[Math.floor(g.dist)]>1;
+    target(s.air.hz,(300+660*road+620*boost+(elevated?235:0))*muffle,.12);
     target(s.air.rate,.65+.49*road+.16*boost,.14);
-    target(s.air.level,roll*(.038+.31*road**1.6+.096*boost),.12);
-    const slide=Math.abs(g.drift||0);
-    target(s.tires.hz,440+310*road+430*slip+hard*283+spray*730+slide*460,.07);
-    target(s.tires.rate,.54+.73*road,.076);
-    target(s.tires.level,roll*(.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0)),.054);
+    target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
+    const slide=unit(Math.abs(g.drift||0));
+    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460;
+    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),surface?.023:.07);
+    target(s.tires.rate,(.54+.73*road)*(1-.28*surface),.057);
+    const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
+    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact),surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }
@@ -1743,8 +1742,13 @@ function createDriveAudio(ctx, master) {
     if(!s||s.ratio<.12||t-s.passTime<.14||ctx.state==='closed')return;
     s.passTime=t;
     side=Number.isFinite(lateral)&&Math.abs(lateral)>.05?Math.sign(lateral):-side;
-    const amount=unit(s.ratio), len=.49-.20*amount;
-    const level=gain(s.output), eq=band(level,'bandpass',close?1350:950,.81);
+    // A bus displaces a long, low wake. A two-wheeler cuts through with
+    // a shorter, brighter sweep. Both follow the side of the passed vehicle.
+    const heavy=type==='bus'||type==='school'||type==='truck';
+    const light=type==='auto'||type==='bike'||type==='scooter'||type==='zepto'||type==='blinkit'||type==='zomato'||type==='swiggy';
+    const amount=unit(s.ratio),len=(.53-.24*amount)*(heavy?1.38:light?.74:1);
+    const pitch=heavy?.68:light?1.38:1,glass=s.cabin?.69:1;
+    const level=gain(s.output), eq=band(level,'bandpass',(close?1350:950)*pitch*glass,.81);
     const source=ctx.createBufferSource();
     source.buffer=texture(false);
     source.connect(eq);
@@ -1756,22 +1760,22 @@ function createDriveAudio(ctx, master) {
       pan.pan.linearRampToValueAtTime(.88*side,t+len*.65);
     }
     level.gain.setValueAtTime(0,t);
-    level.gain.linearRampToValueAtTime((close?.73:.39)*(.62+.38*amount),t+.045);
+    level.gain.linearRampToValueAtTime((close?.73:.39)*(.62+.38*amount)*glass,t+len*.12);
     level.gain.exponentialRampToValueAtTime(.0001,t+len);
-    eq.frequency.exponentialRampToValueAtTime(207,t+len*.93);
-    source.playbackRate.setValueAtTime(1.26,t);
-    source.playbackRate.exponentialRampToValueAtTime(.6,t+len*.78);
+    eq.frequency.exponentialRampToValueAtTime(207*pitch,t+len*.93);
+    source.playbackRate.setValueAtTime((1.05+.47*amount)*pitch,t);
+    source.playbackRate.exponentialRampToValueAtTime(.59*pitch,t+len*.78);
     source.onended=()=>{
       source.disconnect();eq.disconnect();level.disconnect();if(pan)pan.disconnect();
     };
     source.start(t,random());source.stop(t+len+.018);
-    const buffer=recordings.get(['bus','school','truck'].includes(type)?'bus-idle':'petrol-idle');
+    const buffer=recordings.get(heavy?'bus-idle':'petrol-idle');
     if(buffer){
-      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600,.2);
+      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600*pitch*glass,.2);
       motor.buffer=buffer;motor.connect(eq);let stereo=null;
-      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.value=side*.65}
-      motor.playbackRate.setValueAtTime(1.55,t);motor.playbackRate.linearRampToValueAtTime(.82,t+len);
-      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime(close?.18:.09,t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
+      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.setValueAtTime(.18*side,t);stereo.pan.linearRampToValueAtTime(.85*side,t+len*.7)}
+      motor.playbackRate.setValueAtTime((1.24+.48*amount)*pitch,t);motor.playbackRate.linearRampToValueAtTime(.84*pitch,t+len);
+      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime((close?.18:.09)*glass*(heavy?1.3:1),t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
       motor.onended=()=>{motor.disconnect();eq.disconnect();level.disconnect();stereo?.disconnect()};motor.start(t);motor.stop(t+len+.018)
     }
   }
@@ -1838,8 +1842,28 @@ var {drawWetRoad, drawMonsoon} = (() => {
       amber:glint('#ffd68e','#fffbe1'),silver:glint('#b3dbff','#f2fcff')};
   }
 
+  // Bake the bottom edge of the real rear texture into a rippled road
+  // reflection. The weak keys let replaced or customised cars be freed.
+  // No framebuffer readback or per-frame per-pixel work.
+  const mirrored=new WeakMap();
+  function reflect(c,img,x,y,width,alpha){
+    if(!img?.width||!img.height||width<18||alpha<=0)return;
+    let tile=mirrored.get(img);
+    if(!tile){
+      const b=surface(88,54);
+      for(let j=0;j<54;j++){
+        const t=j/54,shift=(1+4*t)*Math.sin(j*5.16);
+        b.globalAlpha=(1-t)**1.8*(.61+.34*Math.cos(j*7.66));
+        b.drawImage(img,0,img.height*(1-(j+1)/65),img.width,img.height/54,4+shift,j,80,1)
+      }
+      tile=b.canvas;mirrored.set(img,tile)
+    }
+    c.globalAlpha=alpha;
+    c.drawImage(tile,x-width*.55,y,width*1.1,width*.55)
+  }
   function drawWetRoad(c,w,h,g,project,hor,back){
     const a=artwork(),d=g.dist, R=g.half, night=g.night;
+    const detail=typeof renderScale==='undefined'||renderScale>.78;
     const near=d-.74*back, rows=[near,d,d+2,d+4,d+7,d+11,d+17,d+25,d+36,d+52,d+75].map(project);
     c.save();
     c.beginPath();
@@ -1849,19 +1873,30 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     c.closePath();c.clip();
     const wash=c.createLinearGradient(0,hor,0,h);
-    wash.addColorStop(0,night?'#a4c8f41d':'#c8eaff4e');
-    wash.addColorStop(.34,night?'#4d7eab27':'#9cbcdd3a');
+    wash.addColorStop(0,night?'#a4c8f41a':'#c8eaff47');
+    wash.addColorStop(.34,night?'#4779a321':'#9fbdd132');
     wash.addColorStop(1,'#03132669');
     c.fillStyle=wash;c.fillRect(0,0,w,h);
 
     // Shallow puddles follow world coordinates instead of the screen.
     for(let k=Math.floor(d/13);k<=(d+42)/13;k++){
       const q=field[((k%field.length)+field.length)%field.length],z=k*13+q.start*10;
-      if(z<near||q.speed<.27)continue;
+      if(z<near||q.size<.16)continue;
       const p=project(z),b=project(z+1.2+q.size*2),x=p.x+(q.x*2-1)*(R-.9)*p.u;
       const rx=Math.max(1,p.u*(.25+q.size*.85)),ry=Math.max(.5,(p.y-b.y)*.6);
-      c.globalAlpha=night?.24:.30;c.fillStyle=night?'#101c2a':'#354f65';c.beginPath();c.ellipse(x,(p.y+b.y)/2,rx,ry,0,0,pi*2);c.fill();
-      c.globalAlpha=.16;c.strokeStyle='#b6d7e9';c.lineWidth=Math.max(.5,Math.min(1.5,p.u*.02));c.stroke();
+      const y=(p.y+b.y)*.5;
+      if(y>h+ry||x+rx<0||x-rx>w)continue;
+      c.globalAlpha=night?.36:.31;c.fillStyle=night?'#0b1931':'#345472';
+      c.beginPath();
+      for(let i=0;i<16;i++){
+        const t=i*pi/8,s=.81+.18*Math.sin((k+i)*3.6)+.09*Math.cos(i*5.43);
+        c.lineTo(x+rx*Math.cos(t)*s,y+ry*Math.sin(t)*s);
+      }
+      c.closePath();c.fill();
+      if(detail){
+        c.save();c.clip();c.globalAlpha=night?.47:.58;
+        c.drawImage(a.silver,x-rx,y-ry,2*rx,2.2*ry);c.restore()
+      }
     }
     // Broken longitudinal highlights, locked to the asphalt as it scrolls.
     for(let k=Math.floor(near*.5);k<=(d+29)*.5;k++){
@@ -1894,6 +1929,10 @@ var {drawWetRoad, drawMonsoon} = (() => {
       const stop=unit(1-(t.v??t.speed??6)/5),shine=unit((75-t.z+d)/30);
       const alpha=shine*((night?.72:.39)+stop*.26);
       const scooter=trafficWidth[t.type]<1;
+      if(detail&&!scooter&&t.z<d+36&&x>-sw&&x<w+sw&&typeof localTrafficSprite==='function'&&typeof trafficArt!=='undefined'&&trafficArt){
+        const rear=localTrafficSprite(trafficArt,t.police?'':g.route.city,t.type);
+        reflect(c,rear,x,p.y,sw,shine*(night?.30:.43))
+      }
       if(scooter){c.globalAlpha=alpha;c.drawImage(a.red,x-.26*p.u,p.y,.52*p.u,1.1*p.u)}
       else tail(p,x,sw,alpha);
       // Lamp offsets measured from each sprite's ground anchor in body widths.
@@ -1914,7 +1953,9 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     if(back>2){
       const p=rows[1];
-      tail(p,p.x+g.x*p.u,p.u*g.car.width,g.brake?.92:night?.62:.23);
+      const px=p.x+g.x*p.u,sw=p.u*g.car.width;
+      if(detail)reflect(c,g.sprite,px,p.y,sw,night?.43:.61);
+      tail(p,px,sw,g.brake?.92:night?.62:.23);
     }
     c.restore();
   }
@@ -1974,9 +2015,10 @@ var {drawWetRoad, drawMonsoon} = (() => {
     c.save();
     const mist=c.createLinearGradient(0,0,0,h);
     mist.addColorStop(0,night?'#0211278a':'#12294091');
-    mist.addColorStop(hor/h*.82,night?'#334d6b36':'#58748c56');
-    mist.addColorStop(hor/h,night?'#a2c9ff31':'#d0e4ec53');
-    mist.addColorStop(hor/h+.15,'#617d9212');
+    const horizon=unit(hor/h);
+    mist.addColorStop(horizon*.82,night?'#334d6b36':'#58748c56');
+    mist.addColorStop(horizon,night?'#a2c9ff31':'#d0e4ec53');
+    mist.addColorStop(unit(horizon+.15),'#617d9212');
     mist.addColorStop(1,night?'#02132e2c':'#10294239');
     c.fillStyle=mist;c.fillRect(0,0,w,end);
 
@@ -2335,20 +2377,39 @@ function brakeForce(g){
 // A4 road mode: front tyres share lateral and longitudinal demand. A
 // longitudinal load transfer calculation puts less weight on the driven axle
 // on launch, unlike an AWD car. Existing competition rules use the legacy map.
-function a4Traction(g,requested){
+// Hydraulic brakes have immediate bite, then build to the existing tyre
+// limit. Letting either pedal go cuts the command immediately. Boost, brake
+// assist and service-stop limits retain their priority over pedal smoothing.
+function pedalForce(g,requested,dt){
+ const s=g.chassis;
+ if(!s||!dt)return requested;
+ const gas=requested>0&&!g.brake&&!g.boost;
+ s.throttle=gas?1-(1-s.throttle)*Math.exp(-dt*(prefs.drive===0?17:prefs.drive===2?36:24)):0;
+ s.brake=g.brake?1-(1-s.brake)*Math.exp(-dt*38):0;
+ if(g.brake&&requested<0){
+   const bite=.69+.31*s.brake;
+   if(g.brakeUse!=null)g.brakeUse*=bite;
+   return requested*bite
+ }
+ return gas?requested*(.66+.34*s.throttle):requested
+}
+function a4Traction(g,requested,dt){
  if(!g.a4Sim&&!g.roadSim)return requested;
+ requested=pedalForce(g,requested,dt);
  if(requested<=0||g.boost){g.a4TractionLoss=0;return requested;}
  const gravity=9.81,mu=gripLimit(g)/gravity;
- const wheelbase=2.808,cg=g.car.weight>2000?.69:.54,staticFront=g.car.axle==='RWD'?.50:g.car.axle==='AWD'?.54:.59;
+ const s=g.chassis,wheelbase=s?.wheelbase??2.808,cg=s?.height??(g.car.weight>2000?.69:.54);
+ const allDriven=g.car.axle==='AWD'||g.car.axle==='4×4';
+ const staticFront=s?.front??(g.car.axle==='RWD'?.50:allDriven?.54:.59);
  const target=requested/3.6;
- const frontLoad=clamp(staticFront-cg/wheelbase*target/gravity,.44,.64);
+ const frontLoad=clamp(staticFront-(s?.transfer??(cg/wheelbase*target/gravity)),.38,.73);
  const lateral=Math.abs(cornerDemand(g,Math.floor(g.dist))*(g.v/3.6)**2+
-   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-staticFront:staticFront);
- const driven=g.car.axle==='AWD'?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
+   steeringDemand(g,g.v/3.6,driveModes[prefs.drive]))*(allDriven?1:g.car.axle==='RWD'?1-staticFront:staticFront);
+ const driven=allDriven?1:g.car.axle==='RWD'?1-frontLoad:frontLoad;
  const combined=mu*gravity*driven;
  const available=Math.sqrt(Math.max(combined*combined-lateral*lateral,0));
  // The small floor models controlled wheelspin/trailing throttle rather than
- // an abrupt cut at the friction limit. This affects only unranked A4 road mode.
+ // an abrupt cut at the friction limit. Only unranked road drives use this.
  const capped=Math.min(target,Math.max(.24,available));
  g.a4TractionLoss=clamp(1-capped/Math.max(.01,target),0,1);
  return capped*3.6
@@ -2382,8 +2443,12 @@ function tunedForce(g,ratio){
 // This leaves the maximum steering force and both tyre limits untouched.
 function cityShoulder(g){
  const r=g.route;if(!r||g.daily||g.tharRun||r.deck||!(r.urban||r.theme==='local'))return 0;
- if(g.path?.features?.some(f=>g.dist>f.from-8&&g.dist<f.to+8)||g.works?.some(w=>g.dist>w.start-10&&g.dist<w.end+10))return 0;
- return .86;
+ // Narrow the shoulder before a bridge or works instead of snapping a
+ // driver on the kerb back into traffic when the paved strip disappears.
+ let clearance=16;
+ for(const f of g.path?.features||[])clearance=Math.min(clearance,Math.max(f.from-g.dist,g.dist-f.to)-8);
+ for(const w of g.works||[])clearance=Math.min(clearance,Math.max(w.start-g.dist,g.dist-w.end)-10);
+ return .86*Math.max(0,clearance)/16;
 }
 function steeringGain(g){
  const feel=typeof steeringFeel==='undefined'?'responsive':steeringFeel;
@@ -2420,6 +2485,27 @@ function brakeSlide(g,dt,input,desired,cap,assist){
  }
  return Math.abs(slide)
 }
+// A single, speed-sensitive steering rack. Countersteering first unwinds
+// the previous lock, then eases into the new direction. Releasing a stick
+// must produce zero, not a tiny residual input that defeats tyre damping.
+function rack(g,dt,input,response){
+ const s=g.chassis,turn=Math.abs(input),opposite=input*g.steer<0;
+ const city=clamp((170-g.v)/95,0,1);
+ const feel=steeringGain(g);
+ const target=input*(1+.095*feel*(1-turn));
+ const unwind=opposite?1.72:turn<.001?1.93:1;
+ const rate=response*unwind*(1+.135*city+.10*feel*(1-turn));
+ g.steer+=(target-g.steer)*(1-Math.exp(-rate*dt));
+ if(!turn&&Math.abs(g.steer)<.0003)g.steer=0;
+ // Acceleration moves weight off the front wheels, braking loads them.
+ // Clamp collision spikes and use the damped load for both powered axles.
+ const tilt=clamp((g.longG||0)*s.height/s.wheelbase,-.185,.14);
+ s.transfer+=(tilt-s.transfer)*(1-Math.exp(-dt*14));
+ const coast=clamp(1-turn/.12,0,1);
+ s.centre+=(coast-s.centre)*(1-Math.exp(-dt*(coast>s.centre?32:48)));
+ const correction=input*g.vx<0?Math.min(1,turn*2.3):0;
+ s.reversal+=(correction-s.reversal)*(1-Math.exp(-dt*30))
+}
 function handleCar(g,dt,profile,ratio,input,throttle){
  const speed=g.v/3.6, i=Math.floor(g.dist), limit=gripLimit(g);
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
@@ -2442,7 +2528,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const reversing=input*g.steer<0;
  const response=(9.6+2.1*bite)/(1+ratio*.93)*(heavy?.89:1)*
    (1+steeringGain(g)*(reversing?.48:input?.24:.23));
- g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
+ const chassis=g.chassis;
+ if(chassis)rack(g,dt,input,response);
+ else g.steer+=(input-g.steer)*(1-Math.exp(-(input?response:response*1.62)*dt));
  const assist=prefs.drive===0?.7:prefs.drive===1?.87:1;
  const steerRequest=steeringDemand(g,speed,profile);
  // Abrupt reversal and lift off transfer weight to the front axle.
@@ -2455,8 +2543,11 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  g.brakeUse=null;
  const frontUse=clamp(brake+(.55-.135*bite)*gain*(push?1:rear?.15:.48)*load*power,0,brake?.99:.86);
  const rearUse=clamp(.83*brake+.66*gain*(rear?1:push?.08:.57)*load*power,0,.9);
- const capF=limit*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
- const capR=limit*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
+ // Use a modest fraction of the longitudinal weight shift. At full
+ // braking the ellipse already accounts for most of the available grip.
+ const shift=chassis?chassis.transfer*(1-.65*brake):0;
+ const capF=limit*(1-.63*shift)*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
+ const capR=limit*(1+.63*shift)*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
  // As the rear-drive car comes off power, the loaded front axle briefly
  // tightens the line. This only acts while the driver is turning into a bend.
  const trail=rear&&!drive&&input*demand>0?g.transfer*.22:0;
@@ -2484,10 +2575,23 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const settle=heavy?4.7:rear?10.5:8.1;
  g.bodyRoll=lean+((g.bodyRoll||0)-lean)*Math.exp(-settle*dt);
  const force=clamp(actual-demand,-15,15);
- const resistance=(g.assist?(input?1.85:7.3):input?1.66:4.85)*(1-.46*g.over)*(1-.26*slide);
+ const settleGrip=(1-.46*g.over)*(1-.26*slide);
+ const resistance=chassis?
+   ((g.assist?1.85:1.66)+(g.assist?6.05:4.38)*chassis.centre+3.86*chassis.reversal)*settleGrip:
+   (g.assist?(input?1.85:7.3):input?1.66:4.85)*settleGrip;
  const slipSide=g.yaw*load*22*(1-.78*slide);
  const drift=clamp(demand,-14,14)*(g.assist?.037:.105)*load*(1-.47*bite);
- g.vx+=dt*((force+slipSide-drift)-resistance*g.vx);
+ // Integrate linear tyre resistance in seconds. Distinct return damping
+ // arrests the old lateral velocity before a rapid lane change reverses it.
+ const lateralStep=chassis?-Math.expm1(-resistance*dt)/resistance:dt;
+ g.vx+=lateralStep*((force+slipSide-drift)-resistance*g.vx);
+ if(chassis){
+   const frontLoad=Math.hypot(front/limit,frontUse),rearLoad=Math.hypot(back/limit,rearUse);
+   const usage=Math.max(frontLoad,rearLoad);
+   chassis.usage+=(usage-chassis.usage)*(1-Math.exp(-dt*13));
+   const pressed=g.v>48&&Math.abs(g.steer)>.19&&chassis.usage>.93;
+   chassis.gripTime=clamp(chassis.gripTime+(pressed?dt:-dt*1.5),0,.44);
+ }
  if(speed<4)g.vx*=Math.exp(-(4-speed)*dt*2.8);
  g.vx=clamp(g.vx,-8,8);g.x+=g.vx*dt;
  g.v=Math.max(0,g.v-dt*(g.under*24+g.over*29+Math.max(0,Math.abs(demand)-limit)*2.4));
@@ -2526,6 +2630,8 @@ function gripHUD(g){
    s='Front traction limited';kind='slip'
   }else if(next.best<g.v+4&&next.target<g.v-1){
    s=(next.dir<0?'Left':'Right')+' · Brake to '+next.target;kind='caution'
+  }else if(g.chassis?.gripTime>.25&&!g.brake){
+   s=g.wetness>.5||prefs.rain?'Wet road · ease off':'Grip limit · ease off';kind='caution'
   }
  }
  if(el.textContent!==s)el.textContent=s;

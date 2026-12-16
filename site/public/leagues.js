@@ -62,12 +62,27 @@ const officeLeague=(()=>{
    });
    return rows.length?'<p>Your stage wins, losses and draws on cities both of you finished this week and in the previous eight weeks.</p>'+rows.join(''):'<p>Invite a colleague to start a rivalry.</p>'
  }
+ // Suggest the next unfinished city first, then the narrowest gap to
+ // another driver. Only a city index crosses into the public Cup.
+ function challenge(rows,me){
+   const choices=cities.map((city,i)=>{
+     const my=me.scores[i],opponents=rows.filter(p=>p.seat!==me.seat&&p.scores[i]&&(!my||p.scores[i]<=my));
+     if(!opponents.length)return null;
+     const rival=opponents.sort((a,b)=>my?b.scores[i]-a.scores[i]:a.scores[i]-b.scores[i])[0];
+     return {city,i,rival,my,target:rival.scores[i]}
+   }).filter(Boolean);
+   const next=choices.find(c=>!c.my)||(me.count===3&&choices.sort((a,b)=>(a.my-a.target)-(b.my-b.target))[0]);
+   if(!next)return '';
+   const {city,i,rival,my,target}=next;
+   const gap=!my?'Time to beat':my===target?'Tied':((my-target)/100).toFixed(2)+'s behind';
+   return '<button class="lgChase" data-cmd="lgChase'+i+'"><span><b>Chase '+esc(rival.name)+' · '+city+'</b><small>'+gap+' · '+time(target)+'</small></span>'+icon('next')+'</button>'
+ }
  function standings(d){
    const rows=ranked(d,d.week),me=rows.find(r=>r.seat===d.me);
    const leaders=cities.map((_,i)=>Math.min(...rows.map(r=>r.scores[i]||Infinity)));
    const title=me.count?me.count===3?'#'+me.rank+' · '+time(me.total):me.count+' of 3 complete':'Set your first time';
    return '<div class="lgHero">'+icon('trophy')+'<div><small>Week of '+stamp(d.week)+' · '+rows.length+' / 16 drivers</small><b>'+title+'</b></div></div>'+
-     '<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
+     challenge(rows,me)+'<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
        '<div class="lgDriver'+(r.seat===d.me?' mine':'')+'"><div><strong>'+(r.count?'#'+r.rank:'–')+'</strong><b>'+esc(r.name)+(r.seat===d.me?' · You':'')+'</b><em>'+(r.count===3?time(r.total):r.count+' / 3')+'</em></div>'+
        '<div class="lgTimes">'+r.scores.map((t,i)=>'<span'+(leaders[i]===t?' class="lgFast"':'')+'>'+cities[i]+'<b>'+(t?time(t):'—')+'</b></span>').join('')+'</div></div>').join('')+'</div>'
  }
@@ -241,9 +256,9 @@ const officeLeague=(()=>{
    else if(cmd==='lgInvite'&&m)void share(m);
    else if(cmd==='lgLeave'&&m)leavePrompt(m);
    else if(cmd==='lgDelete'&&m)void leave(m);
-   else if(cmd==='lgRace'||cmd==='lgLive'){
+   else if(cmd==='lgRace'||cmd==='lgLive'||/^lgChase[0-2]$/.test(cmd)){
      stop();clearLink();invite='';dismiss();
-     if(cmd==='lgRace')cityCup.open();
+     if(cmd!=='lgLive'){cityCup.open();if(cmd.startsWith('lgChase'))cityCup.action('cupPick'+cmd.at(-1))}
      else{$('#welcome').hidden=true;$('#home').hidden=false;grid.show(true)}
    }else return false;
    return true

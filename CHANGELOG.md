@@ -1,5 +1,28 @@
 # Highway Rush changelog
 
+## Rush 2.0 · v43–v45 · 16 December 2026
+
+[Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/)
+
+### v45 · First drive and rematches
+
+- Choose a city and car on the home screen. Quick Drive and Multiplayer sit together with handling, traffic, weather and tilt controls close by. Six other modes are one tap away.
+- Quick Drive uses a 0.72-second countdown. The clock waits for the first throttle input. First-drive cues show how to accelerate and steer.
+- Solo sprints track consecutive clean finishes on the device. Retry targets compare equivalent runs within a tab and skip comparisons when live conditions or settings change.
+- Paste a multiplayer invitation into the join field, reuse the last room setup with a fresh code and compare rematch times. Office League shows the gap to the next rival.
+
+### v44 · One detailed 3D style
+
+- All 15 cars use the detailed look. Retired the graphics and car-style selectors. Old links and saved graphics preferences can no longer change the look. Browsers without WebGL 2 automatically use a simpler projection with reduced lighting.
+- Revised body profiles, paint highlights, glass reflections, lamps, contact shadows and visible damage. Wet roads pick up headlight reflections, tyre tracks and spray. Studs mark the lane lines.
+- Added detail to shopfronts, flyovers, street signs and roadside stalls across Bengaluru, Kolkata and Delhi. New sound cues distinguish passing traffic, throttle lift and wet roads.
+
+### v43 · Steering and traffic
+
+- Steering recentres faster when released. Braking and acceleration build progressively and respond to available grip. The Compass uses both axles in its 4×4 setup.
+- Roadworks narrow the usable shoulder gradually. Buses slow for stops, taxis pull in, bikes filter through gaps and traffic checks for space before changing lanes.
+- In the Audi A4 handling simulation at 80 km/h, reversing steering direction took 0.24 seconds, down from 0.39. Lateral travel after release fell from 1.78 m to 0.46 m. These are controlled game tests.
+
 ## Rush 2.0 · v42 · 16 December 2026
 
 [Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Events](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=events) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league)

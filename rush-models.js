@@ -1634,7 +1634,7 @@ const rushCar = (() => {
         geo.setIndex(b.i); geo.computeVertexNormals();
         const mesh=new T.Mesh(geo,mat);
         mesh.name=mat.name;
-        mesh.castShadow=mat===coat||mat===finish?.panel||mat===black||mat.name==='Rolling assembly';
+        mesh.castShadow=mat===coat||mat===finish?.panel||mat===black||mat===rubber;
         mesh.receiveShadow=true;
         node.add(mesh);
       }
@@ -1650,16 +1650,19 @@ const rushCar = (() => {
     const frontMat=(color,roughness=.43,metalness=.14,options={})=>
       new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide,...options});
     const lit=(color,extra={})=>new T.MeshBasicMaterial({color,side:T.DoubleSide,...extra});
+    const pearl=a4||id==='rapid'||id==='q7', dark=jeep||id==='q7old'||id==='octavia';
     const coat=new T.MeshPhysicalMaterial({color:reference?.naturalWidth&&jeep?spec.compass[2]:paint,side:T.DoubleSide,vertexColors:true,
-      name:'Pearl lacquer',roughness:.26,metalness:a4||id==='q7'?.23:.38,
-      clearcoat:.84,clearcoatRoughness:.126});
+      name:'Pearl lacquer',roughness:pearl?.29:dark?.235:.255,metalness:pearl?.21:benz?.52:.36,
+      clearcoat:dark?.98:.91,clearcoatRoughness:dark?.107:.129});
     const chrome=frontMat(0xdde3ea,.152,.76,{name:'Polished aluminium',emissive:0x181b1d});
     const rubber=frontMat(0x17181a,.78,.01,{name:'Tyres'});
     const black=frontMat(0x0b0e12,.36,.06,{name:'Shadow trim'});
     const gap=frontMat(0x4a5159,.66,.04,{name:'Cut lines'});
     const graphite=frontMat(0x444950,.29,.51,{name:'Gunmetal'});
     const red=frontMat(0x700819,.145,.27,{name:'Ruby lens',emissive:0x240008});
-    const lamp=lit(0xcf111c,{name:'Tail LEDs',toneMapped:false});
+    // Independent circuits allow a single damaged corner to dim on impact.
+    const tails=[-1,1].map(()=>lit(0xcf111c,{name:'Tail LEDs',toneMapped:false}));
+    const prisms=[-1,1].map(()=>frontMat(0x9d1420,.112,.18,{name:'Red reflector',emissive:0x460005}));
     const centreStop=lit(0x370709,{name:'Centre stop',toneMapped:false});
     const roundel=lit(0x1667ad,{name:"Enamel"});
     const beam=lit(0xe1fbff,{name:'Running lights',toneMapped:false});
@@ -1715,8 +1718,25 @@ const rushCar = (() => {
         }
       });
     }
-    const windowGlass=frontMat(0xffffff,.088,.22,{name:'Privacy glass',map:glassMap(true)});
-    const backGlass=frontMat(suv?0xbec7cd:0xffffff,.097,.15,{name:'Heated glass',map:glassMap(false)});
+    const windowGlass=frontMat(0xd7e7f4,.081,.14,{name:'Privacy glass',map:glassMap(true)});
+    const backGlass=frontMat(suv?0xbecfd9:0xe7f3fc,.086,.09,{name:'Heated glass',map:glassMap(false)});
+    // Use the existing road probe. Turning the reflection independently of
+    // glass UVs lets the street slide over the seats and heater elements.
+    function reflections(g){
+      const scene=root.parent,env=scene?.environment;
+      if(!env)return;
+      const wet=sat(g.wetness??(typeof prefs!=='undefined'&&prefs.rain?1:0));
+      const strength=scene.environmentIntensity??1;
+      const angle=(g.dist||0)*.009+(g.x||0)*.082+(g.yaw||0)*1.4;
+      for(const m of reflective){
+        if(m.envMap!==env){m.envMap=env;m.needsUpdate=true}
+        m.envMapRotation.y=angle;
+        m.envMapIntensity=strength*(m===backGlass?(suv?1.42:1.22):m===windowGlass?1.34:m===chrome?1.18:1.02);
+      }
+      coat.clearcoatRoughness=(dark?.107:.129)-.039*wet;
+      backGlass.roughness=.086+.04*wet;
+    }
+    const reflective=[coat,chrome,backGlass,windowGlass];
     // Project the retained rear artwork onto the actual panel and glass
     // meshes. Each model has its own UV landmarks. The tyres, roof, deck,
     // suspension and flanks remain independent pieces in the depth buffer.
@@ -2047,7 +2067,7 @@ const rushCar = (() => {
       const glyph=lit(0xffffff,{map,alphaTest:.35,name:'Boot lettering'});
       patch(glyph,12,1,(u,v)=>end(side,x+side*(u-.5)*w,y+(v-.5)*h,d));
     };
-    const engine=audi?(car.engine||'2.0 TDI'):skoda?id==='rapid'?'1.6 MPI':'L&K':city?'i-VTEC':jeep?'4x4':null;
+    const engine=audi?(car.engine||'2.0 TDI'):skoda?id==='rapid'?'1.6 MPI':'L&K':city?'i-VTEC':jeep?id==='compasspetrol'?'1.4T':'2.0D':null;
     if(!finish){
     if(porsche)script(model,0,.757,macan?.194:.239,.044,1,.016,true);
     else if(bmw||benz)script(model,bmw?.512:-.509,.906,.164,.049,1,.011);
@@ -2145,13 +2165,13 @@ const rushCar = (() => {
     // Wrap the lamps and lower reflectors round the quarter panel rather
     // than projecting a flat texture onto the back. A ruby outer lens,
     // smoked pockets, segmented optics and reverse lenses share one path.
-    const lens=frontMat(0x861321,.121,.24,{name:'Red reflector',emissive:0x460005});
     const clear=frontMat(0xb6c6d0,.13,.37,{name:'Headlamp'});
     const smoked=frontMat(0x400414,.13,.33,{name:'Lens housing'});
     const reverse=frontMat(0xa89388,.197,.48,{name:'Reverse lamps'});
     const lightStart=macan?.325:porsche?.377:bmw?.28:city?.319:skoda?.482:benz?.458:jeep?.427:q7?.391:a4?.419:.403;
     const lightEnd=jeep?.995:skoda?.907:benz?.976:suv?.914:.943;
     for(const s of [-1,1]){
+      const lamp=tails[s>0?1:0],lens=prisms[s>0?1:0];
       const wrap=(x,y,d=0)=>{
         if(x<=span(L))return end(1,s*x,y,d);
         const z=L-(x-span(L))*2.22;
@@ -2176,15 +2196,30 @@ const rushCar = (() => {
       patch(black,36,4,(u,v)=>rear(u,v,.007));
       patch(red,36,4,(u,v)=>rear(.009+.982*u,.032+.93*v,.012));
       patch(smoked,30,3,(u,v)=>rear(.029+.947*u,.119+.736*v,.016));
+      // A narrow polished rim catches the sky along the top of each lens.
+      strip(reverse,rear,.045,.938,.926,.926,.022,.018);
       if(bmw||city){
-        strip(lamp,rear,.039,.925,.571,.546,.161,.025);
-        strip(lamp,rear,.508,.937,.246,.234,.101,.024);
+        strip(lens,rear,.039,.937,.571,.546,.306,.022);
+        strip(lamp,rear,.039,.925,.571,.546,.147,.025);
+        strip(lamp,rear,city?.576:.508,.937,.246,.234,.101,.024);
         strip(reverse,rear,.543,.774,.775,.743,.085,.024);
+        if(city){
+          strip(chrome,rear,.025,.436,.292,.303,.17,.021);
+          strip(lamp,rear,.863,.936,.262,.588,.098,.027,5);
+        }else{
+          strip(lamp,rear,.428,.573,.595,.276,.126,.027,8);
+          strip(lens,rear,.562,.884,.384,.378,.074,.023);
+        }
       }else if(skoda){
         strip(lamp,rear,.089,.905,.841,.811,.097,.025);
         strip(lamp,rear,.092,.893,.131,.114,.094,.024);
         patch(lamp,3,3,(u,v)=>rear(.846+.055*u+.017*v,.114+.724*v,.025));
         strip(reverse,rear,.121,.518,.433,.447,.143,.024);
+        if(id==='octavia'){
+          strip(lens,rear,.109,.815,.707,.718,.071,.023);
+          strip(lens,rear,.147,.815,.257,.233,.079,.023);
+          strip(lamp,rear,.749,.818,.224,.722,.052,.027,7);
+        }
       }else if(benz){
         for(const q of [.21,.49,.75]){
           strip(lens,rear,.059,.947,q,q+.051,.163,.021);
@@ -2196,9 +2231,20 @@ const rushCar = (() => {
         strip(lamp,rear,.612,.899,.262,.267,.079,.023);
         strip(reverse,rear,.071,.548,.283,.279,.114,.024);
         for(let j=0;j<4;j++)strip(lens,rear,.63+.068*j,.679+.068*j,.401,.415,.167,.025,2);
+      }else if(jeep){
+        // Two trapezoidal light pockets, inset dark cores and a broad
+        // outer return that follows the Compass quarter panel.
+        for(const [lo,hi] of [[.048,.449],[.487,.94]]){
+          strip(lens,rear,lo,hi,.487,.503,.648,.021);
+          strip(smoked,rear,lo+.034,hi-.032,.482,.49,.438,.024);
+          strip(lamp,rear,lo,hi,.2,.218,.106,.026);
+          strip(lamp,rear,lo,hi,.751,.772,.089,.026);
+          strip(lamp,rear,hi-.071,hi-.011,.209,.768,.093,.027,7);
+        }
+        strip(reverse,rear,.534,.81,.485,.517,.144,.028);
       }else if(suv&&id!=='q7old'&&id!=='q3'){
         // Separate light guides in the tailgate and outer lamp of the 4M.
-        const split=jeep?.49:.551;
+        const split=q7?.551:.492;
         for(const [u1,u2] of [[.052,split-.016],[split+.012,.947]]){
           strip(lens,rear,u1,u2,.641,.64,.361,.02);
           strip(smoked,rear,u1+.021,u2-.017,.689,.69,.206,.023);
@@ -2209,6 +2255,10 @@ const rushCar = (() => {
           strip(lamp,rear,u1,u2,.202,.197,.069,.025);
         }
         strip(reverse,rear,split+.016,.886,.323,.323,.093,.024);
+        if(!q7)for(let j=0;j<5;j++){
+          const q=.53+j*.074;
+          strip(lamp,rear,q,q+.041,.704,.559,.083,.027,3);
+        }
       }else{
         // B8.5-style upper blade, lower optical cells and a separate
         // outboard reflector. A6 gets its own slimmer twin guides.
@@ -2221,7 +2271,15 @@ const rushCar = (() => {
           const q=.112+.046*j;
           strip(lens,rear,q,q+.028,.413,.413,.104,.022,2);
         }
-        if(a6)strip(lamp,rear,.081,.901,.41,.412,.052,.024);
+        if(a6)strip(lamp,rear,.081,.901,.41,.412,.074,.024);
+        if(id==='q3'){
+          strip(lamp,rear,.097,.233,.698,.204,.096,.026,9);
+          strip(lamp,rear,.827,.902,.204,.716,.095,.026,7);
+        }
+        if(id==='q7old')for(let j=0;j<7;j++){
+          const q=.092+j*.107;
+          strip(lamp,rear,q,q+.051,.815,.826,.074,.026,3);
+        }
         strip(reverse,rear,split+.022,.827,.465,.456,.112,.022);
         patch(black,2,4,(u,v)=>rear(split+.012*u-.035*v,v,.028));
       }
@@ -2240,6 +2298,17 @@ const rushCar = (() => {
       const cuts=suv?[[x0,lidHeight],[x0,.695],[.745,.52],[.729,.486],[.692,.475],[0,.475]]:
         [[x0,lidHeight],[.721,.855],[.72,.682],[.658,.57],[.608,.503],[.581,.49],[.521,.485],[0,.485]];
       for(let i=1;i<cuts.length;i++)seam(cuts[i-1],cuts[i]);
+      // A rolled deck edge makes a continuous highlight above the large
+      // vertical boot face. Liftbacks retain a tighter radius.
+      if(!suv){
+        const ridge=bmw?.046:benz?.034:id==='octavia'?.016:.022;
+        patch(coat,24,5,(u,v)=>{
+          const f=u*.827;
+          const [x,y,z]=deck(f,L-.076*(1-v)**2);
+          const rise=ridge*(1-f*f)**2;
+          return [s*x,y+rise*sin(pi*v)**2,z+rise*v*v*(1-v)*4+.002];
+        });
+      }
       patch(coat,20,3,(u,v)=>end(1,s*.377*u,.701+.028*v,.024*sat((1-u)*4)*(1-v)));
       patch(graphite,16,1,(u,v)=>end(1,s*.311*u,.689+.011*v,.021));
       if(suv||benz||city||skoda)patch(chrome,28,1,(u,v)=>end(1,s*(lightStart+.012)*u,.711+.011*v,.027));
@@ -2249,7 +2318,13 @@ const rushCar = (() => {
       patch(black,16,3,(u,v)=>wall(s,mix(axle+.368,2.154,u),
         .178+v*(suv?.069+.1*u:.016+.066*u),.004));
       patch(graphite,26,1,(u,v)=>wrap(.866*u,valance(.907*u)-.018+.012*v,.017));
-      if(suv)patch(chrome,24,2,(u,v)=>end(1,s*.771*u,.182+.047*v+.02*u*u,.026));
+      if(suv){
+        const guard=jeep?.647:porsche?.403:q7?.755:.721;
+        patch(porsche?graphite:chrome,24,3,(u,v)=>end(1,s*guard*u,.182+(jeep?.071:.047)*v+.023*u*u,.026+.009*sin(pi*v)));
+        if(jeep||porsche)for(let i=0;i<3;i++){
+          patch(black,4,2,(u,v)=>end(1,s*(.064+.104*i+.023*v),.182+.059*u,.038+.009*sin(pi*v)));
+        }
+      }
       else{
         patch(graphite,24,1,(u,v)=>end(1,s*.758*u,.174+.012*v+.009*u*u,.018));
         if(bmw)for(let i=0;i<4;i++)patch(black,4,1,(u,v)=>end(1,s*(.079+.106*i+.01*v),.155+.081*u,.018+.018*(1-u)));
@@ -2382,7 +2457,13 @@ const rushCar = (() => {
     const profileBand=(mat,points,n=36)=>{
       patch(mat,n,points.length-1,(u,v,i,j)=>radial(tau*u,points[j][0],points[j][1]));
     };
-    profileBand(rubber,[[.22,-.103],[.285,-.114],[.31,-.104],[.326,-.088],[.329,-.054],[.329,.054],[.326,.088],[.31,.104],[.295,.112]]);
+    // Recessed longitudinal grooves break up the tyre crown in a chase
+    // view. The tread is matte rubber, separate from the polished alloys.
+    const tread=[[.22,-.103],[.285,-.114],[.31,-.104],[.326,-.088],[.329,-.072]];
+    for(const x of [-.047,0,.047])tread.push([.329,x-.006],[.321,x-.003],[.321,x+.003],[.329,x+.006]);
+    tread.push([.329,.072],[.326,.088],[.31,.104],[.295,.112]);
+    profileBand(rubber,tread,32);
+    flush(wheel);
     profileBand(tyreWall,[[.295,.112],[.263,.118],[.244,.112],[.222,.109]]);
     profileBand(rubber,[[.27,.118],[.273,.118],[.279,.118]]);
     profileBand(chrome,[[.228,.112],[.224,.117],[.218,.117],[.212,.109]]);
@@ -2408,7 +2489,6 @@ const rushCar = (() => {
         band(graphite,upper,lower,true);
       }
     }
-    for(let j=-1;j<=1;j++)profileBand(black,[[.3295,.045*j-.003],[.3295,.045*j+.003]]);
     // Embossed rim bead and inset five lug pattern. Welded into the wheel
     // batch so additional brightwork does not cost another draw call.
     profileBand(graphite,[[.232,.113],[.235,.113]]);
@@ -2438,8 +2518,13 @@ const rushCar = (() => {
     const wheels=[];
     for(const s of [-1,1])for(const e of [-1,1]){
       const knuckle=new T.Group(),spin=wheel.clone();
-      knuckle.position.set(s*(porsche?.797:city||skoda?.772:.786),tire,e*axle);
-      knuckle.scale.set(1,tire/.329,tire/.329*sy/sz);
+      // Keep the outer shoulder tucked just inside each wheel arch. Wide
+      // rear tyres grow inward so the tread never pokes through a fender.
+      const width=porsche?(e>0?1.17:1.05):bmw||benz?(e>0?1.09:1):city||id==='rapid'?.87:jeep?.96:q7?1.08:1;
+      const track=(porsche?.922:bmw||benz?.915:city||skoda?.891:.903)-width*.112;
+      knuckle.position.set(s*track,tire,e*axle);
+      knuckle.rotation.y=s===1?0:pi;
+      knuckle.scale.set(width,tire/.329,tire/.329*sy/sz);
       knuckle.add(spin,caliper.clone()); shell.add(knuckle);
       wheels.push({s,e,knuckle,spin});
     }
@@ -2462,8 +2547,13 @@ const rushCar = (() => {
         spin.rotation.x=s*(g.photo?(-g.dist/(tire*sy))%tau:phase.rot);
       }
       centreStop.color.setHex(brake?0xff3435:0x370709);
-      lamp.color.setHex(brake?0xff7556:g.night?0xff2831:0xad0b17);
-      lens.emissive.setHex(brake?0xf61a0d:g.night?0x5f0006:0x280005);
+      reflections(g);
+      for(let i=0;i<2;i++){
+        const d=g.damage;
+        const light=d?1-.89*sat((((i?d.right:d.left)||0)+(d.rear||0)*(i?.58:.72)-10)/34):1;
+        tails[i].color.setHex(brake?0xff8765:g.night?0xff3431:0xe91323).multiplyScalar(light);
+        prisms[i].emissive.setHex(brake?0xf61a0d:g.night?0x73030a:0x420108).multiplyScalar(light);
+      }
       red.emissive.setHex(brake?0x850009:g.night?0x290007:0x140007);
       finish?.illuminate(g,brake);
       deform(g.damage);

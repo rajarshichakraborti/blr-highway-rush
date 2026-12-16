@@ -31,16 +31,17 @@ const grid=(()=>{
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
   sheet(online?'Live multiplayer':'Race setup',
+   (online?'<div class="teamModes liveActions">'+btn('pasteRoom',icon('linkIcon')+'Join with link')+btn('multiHistory',icon('trophy')+'Race results')+'</div>'+(typeof duel!=='undefined'&&duel.lastButton?duel.lastButton():''):'')+
    (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="league">'+icon('leagueIcon')+'<span>Office League<small>Race on your own time · weekly standings</small></span>'+icon('next')+'</button>':'')+
-   '<div class="gridline"><b>'+r.name+(typeof visualStyle!=='undefined'&&visualStyle==='3d'?' · 3D':'')+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
+   '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+
    (typeof engineRoom==='undefined'?'':engineRoom.button())+
    '<div class="routeDiagram"><canvas id="gridRoute" aria-label="Selected route"></canvas></div>'+
    '<p class="goPlaces">'+r.stops[0]+' → '+(r.loop?'via '+r.stops[1]:r.stops.at(-1))+'</p>'+
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
-   (online?'<p>Invite friends to race the full sprint. Players choose their own stock race cars in the lobby. The route, traffic and weather are shared. Everyone taps Ready to start together.</p>'+
+   (online?'<p class="note">Choose a format to create a private room. Share one link. Everyone picks a car and taps Ready.</p>'+
      '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
-     '<p class="note">Share one invite link with your friends. Individual races rank by time; team races combine times. Contacts +3s, red lights +5s.</p>'+
+     '<p class="note">Everyone gets the same weather and traffic. Teams combine times. Hits +3s · red lights +5s.</p>'+
      btn('practice','Practise with AI')+btn('backMenu','Back to main menu'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
      (density==='empty'&&!bots?'<p class="matchTip">Practise a drift. Build speed, steer and tap Brake. Release it and steer the other way to catch the slide.</p>':'')+

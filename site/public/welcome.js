@@ -6,7 +6,7 @@ function selectedAssist(){return welcome.assisted()}
 function setAssist(value){welcome.setAssisted(value)}
 
 const welcome=(()=>{
- let screen,backButton,assist;
+ let screen,backButton,assist,quickPending=false;
  const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
  const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
  function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
@@ -28,14 +28,13 @@ const welcome=(()=>{
  }
  function tile(action,symbol,label,caption){
   return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+
-   '<span>'+symbol+'<strong>'+label+'</strong></span><small id="start-'+action+'">'+caption+'</small></button>'
+   symbol+'<span><strong>'+label+'</strong><small id="start-'+action+'">'+caption+'</small></span></button>'
  }
  function draw(){
-  const road=quickRoad(routes[ri]?.city);
   const garageIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12M6 19v-4l1.6-4.2h8.8L18 15v4H6zm0-4h12M7 20v1m10-1v1"/></svg>';
+  const friends='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5"/></svg>';
   return '<div class="startStage">'+
    '<div class="startTools" role="banner">'+
-     '<h1 class="startBrand" id="startTitle"><i class="stripes"></i><span>Highway <em>Rush</em></span></h1>'+
      '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
@@ -43,28 +42,35 @@ const welcome=(()=>{
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
+       '<button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings" title="Drive settings">'+icon('tuneIcon')+'<span>Drive settings</span></button>'+
      '</nav>'+
    '</div>'+
    '<div class="launchGrid">'+
+     '<h1 class="startBrand" id="startTitle"><span>Highway</span><em>Rush<i aria-hidden="true"></i></em></h1>'+
      '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
-     '<div class="heroCarInfo"><div><h2 id="heroCarName"></h2><small id="heroCarVariant"></small></div><button data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'Garage</button></div>'+
-     '<section class="startRun" aria-label="Drive setup">'+
-      '<div class="driveBar"><button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings">'+icon('tuneIcon')+'<span><strong>Drive settings</strong><small id="startSettingsSummary"></small></span></button>'+
-      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">Tilt steering</button></div>'+
-      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
-      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
-      '<div class="quickPair"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
-       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span></button>'+
-      '<button id="gateEntry" data-launch="arcade" aria-label="Gate Rush" title="Gate Rush · Arcade sprint">'+icon('bolt')+'<span><strong>Gate Rush</strong><small>Arcade sprint</small></span></button></div>'+
+     '<div class="heroCarInfo">'+
+       '<button data-launch="prevCar" aria-label="Previous car">'+icon('prev')+'</button>'+
+       '<button class="openGarage" data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'<span><strong id="heroCarName"></strong><small id="heroCarVariant"></small></span><b>Garage</b></button>'+
+       '<button data-launch="nextCar" aria-label="Next car">'+icon('next')+'</button></div>'+
+     '<section class="startRun" aria-label="Start a drive">'+
+       '<p id="welcomeTip"></p>'+
+       '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
+       tile('online',friends,'Multiplayer','2–4 players')+'</div>'+
      '</section>'+
    '</div>'+
+   '<section class="driveBar" aria-label="Drive setup">'+
+      '<button data-cmd="settings" class="driveSetup45" title="All driving preferences">'+icon('dial')+'<span id="startSettingsSummary"></span></button>'+
+      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">'+icon('gamepad')+'Tilt steering</button>'+
+      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
+   '</section>'+
    '<section class="startModes" aria-label="Game modes">'+
-      tile('online',icon('gamepad'),'Multiplayer','2–4 players · live times')+
-      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
-      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
-      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
+      tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
       tile('jobs',icon('pin'),'Story Mode','Missions & deliveries')+
+      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
+      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
+      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
    '</section>'+
    '<footer class="startBottom"><div id="startRadio" class="startRadio"><button data-cmd="radio" aria-label="Open radio">'+icon('radioIcon')+'<span><small>Highway FM</small><b id="startRadioTrack">Choose a station</b></span></button>'+
    '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div><button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
@@ -72,12 +78,15 @@ const welcome=(()=>{
  }
  function show(focus=false){
   if(mode!=='home'||modal.open)return;
+  const tip=screen.querySelector('#welcomeTip');
+  const hint=typeof encore!=='undefined'?encore.hint():'';
+  tip.textContent=hint||(window.matchMedia?.('(pointer: coarse)').matches?'Hold the pedal to drive. Drag the wheel to steer.':'Hold W to drive. Steer with A and D.');
   const car=cars[ci],hero=screen.querySelector('.startMotor img');
   hero.src='art/'+(car.sprite||car.id)+'.webp';
   hero.alt=car.year+' '+car.name+' '+car.engine;
   screen.querySelector('#heroCarName').textContent=car.name;
   screen.dataset.longName=String(car.name.length>10);
-  screen.querySelector('#heroCarVariant').textContent=car.year+' · '+car.engine+' · OLX ₹'+car.price+' L';
+  screen.querySelector('#heroCarVariant').innerHTML=car.year+' · '+car.engine+'<span class="sticker45"> · OLX ₹'+car.price+' L</span>';
   $('#home').hidden=true;
   sound.sync();
   screen.hidden=false;
@@ -132,13 +141,16 @@ const welcome=(()=>{
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
   if(['cup','events','league','arcade'].includes(action)){command(action);return}
+  if(action==='nextCar'||action==='prevCar'){
+    showCar(ci+(action==='nextCar'?1:-1));show();return
+  }
   garage();
   if(action!=='jobs'&&typeof career!=='undefined'){career.setBrowse(false);if(prefs.job)clearJob();career.refresh()}
   if(action==='quick'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
    storage.set('prefs',prefs);
    showRoute(routes.indexOf(quickRoad($('#rushCity').value)));
-   command('start')
+   quickPending=true;try{command('start')}finally{quickPending=false}
   }else if(action!=='garage')command(action)
  }
  function keydown(event){
@@ -151,7 +163,10 @@ const welcome=(()=>{
   if(event.target?.tagName==='SELECT'){
    event.stopImmediatePropagation();return
   }
-  if(event.code==='ArrowLeft'||event.code==='ArrowRight')event.stopImmediatePropagation();
+  if(event.code==='ArrowLeft'||event.code==='ArrowRight'){
+   event.stopImmediatePropagation();event.preventDefault();
+   if(!event.repeat)launch(event.code==='ArrowLeft'?'prevCar':'nextCar');return
+  }
   if(event.code==='Enter'&&event.target?.tagName!=='BUTTON'){
    event.stopImmediatePropagation();event.preventDefault();
    if(!event.repeat)launch('quick')
@@ -202,5 +217,27 @@ const welcome=(()=>{
    show()
   }
  }
- return {boot,assisted,setAssisted,show,syncOptions}
+ return {boot,assisted,setAssisted,show,syncOptions,consumeQuick(){const value=quickPending;quickPending=false;return value}}
+})();
+
+// Keep instructions off the road. Briefly light up the control the driver
+// needs next. The first clean 100 m is already tracked by cleanRun.
+const firstDrive=(()=>{
+ const touch=()=>!!window.matchMedia?.('(pointer: coarse)').matches;
+ const prompt=()=>touch()?'Hold Accelerator to start':'Hold W or ↑ to drive';
+ let race,learnt,step;
+ function start(run){
+   race=$('#race');step='';race.dataset.teach='';
+   learnt=!run.quickStart||!!storage.get('driven45',false);
+ }
+ function sync(run){
+   if(!race||!run.quickStart||learnt)return;
+   let target='';
+   if(run.awaitThrottle)target='gas';
+   else if(run.time<6&&!run.brake&&run.dist<105&&Math.abs(run.steer)<.05&&!run.foundWheel)target='wheel';
+   if(Math.abs(run.steer)>.08)run.foundWheel=true;
+   if(run.dist>=100){learnt=true;storage.set('driven45',true)}
+   if(step!==target){step=target;race.dataset.teach=step}
+ }
+ return {start,sync,prompt}
 })();

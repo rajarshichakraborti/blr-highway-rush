@@ -774,6 +774,7 @@ function busLights(c,g,o,x,y,w){
   const cue=typeof trafficIntent==='function'&&trafficIntent(g,o);
   let direction=0;
   if(b&&b.q-o.q<42)direction=b.left<.65?1:-1;
+  else if(o.driver&&o.returnLane!=null&&o.returnLane>o.x+.02)direction=1;
   else if(cue)direction=cue.dir;
   else if(m&&m.elapsed>0)direction=Math.sign((m.elapsed>m.seconds+m.hold?m.home:m.to)-o.x);
   if(direction&&Math.floor(g.time*3)%2===0){
@@ -909,12 +910,20 @@ function localTrafficDetail(c,g,o,x,y,w,h,img){
    c.beginPath();c.moveTo(px,b);c.lineTo(px+span*.17,b);
    c.lineTo(px-span*.03,base);c.lineTo(px-span*.2,base);c.fill();c.restore()
  }
- if(cab&&g.route?.city==='Kolkata'&&o.pickup&&o.boarding&&o.boarding.q-o.q<42&&Math.floor(g.time*4)%2===0){
-   // Amber indicator and stop lamps while a taxi collects a fare.
-   const dir=o.boarding.left<.65?1:-1;
-   c.fillStyle='#ffad22';c.fillRect(200+dir*147-12,144,24,17);
-   if(o.speed<.5){
-     c.fillStyle='#ff4d3d';c.fillRect(41,163,24,26);c.fillRect(335,163,24,26);
+ if(cab&&o.pickup){
+   // Flash only the turn lamp. The brake lamps stay on while boarding.
+   const b=o.boarding,kol=g.route?.city==='Kolkata';
+   const dir=b&&b.q-o.q<42?(b.left<.65?1:-1):o.returnLane!=null?1:0;
+   if(dir&&Math.floor(g.time*3)%2===0){
+     const x=200+dir*(kol?147:152);
+     c.fillStyle='#ff961650';c.fillRect(x-23,136,46,32);
+     c.fillStyle='#ffad22';c.fillRect(x-12,144,24,kol?17:10);
+     c.fillStyle='#fff1a7';c.fillRect(x-9,147,18,5)
+   }
+   if(b&&o.speed<.5){
+     c.fillStyle='#ff4d3d';
+     if(kol){c.fillRect(41,163,24,26);c.fillRect(335,163,24,26)}
+     else{c.fillRect(35,156,30,10);c.fillRect(335,156,30,10);c.fillRect(173,93,54,3)}
    }
  }
  if(cue&&cue.dir){

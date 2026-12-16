@@ -46,7 +46,7 @@ function sponsorSheet(){
  };
  draw()
 }
-/* Bengaluru roadside art. Draw once on a palette change, then use as billboard sprites. */
+/* City roadside art. Draw once on a palette change, then use as billboard sprites. */
 function makeStreetscape(night=false,city='Bengaluru'){
   const kol=city==='Kolkata',blr=city==='Bengaluru';
   let ctx,state;
@@ -372,17 +372,28 @@ function makeStreetscape(night=false,city='Bengaluru'){
     })
   }
 
+  // A Latin line is always available. If the host lacks the local script,
+  // show the English descriptor in its place, never missing-glyph boxes.
+  const localFont=kol?'"Noto Sans Bengali","Bangla Sangam MN","Nirmala UI",sans-serif':
+    blr?'"Kannada","Noto Sans Kannada","Nirmala UI",sans-serif':'"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",sans-serif';
+  g.font='700 22px '+localFont;
+  const glyphs=kol?['ক','আ','ম']:blr?['ರ','ಶ','ಅ']:['क','प','आ'];
+  const hasLocal=new Set(glyphs.map(ch=>g.measureText(ch).width)).size>1;
   const shopsData=kol?[
     [['TEA STALL','চায়ের দোকান','TEA & SNACKS','#a13421','#ffe486'],['SWEET SHOP','মিষ্টি','FRESH SWEETS','#15665f','#fff2cd'],['BAKERY','বেকারি','FRESH BREAD','#dc9a2d','#452314']],
     [['FRUITS','ফল','FRESH DAILY','#456226','#f2efa6'],['GROCERY','মুদি দোকান','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ওষুধের দোকান','MEDICINES','#087767','#ffffff']],
     [['HOTEL','ভাতের হোটেল','RICE & CURRY','#822624','#ffd87b'],['CHA','চা','MILK TEA','#492c26','#ffe5ae'],['GARAGE','গ্যারেজ','SERVICE & TYRES','#184275','#ffe38b']]
+  ]:!blr?[
+    [['KULCHA','कुलचा','CHOLE KULCHE','#a7351d','#ffecc7'],['CHAI','चाय','ADRAK CHAI','#086560','#fff6e2'],['BAKERY','बेकरी','RUSK & BREAD','#e8ab36','#482324']],
+    [['FRUIT MART','फल भंडार','SEASONAL FRUIT','#416529','#fff3bc'],['KIRANA','किराना','PROVISIONS','#163d72','#fff4d0'],['CHEMIST','दवाइयाँ','MEDICINES','#0b6853','#ffffff']],
+    [['DHABA','ढाबा','DAL & ROTI','#91261e','#ffed98'],['CHAAT','चाट','ALOO TIKKI','#6f2853','#ffe5ae'],['TYRE SHOP','टायर','SERVICE & TYRES','#153775','#ffe38b']]
   ]:[
     [['DARSHINI','ದರ್ಶಿನಿ','PURE VEG','#a13421','#ffe486'],['CHAI','ಚಹಾ','TEA & SNACKS','#15665f','#fff2cd'],['BAKERY','ಬೇಕರಿ','FRESH BREAD','#dc9a2d','#452314']],
     [['FRUITS','ಹಣ್ಣುಗಳು','FRESH DAILY','#456226','#f2efa6'],['SUPERMARKET','ಸೂಪರ್ ಮಾರ್ಕೆಟ್','OPEN DAILY','#154677','#fff1c5'],['PHARMACY','ಔಷಧಿ','24 HOURS','#087767','#ffffff']],
     [['TIFFIN ROOM','ತಿಂಡಿ ಮನೆ','SOUTH INDIAN','#822624','#ffd87b'],['COFFEE','ಕಾಫಿ','FILTER KAAPI','#492c26','#ffe5ae'],['GARAGE','ಗ್ಯಾರೇಜ್','SERVICE & TYRES','#184275','#ffe38b']]
   ];
   function shopBay(x,y,w,h,data,type){
-    let [name,kn,english,bg,fg]=data;if(!blr&&!kol){name=name==='DARSHINI'?'SNACKS':name==='TIFFIN ROOM'?'DHABA':name;english=english==='FILTER KAAPI'?'FRESH COFFEE':english;}
+    const [name,local,english,bg,fg]=data;
     const top=y+47;
     // Recessed shop front, grilles, shelves and aluminium framing.
     rect(x,top-3,w,h-42,vgrad(top,h,'#28201f','#7d6246','#211d18'));
@@ -426,11 +437,8 @@ function makeStreetscape(night=false,city='Bengaluru'){
       rect(x-2,y-1,w+4,47,'#34343a');
       rect(x,y,w,43,bg);rect(x,y,w,43,vgrad(y,43,'#ffedc92a','#ffedc900','#150c193a'));
       rect(x,y,w,1,'#f9eac0');rect(x,y+42,w,1,'#f4d0a7');
-      const localFont=kol?'Arial,sans-serif':'"Kannada",sans-serif';
-      ctx.font='700 13px '+localFont;
-      const hasLocal=kol?ctx.measureText('ক').width!==ctx.measureText('আ').width:blr&&ctx.measureText('ರ').width!==ctx.measureText('ಶ').width;
-      label(hasLocal?kn:english,x+w/2,y+11,hasLocal?13:12,fg,w-9,hasLocal?localFont:textFont);
-      label(name,x+w/2,y+29,26,fg,w-11);
+      label(hasLocal?local:english,x+w/2,y+11,hasLocal?16:13,fg,w-9,hasLocal?localFont:textFont);
+      label(name,x+w/2,y+30,24,fg,w-11);
       if(night)glow(x+w/2,y+22,w*.9,38,fg,.15)
     };
     if(night)lights.push(sign);else sign()
@@ -592,6 +600,72 @@ function makeStreetscape(night=false,city='Bengaluru'){
     })
   }
 
+  // The same two static stall textures serve every street block in a
+  // palette. Their narrow footprint and high fascia keep the road visible.
+  function foodCart(i){
+    const [name,native,tag,paint,edge]=(
+      kol?[['BHARER CHA','ভাঁড়ের চা','CLAY CUPS','#174c74','#63daef'],['PHUCHKA','ফুচকা','TAMARIND WATER','#8d281e','#ffac38']]:
+      blr?[['FILTER KAAPI','ಫಿಲ್ಟರ್ ಕಾಫಿ','FRESH BREW','#7e3422','#ffb340'],['MASALA DOSA','ಮಸಾಲೆ ದೋಸೆ','HOT TIFFIN','#125340','#ccea71']]:
+      [['NIMBU PANI','नींबू पानी','FRESH LIME','#095454','#e6f548'],['CHOLE KULCHE','छोले कुलचे','HOT KULCHE','#832435','#fbbc3f']]
+    )[i];
+    return sprite(288,232,3110+i,()=>{
+      const post=tone('#4c4b4f','#272731'),ivory=tone('#fff1cd','#e7bd8c');
+      const steel=grad(0,0,47,0,'#5f6265','#f3f4e2','#59616a','#d2cec2');
+      oval(143,224,136,8,'#0b101967');
+      for(const x of [60,226]){
+        oval(x,198,32,32,'#17202a');oval(x,198,26,26,'#86837e');
+        oval(x,198,23,23,'#19212d');
+        for(let j=0;j<12;j++)line('#a09987',1.5,x,198,x+23*cos(j*PI/6),198+23*sin(j*PI/6));
+        oval(x,198,5,5,ivory)
+      }
+      rect(22,53,244,94,tone('#332730','#201824'));
+      rect(25,67,238,81,vgrad(67,81,'#251e25','#a96432','#502833'));
+      for(const x of [24,258]){rect(x,53,7,118,post);rect(x+1,53,2,108,'#b8ac9c')}
+      for(let j=0;j<8;j++){
+        const x=40+j*29;line('#281719',2,x,59,x,84+(j%2)*4);
+        if(night)glow(x,85,28,25,'#ffb03f',.68);
+        oval(x,84+(j%2)*4,4,5,night?'#ffedaf':'#f4ce83')
+      }
+      // Steel urn, curved handle and ladle. Lime carts carry a sugarcane
+      // green jug instead, and Kolkata tea stalls stack small clay cups.
+      transform(49,98,1,1,()=>{
+        const urn=!blr&&!kol&&!i?'#92b847':steel;
+        line('#b0aaaa',5,4,12,-5,12,-5,25,5,25);
+        rect(0,5,47,40,urn);oval(23,5,24,6,'#c9c7be');
+        oval(23,1,5,4,'#64616b');rect(36,29,15,4,'#47403b');rect(48,30,4,7,ivory)
+      });
+      if(i){
+        if(kol){
+          for(let row=0;row<4;row++)for(let j=0;j<7-row;j++){
+            const x=127+16*j+row*8,y=137-row*10;
+            oval(x,y,9,8,'#d97924');oval(x-2,y-2,7,5,'#ffbf52')
+          }
+        }else{
+          for(let j=0;j<4;j++)oval(177,139-j*7,52-j*3,7,j===3?'#f8cf78':'#b0602b');
+          if(blr)poly('#f2a432',139,130,164,93,198,130)
+        }
+      }else for(let j=0;j<6;j++){
+        const x=121+j*20;
+        if(!blr&&!kol){oval(x,121,10,11,j%2?'#c5db56':'#f3de4f');oval(x-4,135,10,11,'#a9c84b')}
+        else{
+          const cup=kol?'#d77946':'#ddd9c4';
+          poly(cup,x-7,123,x+7,123,x+5,142,x-5,142);
+          oval(x,123,8,3,ivory);oval(x,123,6,2,'#5c2d16');
+          if(j%2===1)curve('#fff6da95',2,x,116,x-8,110,x+2,99)
+        }
+      }
+      rect(19,146,250,46,paint);rect(12,142,264,6,ivory);
+      rect(22,187,244,4,edge);rect(22,192,244,5,post);
+      label(hasLocal?native:tag,144,167,hasLocal?28:24,'#fff7db',225,hasLocal?localFont:textFont);
+      rect(8,5,272,53,paint);rect(8,5,272,4,edge);
+      label(name,144,33,41,'#fff9dc',250);
+      for(let j=0;j<14;j++){
+        const x=4+j*20,colour=j%2?ivory:edge;
+        rect(x,56,20,10,colour);oval(x+10,65,10,8,colour)
+      }
+      if(night){bulb(144,54,244,2,'#fff7d2',.21);glow(136,129,134,54,'#ffc366',.24)}
+    })
+  }
   function billboard(i){
     return sprite(456,366,75842+i,(w,h)=>{
       // Galvanized monopole, lattice frame and top-mounted downlights.
@@ -658,7 +732,7 @@ function makeStreetscape(night=false,city='Bengaluru'){
   }
   const three=fn=>[0,1,2].map(fn);
   return {
-    shops:three(shops),tech:three(i=>tech(i)),facades:three(i=>tech(i,true)),housing:three(housing),
+    carts:[foodCart(0),foodCart(1)],shops:three(shops),tech:three(i=>tech(i)),facades:three(i=>tech(i,true)),housing:three(housing),
     trees:[broadleaf(0),broadleaf(1),palms(),broadleaf(3)],shrubs:three(shrubs),billboards:three(billboard)
   };
 }

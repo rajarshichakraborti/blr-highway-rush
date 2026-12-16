@@ -7,7 +7,7 @@ function selectedAssist(){return welcome.assisted()}
 function setAssist(value){welcome.setAssisted(value)}
 
 const welcome=(()=>{
- let screen,backButton,assist;
+ let screen,backButton,assist,quickPending=false;
  const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
  const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
  function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
@@ -29,14 +29,13 @@ const welcome=(()=>{
  }
  function tile(action,symbol,label,caption){
   return '<button type="button" data-launch="'+action+'" aria-label="'+label+'" aria-describedby="start-'+action+'">'+
-   '<span>'+symbol+'<strong>'+label+'</strong></span><small id="start-'+action+'">'+caption+'</small></button>'
+   symbol+'<span><strong>'+label+'</strong><small id="start-'+action+'">'+caption+'</small></span></button>'
  }
  function draw(){
-  const road=quickRoad(routes[ri]?.city);
   const garageIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12M6 19v-4l1.6-4.2h8.8L18 15v4H6zm0-4h12M7 20v1m10-1v1"/></svg>';
+  const friends='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5"/></svg>';
   return '<div class="startStage">'+
    '<div class="startTools" role="banner">'+
-     '<h1 class="startBrand" id="startTitle"><i class="stripes"></i><span>Highway <em>Rush</em></span></h1>'+
      '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
@@ -44,28 +43,35 @@ const welcome=(()=>{
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
+       '<button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings" title="Drive settings">'+icon('tuneIcon')+'<span>Drive settings</span></button>'+
      '</nav>'+
    '</div>'+
    '<div class="launchGrid">'+
+     '<h1 class="startBrand" id="startTitle"><span>Highway</span><em>Rush<i aria-hidden="true"></i></em></h1>'+
      '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
-     '<div class="heroCarInfo"><div><h2 id="heroCarName"></h2><small id="heroCarVariant"></small></div><button data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'Garage</button></div>'+
-     '<section class="startRun" aria-label="Drive setup">'+
-      '<div class="driveBar"><button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings">'+icon('tuneIcon')+'<span><strong>Drive settings</strong><small id="startSettingsSummary"></small></span></button>'+
-      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">Tilt steering</button></div>'+
-      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
-      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
-      '<div class="quickPair"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+
-       '<span><strong>Quick drive</strong><small id="quickRoute">'+road.stops[0]+' → '+road.stops.at(-1)+' · '+kmLabel(road.km)+'</small></span></button>'+
-      '<button id="gateEntry" data-launch="arcade" aria-label="Gate Rush" title="Gate Rush · Arcade sprint">'+icon('bolt')+'<span><strong>Gate Rush</strong><small>Arcade sprint</small></span></button></div>'+
+     '<div class="heroCarInfo">'+
+       '<button data-launch="prevCar" aria-label="Previous car">'+icon('prev')+'</button>'+
+       '<button class="openGarage" data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'<span><strong id="heroCarName"></strong><small id="heroCarVariant"></small></span><b>Garage</b></button>'+
+       '<button data-launch="nextCar" aria-label="Next car">'+icon('next')+'</button></div>'+
+     '<section class="startRun" aria-label="Start a drive">'+
+       '<p id="welcomeTip"></p>'+
+       '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
+       tile('online',friends,'Multiplayer','2–4 players')+'</div>'+
      '</section>'+
    '</div>'+
+   '<section class="driveBar" aria-label="Drive setup">'+
+      '<button data-cmd="settings" class="driveSetup45" title="All driving preferences">'+icon('dial')+'<span id="startSettingsSummary"></span></button>'+
+      '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
+      '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">'+icon('gamepad')+'Tilt steering</button>'+
+      '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
+   '</section>'+
    '<section class="startModes" aria-label="Game modes">'+
-      tile('online',icon('gamepad'),'Multiplayer','2–4 players · live times')+
-      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
-      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
-      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
+      tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
       tile('jobs',icon('pin'),'Story Mode','Missions & deliveries')+
+      tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
+      tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
+      tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
    '</section>'+
    '<footer class="startBottom"><div id="startRadio" class="startRadio"><button data-cmd="radio" aria-label="Open radio">'+icon('radioIcon')+'<span><small>Highway FM</small><b id="startRadioTrack">Choose a station</b></span></button>'+
    '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div><button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
@@ -73,12 +79,15 @@ const welcome=(()=>{
  }
  function show(focus=false){
   if(mode!=='home'||modal.open)return;
+  const tip=screen.querySelector('#welcomeTip');
+  const hint=typeof encore!=='undefined'?encore.hint():'';
+  tip.textContent=hint||(window.matchMedia?.('(pointer: coarse)').matches?'Hold the pedal to drive. Drag the wheel to steer.':'Hold W to drive. Steer with A and D.');
   const car=cars[ci],hero=screen.querySelector('.startMotor img');
   hero.src='art/'+(car.sprite||car.id)+'.webp';
   hero.alt=car.year+' '+car.name+' '+car.engine;
   screen.querySelector('#heroCarName').textContent=car.name;
   screen.dataset.longName=String(car.name.length>10);
-  screen.querySelector('#heroCarVariant').textContent=car.year+' · '+car.engine+' · OLX ₹'+car.price+' L';
+  screen.querySelector('#heroCarVariant').innerHTML=car.year+' · '+car.engine+'<span class="sticker45"> · OLX ₹'+car.price+' L</span>';
   $('#home').hidden=true;
   sound.sync();
   screen.hidden=false;
@@ -133,13 +142,16 @@ const welcome=(()=>{
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
   if(['cup','events','league','arcade'].includes(action)){command(action);return}
+  if(action==='nextCar'||action==='prevCar'){
+    showCar(ci+(action==='nextCar'?1:-1));show();return
+  }
   garage();
   if(action!=='jobs'&&typeof career!=='undefined'){career.setBrowse(false);if(prefs.job)clearJob();career.refresh()}
   if(action==='quick'){
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
    storage.set('prefs',prefs);
    showRoute(routes.indexOf(quickRoad($('#rushCity').value)));
-   command('start')
+   quickPending=true;try{command('start')}finally{quickPending=false}
   }else if(action!=='garage')command(action)
  }
  function keydown(event){
@@ -152,7 +164,10 @@ const welcome=(()=>{
   if(event.target?.tagName==='SELECT'){
    event.stopImmediatePropagation();return
   }
-  if(event.code==='ArrowLeft'||event.code==='ArrowRight')event.stopImmediatePropagation();
+  if(event.code==='ArrowLeft'||event.code==='ArrowRight'){
+   event.stopImmediatePropagation();event.preventDefault();
+   if(!event.repeat)launch(event.code==='ArrowLeft'?'prevCar':'nextCar');return
+  }
   if(event.code==='Enter'&&event.target?.tagName!=='BUTTON'){
    event.stopImmediatePropagation();event.preventDefault();
    if(!event.repeat)launch('quick')
@@ -203,7 +218,29 @@ const welcome=(()=>{
    show()
   }
  }
- return {boot,assisted,setAssisted,show,syncOptions}
+ return {boot,assisted,setAssisted,show,syncOptions,consumeQuick(){const value=quickPending;quickPending=false;return value}}
+})();
+
+// Keep instructions off the road. Briefly light up the control the driver
+// needs next. The first clean 100 m is already tracked by cleanRun.
+const firstDrive=(()=>{
+ const touch=()=>!!window.matchMedia?.('(pointer: coarse)').matches;
+ const prompt=()=>touch()?'Hold Accelerator to start':'Hold W or ↑ to drive';
+ let race,learnt,step;
+ function start(run){
+   race=$('#race');step='';race.dataset.teach='';
+   learnt=!run.quickStart||!!storage.get('driven45',false);
+ }
+ function sync(run){
+   if(!race||!run.quickStart||learnt)return;
+   let target='';
+   if(run.awaitThrottle)target='gas';
+   else if(run.time<6&&!run.brake&&run.dist<105&&Math.abs(run.steer)<.05&&!run.foundWheel)target='wheel';
+   if(Math.abs(run.steer)>.08)run.foundWheel=true;
+   if(run.dist>=100){learnt=true;storage.set('driven45',true)}
+   if(step!==target){step=target;race.dataset.teach=step}
+ }
+ return {start,sync,prompt}
 })();
 
 ;
@@ -1118,6 +1155,16 @@ const career=(()=>{
 const roadSim=(()=>{
  function setup(g,saved,challenge){
    g.roadSim=!g.daily&&!g.multi&&!g.mission&&!challenge;
+   // Keep race timing, ghost lines and live rivals on their original controls.
+   // The steering rack also benefits story missions without enabling free-drive
+   // weather changes, pursuits, or a different engine map in those missions.
+   const car=g.car||{},mass=car.weight||1650;
+   const tall=['q3','q5','q7','q7old','compass','compasspetrol','macan','cayenne'].includes(car.id);
+   g.chassis=g.daily||g.multi||challenge?null:{
+      front:car.axle==='RWD'?.505:(car.axle==='AWD'||car.axle==='4×4')?.54:.59,
+      height:tall?.67:.53,wheelbase:clamp(2.79+(mass-1600)*.00035,2.55,3.06),
+      transfer:0,brake:0,throttle:0,centre:0,reversal:0,usage:0,gripTime:0
+   };
    g.upgrades=g.mission&&typeof career!=='undefined'?career.upgrades(g.car):{};
    g.wiper=1;g.wipeClock=0;g.indicator=0;
    if(g.roadSim&&!g.liveWeather&&prefs.weatherCycle==='on'){
@@ -1843,12 +1890,27 @@ const officeLeague=(()=>{
    });
    return rows.length?'<p>Your stage wins, losses and draws on cities both of you finished this week and in the previous eight weeks.</p>'+rows.join(''):'<p>Invite a colleague to start a rivalry.</p>'
  }
+ // Suggest the next unfinished city first, then the narrowest gap to
+ // another driver. Only a city index crosses into the public Cup.
+ function challenge(rows,me){
+   const choices=cities.map((city,i)=>{
+     const my=me.scores[i],opponents=rows.filter(p=>p.seat!==me.seat&&p.scores[i]&&(!my||p.scores[i]<=my));
+     if(!opponents.length)return null;
+     const rival=opponents.sort((a,b)=>my?b.scores[i]-a.scores[i]:a.scores[i]-b.scores[i])[0];
+     return {city,i,rival,my,target:rival.scores[i]}
+   }).filter(Boolean);
+   const next=choices.find(c=>!c.my)||(me.count===3&&choices.sort((a,b)=>(a.my-a.target)-(b.my-b.target))[0]);
+   if(!next)return '';
+   const {city,i,rival,my,target}=next;
+   const gap=!my?'Time to beat':my===target?'Tied':((my-target)/100).toFixed(2)+'s behind';
+   return '<button class="lgChase" data-cmd="lgChase'+i+'"><span><b>Chase '+esc(rival.name)+' · '+city+'</b><small>'+gap+' · '+time(target)+'</small></span>'+icon('next')+'</button>'
+ }
  function standings(d){
    const rows=ranked(d,d.week),me=rows.find(r=>r.seat===d.me);
    const leaders=cities.map((_,i)=>Math.min(...rows.map(r=>r.scores[i]||Infinity)));
    const title=me.count?me.count===3?'#'+me.rank+' · '+time(me.total):me.count+' of 3 complete':'Set your first time';
    return '<div class="lgHero">'+icon('trophy')+'<div><small>Week of '+stamp(d.week)+' · '+rows.length+' / 16 drivers</small><b>'+title+'</b></div></div>'+
-     '<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
+     challenge(rows,me)+'<div class="lgStanding" aria-label="Weekly standings">'+rows.map(r=>
        '<div class="lgDriver'+(r.seat===d.me?' mine':'')+'"><div><strong>'+(r.count?'#'+r.rank:'–')+'</strong><b>'+esc(r.name)+(r.seat===d.me?' · You':'')+'</b><em>'+(r.count===3?time(r.total):r.count+' / 3')+'</em></div>'+
        '<div class="lgTimes">'+r.scores.map((t,i)=>'<span'+(leaders[i]===t?' class="lgFast"':'')+'>'+cities[i]+'<b>'+(t?time(t):'—')+'</b></span>').join('')+'</div></div>').join('')+'</div>'
  }
@@ -2022,9 +2084,9 @@ const officeLeague=(()=>{
    else if(cmd==='lgInvite'&&m)void share(m);
    else if(cmd==='lgLeave'&&m)leavePrompt(m);
    else if(cmd==='lgDelete'&&m)void leave(m);
-   else if(cmd==='lgRace'||cmd==='lgLive'){
+   else if(cmd==='lgRace'||cmd==='lgLive'||/^lgChase[0-2]$/.test(cmd)){
      stop();clearLink();invite='';dismiss();
-     if(cmd==='lgRace')cityCup.open();
+     if(cmd!=='lgLive'){cityCup.open();if(cmd.startsWith('lgChase'))cityCup.action('cupPick'+cmd.at(-1))}
      else{$('#welcome').hidden=true;$('#home').hidden=false;grid.show(true)}
    }else return false;
    return true
@@ -2768,4 +2830,85 @@ const gateRush=(()=>{
    return true
  }
  return {open,build,bind,boost,step,hud,finish,stop,home,result,action,shareURL}
+})();
+
+;
+/* encore.js */
+'use strict';
+// One target on the existing retry button. A consecutive clean-finish count
+// stays on this device. Setup times stay in this tab, separate from Save time.
+const encore=(()=>{
+ const runs=new WeakMap(),bests=new Map(),key='solo-clean-v1';
+ let pending;
+ function count(){
+  const n=pending??storage.get(key,null);
+  return Number.isSafeInteger(n)&&n>=0&&n<=999999?n:null
+ }
+ function hint(){
+  const n=count();
+  if(n===null)return '';
+  if(!n)return 'Clean solo finish · 20 extra XP';
+  return n===1?'One clean solo finish · Go for two':n+' clean solo finishes in a row'
+ }
+ function eligible(r){
+  return r&&prefs.opponent==='solo'&&!prefs.job&&!r.route.longDrive&&!r.daily&&!r.arcade&&!r.mission&&!r.multi&&
+   !r.rival&&!r.extraRivals?.length&&!r.tharRun&&!r.pursuit&&!r.jam
+ }
+ function fixed(r){
+  return !r.liveWeather&&!r.weather&&!r.trafficFlow?.live&&
+   (prefs.density==='normal'||prefs.density==='light'||prefs.density==='empty')
+ }
+ // A clock-driven junction can change phase between retries even on the
+ // same route. Include the actual lights, not just the traffic preset.
+ function signature(r){
+  const t=r.route,p=r.stats.map;
+  return JSON.stringify([t.id,t.from,t.to,!!t.reverse,t.length,r.car.id,p?.i,p?.kind,p?.stage,
+   r.stats.hp,r.stats.nm,r.stats.top,!!r.a4Sim,!!r.roadSim,!!r.assist,!!r.motorState?.manual,
+   prefs.autoGas,prefs.drive,prefs.density,prefs.rain,prefs.hour,gameHour(),r.lightAt,r.night,
+   r.lights?.map(s=>s&&[s.z,s.seed,s.period,s.red,s.amber])])
+ }
+ function start(r,saved){
+  if(saved||!eligible(r)||r.dist!==0)return;
+  runs.set(r,{id:fixed(r)?signature(r):'',density:prefs.density,drive:prefs.drive,
+   rain:prefs.rain,auto:prefs.autoGas,hour:prefs.hour,light:r.lightAt,assist:r.assist,manual:r.motorState?.manual})
+ }
+ function step(r){
+  const s=runs.get(r);
+  if(!s||s.html)return;
+  if(!eligible(r)){runs.delete(r);return}
+  // A mid-run preference change disqualifies a time comparison even if the
+  // player switches back before the finish. Avoid building keys per frame.
+  if(s.id&&(!fixed(r)||s.density!==prefs.density||s.drive!==prefs.drive||s.auto!==prefs.autoGas||
+     s.rain!==prefs.rain||s.hour!==prefs.hour||s.light!==r.lightAt||s.assist!==r.assist||s.manual!==r.motorState?.manual))s.id=''
+ }
+ function retry(r){
+  const s=runs.get(r);
+  if(!s||!eligible(r)||!Number.isFinite(r.dist)||r.dist<r.route.length||!Number.isFinite(r.time)||r.time<=0)
+   return btn('start',r.rival?'Rematch':'Drive again',true);
+  if(s.html)return s.html;
+  // Match the driver profile's existing clean-finish bonus. Never grant XP
+  // here, and never count an opened result twice (e.g. after Photo mode).
+  const clean=r.hits===0&&r.reds===0;
+  const n=clean?Math.min(999999,(count()||0)+1):0;
+  storage.set(key,n);
+  pending=storage.get(key,null)===n?undefined:n;
+  let title=clean?'Retry · Go for '+(n+1):'Retry · Go clean';
+  let note=clean?(n===1?'One clean finish':n+' clean finishes')+' · No hits or red lights':
+    'No hits or red lights for 20 extra XP';
+  if(s.id&&fixed(r)&&s.id===signature(r)){
+   // finish() has already added each red-light penalty to r.time.
+   const cs=Math.floor(r.time*100),prior=bests.get(s.id),best=prior?Math.min(prior,cs):cs;
+   bests.delete(s.id);bests.set(s.id,best);
+   if(bests.size>12)bests.delete(bests.keys().next().value);
+   if(prior||clean){
+    title='Retry · Beat '+raceTime((best+.0001)/100);
+    note=!prior?'Your time for this setup':cs===prior?'Matched your best for this setup':
+      (Math.abs(cs-prior)/100).toFixed(2)+' s '+(cs<prior?'faster than your best':'off your best')+' for this setup'
+   }
+  }
+  s.html=btn('start','<span class="encoreTarget">'+icon('flag')+'<span><b>'+title+'</b><small>'+
+   note+'</small></span>'+icon('next')+'</span>',true);
+  return s.html
+ }
+ return {start,step,retry,hint}
 })();

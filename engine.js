@@ -182,10 +182,11 @@ function createDriveAudio(ctx, master) {
     const s=scene;
     // Smooth targets at a fixed upper control rate, even on 120 Hz displays.
     if(t-s.last<.022)return;
+    const elapsed=s.last>=0?t-s.last:0;
     s.last=t;
     const speed=Math.max(0,g.v||0), ratio=speed/(g.stats?.top||235);
     const road=unit(speed/210), roll=unit(speed/35);
-    const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake?1:0;
+    const boost=g.boost?1:0, gas=(throttle||boost)&&!g.brake&&!g.assistBraking?1:0;
     const drive=profile?.engine||1;
     s.ratio=ratio;
     const gears=multiJet?manual:type==='cayenne'?eight:up;
@@ -205,9 +206,16 @@ function createDriveAudio(ctx, master) {
     const idle=Math.sin(t*13.2)*.0023+Math.sin(t*5.9)*.0032;
     const rpm=g.motorState?.rpm||((type==='petrol'||type==='macan'||multiAir?8000:6000)*(rev+idle));
     const spool=g.car?.na?0:unit(g.motorState?.spool??gas*rev),muffle=cabin?.68:1;
-    const load=gas*shift, hard=g.brake?1:0;
+    // Capture the last loaded pressure before the motor model winds down.
+    // Short attack on throttle and a falling hiss on lift, reusing the
+    // existing intake and turbo voices. Both envelopes use audio-clock time.
+    const lift=s.gas===1&&!gas,attack=s.gas===0&&gas;
+    s.snap=attack?.55+.45*rev:(s.snap||0)*Math.exp(-elapsed/.115);
+    s.vent=g.car?.na||gas?0:lift?s.pressure*roll:(s.vent||0)*Math.exp(-elapsed/.17);
+    s.pressure=spool;s.gas=gas;s.cabin=cabin;
+    const load=gas*shift, hard=g.brake?1:g.assistBraking?.55:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
-    const spray=rain?1:0;
+    const spray=rain?1:unit(g.wetness||0)*.63;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
     target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
@@ -216,9 +224,9 @@ function createDriveAudio(ctx, master) {
     const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
     const highLift=id==='city'?unit((rpm-4450)/750):0;
     const cracked=unit(((g.damage?.front||0)-34)/66);
-    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift);
+    const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift+.65*s.snap);
     target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
-    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked)*(s.samples?.15:1),.034);
+    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
     const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
     target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
     if(s.recorded){
@@ -227,16 +235,24 @@ function createDriveAudio(ctx, master) {
       target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
     }
     // Spool rises with manifold pressure, then hisses briefly on lift.
-    target(s.turbo.hz,820+spool*1210+rev*940,.055);
-    target(s.turbo.level,muffle*spool*(.082+.11*rev+(gas?0:.29))*(s.samples?.42:1),.046);
+    target(s.turbo.hz,muffle*(720+spool*(gas?1230:370)+rev*840+s.vent*2350),.03);
+    target(s.turbo.level,muffle*(spool*(.07+.12*rev)+s.vent*.48)*(s.samples?.42:1),lift?.01:.043);
     if(s.samples)s.samples.update(rpm,load,amount*3.22,cabin);
-    target(s.air.hz,300+660*road+620*boost,.12);
+    // Roadwork chatter follows wheel travel. A bridge joint or kerb
+    // changes the body resonance without scheduling more buffer sources.
+    const grit=g.onShoulder?.95:g.rough?.75:0;
+    const tread=grit*(.68+.32*Math.cos((g.dist||0)*2.8));
+    const impact=unit(g.bump||0),surface=unit(tread+impact);
+    const elevated=g.path?.elev?.[Math.floor(g.dist)]>1;
+    target(s.air.hz,(300+660*road+620*boost+(elevated?235:0))*muffle,.12);
     target(s.air.rate,.65+.49*road+.16*boost,.14);
-    target(s.air.level,roll*(.038+.31*road**1.6+.096*boost),.12);
-    const slide=Math.abs(g.drift||0);
-    target(s.tires.hz,440+310*road+430*slip+hard*283+spray*730+slide*460,.07);
-    target(s.tires.rate,.54+.73*road,.076);
-    target(s.tires.level,roll*(.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0)),.054);
+    target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
+    const slide=unit(Math.abs(g.drift||0));
+    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460;
+    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),surface?.023:.07);
+    target(s.tires.rate,(.54+.73*road)*(1-.28*surface),.057);
+    const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
+    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact),surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }
@@ -246,8 +262,13 @@ function createDriveAudio(ctx, master) {
     if(!s||s.ratio<.12||t-s.passTime<.14||ctx.state==='closed')return;
     s.passTime=t;
     side=Number.isFinite(lateral)&&Math.abs(lateral)>.05?Math.sign(lateral):-side;
-    const amount=unit(s.ratio), len=.49-.20*amount;
-    const level=gain(s.output), eq=band(level,'bandpass',close?1350:950,.81);
+    // A bus displaces a long, low wake. A two-wheeler cuts through with
+    // a shorter, brighter sweep. Both follow the side of the passed vehicle.
+    const heavy=type==='bus'||type==='school'||type==='truck';
+    const light=type==='auto'||type==='bike'||type==='scooter'||type==='zepto'||type==='blinkit'||type==='zomato'||type==='swiggy';
+    const amount=unit(s.ratio),len=(.53-.24*amount)*(heavy?1.38:light?.74:1);
+    const pitch=heavy?.68:light?1.38:1,glass=s.cabin?.69:1;
+    const level=gain(s.output), eq=band(level,'bandpass',(close?1350:950)*pitch*glass,.81);
     const source=ctx.createBufferSource();
     source.buffer=texture(false);
     source.connect(eq);
@@ -259,22 +280,22 @@ function createDriveAudio(ctx, master) {
       pan.pan.linearRampToValueAtTime(.88*side,t+len*.65);
     }
     level.gain.setValueAtTime(0,t);
-    level.gain.linearRampToValueAtTime((close?.73:.39)*(.62+.38*amount),t+.045);
+    level.gain.linearRampToValueAtTime((close?.73:.39)*(.62+.38*amount)*glass,t+len*.12);
     level.gain.exponentialRampToValueAtTime(.0001,t+len);
-    eq.frequency.exponentialRampToValueAtTime(207,t+len*.93);
-    source.playbackRate.setValueAtTime(1.26,t);
-    source.playbackRate.exponentialRampToValueAtTime(.6,t+len*.78);
+    eq.frequency.exponentialRampToValueAtTime(207*pitch,t+len*.93);
+    source.playbackRate.setValueAtTime((1.05+.47*amount)*pitch,t);
+    source.playbackRate.exponentialRampToValueAtTime(.59*pitch,t+len*.78);
     source.onended=()=>{
       source.disconnect();eq.disconnect();level.disconnect();if(pan)pan.disconnect();
     };
     source.start(t,random());source.stop(t+len+.018);
-    const buffer=recordings.get(['bus','school','truck'].includes(type)?'bus-idle':'petrol-idle');
+    const buffer=recordings.get(heavy?'bus-idle':'petrol-idle');
     if(buffer){
-      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600,.2);
+      const motor=ctx.createBufferSource(),level=gain(s.output),eq=band(level,'lowpass',1600*pitch*glass,.2);
       motor.buffer=buffer;motor.connect(eq);let stereo=null;
-      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.value=side*.65}
-      motor.playbackRate.setValueAtTime(1.55,t);motor.playbackRate.linearRampToValueAtTime(.82,t+len);
-      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime(close?.18:.09,t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
+      if(ctx.createStereoPanner){stereo=ctx.createStereoPanner();level.disconnect();level.connect(stereo);stereo.connect(s.output);stereo.pan.setValueAtTime(.18*side,t);stereo.pan.linearRampToValueAtTime(.85*side,t+len*.7)}
+      motor.playbackRate.setValueAtTime((1.24+.48*amount)*pitch,t);motor.playbackRate.linearRampToValueAtTime(.84*pitch,t+len);
+      level.gain.setValueAtTime(.0001,t);level.gain.linearRampToValueAtTime((close?.18:.09)*glass*(heavy?1.3:1),t+.06);level.gain.exponentialRampToValueAtTime(.0001,t+len);
       motor.onended=()=>{motor.disconnect();eq.disconnect();level.disconnect();stereo?.disconnect()};motor.start(t);motor.stop(t+len+.018)
     }
   }

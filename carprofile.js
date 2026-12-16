@@ -198,8 +198,34 @@ const carProfile=(()=>{
    a6:[46,47,33,75],bmw:[38,70,29,94],q3:[49,47,38,73],q5:[45,49,36,77],
    merc:[40,70,31,94],octavia:[36,66,26,94],city:[33,73,23,98],rapid:[39,66,31,88]
  };
+ // Stations traced in the same normalised space as the body artwork.
+ // Deck roll, bumper fold, half track and tyre half-width.
+ const contours={
+   a4:[91,193,124,22],a6:[101,197,123,22],q3:[108,205,126,21],
+   q5:[112,201,123,23],q7:[100,200,122,22],q7old:[102,204,123,23],
+   bmw:[101,191,124,22],merc:[89,190,124,24],octavia:[91,193,125,20],
+   rapid:[97,195,126,19],city:[91,200,124,19],compass:[113,192,123,21],
+   macan:[96,195,122,24],cayenne:[94,196,122,24]
+ };
+ function highlights(b,g,profile,day,wet){
+   const [deck,bumper]=profile,night=g.night;
+   // Nearby reflections cross the bumper faster than the distant sky.
+   // Follow the curved sheet metal, leaving the number plate and badges dry.
+   const yaw=(g.yaw||0)+(g.vx||0)*.016;
+   const center=150+Math.sin(g.dist*.043+yaw*1.6)*119;
+   const glint=night?'#ffcf92':day?'#f3ffff':'#ffc18a';
+   b.save();
+   for(let i=0;i<2;i++){
+     const y=i?bumper:deck, x=i?300-center:center;
+     b.beginPath();b.moveTo(13,y+5);b.quadraticCurveTo(150,y-6,287,y+5);
+     b.strokeStyle=ramp(b,x-95,0,x+97,0,['#b8eaff00',glint,'#bbeaff00']);
+     b.globalAlpha=wet?.34:night?.29:.19;b.lineWidth=i?8:6;b.stroke();
+     b.globalAlpha=wet?.76:night?.72:.54;b.lineWidth=1.7;b.stroke()
+   }
+   b.restore()
+ }
  function coat(c,g,car,w,h,day,detail,anchors,offset,belt){
-   const b=exposure.paint,night=g.night,wet=prefs.rain;
+   const b=exposure.paint,night=g.night,wet=prefs.rain,id=g.car.sprite||g.car.id;
    const width=detail?car.naturalWidth:300,height=detail?car.naturalHeight:Math.round(300*h/w);
    if(b.canvas.width!==width||b.canvas.height!==height){
      b.canvas.width=width;b.canvas.height=height;
@@ -208,10 +234,9 @@ const carProfile=(()=>{
    b.clearRect(0,0,300,300);
    b.drawImage(car,0,0,300,300);
    b.save();b.globalCompositeOperation='source-atop';
-   if(detail){
-     const shape=rearGlass[g.car.sprite||g.car.id];
-     if(shape){
-       glassReflection(b,g);
+   const shape=rearGlass[id];
+   if(shape){
+       if(detail)glassReflection(b,g);
        const [top,sill,inset,base]=shape;
        b.save();b.beginPath();b.moveTo(inset,top+4);
        b.quadraticCurveTo(150,top-3,300-inset,top+4);
@@ -220,11 +245,18 @@ const carProfile=(()=>{
        b.quadraticCurveTo(inset-7,top+9,inset,top+4);b.clip();
        // Restore some transmitted light from inside the cabin over the
        // reflected skyline. The windscreen never behaves as a solid mirror.
-       b.globalAlpha=night?.46:day?.53:.62;
-       b.drawImage(car,0,0,300,300);b.globalAlpha=1;
-       b.fillStyle=ramp(b,0,top,0,sill,['#102a4830','#0a142219','#040c1b88']);
+       if(detail){
+         b.globalAlpha=night?.38:day?.4:.5;
+         b.drawImage(car,0,0,300,300);b.globalAlpha=1
+       }else{
+         // Reduced resolution keeps a polarised horizon without requesting
+         // district textures or rendering an extra full-size car.
+         const x=150+112*Math.sin(g.dist*.051+(g.yaw||0)*2.3);
+         b.fillStyle=ramp(b,x-89,top,x+81,sill,['#c2eaff00',night?'#ffce8b62':'#bce9ff70','#e8fdff00']);
+         b.fillRect(0,top,300,sill-top)
+       }
+       b.fillStyle=ramp(b,0,top,0,sill,[night?'#4c86cb55':'#6eafe44c','#0a142210','#040c1b7a']);
        b.fillRect(0,top,300,sill-top);b.restore()
-     }
    }
    const phase=g.dist/38+.02*g.x;
    const pool=Math.pow(.5+.5*Math.cos(phase*2*Math.PI),3);
@@ -246,6 +278,7 @@ const carProfile=(()=>{
      b.fillStyle=ramp(b,x-70,0,x+38,67,['#feffff00',night?'#ffd39a':'#f4fbff','#ffffff00']);
      b.fillRect(0,0,300,210)
    }
+   highlights(b,g,contours[id]||contours.a4,day,wet);
    b.restore();
    if(g.damage?.total>0){
      b.save();b.translate(150,300);damageArt.body(b,g,300,300,anchors);b.restore()
@@ -295,15 +328,16 @@ const carProfile=(()=>{
    // Project a soft cast shadow away from the sun plus a much narrower,
    // darker contact patch directly under each tyre, even at full steering.
    const sun=g.night||prefs.rain?0:day?.15:.24;
-   c.globalAlpha=.59;
-   c.drawImage(exposure.contact,-w*(.86+sun),-w*.34,w*1.72,w*.5);
-   c.globalAlpha=1;
-   c.drawImage(exposure.contact,-w*.73,-w*.21,w*1.46,w*.296);
-   c.drawImage(exposure.contact,-w*.63,-w*.088,w*1.26,w*.12);
+   const [,,track,half]=contours[g.car.sprite||g.car.id]||contours.a4;
+   if(sun){
+     c.globalAlpha=.48;
+     c.drawImage(exposure.contact,-w*(.86+sun),-w*.34,w*1.72,w*.5)
+   }
+   c.globalAlpha=.96;
+   c.drawImage(exposure.contact,-w*.744,-w*.19,w*1.488,w*.269);
    for(const n of [-1,1]){
-     const x=n*w*.417;
-     c.drawImage(exposure.contact,x-w*.172,-w*.043,w*.344,w*.079);
-     c.drawImage(exposure.contact,x-w*.116,-w*.016,w*.232,w*.034);
+     const x=n*w*track/300,patch=w*half/300;
+     c.drawImage(exposure.contact,x-patch*1.92,-w*.033,patch*3.84,w*.055);
      if(!braking&&!g.night)continue;
      c.save();c.globalCompositeOperation='lighter';
      c.globalAlpha=(braking?g.night?.41:.16:.095)*(g.damage?.total?damageArt.lamp(g.damage,n):1);
@@ -349,13 +383,13 @@ const carProfile=(()=>{
    for(const n of [-1,1]){
      c.save();
      const brightness=g.damage?.total?damageArt.lamp(g.damage,n):1;
-     c.globalAlpha=brightness*(braking?.64:g.night?.24:.13);
+     c.globalAlpha=brightness*(braking?.64:g.night?.24:prefs.rain?.13:.052);
      c.drawImage(exposure.red,n*spacing*w-w*.194,-h*level-w*.084,w*.388,w*.168);
      c.scale(-n*w/300,h/284);c.translate(-150,-284);
      c.lineJoin='round';c.lineCap='round';
      c.strokeStyle='#ff1808';c.lineWidth=9;c.globalAlpha*=.59;c.stroke(lenses.get(id));
      c.lineWidth=braking?3.75:2.2;
-     c.globalAlpha=brightness*(braking?.98:g.night?.72:.43);
+     c.globalAlpha=brightness*(braking?.98:g.night?.72:prefs.rain?.43:.28);
      c.strokeStyle=braking?'#ff8062':'#ff250d';c.stroke(lenses.get(id));
      c.restore()
    }
@@ -372,7 +406,7 @@ const carProfile=(()=>{
    if(g.damage?.total>0)damageArt.steam(c,g,w,h);
    mirrors(c,g,id,w,h);
    coat(c,g,car,w,h,day,detail,anchors,offset,belt);
-   if(brake||!day||prefs.rain)lamps(c,g,id,w,h,anchors,brake,offset,belt)
+   lamps(c,g,id,w,h,anchors,brake,offset,belt)
  }
  return {side,rear}
 })();

@@ -93,20 +93,33 @@ const facades=(()=>{
            box(desk,height*.64,11,6,'#08141e91');box(desk+2,height*.47,7,5,'#091123c7')
          }
        }
-       if(rnd()<.22)box(x,0,a,Math.round(height*(.25+rnd()*.5)),on?'#24344762':'#c0c4c334');
+       if(rnd()<.22){
+         const drop=Math.round(height*(.25+rnd()*.5));
+         box(x,0,a,drop,on?'#24344762':'#c0c4c334');
+         for(let v=3;v<drop;v+=3)box(x,v,a,1,on?'#13263d47':'#d7e9ee34');
+         box(x,drop,a,1,'#04183166')
+       }
        col+=suite
      }
      for(let k=0;k<bays;k++){
        const x=Math.round(k*unit);
        box(x,0,unit,height,rnd()>.5?'#020d2116':'#f8f9ee10');
        box(x,0,1,height,night?'#020716c0':'#1e303ca3');
-       if(k%3===0)box(x+1,0,1,height,'#f9ffff38')
+       if(k%3===0)box(x+1,0,1,height,'#f9ffff38');
+       // Adjacent panels pick up the same sliver of reflected sky with
+       // small shifts from pane to pane. Leave lit suites visible at night.
+       if(!night){
+         const band=(x*.46+i*3+k%3*2)%height;
+         stripe(x+1,band,x+unit-1,Math.min(height-2,band+6),2.5,'#dffaff20')
+       }
      }
      box(0,0,w,4,grad(0,0,0,4,['#0411286e','#03132600']));
      box(0,height-7,w,7,night?'#040e1eaf':'#0d253e7a');
      box(0,height-8,w,1,'#050e1d97');box(0,height-2,w,1,'#fcfff748');
      c.restore()
    }
+   // The lower storeys reflect the darker street and trees.
+   box(0,base-pitch*2,w,2*pitch,grad(0,base-pitch*2,0,base,['#06132b00','#05172662']));
    if(style===0){
      // Silver fins, a recessed service spine and a luminous crown.
      for(let j=0;j<=4;j++)pier(Math.round((w-4)*j/4),top,base-top,4);
@@ -186,5 +199,85 @@ const facades=(()=>{
    cache.set(id,image);
    return image
  }
- return {wall}
+ // An independent, road-facing elevation. Keep the bilingual storefront at
+ // street level only, even on shops with different numbers of upper floors.
+ function streetWall(c,x,night,city,i,levels,shops){
+   const kol=city==='Kolkata',del=city==='Delhi',height=levels*48;
+   const base=shops?80:24,w=256;
+   const lime=night?'#334356':kol?['#d9b075','#c6c9ac','#e2b092'][i]:
+     del?['#cf9477','#dac1a5','#c98764'][i]:['#dbceb4','#bfd3c8','#dfaf85'][i];
+   const shutter=night?'#13202f':kol?'#24564e':del?'#773f30':'#4b656d';
+   const rail=night?'#111b2a':'#353332',edge=night?'#536275':'#eee0c9';
+   let seed=94525+828*i+levels;
+   const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+   function rect(a,b,u,v,color){c.fillStyle=color;c.fillRect(a,b,u,v)}
+   function shadow(y,len){
+     const ramp=c.createLinearGradient(0,y,0,y+len);
+     ramp.addColorStop(0,'#0e162581');ramp.addColorStop(1,'#1c253500');
+     rect(0,y,w,len,ramp)
+   }
+   c.save();c.translate(x,0);
+   rect(0,0,w,height+base,lime);
+   // Monsoon stains follow slab joints and rainwater stacks.
+   for(let f=0;f<levels;f++){
+     const y=f*48;
+     shadow(y,11);
+     for(let j=0;j<35;j++)rect(Math.floor(rnd()*w),y,1+rnd()*2,rnd()*19,'#2e262217');
+     for(let k=0;k<5;k++){
+       const sx=10+49*k,sy=y+11,lit=night&&rnd()<.33;
+       rect(sx-1,sy-1,34,27,'#31251c56');
+       rect(sx,sy,32,25,rail);
+       const glass=c.createLinearGradient(0,sy,0,sy+25);
+       glass.addColorStop(0,lit?'#ffe6ae':night?'#233749':'#293037');
+       glass.addColorStop(1,lit?'#885443':night?'#111b29':'#73909a');
+       rect(sx+2,sy+2,28,21,glass);
+       if(k===2&&del){
+         // Perforated brick screens let light through at the stair landing.
+         for(let row=0;row<6;row++)for(let col=0;col<6;col++)
+           rect(sx+1+col*5+row%2,sy+1+4*row,4,3,shutter)
+       }else if(kol){
+         for(const dx of [1,22]){
+           rect(sx+dx,sy+1,9,23,shutter);
+           for(let t=3;t<23;t+=3)rect(sx+dx+1,sy+t,7,1,'#bfdec367')
+         }
+       }else{
+         for(let dx=4;dx<32;dx+=4)rect(sx+dx,sy,1,25,rail);
+         for(let dy=6;dy<25;dy+=8)rect(sx,sy+dy,32,1,rail)
+       }
+       rect(sx+15,sy,2,25,shutter);
+       rect(sx-2,sy+25,36,5,'#281a184d');rect(sx-2,sy+25,36,2,edge);
+       rect(sx-2,sy-2,36,2,edge);
+       if((f+k+i)%4===0){
+         rect(sx+22,sy+20,7,5,night?'#703e2c':'#b6603c');
+         for(let j=0;j<5;j++)rect(sx+19+2*j,sy+15-rnd()*4,4,6,night?'#202b30':'#4c733b')
+       }
+     }
+     rect(0,y+45,w,3,'#2d1a233a');rect(0,y+46,w,1,edge)
+   }
+   for(const sx of [6,97,193,248]){
+     rect(sx,0,6,height,'#3723314a');rect(sx,0,2,height,edge);
+     for(let y=7;y<height;y+=24)rect(sx-1,y,4,2,shutter)
+   }
+   if(shops)c.drawImage(shops,12,188,597,116,0,height,w,base);
+   else{
+     rect(0,height,w,base,shutter);
+     for(let k=2;k<base;k+=4)rect(0,height+k,w,1,'#f2ddbd62');
+     for(let k=0;k<=5;k++)rect(k*50,height,6,base,lime);
+     shadow(height,8)
+   }
+   const dirt=c.createLinearGradient(0,height-18,0,height+base);
+   dirt.addColorStop(0,'#17131f00');dirt.addColorStop(1,'#0d162769');
+   rect(0,height-18,w,base+18,dirt);
+   // One split AC condenser swatch for the protruding service units.
+   const y=height+base+4;
+   rect(0,y,48,28,edge);rect(1,y+1,46,26,night?'#405060':'#b8b4a9');
+   for(let j=3;j<26;j+=3)rect(30,y+j,14,1,rail);
+   for(let j=10;j>0;j-=2){
+     c.beginPath();c.arc(15,y+14,j,0,Math.PI*2);
+     c.strokeStyle=rail;c.lineWidth=1.3;c.stroke()
+   }
+   rect(14,y+4,2,20,rail);rect(5,y+13,20,2,rail);
+   c.restore()
+ }
+ return {wall,streetWall}
 })();

@@ -13,9 +13,10 @@ const required=['data','damage','routes','trafficflow','drive','rival','challeng
 const html=['game.html','../game.html','index.html'].map(name=>path.join(base,name)).find(f=>fs.existsSync(f));
 const files=html?[...fs.readFileSync(html,'utf8').matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1].replace(/^\.?\//,'')).filter(f=>required.includes(f)):required;
 assert.deepEqual([...files].sort(),[...required].sort(),'missing script in game entrypoint');
+function compileBrowser(files){
 const source=files.map(name=>fs.readFileSync(path.join(base,name),'utf8')+(name==='adaptive.js'?'\nroadFeed.load=async()=>{};':'')).join('\n;\n');
 console.log('build',crypto.createHash('sha256').update(source).digest('hex').slice(0,12),files.join(', '));
-const load=new Function('env',`'use strict';
+return new Function('env',`'use strict';
 const {document,window,Image,localStorage,requestAnimationFrame,cancelAnimationFrame,performance,setTimeout,Date}=env;
 const fetch=undefined,navigator={onLine:false};
 function prepareWorld(){}function resizeWorld(){}function drawFrame(){}function drawRouteMap(){}
@@ -31,8 +32,10 @@ setup(car,route,map=0,profile=1,traffic='live',long=false,auto=0){
 }
 }
 `);
+}
+const baseEngine=compileBrowser(files);
 const noop=()=>{};
-function createBrowser(store=new Map(),hour=10,india=false) {
+function createBrowser(store=new Map(),hour=10,india=false,load=baseEngine) {
  let ms=0,index=0;
  const midnight=india?Date.UTC(2026,11,14,18,35):new Date(2026,11,15,0,5,0,0).getTime();
  class LocalDate extends Date {
@@ -53,6 +56,7 @@ function createBrowser(store=new Map(),hour=10,india=false) {
  const document=Object.assign(node(),{activeElement:Object.assign(node(),{tagName:'BODY'}),createElement:node,querySelector:el,querySelectorAll:s=>s==='[data-control]'?buttons:[]});
  const window=Object.assign(node(),{location:new URL('https://game.test/')}),env={document,window,Date:LocalDate,performance:{now:()=>ms},requestAnimationFrame(fn){frames.set(++index,fn);return index},cancelAnimationFrame(id){frames.delete(id)},setTimeout:noop,
  localStorage:{getItem(k){return store.get(k)??null},setItem(k,v){store.set(k,v)}},Image:class{constructor(){this.complete=true;this.naturalWidth=300}}};
+ if(load!==baseEngine)el('#simControls').querySelector=el;
  const a=load(env);
  function tick(dt){ms+=dt;let f=[...frames.values()];frames.clear();assert.ok(f.length<=1,'duplicated animation callbacks');f.forEach(fn=>fn(ms))}
  function wait(n){while(n>0){const dt=Math.min(n,50);tick(dt);n-=dt}}
@@ -69,6 +73,12 @@ function createBrowser(store=new Map(),hour=10,india=false) {
  return {a,el,window,document,key,pointer,tick,wait,startLine,select,store,frames,stick,advanceHour(h){hour=h},advance(dt){ms+=dt}}
 }
 const problems=[],warnings=new Set();
+// Other suites import the isolated fixture above. For the road handling
+// tests, load the production chassis, weight transfer and pedal response.
+const roadFiles=files.slice();
+roadFiles.splice(roadFiles.indexOf('game.js'),0,'simulation.js');
+const roadEngine=compileBrowser(roadFiles);
+const roadBrowser=()=>createBrowser(new Map(),10,false,roadEngine);
 function test(label,fn){try{fn();console.log('PASS',label)}catch(e){console.error('FAIL',label,e.stack);problems.push(label)}}
 function near(a,b,eps=.00001){assert.ok(Math.abs(a-b)<=eps,`${a} differs from ${b}`)}
 const wall=g=>g.route.lanes*1.825+.175-g.car.width/2;
@@ -148,13 +158,14 @@ function sweep(profile=1,density='live',assist=false,all=process.env.SWEEP==='al
 }
 const perf=()=>performance.now();
 const started=perf();
-test('artwork preference survives a saved drive and rejects unknown styles',()=>{
+test('one detailed look survives a saved drive and ignores retired graphics switches',()=>{
  const b=createBrowser(),{a,key,wait,select}=b;
- assert.equal(a.prefs.carLook,'original');
+ assert.equal(a.prefs.carLook,'detail');
  select({car:'4'});a.command('routes');select({choose:'13'});select({long:'1'});a.command('useRoute');
  a.changePref('density','light');a.command('start');b.startLine();key('KeyW');wait(4200);
  assert.ok(a.state.dist>=40);a.command('pause');a.command('quit');
- a.changePref('carLook','legacy');assert.equal(a.prefs.carLook,'legacy');
+ a.changePref('carLook','legacy');assert.equal(a.prefs.carLook,'detail');
+ a.changePref('visualStyle','standard');assert.equal(a.prefs.visualStyle,undefined);
  a.changePref('carLook','detail');a.changePref('carLook','unknown');assert.equal(a.prefs.carLook,'detail');
  const restored=createBrowser(b.store);
  assert.equal(restored.a.prefs.carLook,'detail');
@@ -246,24 +257,32 @@ test('all fifteen missions score a win, a missed goal and late delivery',()=>{
  }
 });
 test('A4 at 220 on an 83 m radius bend versus braking on the approach',()=>{
- function corner(brake,v=220){
-  const b=createBrowser(),{a,key}=b;a.prefs.opponent='solo';
+ // With road tyres the A4 needs about 160 m to drop from 220 to 95 km/h.
+ // Run both directions, including the mountable left shoulder on Cooke.
+ function corner(brake,direction){
+  const b=roadBrowser(),{a,key}=b;a.prefs.opponent='solo';
   a.setup(0,indexOfRoute('cooke'),3,2,'empty');b.startLine();
-  const g=a.state;g.v=v;g.x=0;g.path.curve.fill(0);g.path.y.fill(0);
-  g.path.curve.fill(1/83,120,191);
+  const g=a.state;assert.ok(g.a4Sim&&g.roadSim&&g.chassis);
+  g.v=220;g.x=0;g.path.curve.fill(0);g.path.y.fill(0);
+  const approach=160,end=approach+84;
+  g.path.curve.fill(direction/83,approach,end);
   key('KeyW');let slip=0,entry=0,drift=0;
-  for(let i=0;i<1800&&g.dist<191;i++){
+  for(let i=0;i<1800&&g.dist<end;i++){
    key('KeyS',brake&&g.v>74);
-   if(g.dist>=120&&!entry)entry=g.v;
+   if(g.dist>=approach&&!entry)entry=g.v;
    a.simulate(.01);slip=Math.max(slip,g.under);drift=Math.max(drift,Math.abs(g.x))
   }
-  assert.ok(g.dist>=191);
-  return {hits:g.hits,slip,entry,drift}
+  assert.ok(g.dist>=end);
+  return {hits:g.hits,slip,entry,drift,wall:wall(g)}
  }
- const fast=corner(false),slow=corner(true);
- console.log('Bend results',JSON.stringify({fast,slow}));
- assert.ok(fast.entry>=220&&fast.slip>.9&&fast.hits>0);
- assert.ok(slow.entry<100&&slow.hits===0&&slow.drift<fast.drift);
+ for(const direction of [-1,1]){
+  const fast=corner(false,direction),slow=corner(true,direction);
+  console.log('Bend results',JSON.stringify({direction,fast,slow}));
+  assert.ok(fast.entry>=220&&fast.slip>.9);
+  if(direction<0)assert.ok(fast.hits>0);
+  else assert.ok(fast.drift>fast.wall&&fast.drift<=fast.wall+.86);
+  assert.ok(slow.entry<100&&slow.hits===0&&slow.drift<.25&&slow.slip<.1);
+ }
 });
 test('Compass and A4 hit potholes, dodge once for points and lose grip over gravel',()=>{
  for(const car of [0,10,11,12])for(const avoid of [false,true]){
@@ -402,27 +421,30 @@ if(process.env.SWEEP!=='0'){
 }
 console.log('Sweep took',((perf()-started)/1000).toFixed(2),'s');
 test('countdown, stopped timer, no movement from steering alone, HUD, pause and resume',()=>{
- const b=createBrowser(),{a,key,wait,el,window,document}=b;
+ const b=roadBrowser(),{a,key,wait,el,window,document}=b;
  a.command('start');assert.equal(a.mode,'count');assert.equal(el('#callout').textContent,'3');
  key('ArrowUp');wait(900);assert.equal(a.state.time,0);assert.equal(a.state.dist,0);key('ArrowUp',false);
  a.command('pause');wait(6000);assert.equal(a.mode,'paused');key('KeyP');b.startLine();key('KeyA');wait(2500);
  assert.equal(a.state.time,0);assert.equal(a.state.dist,0);assert.equal(el('#callout').textContent,'Hold Accelerator to start');key('KeyA',false);
- key('ArrowUp');wait(2000);near(a.state.time,2);assert.ok(a.state.v>35);assert.ok(a.state.dist>0);
+ key('ArrowUp');wait(2000);near(a.state.time,2);assert.ok(a.state.v>30&&a.state.v<35);assert.ok(a.state.dist>0);
+ wait(600);near(a.state.time,2.6);assert.ok(a.state.v>35);
  const t=a.state.time,dist=a.state.dist;key('Escape');assert.equal(a.mode,'paused');assert.equal(a.held('gas'),false);wait(10000);near(a.state.time,t);
  a.command('resume');wait(400);near(a.state.time,t+.4);assert.ok(a.state.dist>dist);assert.equal(el('#speed').textContent,Math.round(a.state.v));
  key('ArrowRight');window.emit('blur');assert.equal(a.mode,'paused');assert.equal(a.held('right'),false);key('KeyP');wait(100);assert.equal(a.mode,'drive');
  document.hidden=true;document.emit('visibilitychange');assert.equal(a.mode,'paused');assert.equal(b.frames.size,0);
 });
 test('all keyboard mappings, multi-touch, brake priority, recovery, held-input cleanup',()=>{
- const b=createBrowser(),{a,key,wait,pointer}=b;a.setup(0,0,1,1,'empty');b.startLine();
+ const b=roadBrowser(),{a,key,wait,pointer}=b;a.setup(0,0,1,1,'empty');b.startLine();
  for(let [code,name] of Object.entries({KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',ArrowLeft:'left',KeyA:'left',KeyD:'right',ArrowRight:'right',Space:'boost',ShiftLeft:'boost',ShiftRight:'boost'})){
     key(code);assert.ok(a.held(name));key(code,false);assert.ok(!a.held(name))
  }
  key('KeyW');key('ArrowUp');key('KeyW',false);assert.ok(a.held('gas'),'W release cleared held ArrowUp');key('ArrowUp',false);
- pointer('gas',2);wait(3000);const g=a.state;assert.ok(g.v>60);
+ pointer('gas',2);wait(3000);const g=a.state;assert.ok(g.v>44&&g.v<52&&g.a4TractionLoss>0);
+ wait(1500);assert.ok(g.v>60);
  b.stick(3,'pointerdown',-1);wait(620);assert.ok(g.x< -.5,g.x);b.stick(3,'pointercancel');assert.ok(a.held('gas'));near(a.steeringInput(),0);
  b.stick(5,'pointerdown',1);wait(1650);assert.ok(g.x>0,g.x);b.stick(5,'lostpointercapture');near(a.steeringInput(),0);
- const v=g.v;pointer('brake',7);pointer('boost',8);wait(400);assert.ok(g.v<v-17,'brake immediately after full-lock steering');assert.ok(!g.boost);assert.equal(g.charge,1);
+ const v=g.v;pointer('brake',7);pointer('boost',8);wait(50);assert.ok(g.v<v&&!g.boost,'brake immediately after full-lock steering');
+ wait(500);assert.ok(g.v<v-17);assert.ok(!g.boost);assert.equal(g.charge,1);
  pointer('gas',2,'pointerup');pointer('boost',8,'pointerup');wait(2000);assert.equal(g.v,0);
  pointer('brake',7,'pointerup');wait(500);assert.equal(g.v,0);
  key('Space');wait(700);assert.ok(g.v>26&&g.charge<1);a.command('pause');
@@ -514,18 +536,25 @@ test('preference menu, mode cycle, camera, night, automatic throttle, traffic se
  const newPage=createBrowser(b.store);assert.deepEqual(newPage.a.prefs,a.prefs);
 });
 test('three drive profiles, acceleration, top speed cap and steering for all setups',()=>{
- const b=createBrowser(),{a,key,wait}=b;
+ const b=roadBrowser(),{a,key,wait}=b;
  for(const [i,t] of maps){
-  const v=[],x=[];
+  const v=[],x=[],loss=[];
   for(let mode=0;mode<3;mode++){
    // Isolate boost from the speed penalty at a Kalyan Nagar red light.
    a.setup(i,indexOfRoute('nice'),t,mode,'empty');b.startLine();const g=a.state;g.path.curve.fill(0);g.path.y.fill(0);
    assert.ok(!g.lights.some(Boolean));g.holes=[];g.works=[];
-   key('KeyW');wait(2000);v.push(g.v);key('KeyD');wait(400);x.push(g.x);key('KeyD',false);wait(26000);
+   assert.ok(g.roadSim&&g.chassis);
+   key('KeyW');wait(2000);v.push(g.v);loss.push(g.a4TractionLoss);
+   key('KeyD');wait(400);x.push(g.x);key('KeyD',false);wait(26000);
    near(g.v,g.stats.top*a.driveModes[mode].top,.01);
    key('Space');wait(3200);assert.ok(g.v>g.stats.top*a.driveModes[mode].top);assert.ok(g.v<=g.stats.top+51+.001)
   }
-  assert.ok(v[2]>v[1]&&v[1]>v[0]);assert.ok(x[2]>x[1]&&x[1]>x[0]);
+  for(let mode=1;mode<3;mode++){
+   // At the grip ceiling a higher demand increases traction loss instead
+   // of speed. Require the increased demand in either case.
+   assert.ok(v[mode]>v[mode-1]||v[mode]===v[mode-1]&&loss[mode]>loss[mode-1]&&loss[mode-1]>0);
+   assert.ok(x[mode]>x[mode-1])
+  }
   if(t){const stock=a.specs(a.cars[i],0);assert.ok(a.state.stats.accel>stock.accel);assert.ok(a.state.stats.top>stock.top)}
  }
 });

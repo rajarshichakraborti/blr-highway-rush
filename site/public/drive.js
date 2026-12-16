@@ -21,7 +21,7 @@ function presets(name,choices,active){
 function steeringSettings(){
  return '<div class="region">Steering sensitivity</div>'+
    presets('steeringFeel',[['classic','Classic'],['responsive','Responsive'],['quick','Quick']],steeringFeel)+
-   '<p class="note">Quick reacts fastest to lane changes. Classic keeps the original feel. Extra sensitivity fades at high speed.</p>'+
+   '<p class="note">Classic gives a gentler turn-in. Responsive and Quick react sooner, then ease back at highway speeds. Release the stick to centre the wheel.</p>'+
    (typeof gyroSteering==='undefined'?'':gyroSteering.settings())
 }
 function usesCarMesh(){
@@ -31,19 +31,9 @@ function activeCarLook(){
  return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
 }
 function graphicsSettings(){
- const mesh=usesCarMesh(),look=activeCarLook();
- const looks=[['original','Original'],['detail','Detailed']];
- if(mesh)looks.splice(1,0,['legacy','Early 3D']);
- const note=look==='legacy'?'The first 3D models and original traffic.':
-   look==='original'?(mesh?'Original car artwork on 3D bodywork.':'Original car artwork and traffic.'):
-   mesh?'Sculpted bodywork, custom wheels and reflections.':'Enhanced glass, mirrors and brake lights.';
- return '<div class="region">Car style</div>'+presets('carLook',looks,look)+
-   '<p class="note">'+note+' Switch graphics below to change the camera framing.</p>'+
-   '<div class="region">Graphics</div>'+
-   presets('visualStyle',[['cinematic','Cinematic'],['3d','WebGL 3D'],['standard','Standard']],visualStyle)+
-   '<p class="note">'+(visualStyle==='3d'&&typeof roadWorld!=='undefined'&&roadWorld.unavailable()?'WebGL 2 unavailable. Using Classic 3D for this session.':'Cinematic shows more of the road. WebGL 3D brings the camera closer. Standard saves power.')+'</p>'+
-   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
-   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+'<p class="note">Immersive clears the expanded radio and idle banter controls. Full controls brings them back; your driving controls, speed, map, warnings and camera remain available.</p>')
+ return (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
+   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
+    '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -52,7 +42,9 @@ function handlingOptions(inRun){
 }
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>Everyone gets the same car, drive mode, time, traffic and weather.</p>'+steeringSettings()+
+ if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>'+
+ (g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
+ '</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
  sheet('Drive settings',handlingOptions(inRun)+(typeof cleanRun==='undefined'?'':cleanRun.settings())+'<div class="region">Drive mode</div>'+
@@ -102,19 +94,10 @@ function changePref(name,value){
    }
    $('[data-pref=banter][aria-pressed=true]')?.focus({preventScroll:true});return
  }
- if(name==='steeringFeel'||name==='visualStyle'||name==='carLook'){
-  if(name==='carLook'){
-   if(!['original','legacy','detail'].includes(value))return;
-   prefs.carLook=value;
-   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
-  }else if(name==='steeringFeel'){
-   if(!['classic','responsive','quick'].includes(value))return;
-   steeringFeel=value
-  }else{
-   if(!['3d','cinematic','standard'].includes(value))return;
-   visualStyle=value;
-   if(mode==='paused'&&g){g.repaint=true;drawFrame(g)}
-  }
+ if(name==='visualStyle'||name==='carLook')return;
+ if(name==='steeringFeel'){
+  if(!['classic','responsive','quick'].includes(value))return;
+  steeringFeel=value;
   storage.set(name,value);
   if(panel==='settings'){
    const scroll=modal.scrollTop;settingsSheet();modal.scrollTop=scroll;

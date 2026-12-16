@@ -8,10 +8,10 @@ const canvas=()=>({getContext(){return {
   fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}
 }}});
 const doc={querySelector:canvas,createElement(){allocated++;return canvas()}};
-const env=new Function('document',src+`
+const env=new Function('document','prefs',src+`
   exposure={red:'red'};glow='glow';
   return {cinema,trafficLamps}
-`)(doc);
+`)(doc,{rain:0});
 let calls=[],frames=0;
 const c={globalAlpha:1,drawImage(im,...a){
  assert.ok(a.every(Number.isFinite));

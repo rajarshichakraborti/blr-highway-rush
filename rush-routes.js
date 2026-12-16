@@ -253,7 +253,21 @@ const roadFeed = (() => {
     // than the open highway, even with no traffic feed available.
     const builtUp=route.id==='sapa'&&['Nayandahalli','Kengeri','Mysuru','Gokulam','SAPA'].includes(name);
     const base=builtUp?1:route.theme==='country'?.58:route.theme==='airport'?.80:1;
-    const congestion=unit((.09+rush+local+(busy?.07:0)+.032*Math.sin(z/280))*base);
+    // Fictional rush-hour profiles for the game only. Keep observations
+    // from the feed untouched and report these values as estimates.
+    let district=0;
+    if(route.city==='Kolkata'){
+      if(/Howrah Station|Burrabazar|Esplanade|Gariahat|Baguiati/.test(name))
+        district=.09*peak(11.5,3.1)+.13*peak(19.1,2.6);
+      else if(/Sector V|Karunamoyee|New Town|Biswa Bangla/.test(name))
+        district=weekend?-.08*peak(10,3):.14*peak(10,1.8)+.12*peak(18.8,2.2);
+    }else if(route.city==='Delhi'){
+      district=(weekend?.06:.11)*peak(19,2.1);
+      if(/Dhaula Kuan|AIIMS|Nehru Place|Ashram/.test(name))district+=.09*peak(9.6,2.2);
+    }else if(!weekend&&/Manyata|Ecospace|Electronic City|Bellandur/.test(name)){
+      district=.11*peak(9.7,1.6)+.10*peak(18,1.6);
+    }
+    const congestion=unit((.09+rush+local+district+(busy?.07:0)+.032*Math.sin(z/280))*base);
     return {live:false,typical:false,congestion,speed:null,name,age:0}
   }
   // All playable cities share UTC+05:30 year round. UTC accessors avoid
@@ -1252,7 +1266,31 @@ const cityArt = (() => {
     }
     return {night,kol,cottages:[0,1,2].map(cottage),stage,marquee,venues:[stage('BLUE HOUR'),stage('STEREO',false,1)],string:festoon(),stop:shelter(),sign,fleet,dapple}
   }
-  return {prepare};
+  // Props are planted only while building a 120 m world block, on both
+  // rendering paths. Reuse the two small food-cart canvases for the city.
+  function verge(g,k,list){
+    const r=g.route;
+    if(typeof scenery==='undefined'||!scenery?.carts||k<0||k%3===2||
+       r.theme==='country'||r.theme==='airport'||r.deck==='double'||r.deck==='elevated')return;
+    const n=Math.floor(k/3)*2+k%3;
+    for(const offset of (k%2?[95,62,34]:[34,62,95])){
+      const z=120*k+offset;
+      if(z>r.length-52||Math.abs(g.path.elev[z]||0)>.14)continue;
+      if(r.marks.some(m=>Math.abs(m-z)<21)||g.path.features.some(f=>z>f.from-5&&z<f.to+5))continue;
+      const theme=themeAt(g,z);
+      if(theme==='lake'||theme==='country'||theme==='airport')continue;
+      const side=onHosur(g,z)||n%4===0||n%4===3?-1:1;
+      if(g.service?.stations?.some(at=>Math.abs(z-at)<44)||
+        list.some(it=>it.road&&it.x*side>0&&Math.abs(it.z-z)<7))continue;
+      // Leave the service lane free beyond the 3.52 m verge. On narrower
+      // urban roads the cart can sit farther back among the shop fronts.
+      const serviceRoad=!r.urban&&theme!=='local';
+      const w=serviceRoad?2.38:3.65,offsetX=serviceRoad?2.27:3.3;
+      list.push({art:scenery.carts[n%2],z,x:side*(g.half+offsetX),w,road:true,roadDetail:true,rise:.13});
+      return
+    }
+  }
+  return {prepare,verge};
 })();
 function prepareCity(g){cityArt.prepare(g)}
 function onHosur(g,z){return z>=g.street?.hosur&&z<g.street.hosurEnd}

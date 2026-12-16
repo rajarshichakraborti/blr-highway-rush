@@ -3,6 +3,16 @@
 const roadSim=(()=>{
  function setup(g,saved,challenge){
    g.roadSim=!g.daily&&!g.multi&&!g.mission&&!challenge;
+   // Keep race timing, ghost lines and live rivals on their original controls.
+   // The steering rack also benefits story missions without enabling free-drive
+   // weather changes, pursuits, or a different engine map in those missions.
+   const car=g.car||{},mass=car.weight||1650;
+   const tall=['q3','q5','q7','q7old','compass','compasspetrol','macan','cayenne'].includes(car.id);
+   g.chassis=g.daily||g.multi||challenge?null:{
+      front:car.axle==='RWD'?.505:(car.axle==='AWD'||car.axle==='4×4')?.54:.59,
+      height:tall?.67:.53,wheelbase:clamp(2.79+(mass-1600)*.00035,2.55,3.06),
+      transfer:0,brake:0,throttle:0,centre:0,reversal:0,usage:0,gripTime:0
+   };
    g.upgrades=g.mission&&typeof career!=='undefined'?career.upgrades(g.car):{};
    g.wiper=1;g.wipeClock=0;g.indicator=0;
    if(g.roadSim&&!g.liveWeather&&prefs.weatherCycle==='on'){

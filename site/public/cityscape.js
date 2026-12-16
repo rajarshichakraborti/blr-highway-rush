@@ -30,16 +30,16 @@ const cityScape=(()=>{
    if(s>=0)return 'hedge/'+s;
    const night=g.night;
    const shop=scenery.shops.indexOf(o.art);
-   if(shop>=0)return 'shop/'+shop+'/'+(w<20?18.5:21)+'/'+(night?'night':'day');
+   if(shop>=0)return 'shop/'+shop+'/'+(w<20?18.5:21)+'/'+(night?'night':'day')+'/'+g.route.city;
    const home=scenery.housing.indexOf(o.art);
-   if(home>=0)return 'home/'+home+'/'+(w<17?16:w<20?18:21)+'/'+(night?'night':'day');
+   if(home>=0)return 'home/'+home+'/'+(w<17?16:w<20?18:21)+'/'+(night?'night':'day')+'/'+g.route.city;
    const tech=scenery.tech.indexOf(o.art),office=tech<0?scenery.facades.indexOf(o.art):tech;
    if(office<0)return null;
    const mode=g.lightAt||lighting();
    const day=mode==='day'||mode==='route'&&(g.route.art==='sky1'||g.route.art==='sky2');
    const style=office===0&&Math.floor(o.z/30)%3===2?3:office;
    const size=w>=29?32:w>=25?26:w<20?18:22;
-   return (tech<0?'office':'park')+'/'+style+'/'+size+'/'+(night?'night':day?'day':'dusk')
+   return (tech<0?'office':'park')+'/'+style+'/'+size+'/'+(night?'night':day?'day':'dusk')+'/'+g.route.city
  }
  function canvas(w,h){
    const sheet=document.createElement('canvas');sheet.width=w;sheet.height=h;
@@ -151,6 +151,24 @@ const cityScape=(()=>{
      box(0,y-.13,0,w+reach,.32,d+reach,steel);
      box(0,y+.09,0,w+reach+.05,.16,d+reach+.05,i?rib:trim)
    }
+   // Break up the broad street elevations with cantilevered glass bays.
+   // Crop the exact floors and mullions behind each bay into its new face.
+   for(const sign of [-1,1]){
+     const start=1+(style%2),n=floors-start-(style===0?2:1);
+     const rise=n*floor,y=base+start*floor,deep=d/count,span=1.25+.28*style;
+     const j=style===2?1:0,z=(j+.5)*deep-q;
+     const panel=[front.width+35+(side.width-2)*(sign>0?count-1-j:j)/count,
+       Math.round((1-(rise+y)/h)*side.height),(side.width-2)/count,rise*side.height/h];
+     const x=sign*(half+span*.48);
+     box(x,y,z,span,rise,deep,0xffffff,[panel[0],panel[1],span*side.width/d,panel[3]],panel);
+     for(const end of [-1,1])box(sign*(half+span),y,z+end*deep*.5,.16,rise,.2,rib);
+     for(let k=0;k<=n;k++){
+       if(k&&k!==n&&k%3)continue;
+       box(x,y+k*floor-.11,z,span+.36,.22,deep+.41,k===n?trim:steel)
+     }
+     box(x,y+rise+.11,z,span+.28,.44,deep+.3,steel);
+     box(x,y+rise+.55,z,span+.36,.095,deep+.41,rib)
+   }
    // Entry portico and an independent equipment level break up the roofline.
    box(0,base-.94,q+.63,w*.4,.25,1.91,steel);
    for(const end of [-1,1])box(w*end*.17,0,q+1.28,.23,base-.94,.23,white);
@@ -172,12 +190,16 @@ const cityScape=(()=>{
    return build()
  }
 
- function neighbourhood(T,i,w,night,shop){
+ function neighbourhood(T,i,w,night,shop,city){
    const art=(shop?scenery.shops:scenery.housing)[i];
-   const m=surface(T,(shop?'shop':'home')+i+night,()=>{
-     const c=canvas(art.width+24,art.height+4);
+   const offset=art.width+30,levels=shop?2:[4,7,3][i],base=shop?80:24;
+   const fresh=levels*48+base;
+   const m=surface(T,(shop?'shop':'home')+i+night+city,()=>{
+     const c=canvas(offset+260,Math.max(fresh+36,art.height+4));
      c.fillStyle=night?'#20283a':'#b6a894';c.fillRect(0,0,c.canvas.width,c.canvas.height);
-     c.drawImage(art,20,0);return c
+     c.drawImage(art,20,0);
+     facades.streetWall(c,offset,night,city,i,levels,shop?art:null);
+     return c
    },night);
    const {box,pole,build}=batch(T,m);
    const d=.83*w,cream=night?0x414657:0xe1d7c2,concrete=night?0x232736:0xa29380;
@@ -186,6 +208,22 @@ const cityScape=(()=>{
      pole([x,y,z],[x,y+r*1.75,z],r,r,0x343844,10,true);
      pole([x,y+r*1.74,z],[x,y+r*1.98,z],r*.63,r*.63,0x1d242c,8,true);
      for(const k of [.25,1.4])pole([x,y+r*k,z],[x,y+r*(k+.11),z],r*1.05,r*1.05,0x151c22,10)
+   }
+   // Service units stand proud of the wall with their own cast shadows.
+   // Put a chajja over the windows and a separate, deeper ground awning.
+   function returns(sign,z,bottom,count,rise){
+     const wall=sign*w*.5;
+     box(wall+sign*.41,bottom-.19,z,.96,.16,d+.25,cream);
+     box(wall+sign*.85,bottom-.31,z,.1,.16,d+.27,trim);
+     box(wall+sign*.09,.15,z+d*.31,.15,bottom+rise*count-.22,.15,concrete);
+     for(let f=0;f<count;f++){
+       const y=bottom+f*rise;
+       box(wall+sign*.21,y+rise*.805,z,.49,.115,d-.55,cream);
+       if(f%2===1&&count>2)continue;
+       const slot=((f+i)%3-1)*d*.19;
+       box(wall+sign*.19,y+.18,z+slot,.43,.55,.96,0xffffff,undefined,[offset+1,fresh+5,46,26]);
+       box(wall+sign*.21,y+.09,z+slot,.55,.09,1.06,concrete)
+     }
    }
    box(0,-.86,0,w,1,d,concrete);
    if(shop){
@@ -199,8 +237,9 @@ const cityScape=(()=>{
        const shopH=4.16,h=shopH+floors*2.42,top=190-floors*63;
        const dz=(j===1?.24:-.11),z=dz+d*.5;
        const front=[left+24,top,src-8,art.height-top];
-       const flank=[34,top,592,art.height-top];
+       const flank=[offset+1,(levels-floors)*48+1,254,floors*48+base-2];
        box(x,0,dz,span-.035,h,d,0xffffff,front,flank);
+       if(j!==1)returns(j-1,dz,shopH,floors,2.42);
        box(x,h-.12,dz,span+.13,.26,d+.3,cream);
        box(x,shopH+.37,dz,span+.08,.19,d+.39,cream);
        box(x,2.63,z+.2,span-.09,1.88,.45,0xffffff,[left+24,187,src-8,43]);
@@ -212,7 +251,8 @@ const cityScape=(()=>{
    }else{
      const floors=[4,7,3][i],rise=3.08,h=floors*rise+1.4;
      const front=[27,55,art.width-16,art.height-55],q=d*.5;
-     box(0,0,0,w,h,d,0xffffff,front,front);
+     box(0,0,0,w,h,d,0xffffff,front,[offset+1,1,254,fresh-2]);
+     for(const sign of [-1,1])returns(sign,0,1.4,floors,rise);
      box(0,h-.16,0,w+.38,.29,d+.38,cream);
      box(0,h+.12,0,w*.37,2.4,d*.3,concrete);
      box(0,h+2.46,0,w*.4,.24,d*.33,cream);
@@ -419,13 +459,35 @@ const cityScape=(()=>{
      let mesh;
      if(kind==='lamp')mesh=streetlamp(T,i,w,night,+shift);
      else if(kind==='tree'||kind==='hedge')mesh=vegetation(T,i,w||7,+light||0,kind==='hedge');
-     else if(kind==='home'||kind==='shop')mesh=neighbourhood(T,i,w,night,kind==='shop');
+     else if(kind==='home'||kind==='shop')mesh=neighbourhood(T,i,w,night,kind==='shop',g.route.city);
      else mesh=tower(T,i,w,light,kind==='park',g.route.city);
      mesh.name=id;models.set(id,mesh)
    }
    return models.get(id).clone()
  }
+ // Keep the twelve parts of each pier in roadmesh's existing shadow batch.
+ // The cap widens only above vehicle height. The painted footing and fluted
+ // concrete faces stay inside the old 1.25 m roadside clearance.
+ function pier(block,bridge,a,x,y,city){
+   const base=-Math.max(0,a.elev)-.5,top=y-.57;
+   const trim=city==='Kolkata'?0x357bb0:city==='Delhi'?0xb45b41:0x776495;
+   const face=city==='Kolkata'?0xdbe6df:0xd4cbb6;
+   const h=top-base;
+   block(bridge,a,x,base+h*.5,0,1.2,h,1.52,0xa79f91);
+   block(bridge,a,x,top-.19,0,2.8,.39,1.95,0x77746e);
+   block(bridge,a,x,top-.535,0,2.14,.31,1.82,0xc1b8ab);
+   block(bridge,a,x,top-.815,0,1.59,.26,1.73,0x686864);
+   block(bridge,a,x,top-1.07,0,1.25,.26,1.64,trim);
+   block(bridge,a,x,top-1.27,0,1.25,.15,1.64,face);
+   const shaft=Math.max(.1,top-2.65);
+   block(bridge,a,x,1.25+shaft*.5,0,.88,shaft,1.56,0x706f6a);
+   block(bridge,a,x,1.25+shaft*.5,0,.71,shaft,1.59,face);
+   block(bridge,a,x,(base+1.24)*.5,0,1.23,1.24-base,1.66,0x363638);
+   block(bridge,a,x,.29,0,1.25,.19,1.69,0xeab73b);
+   block(bridge,a,x,.82,0,1.25,.19,1.69,0xeab73b);
+   block(bridge,a,x,1.23,0,1.25,.11,1.69,0xe6d8b4)
+ }
  // The renderer disposes the pooled meshes and their shared GPU resources.
  function clear(){models.clear();materials.clear()}
- return {key,make,clear}
+ return {key,make,clear,pier}
 })();
