@@ -8,10 +8,13 @@
 
 - Choose a city and car on the home screen. Quick Drive and Multiplayer sit together with handling, traffic, weather and tilt controls close by. Six other modes are one tap away.
 - Quick Drive uses a 0.72-second countdown. The clock waits for the first throttle input. First-drive cues show how to accelerate and steer.
+- On short landscape screens, Speed Mode sits beside the pedals and leaves the rear bumper visible.
 - Solo sprints track consecutive clean finishes on the device. Retry targets compare equivalent runs within a tab and skip comparisons when live conditions or settings change.
 - Paste a multiplayer invitation into the join field, reuse the last room setup with a fresh code and compare rematch times. Office League shows the gap to the next rival.
 
 ### v44 · One detailed 3D style
+
+[Drive the Audi A4 in Salt Lake at night](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive#route=kol-saltlake&car=a4&view=chase&rain=1&light=night&hour=20&traffic=normal&opponent=solo) · Kolkata, rain, solo sprint
 
 - All 15 cars use the detailed look. Retired the graphics and car-style selectors. Old links and saved graphics preferences can no longer change the look. Browsers without WebGL 2 automatically use a simpler projection with reduced lighting.
 - Revised body profiles, paint highlights, glass reflections, lamps, contact shadows and visible damage. Wet roads pick up headlight reflections, tyre tracks and spray. Studs mark the lane lines.

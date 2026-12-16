@@ -6,7 +6,7 @@
 
 **Quick Drive** takes you straight onto the road in the car on the home screen. Pick the city, change cars with the arrows, and adjust handling, traffic and weather before you set off. The clock waits for your first throttle input after the short countdown.
 
-Every mode uses one detailed 3D style. For a good look at the new lighting, pick a rainy drive and use the chase camera. Watch the headlights on wet asphalt, the spray behind traffic and the way the light moves across the rear glass as you turn.
+Every mode uses one detailed 3D style. [Drive the Audi A4 in Salt Lake at night](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=drive#route=kol-saltlake&car=a4&view=chase&rain=1&light=night&hour=20&traffic=normal&opponent=solo) for a look at the lighting in the rain. The link selects the chase camera, manual weather and a solo sprint. Watch the headlights on wet asphalt, the spray behind traffic and the way the light moves across the rear glass as you turn.
 
 [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/) · [Original promotional artwork](release/a4-photo.jpg)
 

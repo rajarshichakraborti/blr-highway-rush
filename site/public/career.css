@@ -80,3 +80,22 @@
  #race.multiRace #quickChat{top:calc(4dvh + 43px);right:var(--side)}
  #race.multiRace #chatMenu{right:0;grid-template-columns:1fr 1fr;width:200px}
 }
+
+/* On short landscape screens the car sits directly over the gear controls.
+   Keep the centre clear and put boost next to the two pedals. */
+@media (min-aspect-ratio:6/5) and (max-height:630px) and (min-width:480px){
+ #race:not(.cockpit) #controls button[data-control=boost]{
+  position:absolute;right:calc(clamp(140px,14.3vw,270px) + 2.5vw);
+  width:clamp(48px,10vw,104px);min-height:44px;padding:2px 3px;
+  font-size:clamp(13px,1.9vw,17px);line-height:1;gap:2px
+ }
+ #race:not(.cockpit) #controls button[data-control=boost] span{max-width:4em;white-space:normal}
+ #race:not(.cockpit) #controls button[data-control=boost].waiting svg{display:none}
+ #race:not(.cockpit) #controls button[data-control=boost].waiting span{max-width:100%;font-size:clamp(10px,1.7vw,14px)}
+}
+@media (min-aspect-ratio:6/5) and (max-height:540px) and (min-width:480px){
+ #race:not(.cockpit) #controls button[data-control=boost]{right:22.5vw}
+}
+@media (min-aspect-ratio:6/5) and (max-height:630px) and (max-width:700px){
+ #race:not(.cockpit) #controls button[data-control=boost] svg{display:none}
+}

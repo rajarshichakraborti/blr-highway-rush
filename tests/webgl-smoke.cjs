@@ -33,6 +33,11 @@ function layout45(home){
    issues.push(sel+' outside viewport '+JSON.stringify(r));continue
   }
   const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  if(!home&&el.dataset.control==='boost'&&innerWidth>=480&&innerHeight<=630&&innerWidth/innerHeight>=1.2){
+   if(r.left<innerWidth*.60)issues.push('boost covers the chase camera');
+   const sim=document.querySelector('#simControls').getBoundingClientRect();
+   if(r.bottom>sim.top&&r.left<sim.right)issues.push('boost touches the gear controls')
+  }
   if(el.disabled||!el.contains(hit))issues.push(sel+' obscured by '+(hit?.id||hit?.tagName))
  }
  for(const el of controls){
@@ -104,7 +109,7 @@ async function main(){
   async function open(query){
    const url=address+'/?qa=1&'+query;
    await send('Page.navigate',{url});
-   await until(()=>evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"&&typeof mode!=="undefined"'),'load '+query);
+   await until(()=>evaluate('location.href==='+JSON.stringify(url.split('#')[0])+'&&document.readyState==="complete"&&typeof mode!=="undefined"'),'load '+query);
    await evaluate('document.fonts.ready.then(()=>true)')
   }
   async function press(selector,mobile){
@@ -216,6 +221,20 @@ async function main(){
   assert.equal(await evaluate("document.querySelectorAll('[data-pref=gyroSensitivity]').length"),3);
   await evaluate("changePref('hudStyle','full')");assert.equal(await evaluate("document.querySelector('#race').classList.contains('immersive')"),false);
   await evaluate("changePref('hudStyle','immersive')");assert.equal(await evaluate("document.querySelector('#race').classList.contains('immersive')"),true);
+  // Exercise the same shared setup URL as the release guide. The app removes
+  // the hash when it consumes the shared setup.
+  await size(1280,720);
+  await open('release=rain45&play=drive#route=kol-saltlake&car=a4&view=chase&rain=1&light=night&hour=20&traffic=normal&opponent=solo');
+  await until(()=>evaluate("!!document.querySelector('[data-cmd=gridGo]')"),'Salt Lake setup');
+  await evaluate("document.querySelector('[data-cmd=gridGo]').click()");
+  await until(()=>evaluate("mode==='drive'&&document.querySelector('#world')?.dataset.renderer==='webgl2'"),'Kolkata rain in WebGL',45000);
+  assert.deepEqual(await evaluate('[g.route.id,g.car.id,!!prefs.rain,!!g.night,prefs.view]'),['kol-saltlake','a4',true,true,'chase']);
+  await detail();
+  await key('rawKeyDown','KeyW','w',87);
+  await until(()=>evaluate('g.v>18&&g.dist>5'),'wet road start',45000);
+  await frame45('SALT_LAKE');
+  await key('keyUp','KeyW','w',87);
+  console.log('PASS Salt Lake night drive, rain, chase camera and shared setup');
   assert.deepEqual(errors,[],'Uncaught browser exceptions');
   console.log('PASS real Chrome WebGL 2, A4 Stage 1 cockpit/chase, 15 cars, keyboard drive, portrait/landscape, touch input, tilt settings; screenshot encoded '+carshot.data.length+' chars');
  }finally{
