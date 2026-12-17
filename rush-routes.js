@@ -1786,6 +1786,29 @@ function challanHUD(g){
  if(badge.textContent!==text)badge.textContent=text;
  return portrait
 }
+// The crew leaves a graded path on the far side. Only casual traffic
+// uses the detour. Standard event and multiplayer surface timings stay fixed.
+function detourWidth(g,w){
+ if(!g.trafficFlow?.casual||g.route.lanes<2)return 0;
+ const boundary=(g.route.lanes-2)*1.825;
+ return clamp(.5+(boundary-g.x*w.side)/Math.max(.6,g.car.width),0,1)
+}
+function worksAdvice(g,w){
+ const label=w.side<0?'Keep right':'Keep left';
+ const ahead=g.dist<w.start,remaining=Math.ceil((ahead?w.start:w.end)-g.dist);
+ if(!g.trafficFlow?.casual||g.route.lanes<2)return ahead?'Roadworks · '+remaining+' m':'Rough road · Low grip';
+ if(detourWidth(g,w)>.96)return ahead?'Works · '+remaining+' m':'Detour · '+remaining+' m';
+ // Don't recommend a lane change into approaching traffic. Include the
+ // adjacent car's one-second projection as well as its current position.
+ const blocked=t=>{
+   if(!t||t.hidden||t.ghost||t.finishTime||!Number.isFinite(t.z)||Math.abs(t.x-g.x)>5.6||
+      w.side*(t.x-g.x)>-1.25)return false;
+   const gap=t.z-g.dist,soon=gap+(t.speed??(t.v||0)/3.6)-g.v/3.6;
+   return Math.min(gap,soon)<12&&Math.max(gap,soon)>-10
+ };
+ if(g.traffic?.some(blocked)||blocked(g.rival)||g.extraRivals?.some(blocked))return 'Works · Wait for gap';
+ return (ahead?'Works · ':'')+label+' · '+remaining+' m'
+}
 function surfaceTick(g,prev,dt){
  const check=g.speedChecks?.[g.checkIndex];
  if(check&&g.dist>=check.z){
@@ -1797,8 +1820,9 @@ function surfaceTick(g,prev,dt){
  g.rough=!!work&&g.dist>=work.start&&g.dist<work.end;
  g.bump=Math.max(0,g.bump-dt*2.4);
  if(g.rough){
-   g.v=Math.max(0,g.v-dt*(Math.max(0,g.v-73)*.19+g.v*.024));
-   g.bump=Math.max(g.bump,Math.min(.32,g.v/440))
+   const drag=1-.79*detourWidth(g,work);
+   g.v=Math.max(0,g.v-dt*drag*(Math.max(0,g.v-73)*.19+g.v*.024));
+   g.bump=Math.max(g.bump,drag*Math.min(.32,g.v/440))
  }
  const p=g.holes[g.hpIndex];
  if(!p||g.dist<p.z)return;
@@ -1816,7 +1840,7 @@ function surfaceTick(g,prev,dt){
 function surfaceHUD(g){
  const w=g.works[g.workIndex],p=g.holes[g.hpIndex],cue=$('#damageCue');
  let msg='';
- if(w&&g.dist>w.start-145&&g.dist<w.end)msg=g.rough?'Rough road · Low grip':'Roadworks · '+Math.ceil(w.start-g.dist)+' m';
+ if(w&&g.dist>w.start-Math.max(145,Math.min(235,g.v*.94))&&g.dist<w.end)msg=worksAdvice(g,w);
  if(p&&p.z-g.dist<125)msg='Pothole '+(p.lane===0?'left':p.lane===g.route.lanes-1?'right':'centre')+' · '+Math.ceil(p.z-g.dist)+' m';
  cue.hidden=!msg||!$('#signalCue').hidden||!$('#gripCue').hidden;
  if(cue.textContent!==msg)cue.textContent=msg
@@ -1961,6 +1985,17 @@ const worksItems=(()=>{
    word('FLYOVER WORK',189,61,57,324,ink);word('SLOW',189,134,73,227,pale);
    gleam(31,17);gleam(346,17)
   },false);
+  // Illuminated arrow board faces away from the work shoulder. Both
+  // frames retain the full outline, so no phase obscures the direction.
+  const arrow=lit=>tile(310,225,()=>{
+   for(const x of [34,263]){box(x,91,14,134,ink);box(x-18,209,50,16,amber)}
+   box(3,8,304,148,yellow);box(9,14,292,136,ink);
+   for(let i=0;i<3;i++){
+     const x=38+i*81;
+     line(i===lit?pale:yellow,19,x,34,x+49,82,x,129)
+   }
+   gleam(15,10);gleam(295,10)
+  },false);
   const barricade=tile(290,163,()=>{
    for(const x of [20,250]){box(x,28,15,132,ink);box(x-13,148,41,14,'#302f32')}
    box(4,22,282,98,'#282732');box(9,27,272,88,'#ffc124');
@@ -1987,7 +2022,7 @@ const worksItems=(()=>{
    c.beginPath();c.ellipse(151,121,118,82,0,Math.PI,Math.PI*2);c.fillStyle=ramp(c,0,39,0,121,['#ffbf53','#de7721']);c.fill();
    for(let j=0;j<17;j++)oval(91+j*73%133,60+j*41%45,4,2,'#ffe09b')
   },false);
-  return {night,loader,pillar,board,barricade,cone,burger}
+  return {night,loader,pillar,board,barricade,cone,burger,arrow0:arrow(0),arrow1:arrow(1),arrow2:arrow(2)}
  }
  return function worksItems(g,near,far,items){
   const R=g.half;
@@ -2003,12 +2038,22 @@ const worksItems=(()=>{
    items.push({art,z,x,w,road:true})
   }
   for(const {start,end,side} of g.works||[]){
-   if(end+5<=near||start-24>=far)continue;
+   const detour=g.trafficFlow?.casual&&g.route.lanes>1;
+   if(end+5<=near||start-(detour?63:24)>=far)continue;
+   if(detour){
+    const frame=typeof rushFeel!=='undefined'&&rushFeel.calm()?1:Math.floor((g.time||0)*3)%3;
+    for(const z of [start-63,start-7])add('arrow'+frame,z,side*(R+1.81),3.48,side>0);
+    // Mark a gradual taper without introducing collision objects.
+    for(let i=5;i>=1;i--)add('cone',start-6*i,side*(R-.84+.14*i),.53)
+   }
    add('board',start-24,side*(R+2.1),4.55);
    for(let z=start+6;z<end;z+=31)add('pillar',z,side*(R+5.1),5.8);
    add('loader',start+26,side*(R+3.39),7);
    add('loader',end-8,side*(R+3.51),6.8);
-   for(let z=start;z<end;z+=6)add('cone',z,side*(R-.58),.53);
+   for(let z=start;z<end;z+=6){
+    const inset=detour?.28+.56*Math.min(1,(end-z)/21):.58;
+    add('cone',z,side*(R-inset),.53)
+   }
    for(const z of [start+1,start+43,end])add('barricade',z,side*(R+.9),2.54,side>0)
   }
   if(!g.route.urban&&g.route.theme!=='local'&&g.route.group!==4){

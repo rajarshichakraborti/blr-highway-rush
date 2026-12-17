@@ -2122,6 +2122,19 @@ function moveTraffic(g,dt){
       }
     }
     if(f.casual){
+      // On the working side, ease off over the approach. A close follower
+      // gets room to react. The taper never forces traffic into another lane.
+      if(g.works?.length&&r.lanes>1&&!t.hit&&!t.special&&
+         (t.z<g.dist||t.z-g.dist>Math.max(19,(g.v/3.6-t.speed)*1.9+7))){
+        for(let k=Math.max(0,(g.workIndex||0)-1);k<g.works.length;k++){
+          const w=g.works[k];
+          if(w.start>t.z+80)break;
+          if(t.z<w.end&&t.x*w.side>(r.lanes-2)*1.825){
+            const cap=Math.max(6.8,f.base*.69);
+            desired=Math.min(desired,Math.sqrt(cap*cap+4*Math.max(0,w.start-t.z)))
+          }
+        }
+      }
       if(t.rearSUV)rearPass(g,t,dt,lights);
       if(t.driver){
         desired=cityPace(g,t,desired);

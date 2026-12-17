@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v84 · Mark roadworks with cone tapers and illuminated arrows, warn about traffic in the gap and reduce drag on the graded path
+
 ## v83 · Animate city-coloured petals, moving pennants and softly lit garlands on all 27 routes with reduced motion support
 
 ## v82 · Drivers anticipate slow queues and merging buses and leave more stopping room on wet roads
