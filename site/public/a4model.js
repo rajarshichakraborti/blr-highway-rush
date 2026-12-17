@@ -248,6 +248,7 @@ const rushCar = (() => {
       if(!env)return;
       const wet=sat(g.wetness??(typeof prefs!=='undefined'&&prefs.rain?1:0));
       const strength=scene.environmentIntensity??1;
+      bounce(g,wet);
       const dist=g.dist||0;
       const angle=dist*.009+(g.x||0)*.082+(g.yaw||0)*1.4;
       // Specular highlights sweep past the roof with streetlight spacing.
@@ -274,6 +275,50 @@ const rushCar = (() => {
       backGlass.roughness=.086+.04*wet;
     }
     const reflective=[coat,chrome,backGlass,windowGlass,frame];
+    // Two moving bands of reflected light in car-local metres. Reuse the
+    // surface pass, with one source per flank even in rush hour traffic.
+    const leftGlow=new T.Vector4(0,0,0,0),rightGlow=new T.Vector4(0,0,0,0);
+    function bounce(g,wet){
+      leftGlow.set(0,0,0,0);rightGlow.set(0,0,0,0);
+      let l=0,r=0;
+      const s=g.roam,c=s?cos(s.a):1,h=s?sin(s.a):0;
+      const level=(g.night?.58:.17)+.18*wet+.12*(g.tunnel56||0);
+      const fleet=s?s.fleet:g.traffic;
+      if(!fleet)return;
+      for(const t of fleet){
+        if(t.hidden||t.ghost)continue;
+        const dx=t.x-(s?s.x:g.x),dz=t.z-(s?s.z:g.dist);
+        if(!(abs(dx)<16&&abs(dz)<16))continue;
+        const x=dx*c+dz*h,z=s?dx*h-dz*c:dz;
+        const gain=sat(1-abs(x)/7)*sat(1-abs(z)/14);
+        if(!gain)continue;
+        const red=z>0&&!t.opposing&&t.brake;
+        const taxi=t.type==='cab'||t.type==='auto';
+        const warm=red||taxi;
+        const power=gain*level*(red?1.5:taxi?1:z<0||t.opposing?.92:.34);
+        const pos=-z*.41;
+        if(x<1.4&&power>l){
+          l=power;leftGlow.set(warm?l:l*.71,red?.049*l:taxi?.51*l:.87*l,warm?.045*l:l,pos)
+        }
+        if(x>-1.4&&power>r){
+          r=power;rightGlow.set(warm?r:r*.71,red?.049*r:taxi?.51*r:.87*r,warm?.045*r:r,pos)
+        }
+      }
+    }
+    function trafficShine(shader){
+      shader.uniforms.rushLeft={value:leftGlow};
+      shader.uniforms.rushRight={value:rightGlow};
+      shader.vertexShader='varying vec3 rushPoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n rushPoint = position;');
+      shader.fragmentShader='varying vec3 rushPoint; uniform vec4 rushLeft, rushRight;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          vec4 glow=mix(rushLeft,rushRight,smoothstep(-0.42,0.42,rushPoint.x));
+          float trail=rushPoint.z-glow.a+0.42*(rushPoint.y-0.85);
+          float rim=smoothstep(0.08,0.82,abs(rushPoint.x));
+          totalEmissiveRadiance+=glow.rgb*(0.09+rim*rim)/(1.+trail*trail*3.7);
+        `);
+    }
+    for(const mat of [coat,chrome,backGlass,windowGlass])mat.onBeforeCompile=trafficShine;
     // Project the retained rear artwork onto the actual panel and glass
     // meshes. Each model has its own UV landmarks. The tyres, roof, deck,
     // suspension and flanks remain independent pieces in the depth buffer.

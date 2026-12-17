@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v67 · Reflect adjacent traffic and braking lamps across paint, chrome and glass in a single vehicle pass
+
 ## v66 · Add live cabin shift lights, rear parking sensors and dashboard guidance tied to the selected street
 
 ## v65 · Remember the last route in each race city and suggest the next driver level on return
