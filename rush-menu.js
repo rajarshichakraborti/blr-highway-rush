@@ -39,7 +39,7 @@ const welcome=(()=>{
      '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
-       '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span></button>'+
+       '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span>'+(typeof rushCloud!=='undefined'?rushCloud.badge():'')+'</button>'+
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
@@ -3684,10 +3684,12 @@ const local54=(()=>{
  const occasions={pujo:'pandal',baraat:'wedding',lights:'lights',market:'market',office:'office',coffee:'coffee',terminal:'terminal'};
  function schedule(g){
   const route=g.route,festival=g.daily?.festive||g.localFestival||(g.daily?.eventId==='puja'?'pujo':'');
+  const special=g.daily?.eventId;
+  const motif=['stadium','diya','q7','biryani'].includes(special)?special:festival||route.city;
   const existing=plans.get(route);
-  if(existing&&existing.path===g.path&&existing.festival===festival)return existing;
+  if(existing&&existing.path===g.path&&existing.festival===festival&&existing.motif===motif)return existing;
   const city=route.city,L=route.length,slots=[],cells=new Map();
-  const info={slots,cells,festival,path:g.path};plans.set(route,info);
+  const info={slots,cells,festival,motif,path:g.path,lights:[]};plans.set(route,info);
   if(!legends[city]||!route.marks||!route.stops||!g.path?.elev)return info;
   const near=z=>Math.abs(g.path.elev[Math.floor(z)]||0);
   function theme(z){
@@ -3732,7 +3734,11 @@ const local54=(()=>{
    }
    if(i===n-1)continue;
    const length=route.marks[i+1]-m;
-   if(festival&&length>=118)put(occasions[festival]||'lights',m+Math.min(109,Math.round(length*.58)),1);
+   if(festival&&length>=118){
+    const site=m+Math.min(109,Math.round(length*.58));
+    const eventKind=motif==='stadium'?'supporters':motif==='diya'?'lanterns':occasions[festival]||'lights';
+    put(eventKind,site,1)
+   }
    if((route.id==='east'&&i===0||del&&i%3===0||route.id==='kol-newtown'&&i===0)&&length>155)
      put('metro',m+120,0);
    if(near(m+62)<.2&&kind!=='metro'&&length>135&&route.theme!=='country'&&route.theme!=='airport')
@@ -3747,6 +3753,14 @@ const local54=(()=>{
    }
   }
   slots.sort((a,b)=>a.z-b.z);
+  // Near-field dressing is independent of each landmark. Lamps clamp onto
+  // the barrier on flyovers, where stalls and other buildings cannot go.
+  const stride=festival?112:route.longDrive?470:route.urban?157:217;
+  for(let z=27;z<L-20;z+=stride){
+   if(z>30&&route.marks.some(m=>m-z<55&&m-z>-11))continue;
+   if(slots.some(a=>a.kind==='metro'&&Math.abs(z-a.z)<11))continue;
+   info.lights.push({z,rail:near(z)>.22||!route.urban})
+  }
   return info
  }
  function reserve(g,o){
@@ -3791,9 +3805,22 @@ const local54=(()=>{
     box(1.4*s,2.31,.86,.45,.065,.2,lit)
    }
    box(0,2.41,.51,4.25,.22,1.56,red);
+   // Scalloped fabric over the counter, enamel trim and exposed bulbs.
+   // These panels share the same mesh and draw call as the stall.
+   const cream=night?0xf6cd8d:0xffefcf;
+   for(let i=0;i<12;i++){
+    const x=-2.1+i*.35,tint=i%2?red:cream;
+    const l=[x,2.26,1.95],r=[x+.35,2.26,1.95],tip=[x+.175,2.07,1.951];
+    quad(l,r,[x+.35,2.58,.91],[x,2.58,.91],tint);quad(l,tip,r,r,tint);
+    if(i%3===0)box(x+.17,2.15,1.61,.11,.14,.11,0xffef81)
+   }
    sign(tea?1:0,0,2.58,1.2,3.96,1.19);
    box(0,.08,1.21,3.8,.85,.66,red);
    box(0,.93,1.21,4,.096,.8,steel);
+   for(let i=0;i<6;i++){
+    const x=i*.57-1.735;
+    quad([x,.15,1.55],[x+.52,.15,1.55],[x+.52,.82,1.55],[x,.82,1.55],i%2?brick:gold)
+   }
    person(-.38,.13,.83,0xecd46c);person(1.91,.12,1.68,0x4793b6,1.77);
    if(tea){
     for(const x of [-1.41,-.91])pole([x,1,x+2.68],[x,1.58,x+2.68],.2,.185,trim,8,true);
@@ -3816,9 +3843,25 @@ const local54=(()=>{
      const x=3.34*k,pale=heritage?green:slate;
      box(x,y+.38,1.78,2.24,2.22,.16,pale);
      box(x,y+.58,1.88,1.94,1.88,.12,white,pane(j+1+k));
+     if(!heritage&&k===-1&&j===1){
+      // Marigolds hanging down the shaded veranda.
+      for(let i=0;i<16;i++){
+       const u=i/15,a=x-1.56+u*3.12,b=y+2.63-.57*Math.sin(pi*u);
+       quad([a-.12,b,2.84],[a,b-.14,2.84],[a+.12,b,2.84],[a,b+.14,2.84],i%3?gold:0xf8611c)
+      }
+     }
      if(heritage)for(const s of [-1,1]){
       box(x+s*.86,y+.42,1.99,.52,2,.21,green);
       for(let q=0;q<5;q++)box(x+s*.86,y+.57+q*.34,2.13,.49,.07,.06,0x42937a)
+     }
+     if(j===1&&k===1){
+      // A wire strung between balcony columns with a line of drying fabric.
+      box(x,y+2.38,2.79,3.31,.035,.038,ink);
+      for(let i=0;i<4;i++){
+       const p=x-1.46+i*.736,h=y+1.33+(i%2)*.28,c=[0xe68032,0x29879f,0xfcc745,0xb14751][i];
+       quad([p+.1,h,2.9],[p+.67,h+.04,2.96],[p+.64,y+2.42,2.818],[p,y+2.42,2.818],c);
+       quad([p+.1,h+.054,2.94],[p+.67,h+.095,3],[p+.67,h+.152,3],[p+.1,h+.11,2.94],trim)
+      }
      }
      if(!villa&&j===0)continue;
      box(x,y+.09,2.28,3.26,.17,1.29,trim);box(x,y+1.02,2.85,3.26,.077,.08,pale);
@@ -3891,11 +3934,24 @@ const local54=(()=>{
    pole([0,16.32,0],[0,21,0],3.02,.25,slate,4,true)
   }
   function celebration(){
-   const wedding=kind==='wedding';
+   const wedding=kind==='wedding',match=kind==='supporters',diwali=kind==='lanterns';
    box(0,-.67,0,11,1,.99,brick);
    for(let k=-2;k<=2;k++){
     const x=2*k,h=6-Math.abs(k)*1.24;
-    if(!wedding){
+    if(match||diwali){
+     const club=k%2?0xde282a:0x178166;
+     const hue=match?club:0xff922d;
+     box(x,0,0,.085,h,.08,steel);
+     if(match){
+      box(x+.66,h-.91,0,1.35,.91,.07,hue);
+      box(x+.66,h-.57,.06,1.36,.26,.06,trim);
+      box(x,1.49,2.09,.59,.13,.086,hue)
+     }else{
+      pole([x,h-.85,0],[x,h,0],.36,.16,gold,8,true);
+      pole([x,h-1.2,0],[x,h-.85,0],.09,.36,0xed6120,8,true);
+      pole([x,1.78,2.21],[x,2.1,2.21],.18,.015,lit,6,true)
+     }
+    }else if(!wedding){
      pole([x,.26,0],[x,h,0],1.36,.68,k%2?gold:brick,8,true);
      pole([x,h,0],[x,h+2.17,0],1.36,.055,0xc54128,8,true);
      pole([x,h+1.88,0],[x,h+2.49,0],.18,.18,gold,8,true)
@@ -3906,7 +3962,8 @@ const local54=(()=>{
     person(x,.12,1.85,[0xfda538,0xffffff,0xdf343a,0x11aaac,0xfcca87][k+2]);
     if(wedding)pole([x,1.04,2.02],[x,1.04,2.38],.29,.31,trim,8,true)
    }
-   box(0,5.46,1,10.3,.18,.23,gold);sign(7,0,3.08,1.26,6.4,1.24)
+   box(0,5.46,1,10.3,.18,.23,gold);
+   if(!diwali)sign(match?3:7,0,3.08,1.26,6.4,1.24)
   }
   function rail(){
    if(kind==='metro'||kind==='upper'){
@@ -3975,8 +4032,126 @@ const local54=(()=>{
   const root=build();root.matrixAutoUpdate=false;root.name='City · tram rails';root.castShadow=false;
   return {root}
  }
+ // One reusable streetside print per city or event. Banner art, metal
+ // supports, illuminated garlands and the row of bulbs share a single mesh.
+ const prints={
+  Bengaluru:['ಬೆಂಗಳೂರು','BENGALURU','#19475b','#ffbc31','#db493c'],
+  Kolkata:['কলকাতা','KOLKATA','#183e78','#ffe48c','#53d7f2'],
+  Delhi:['दिल्ली','DELHI','#762b25','#ffca75','#29cab3'],
+  market:['বাজার','BAZAAR','#90163a','#ffe27c','#fa631d'],
+  coffee:['ಕಾಫಿ','FILTER COFFEE','#381c26','#ffd86c','#ff892f'],
+  office:['ಬೆಂಗಳೂರು','TECH PARK','#112448','#50ffda','#41aafc'],
+  terminal:['ಆಗಮನ','ARRIVALS','#132b50','#e6fbff','#32c1fa'],
+  pujo:['শারদীয়া','PUJO','#ae1439','#ffe8ac','#ff9223'],
+  baraat:['शुभ विवाह','BARAAT','#6c123b','#ffd75e','#ff529e'],
+  diya:['दीपावली','DIWALI','#2c1446','#ffbf3c','#ff5d22'],
+  stadium:['খেলা হবে','SALT LAKE','#103955','#eeffea','#ef4e4c'],
+  q7:['कार बाज़ार','TEST DRIVE','#152434','#daf8ff','#37bfeb'],
+  biryani:['বিরিয়ানি','BIRYANI','#672120','#ffdd68','#6eedb4'],
+  lights:['उत्सव','LIGHTS','#501c54','#ffdb61','#ff6e42']
+ };
+ function streetPrint(T,city,motif,night,half,rail){
+  const key=Object.hasOwn(prints,motif)?motif:city;
+  const [title,caption,bg,a,b]=prints[key];
+  const bright=new T.Color(a).getHex(),accent=new T.Color(b).getHex();
+  const party=['pujo','baraat','diya','lights','stadium'].includes(key);
+  const mat=cityScape.surface(T,'localPrint/'+key,()=>{
+   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
+   const c=canvas.getContext('2d');
+   function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+   function disc(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*pi);c.fill()}
+   function path(col,...pts){
+    c.fillStyle=col;c.beginPath();c.moveTo(pts[0],pts[1]);
+    for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+    c.closePath();c.fill()
+   }
+   rect(0,0,256,512,bg);
+   rect(12,17,232,480,a);rect(16,21,224,472,bg);
+   const shade=c.createLinearGradient(0,32,0,250);
+   shade.addColorStop(0,b);shade.addColorStop(1,bg);rect(20,25,216,226,shade);
+   disc(128,149,88,bg);disc(128,149,83,a);disc(128,149,77,bg);
+   if(key==='terminal'){
+    path(a,128,76,139,100,139,130,195,166,195,180,138,161,135,190,152,205,151,213,128,206,105,213,104,205,121,190,118,161,61,180,61,166,117,130,117,100)
+   }else if(key==='stadium'||key==='q7'){
+    disc(128,149,59,a);disc(128,149,48,bg);
+    for(let i=0;i<6;i++){
+     c.save();c.translate(128,149);c.rotate(i*pi/3);
+     path(a,-13,11,13,11,22,37,0,54,-22,37);c.restore()
+    }
+   }else if(key==='coffee'||key==='biryani'||key==='market'){
+    for(let j=-1;j<=1;j++)path(a,120+j*23,144,125+j*23,123,121+j*23,103,136+j*23,121);
+    path(b,65,149,191,149,162,189,94,189);rect(99,194,58,7,a)
+   }else if(party){
+    for(let i=0;i<14;i++){
+     c.save();c.translate(128,149);c.rotate(i*pi/7);
+     path(i%2?b:a,-7,45,0,72,7,45,0,30);c.restore()
+    }
+    disc(128,149,23,b);path(a,128,113,144,157,128,170,112,157)
+   }else if(key==='Delhi'){
+    rect(78,136,100,67,a);rect(70,123,116,16,b);rect(89,104,78,19,a);
+    disc(128,161,23,bg);rect(105,161,46,42,bg)
+   }else if(key==='Kolkata'){
+    rect(61,162,134,7,a);
+    for(const s of [-1,1]){
+     rect(124+s*36,99,8,96,b);
+     path(a,128+36*s,99,128+66*s,162,128+59*s,162,128+36*s,118,128,152,128,145)
+    }
+   }else{
+    for(let k=0;k<3;k++){
+     const x=76+k*36,y=[131,94,115][k];
+     rect(x,y,30,201-y,k===1?b:a);
+     for(let j=y+6;j<195;j+=14)rect(x+6,j,19,6,bg)
+    }
+   }
+   c.textAlign='center';
+   c.font='bold 46px Kannada,"Noto Sans Bengali","Noto Sans Devanagari",sans-serif';
+   c.fillStyle='#fff9ed';c.fillText(title,128,304,209);
+   c.fillStyle=a;c.font='bold 38px Cond,sans-serif';c.fillText(caption,128,353,211);
+   for(let j=0;j<3;j++)path(j%2?a:b,43,385+26*j,128,407+26*j,213,385+26*j,213,403+26*j,128,425+26*j,43,403+26*j);
+   return c
+  },true);
+  const {box,quad,build}=cityScape.batch(T,mat),w=half+(rail?.36:1.35),steel=night?0x4e6279:0x64717b;
+  const high=party?7.3:5.7,poster=[8,15,240,486];
+  for(const s of [-1,1]){
+   const x=s*w,centre=x+s*1.1;
+   box(x,.04,0,.14,high,.15,steel);
+   box(x,rail?.77:.14,0,.29,1.27,.25,bg);
+   box(x,1.16,.16,.19,.18,.04,bright);
+   box(centre,5.26,0,2.48,.12,.15,steel);
+   box(centre,1.29,0,1.99,3.94,.05,white,poster);
+   box(centre,1.24,0,2.04,.09,.15,accent);
+   box(centre,5.15,.11,2.04,.1,.12,bright);
+   if(!party)continue;
+   // Keep the lanterns outside the traffic envelope, even on a two-lane road.
+   for(let i=0;i<4;i++){
+    const q=5.74+i*.46;
+    quad([x-.2,q,.11],[x,q-.23,.11],[x+.2,q,.11],[x,q+.23,.11],i%2?bright:accent)
+   }
+  }
+  if(party){
+   const p=(i,dz=0)=>[(i/12-1)*w,high-1.16*Math.sin(i*pi/24)+dz,.06];
+   for(let i=0;i<24;i++){
+    const l=p(i),r=p(i+1),x=(l[0]+r[0])*.5,y=(l[1]+r[1])*.5;
+    quad(l,r,p(i+1,.053),p(i,.053),bright);
+    const tip=[x,y-(i%2?.38:.53),.08];
+    quad(l,tip,r,r,i%2?accent:bright);
+    quad([x-.075,y-.075,.11],[x+.075,y-.075,.11],[x+.075,y+.075,.11],[x-.075,y+.075,.11],0xffffd2)
+   }
+  }
+  const root=build();root.name='City · '+caption+' lanterns';root.castShadow=false;root.receiveShadow=false;
+  return {root}
+ }
  function draw(T,g,get,pos,far){
-  const {slots}=schedule(g);
+  const {slots,lights,motif}=schedule(g);
+  // Search by distance, including the rear view in photo mode.
+  const near=g.dist-(g.photo?115:14);
+  let lo=0,hi=lights.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(lights[mid].z<near)lo=mid+1;else hi=mid}
+  for(let i=lo;i<lights.length&&lights[i].z<g.dist+Math.min(far,166);i++){
+   const {z,rail}=lights[i],p=pos(z);
+   const root=get('street54/'+motif+'/'+rail,()=>streetPrint(T,g.route.city,motif,!!g.night,g.half,rail)).root;
+   root.position.set(p.x,p.y,p.z);root.rotation.y=p.yaw
+  }
   const model=kind=>get('local54/'+kind,()=>build(T,g.route.city,!!g.night,kind,g.half)).root;
   for(const o of slots){
    const {kind,z,r,side}=o,m=z-g.dist;
@@ -4005,7 +4180,7 @@ const local54=(()=>{
    }
   }
  }
- return {draw,reserve,schedule}
+ return {draw,reserve,schedule,build}
 })();
 
 ;
@@ -4718,11 +4893,68 @@ const roam58=(()=>{
 // surfaces, crossing paint and kerbs are immutable after creation.
 const district58=(()=>{
  const pi=Math.PI;
+ // Pool the soft light discs and road reflections in two instanced draws.
+ // The luminous faces share a texture and never create per-light shadows.
+ function lightingRig(T,root,lamps,wet){
+   const tile=makeTile(96,96,c=>{
+    const radial=c.createRadialGradient(48,48,0,48,48,48);
+    ['#fff','#ffffffe0','#ffffff52','#ffffff18','#ffffff00'].forEach((v,i)=>radial.addColorStop([0,.055,.22,.6,1][i],v));
+    c.fillStyle=radial;c.fillRect(0,0,96,96)
+   });
+   const tex=new T.CanvasTexture(tile),mat=new T.Matrix4();
+   for(const surface of [true,false]){
+    const material=new T.MeshBasicMaterial({map:tex,transparent:true,blending:T.AdditiveBlending,
+      opacity:surface?(wet?.51:.29):.82,depthWrite:false,toneMapped:false,side:T.DoubleSide});
+    const planes=new T.InstancedMesh(new T.PlaneGeometry(),material,lamps.length);
+    planes.name=surface?'Streetlight pools':'Lantern halos';
+    lamps.forEach(([x,y,z,h,shade],i)=>{
+     const stretch=wet?22:13;
+     if(surface)mat.makeRotationX(-pi/2).scale(new T.Vector3(h?stretch:10,h?10:stretch,1));
+     else mat.makeRotationY(h?pi/2:0).scale(new T.Vector3(3.5,3.5,1));
+     mat.setPosition(x,surface?.046:y,z);planes.setMatrixAt(i,mat);planes.setColorAt(i,new T.Color(shade))
+    });
+    planes.computeBoundingSphere();root.add(planes)
+   }
+ }
+ // Preserve room for landmarks off the carriageway. Reuse the same atlas,
+ // architectural models and train as on the corresponding race corridors.
+ function streets(s){
+  const k=s.i,models=[],rail=-26;
+  function add(kind,x,z,yaw=0,r=8){models.push({kind,x,z,yaw,r})}
+  add(['bungalow','heritage','arcade'][k],17,25,-1.24);
+  add(['market','coffee','market'][k],13.8,43,-1.15,4.5);
+  add(['office','clock','arcade'][k],-17,-13,1.06,7);
+  add(['villa','block','office'][k],18,-12,-1.24,8);
+  add('metro',0,rail,0,91);
+  const west=s.p.x[1],east=s.p.x[3],north=s.p.z[0],south=s.p.z[4];
+  add(['office','relief','arcade'][k],west+15,s.p.z[2]+34,-pi/2);
+  add(['bungalow','stadium','office'][k],east+30,north+34,-1.39,20);
+  add(['villa','heritage','arcade'][k],west+18,north+25,-1.3);
+  add('market',east+13,s.p.z[3]+24,-pi/2,4);
+  add('coffee',west+13,s.p.z[1]+25,-pi/2,4);
+  add(['market','block','arcade'][k],east+16,south+25,-1.15);
+  add(['bungalow','office','market'][k],s.p.x[4]+16,s.p.z[1]+28,-1.15);
+  add(['market','heritage','arcade'][k],s.p.x[0]+15,22,-1.2);
+  return {models,rail}
+ }
  function build(T,s,g){
+   const {models,rail}=streets(s),lamps=[],lit=g.night||prefs.rain;
+   const tint=[0xffc179,0x8edfff,0xffae68][s.i];
    const root=new T.Group(),paint=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
    root.name='District streets';
    function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
    box(0,-.33,0,1400,.45,1300,g.night?0x182229:0x777963);
+   // Carry the central viaduct on through the view beyond the cross streets.
+   // Outer spans clear every approach to the ring road.
+   for(const side of [-1,1]){
+    box(side*236,7.195,rail,290,.81,4.67,g.night?0x626273:0xa4a5a2);
+    box(side*236,7.65,rail,290,.31,4.83,g.night?0x9c978d:0xf0ead3);
+    for(let j=102;j<379;j+=25){
+     const x=side*j;
+     if(s.p.x.some(v=>Math.abs(v-x)<11))continue;
+     box(x,3.26,rail,1.4,7.14,2.02,0x92928e);box(x,6.53,rail,3.28,.54,4.15,0xbab9a7)
+    }
+   }
    for(const r of s.roads){
      const {a,b,h,length,width}=r,margin=width-.2;
      function ground(u,cross,y,w,d,H,color,batch=paint){
@@ -4747,12 +4979,27 @@ const district58=(()=>{
        ground(u===12?14.2:u-2.2,u===12?width/2:-width/2,.008,width-.8,.32,.011,0xe1e2d6)
      }
      if(width<6)continue;
+     // Lamps alternate sides along each street. The warm and cool pools
+     // trace the carriageway without competing with the green destination.
+     for(let j=18,n=0;j<length-12;j+=31,n++){
+       const side=n%2?-1:1,edge=side*(width+1.05);
+       if(!h&&Math.abs(a.z+j-rail)<4)continue;
+       if(!h&&side<0&&s.stops.some(p=>Math.abs(p.x+9-a.x)<1&&Math.abs(p.z-a.z-j)<13))continue;
+       ground(j,edge,3.67,.14,.14,7.49,0x39444d);
+       ground(j,edge,.47,.35,.35,1.12,0x222b32);
+       ground(j,edge-side*1.64,7.34,3.4,.16,.135,0x606567);
+       ground(j,edge-side*3.16,7.25,1.23,.49,.21,0x364352);
+       ground(j,edge-side*3.16,7.13,1.14,.42,.08,0xffebc7);
+       if(lit)lamps.push([a.x+(h?j:edge-side*3.16),7.06,a.z+(h?edge-side*3.16:j),h,n%2?0xffe6bc:tint])
+     }
      for(let j=16;j<length-12;j+=17)for(const sign of [-1,1]){
        const tree=random()<.4,extent=tree?width+2.8:width+13;
        const x=a.x+(h?j:sign*extent),z=a.z+(h?sign*extent:j);
        if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
        // Keep alleys, four-way junctions and entrances completely clear.
        if(s.roads.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
+       if(Math.abs(z-rail)<(tree?6:12))continue;
+       if(models.some(b=>b.kind!=='metro'&&Math.hypot(b.x-x,b.z-z)<b.r+(tree?3.5:10)))continue;
        if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
        const kind=tree?'trees':j<28?'shops':random()<.47?'housing':'tech',list=scenery[kind];
        const art=list[Math.floor(random()*list.length)],o={art,w:tree?10:18,x,z};
@@ -4768,6 +5015,19 @@ const district58=(()=>{
      for(let k=-1;k<=1;k++){
        box(x-5.92,1.75,z+k*5.05,.18,3.5,4.7,g.night?0xe6b865:0x304a54);
        box(x-5.63,3.5,z+k*5.05,1.1,.22,5.08,pump?0x197eb4:0x295a57)
+     }
+     if(d.type==='cafe'){
+       const colors=[0x198176,0xc53629,0xd97919];
+       for(let i=-8;i<=8;i++){
+        box(x-5.03,3.42,z+i,2.04,.21,1,i%2?colors[s.i]:0xf7d397);
+        box(x-4.12,3.21,z+i,.17,.27,1,i%2?colors[s.i]:0xf7d397)
+       }
+       for(const k of [-1,1]){
+        box(x-5.16,1.15,z+5*k,1.56,.16,4.41,0xac7744);
+        box(x-4.99,1.96,z+5*k,.12,1.39,.11,0x324352);
+        box(x-5.32,5.94,z+5*k,1.44,.19,7.56,colors[s.i]);
+        if(lit)lamps.push([x-4,2.9,z+5*k,false,0xffa34b])
+       }
      }
      if(pump){
       box(x-1,5.35,z,10.6,.39,18,0xebc337);
@@ -4803,7 +5063,8 @@ const district58=(()=>{
    texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(3,4);texture.anisotropy=2;
    batch(asphalt,new T.MeshStandardMaterial({map:texture,roughness:prefs.rain?.37:.88,metalness:prefs.rain?.24:.025}));
    batch(paint,new T.MeshLambertMaterial());
-   return {root,blocks,signs}
+   if(lamps.length)lightingRig(T,root,lamps,prefs.rain);
+   return {root,blocks,signs,models,rail}
  }
  function draw(T,g,get,board,shadowAt,far,dt){
    const s=g.roam,scene=get('freeDistrict',()=>build(T,s,g));
@@ -4811,6 +5072,20 @@ const district58=(()=>{
    function relative(p){const x=p.x-s.x,z=p.z-s.z;return {x:c*x+v*z,y:0,z:-v*x+c*z,yaw:s.a,slope:0}}
    function seen(p,w=14){return p.z<w&&p.z>-far-w&&Math.abs(p.x)<w+Math.max(0,10-p.z)*1.12}
    scene.root.rotation.y=s.a;scene.root.position.set(-c*s.x-v*s.z,0,v*s.x-c*s.z);
+   if(typeof local54!=='undefined'&&local54.build){
+     const place=(kind,p,y,yaw)=>{
+       const m=get('borough/'+kind,()=>local54.build(T,s.p.city,!!g.night,kind,10)).root;
+       m.position.set(p.x,y,p.z);m.rotation.y=yaw+s.a
+     };
+     for(const b of scene.models){
+       const p=relative(b);
+       if(seen(p,b.r+9))place(b.kind,p,0,b.yaw)
+     }
+     // Opposite-direction trains alternate. The wrap is outside the map.
+     const phase=(g.time*13.7+360)%1440;
+     const train=relative({x:360-Math.abs(phase-720),z:scene.rail});
+     if(seen(train,23))place('train',train,7.99,0)
+   }
    for(const b of scene.blocks){
     const p=relative(b);
     if(!seen(p,22))continue;
@@ -5086,10 +5361,64 @@ const events60=(()=>{
  const inLane=(run,q)=>!q.side||run.x*q.side>.35;
  let selected=null;
  const leave=()=>{selected=null};
+ // Original skyline illustrations. Shared static paths stay out of the
+ // simulation, and all three tabs render without loading another image.
+ const homeNames=['ಬೆಂಗಳೂರು','কলকাতা','दिल्ली'],locales=['kn','bn','hi'];
+ const citiesArt=[
+   // Vidhana Soudha domes and purple metro coaches above the trees.
+   `<circle cx="48" cy="34" r="20" fill="#fff3b8"/>
+   <path fill="#397482" d="M0 39h23v15h6V27h12v16h8v15h71V35h13v7h6V27h24v26h6V39h17V24h8V17h3v7h3v55H0z"/>
+   <path fill="#133c53" d="M26 75V42h42V31h8c1-10 6-13 12-16V8h4v7c7 3 11 7 12 16h8v11h42v33z"/>
+   <path fill="#ffdc91" d="M26 69V45h42V34h44v11h42v24zM74 31q2-11 16-15 14 4 16 15zM32 43q1-7 8-10 7 3 8 10zm101 0q1-7 8-10 7 3 8 10z"/>
+   <path fill="#395567" d="M29 53h36v12H29zm86 0h36v12h-36zM71 45h38v21H71z"/>
+   <path stroke="#fff0ba" stroke-width="4" stroke-dasharray="3 5" d="M31 59h35m51 0h35"/>
+   <path stroke="#ffe5a1" stroke-width="19" stroke-dasharray="3 5" d="M73 55h36"/>
+   <path fill="#0a494c" d="M0 59Q8 46 20 61q10-9 24 5h86q7-9 21-4 0-16 16-7 5-21 19-12 10-9 14 1v50H0z"/>
+   <g transform="rotate(-5 100 80)">
+    <path fill="#0a1f38" d="M-4 78h208v7H-4zM25 83h11v17H25zm126 0h11v17h-11z"/>
+    <path fill="#dce8fa" d="M-5 64h96q11 0 15 13H-5z"/>
+    <path fill="#a053dc" d="M-5 73h108l3 5H-5z"/>
+    <path stroke="#253459" stroke-width="6" stroke-dasharray="9 3" stroke-linecap="butt" d="M-3 69h95"/>
+    <path stroke="#344160" stroke-width="2" d="M43 64v12"/>
+   </g>`,
+   // Howrah Bridge above the Hooghly and a yellow taxi.
+   `<circle cx="126" cy="33" r="22" fill="#fff1ac"/>
+   <path fill="#854763" d="M0 56h17V40h9v18h45v-7h9V36h8v13h13v-6h7v10h44v-8h20V29h13v19h15v21H0z"/>
+   <path fill="#394364" d="M0 63h200v31H0z"/>
+   <path stroke="#ffa174" stroke-width="2" d="M78 67h38m10 2h31m-44 3h34m-57 4h41m11-2h18"/>
+   <g stroke="#332845" stroke-width="3" stroke-linejoin="miter">
+    <path d="M-1 40 40 13 76 29h48l36-16 41 27M0 45h200M0 50h200M40 13v51m120-51v51"/>
+    <path stroke-width="2" d="m1 45 14-14 9 14 16-32 13 32 13-20 14 20 12-16 10 16 11-16 10 16 12-21 12 21 13-32 15 32 8-16 15 16M41 13l32 32h55l32-32"/>
+   </g>
+   <path fill="#171c34" d="M0 82h200v12H0zM33 63h14v6H33zm120 0h14v6h-14z"/>
+   <g transform="translate(13 54)">
+    <path fill="#ffbf12" d="m1 27 3-9 13-3 8-11 24-1q5 0 14 13l12 3 3 11H0z"/>
+    <path fill="#162d49" d="M20 16 28 6h9v10zm20 0V6h9q4 1 10 10z"/>
+    <path stroke="#235e83" stroke-width="3" d="M4 22h71"/>
+    <path fill="#ffffca" d="M71 19h5v5h-5zM35 0h9v3h-9z"/>
+    <g fill="#121c31" stroke="#d5d7da" stroke-width="2"><circle cx="16" cy="29" r="5"/><circle cx="63" cy="29" r="5"/></g>
+   </g>`,
+   // India Gate in warm sandstone, a filigree of trees and a green auto.
+   `<circle cx="53" cy="37" r="22" fill="#fff4c4"/>
+   <path fill="#905477" d="M0 51h31V36l4-20 4 20v21h83V46h19v8h13V34h20v9h26v46H0z"/>
+   <path fill="#632e4b" d="M61 80V67h4V35h-5v-6h8V19h16v-6h7V9h18v4h7v6h16v10h8v6h-5v32h4v13h-23V56a16 16 0 0 0-32 0v24z"/>
+   <path fill="#ffc27e" d="M65 78V67h4V33h61v34h5v11h-16V55a19 19 0 0 0-38 0v23zm0-47v-3h6v-7h58v7h6v3zm21-12v-4h28v4z"/>
+   <path stroke="#aa5547" stroke-width="2" d="M77 26h46M68 63h13m38 0h13"/>
+   <path fill="#2a2a4f" d="M0 58q12-17 26-1 15-9 23 6 9-4 23 8h67q6-12 20-6-1-11 10-12 11-18 31-3v44H0z"/>
+   <path fill="#151b39" d="M0 81h200v13H0z"/>
+   <g transform="translate(117 47)">
+    <path fill="#ffc431" d="M4 19 6 9q1-6 9-6h22q7 0 11 7l6 11z"/>
+    <path fill="#15c983" d="M4 18h49l5 11h-6l-2-3H37v10H4z"/>
+    <path fill="#102439" d="M12 9h14v14H12zm18 0h10l6 10-9 2v6h-7z"/>
+    <path stroke="#ffd05b" stroke-width="3" d="M42 8 54 30"/>
+    <g fill="#161631" stroke="#bfd4c7" stroke-width="2"><circle cx="14" cy="35" r="6"/><circle cx="54" cy="35" r="6"/></g>
+   </g>`
+ ];
  function entry(e,s,w){
    const winner=s.wins[w]&(1<<e.city),feature=weekly(w).includes(e);
-   return '<button type="button" data-cmd="ev60-'+e.id+'" aria-pressed="'+(selected===e)+'"><span>'+
-    (feature?(winner?'✓ ':'★ '):s.times[e.id]?'✓ ':'')+cities[e.city]+'</span>'+e.name+'</button>'
+   const plate=feature?'<svg class="plate60" viewBox="0 0 200 94" stroke="none" aria-hidden="true" focusable="false">'+citiesArt[e.city]+'</svg>':'';
+   return '<button type="button" data-city="'+e.city+'" data-cmd="ev60-'+e.id+'" aria-pressed="'+(selected===e)+'">'+plate+
+    '<span>'+((feature?winner:s.times[e.id])?'✓ ':'')+cities[e.city]+'</span><b>'+e.name+'</b></button>'
  }
  function open(id){
    if(mode!=='home')return;
@@ -5104,25 +5433,28 @@ const events60=(()=>{
    if(e.clear)goals.push('<li>No red lights</li>');
    if(e.arrival)goals.push('<li>Finish at '+e.arrival+' km/h or less</li>');
    const tag=active?(s.wins[w]&(1<<e.city)?'★ Won this week':'★ Weekly race'):'City run';
-   sheet('City nights & weekends',
-    '<section class="runs60"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
-    '<div class="picks60">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
-    '<div class="hero60" style="background-image:linear-gradient(0deg,#060e19 0%,#0e172478 80%),url(art/'+e.art+'.webp)">'+
-    '<span>'+tag+' · '+cities[e.city]+' · '+fmt(e.hour)+':00 '+(d.rain?'· Rain':'')+'</span>'+
-    '<strong>'+e.name+'</strong><small>'+cars[d.car].name+' · '+kmLabel(r.length/1000)+' · '+time(e.target*100)+'</small></div>'+
+   sheet('This week',
+    '<section class="runs60" data-city="'+e.city+'"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
+    '<div class="picks60" role="group" aria-label="Weekly city races">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
+    '<div class="brief60">'+
+    '<div class="hero60" style="background-image:linear-gradient(90deg,#050c17ee,#050c1750),linear-gradient(0deg,#070f1a,transparent 80%),url(art/'+e.art+'.webp)">'+
+    '<div class="tag60"><span>'+tag+'</span><span lang="'+locales[e.city]+'">'+homeNames[e.city]+'</span></div>'+
+    '<div class="garage60"><div><strong>'+e.name+'</strong><small>'+cars[d.car].name+'</small></div>'+
+    '<img alt="" decoding="async" src="art/'+(cars[d.car].sprite||cars[d.car].id)+'.webp"></div>'+
+    '<div class="spec60"><span>'+fmt(e.hour)+':00'+(d.rain?' · Rain':'')+'</span><span>'+kmLabel(r.length/1000)+'</span><span>Beat '+time(e.target*100)+'</span></div></div>'+
     '<p class="trail60">'+r.stops[0]+' → '+r.stops.at(-1)+'</p><p>'+e.story+'</p><ul>'+goals.join('')+'</ul>'+
     btn('ev60Go',icon('flag')+(best?'Race again':'Start run'),true)+
     (e.field&&typeof crew59!=='undefined'?btn('ev60Crew','Race friends on ORR East'):'')+
     (e.id==='q7'&&best&&typeof garage57!=='undefined'?btn('ev60Dealer','Negotiate for the Q7'):'')+
     (best?'<p class="trail60">Personal best · '+time(best)+'</p>':'')+
-    '<p class="voice60"><span lang="'+['kn','bn','hi'][e.city]+'">'+voices[e.id][0]+'</span> '+voices[e.id][1]+'</p>'+
+    '</div><div class="more60"><p class="voice60"><span lang="'+locales[e.city]+'">'+voices[e.id][0]+'</span> '+voices[e.id][1]+'</p>'+
     '<small>Each hit adds 3s. Each red adds 5s. Loaners are free.</small>'+
     '<h4>More city runs · '+Object.keys(s.times).length+'/'+runs.length+' won</h4>'+
     '<div class="other60">'+runs.filter(c=>!list.includes(c)).map(c=>entry(c,s,w)).join('')+'</div>'+
     '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
     '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
     '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
-    btn('events','Festival calendar')+'</section>');
+    btn('events','Festival calendar')+'</div></section>');
  }
  function race(e){
    if(!e||mode!=='home')return;

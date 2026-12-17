@@ -20,7 +20,7 @@ Every mode uses one detailed 3D style. [Drive the Audi A4 in Salt Lake at night]
 
 ## Driver accounts
 
-Sign in or sign up through ChatGPT using email or an available SSO provider. Both public links now use the same account and cloud save. In **Driver profile**, check the save status or sign out. A fresh account can import an existing local save on the main game site. Only import your own progress.
+Sign in or sign up through ChatGPT using email or an available SSO provider. Both public links now use the same account and cloud save. Tap your level to open **Driver profile** and check the save status or sign out. A green dot on mobile means saved, blue means saving and amber means the save needs attention. A fresh account can import an existing local save on the main game site. Only import your own progress.
 
 Garage purchases, Story progress, driver XP, passport rewards, saved times, best runs and resumable trips follow the driver. Driving preferences and private multiplayer credentials stay on that device. Save conflicts require a reload so an older tab cannot silently overwrite a newer result.
 

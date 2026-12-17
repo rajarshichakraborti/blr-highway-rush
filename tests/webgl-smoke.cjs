@@ -233,6 +233,8 @@ async function main(){
   await until(()=>cloud.data['driver-v1'].xp===500,'save write');
   await open('accountCheck=2&play=driver');
   assert.equal(await evaluate('driverProfile.read().name'),'After Save');
+  await until(()=>evaluate("document.querySelector('#syncBadge60')?.dataset.state==='saved'&&document.querySelector('#saveState52')?.textContent==='Saved to your account'"),'signed-in profile save indicator');
+  assert.ok(await evaluate("modal.scrollWidth<=modal.clientWidth+1"),'driver profile at phone width');
   console.log('PASS mandatory sign-in layout, shared return path and cloud save round trip');
   await size(1360,900);
   await open('play=webgl&car=a4&look=original');

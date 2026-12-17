@@ -104,10 +104,64 @@ const events60=(()=>{
  const inLane=(run,q)=>!q.side||run.x*q.side>.35;
  let selected=null;
  const leave=()=>{selected=null};
+ // Original skyline illustrations. Shared static paths stay out of the
+ // simulation, and all three tabs render without loading another image.
+ const homeNames=['ಬೆಂಗಳೂರು','কলকাতা','दिल्ली'],locales=['kn','bn','hi'];
+ const citiesArt=[
+   // Vidhana Soudha domes and purple metro coaches above the trees.
+   `<circle cx="48" cy="34" r="20" fill="#fff3b8"/>
+   <path fill="#397482" d="M0 39h23v15h6V27h12v16h8v15h71V35h13v7h6V27h24v26h6V39h17V24h8V17h3v7h3v55H0z"/>
+   <path fill="#133c53" d="M26 75V42h42V31h8c1-10 6-13 12-16V8h4v7c7 3 11 7 12 16h8v11h42v33z"/>
+   <path fill="#ffdc91" d="M26 69V45h42V34h44v11h42v24zM74 31q2-11 16-15 14 4 16 15zM32 43q1-7 8-10 7 3 8 10zm101 0q1-7 8-10 7 3 8 10z"/>
+   <path fill="#395567" d="M29 53h36v12H29zm86 0h36v12h-36zM71 45h38v21H71z"/>
+   <path stroke="#fff0ba" stroke-width="4" stroke-dasharray="3 5" d="M31 59h35m51 0h35"/>
+   <path stroke="#ffe5a1" stroke-width="19" stroke-dasharray="3 5" d="M73 55h36"/>
+   <path fill="#0a494c" d="M0 59Q8 46 20 61q10-9 24 5h86q7-9 21-4 0-16 16-7 5-21 19-12 10-9 14 1v50H0z"/>
+   <g transform="rotate(-5 100 80)">
+    <path fill="#0a1f38" d="M-4 78h208v7H-4zM25 83h11v17H25zm126 0h11v17h-11z"/>
+    <path fill="#dce8fa" d="M-5 64h96q11 0 15 13H-5z"/>
+    <path fill="#a053dc" d="M-5 73h108l3 5H-5z"/>
+    <path stroke="#253459" stroke-width="6" stroke-dasharray="9 3" stroke-linecap="butt" d="M-3 69h95"/>
+    <path stroke="#344160" stroke-width="2" d="M43 64v12"/>
+   </g>`,
+   // Howrah Bridge above the Hooghly and a yellow taxi.
+   `<circle cx="126" cy="33" r="22" fill="#fff1ac"/>
+   <path fill="#854763" d="M0 56h17V40h9v18h45v-7h9V36h8v13h13v-6h7v10h44v-8h20V29h13v19h15v21H0z"/>
+   <path fill="#394364" d="M0 63h200v31H0z"/>
+   <path stroke="#ffa174" stroke-width="2" d="M78 67h38m10 2h31m-44 3h34m-57 4h41m11-2h18"/>
+   <g stroke="#332845" stroke-width="3" stroke-linejoin="miter">
+    <path d="M-1 40 40 13 76 29h48l36-16 41 27M0 45h200M0 50h200M40 13v51m120-51v51"/>
+    <path stroke-width="2" d="m1 45 14-14 9 14 16-32 13 32 13-20 14 20 12-16 10 16 11-16 10 16 12-21 12 21 13-32 15 32 8-16 15 16M41 13l32 32h55l32-32"/>
+   </g>
+   <path fill="#171c34" d="M0 82h200v12H0zM33 63h14v6H33zm120 0h14v6h-14z"/>
+   <g transform="translate(13 54)">
+    <path fill="#ffbf12" d="m1 27 3-9 13-3 8-11 24-1q5 0 14 13l12 3 3 11H0z"/>
+    <path fill="#162d49" d="M20 16 28 6h9v10zm20 0V6h9q4 1 10 10z"/>
+    <path stroke="#235e83" stroke-width="3" d="M4 22h71"/>
+    <path fill="#ffffca" d="M71 19h5v5h-5zM35 0h9v3h-9z"/>
+    <g fill="#121c31" stroke="#d5d7da" stroke-width="2"><circle cx="16" cy="29" r="5"/><circle cx="63" cy="29" r="5"/></g>
+   </g>`,
+   // India Gate in warm sandstone, a filigree of trees and a green auto.
+   `<circle cx="53" cy="37" r="22" fill="#fff4c4"/>
+   <path fill="#905477" d="M0 51h31V36l4-20 4 20v21h83V46h19v8h13V34h20v9h26v46H0z"/>
+   <path fill="#632e4b" d="M61 80V67h4V35h-5v-6h8V19h16v-6h7V9h18v4h7v6h16v10h8v6h-5v32h4v13h-23V56a16 16 0 0 0-32 0v24z"/>
+   <path fill="#ffc27e" d="M65 78V67h4V33h61v34h5v11h-16V55a19 19 0 0 0-38 0v23zm0-47v-3h6v-7h58v7h6v3zm21-12v-4h28v4z"/>
+   <path stroke="#aa5547" stroke-width="2" d="M77 26h46M68 63h13m38 0h13"/>
+   <path fill="#2a2a4f" d="M0 58q12-17 26-1 15-9 23 6 9-4 23 8h67q6-12 20-6-1-11 10-12 11-18 31-3v44H0z"/>
+   <path fill="#151b39" d="M0 81h200v13H0z"/>
+   <g transform="translate(117 47)">
+    <path fill="#ffc431" d="M4 19 6 9q1-6 9-6h22q7 0 11 7l6 11z"/>
+    <path fill="#15c983" d="M4 18h49l5 11h-6l-2-3H37v10H4z"/>
+    <path fill="#102439" d="M12 9h14v14H12zm18 0h10l6 10-9 2v6h-7z"/>
+    <path stroke="#ffd05b" stroke-width="3" d="M42 8 54 30"/>
+    <g fill="#161631" stroke="#bfd4c7" stroke-width="2"><circle cx="14" cy="35" r="6"/><circle cx="54" cy="35" r="6"/></g>
+   </g>`
+ ];
  function entry(e,s,w){
    const winner=s.wins[w]&(1<<e.city),feature=weekly(w).includes(e);
-   return '<button type="button" data-cmd="ev60-'+e.id+'" aria-pressed="'+(selected===e)+'"><span>'+
-    (feature?(winner?'✓ ':'★ '):s.times[e.id]?'✓ ':'')+cities[e.city]+'</span>'+e.name+'</button>'
+   const plate=feature?'<svg class="plate60" viewBox="0 0 200 94" stroke="none" aria-hidden="true" focusable="false">'+citiesArt[e.city]+'</svg>':'';
+   return '<button type="button" data-city="'+e.city+'" data-cmd="ev60-'+e.id+'" aria-pressed="'+(selected===e)+'">'+plate+
+    '<span>'+((feature?winner:s.times[e.id])?'✓ ':'')+cities[e.city]+'</span><b>'+e.name+'</b></button>'
  }
  function open(id){
    if(mode!=='home')return;
@@ -122,25 +176,28 @@ const events60=(()=>{
    if(e.clear)goals.push('<li>No red lights</li>');
    if(e.arrival)goals.push('<li>Finish at '+e.arrival+' km/h or less</li>');
    const tag=active?(s.wins[w]&(1<<e.city)?'★ Won this week':'★ Weekly race'):'City run';
-   sheet('City nights & weekends',
-    '<section class="runs60"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
-    '<div class="picks60">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
-    '<div class="hero60" style="background-image:linear-gradient(0deg,#060e19 0%,#0e172478 80%),url(art/'+e.art+'.webp)">'+
-    '<span>'+tag+' · '+cities[e.city]+' · '+fmt(e.hour)+':00 '+(d.rain?'· Rain':'')+'</span>'+
-    '<strong>'+e.name+'</strong><small>'+cars[d.car].name+' · '+kmLabel(r.length/1000)+' · '+time(e.target*100)+'</small></div>'+
+   sheet('This week',
+    '<section class="runs60" data-city="'+e.city+'"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
+    '<div class="picks60" role="group" aria-label="Weekly city races">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
+    '<div class="brief60">'+
+    '<div class="hero60" style="background-image:linear-gradient(90deg,#050c17ee,#050c1750),linear-gradient(0deg,#070f1a,transparent 80%),url(art/'+e.art+'.webp)">'+
+    '<div class="tag60"><span>'+tag+'</span><span lang="'+locales[e.city]+'">'+homeNames[e.city]+'</span></div>'+
+    '<div class="garage60"><div><strong>'+e.name+'</strong><small>'+cars[d.car].name+'</small></div>'+
+    '<img alt="" decoding="async" src="art/'+(cars[d.car].sprite||cars[d.car].id)+'.webp"></div>'+
+    '<div class="spec60"><span>'+fmt(e.hour)+':00'+(d.rain?' · Rain':'')+'</span><span>'+kmLabel(r.length/1000)+'</span><span>Beat '+time(e.target*100)+'</span></div></div>'+
     '<p class="trail60">'+r.stops[0]+' → '+r.stops.at(-1)+'</p><p>'+e.story+'</p><ul>'+goals.join('')+'</ul>'+
     btn('ev60Go',icon('flag')+(best?'Race again':'Start run'),true)+
     (e.field&&typeof crew59!=='undefined'?btn('ev60Crew','Race friends on ORR East'):'')+
     (e.id==='q7'&&best&&typeof garage57!=='undefined'?btn('ev60Dealer','Negotiate for the Q7'):'')+
     (best?'<p class="trail60">Personal best · '+time(best)+'</p>':'')+
-    '<p class="voice60"><span lang="'+['kn','bn','hi'][e.city]+'">'+voices[e.id][0]+'</span> '+voices[e.id][1]+'</p>'+
+    '</div><div class="more60"><p class="voice60"><span lang="'+locales[e.city]+'">'+voices[e.id][0]+'</span> '+voices[e.id][1]+'</p>'+
     '<small>Each hit adds 3s. Each red adds 5s. Loaners are free.</small>'+
     '<h4>More city runs · '+Object.keys(s.times).length+'/'+runs.length+' won</h4>'+
     '<div class="other60">'+runs.filter(c=>!list.includes(c)).map(c=>entry(c,s,w)).join('')+'</div>'+
     '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
     '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
     '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
-    btn('events','Festival calendar')+'</section>');
+    btn('events','Festival calendar')+'</div></section>');
  }
  function race(e){
    if(!e||mode!=='home')return;

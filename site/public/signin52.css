@@ -55,8 +55,10 @@ header,.cities,a{display:flex;align-items:center;justify-content:space-between}
   background:
     linear-gradient(90deg,#04080cf5 0%,#060911de 21%,#090d17a3 34%,transparent 64%),
     linear-gradient(0deg,var(--ink),transparent 26%,transparent 71%,#03081299),
-    url(/art/blr.webp) 58% 50%/cover no-repeat
+    var(--city-photo,url(/art/blr.webp)) 58% 50%/cover no-repeat
 }
+.scene[data-city="Kolkata"]{--city-photo:url(/art/kolkata-city.webp)}
+.scene[data-city="Delhi"]{--city-photo:url(/art/del.webp)}
 .car{
   position:absolute;
   width:min(55vw,96vh);
@@ -144,7 +146,7 @@ a:focus-visible{outline:3px solid white;outline-offset:5px}
     min-height:clamp(214px,36svh,310px);
     background:
       linear-gradient(0deg,var(--ink),transparent 28%,transparent 67%,#020712bb),
-      url(/art/blr.webp) 68% 48%/cover no-repeat
+      var(--city-photo,url(/art/blr.webp)) 68% 48%/cover no-repeat
   }
   .car{width:min(88%,84svh,640px);right:5%;bottom:9%}
   section{width:100%;max-width:520px;justify-self:center;padding:0 0 1.8svh}

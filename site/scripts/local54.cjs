@@ -14,9 +14,10 @@ const {rushRoad,runRoute,routes,course,local54,cityScape}=Function('document','I
  '\nreturn {rushRoad,runRoute,routes,course,local54,cityScape}')({querySelector:canvas,createElement:canvas},class Image{},{rain:false});
 const seen=new Set();
 let peak=0,maxMeshes=0,animated=0;
-function fixture(id,reverse,festive){
- const route=runRoute(routes.find(r=>r.id===id).i,false,null,reverse);
- const g={route,path:course(route),dist:0,half:route.lanes*1.825+.49,time:3,night:reverse,daily:{festive}};
+function fixture(id,reverse,festive,eventId,section){
+ const i=routes.find(r=>r.id===id).i;
+ const route=runRoute(i,false,section?{route:i,from:section[0],to:section[1]}:null,reverse);
+ const g={route,path:course(route),dist:0,half:route.lanes*1.825+.49,time:3,night:reverse,daily:{festive,eventId}};
  const slots=local54.schedule(g).slots;
  assert.equal(local54.schedule(g).slots,slots);
  const cache=new Map(),frame=()=>{
@@ -39,6 +40,14 @@ function fixture(id,reverse,festive){
   peak=Math.max(peak,budget);
   return active
  };
+ // Weekly starts must be recognisable before a throttle input, including
+ // routes with an elevated start. Replaying the frame reuses every buffer.
+ const opening=frame();
+ const signs=opening.filter(x=>x.name.endsWith(' lanterns'));
+ assert(signs.length>0,id+' opening');
+ const front=signs[0];assert.equal(front.position.z,-27);
+ assert.equal(frame().find(x=>x.name.endsWith(' lanterns')),front);
+ assert(front.geometry.index.count/3<390);
  if(process.env.PROFILE54)console.log(id,reverse,festive,slots.map(s=>s.kind+'@'+s.z).join(' '));
  for(const s of slots){
   seen.add(s.kind);g.dist=Math.max(0,s.z-35);
@@ -66,6 +75,11 @@ function fixture(id,reverse,festive){
 for(const id of ['cooke','kol-vip','kol-north','kol-saltlake','east','ring-del','outer-del','kol-newtown','airport'])
  for(const dir of [false,true])fixture(id,dir);
 for(const [id,theme] of [['kol-north','pujo'],['ring-del','baraat'],['east','lights']])fixture(id,true,theme);
+for(const a of [['kol-saltlake','lights','stadium',[0,5]],['outer-del','lights','diya',[2,8]],['outer-del','market','q7',[0,6]],
+ ['kol-south','market','biryani',[1,6]],['double','office','silk',[0,3]],['east','office','standup',[1,7]],
+ ['sapa','coffee','sapa',[0,13]],['airport','terminal','pickup',[7,14]],['ring-del','baraat','baraat',[1,8]]])
+ fixture(a[0],false,a[1],a[2],a[3]);
+for(const label of ['BENGALURU','KOLKATA','DELHI','SALT LAKE','PUJO','BARAAT','DIWALI','TEST DRIVE','BIRYANI','ARRIVALS','TECH PARK'])assert(words.has(label),label);
 for(const key of ['clock','bungalow','relief','stadium','block','arcade','metro','tram','heritage','pandal','wedding','lights','office','terminal','coffee','market'])assert(seen.has(key),key);
 for(const text of ['ಕುಕ್ ಟೌನ್','বাগুইআটি','ढाबा'])assert(words.has(text));
 console.log('PASS',seen.size,'city assets,',animated,'transit passes, both directions, pooled meshes, pausing, tram alignment, peak',peak,'triangles across',maxMeshes,'draws');

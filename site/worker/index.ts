@@ -54,11 +54,17 @@ const worker = {
         : options.has('daily') ? (Number.isSafeInteger(score) && score>100 && score<=240000 ? 'Can you beat '+duration+'?' : 'Race today’s Bengaluru commute')
         : '';
       const entry = '<script src="game.js"></script>';
+      // Use the matching artwork for a shared city invitation. Only known
+      // local assets can appear in this page, never a query value.
+      const city = options.get('city')?.toLowerCase(), event = options.get('race');
+      const cover = city==='kolkata'||(!city&&['pujo','biryani','stadium'].includes(event||'')) ? ['Kolkata','kolkata-city']
+        : city==='delhi'||(!city&&['baraat','q7','diya'].includes(event||'')) ? ['Delhi','del'] : null;
       const base = isDriver && game.includes(entry)
-        ? game.replace(entry, '<script src="account52.js"></script>') : signInPage;
+        ? game.replace(entry, '<script src="account52.js"></script>') : cover
+          ? signInPage.replace('data-city="Bengaluru"','data-city="'+cover[0]+'"').replace('/art/blr.webp','/art/'+cover[1]+'.webp') : signInPage;
       const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v60-streets"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v60-citylights"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
         'Cache-Control':'private, no-store',

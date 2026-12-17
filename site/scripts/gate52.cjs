@@ -24,6 +24,11 @@ async function main(){
  for(const path of ['/api/save','/api/room','/api/leagues','/api/leaderboard','/api/traffic?event=plays']){
    assert.equal((await page(path,{},'POST')).status,401)
  }
+ for(const [link,city,asset] of [['/?city=Kolkata&play=roam','Kolkata','kolkata-city'],['/?play=weekly&race=diya','Delhi','del'],['/?city=Unknown','Bengaluru','blr']]){
+   const body=await (await page(link)).text();
+   assert.ok(body.includes('data-city="'+city+'"')&&body.includes('/art/'+asset+'.webp'));
+   assert.ok(body.includes('Sign in or sign up')&&body.includes('same account'));
+ }
  const redirects=[];
  const loc={hostname:'rajarshichakraborti.github.io',pathname:'/blr-highway-rush/',search:'?room=hello',hash:'#route=east',replace:v=>redirects.push(v)};
  Function('location','document',fs.readFileSync('public/page52.js','utf8'))(loc,{documentElement:{}});

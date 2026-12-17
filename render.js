@@ -880,6 +880,145 @@ function districtProfile(route,name,theme){
 }
 // Two transparent, repeating strips per district. Cache only a few neighbours
 // so even a 288 km loop has a fixed memory ceiling.
+// One rasterised skyline per city and light. It sits behind the road geometry,
+// above the low haze and below the driver's line of sight on a flyover.
+const cityProfile60=(()=>{
+ const tiles=new Map();
+ function paint(city,light){
+  const key=city+light;
+  if(tiles.has(key))return tiles.get(key);
+  const night=light==='night',day=light==='day';
+  const tile=makeTile(2048,256,(c,w,h)=>{
+   const steel=night?'#213457':day?'#65839a':'#6e5465',shade=night?'#0c1a34':day?'#577384':'#43394e';
+   const stone=night?'#917773':day?'#c99878':'#c0755d',cream=night?'#d6b280':day?'#f5e2c1':'#e7ad83';
+   const fire=night?'#ffc363':day?'#fdf4db':'#ffb15f',blue=night?'#77deff':day?'#d5e8eb':'#ffc1aa';
+   const random=generator(1117);
+   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+   function line(x,y,X,Y,size,ink){
+    c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.lineWidth=size;c.strokeStyle=ink;c.stroke()
+   }
+   function poly(ink,...p){
+    c.fillStyle=ink;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill()
+   }
+   function glow(x,y,ink,r){
+    if(!day){
+     const a=c.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,ink+'95');a.addColorStop(1,ink+'00');
+     rect(x-r,y-r,2*r,2*r,a)
+    }
+    rect(x-1,y-1,2,2,ink)
+   }
+   function tower(x,y,b,color){
+    const face=ramp(c,x-b/2,y,x+b/2,y+130,[color,steel,shade]);
+    rect(x-b/2,y,b,256-y,face);rect(x-b/2,y,b*.23,256-y,shade);
+    for(let j=y+6;j<236;j+=7){
+     rect(x-b/2,j,b,1,shade);
+     for(let a=3;a<b-4;a+=6)if(random()>.66)rect(x-b/2+a,j-3,4,2,random()>.4?blue:fire)
+    }
+    rect(x-b/2,y,b,2,blue);rect(x+b*.40,y,1.5,256-y,blue)
+   }
+   function dome(x,y,r){
+    rect(x-r,y,r*2,r*1.35,stone);rect(x-r,y,r*.46,r*1.35,shade);
+    c.fillStyle=cream;c.beginPath();c.arc(x,y,r,Math.PI,2*Math.PI);c.fill();
+    c.fillStyle=stone;c.beginPath();c.arc(x,y,r,Math.PI,Math.PI*1.5);c.lineTo(x,y);c.fill();
+    rect(x-r-2,y-1,2*r+4,3,fire);line(x,y-r,x,y-r*1.52,2,shade);glow(x,y-r*1.52,fire,6);
+    for(let k=-2;k<=2;k++)rect(x+k*r*.355-r*.07,y+4,r*.14,r*.74,shade)
+   }
+   function palace(x,y,r){
+    rect(x-r,y+4,r*2,256-y,stone);rect(x-r,y,r*2,5,cream);
+    for(let i=-6;i<=6;i++){
+     rect(x+r*i/6-4,y+10,8,75,shade);rect(x+r*i/6-3,y+11,4,26,fire)
+    }
+    rect(x-r,y+41,r*2,4,cream);
+    dome(x,y-21,25);for(const s of [-1,1])dome(x+s*(r-8),y-12,12)
+   }
+   function bridge(x,y){
+    for(const k of [-1,1]){
+     const a=x+86*k;
+     for(const s of [-1,1]){
+      line(a+5*s,y-122,a+9*s,y+50,5,steel);
+      for(let j=1;j<=8;j++)line(a+5*s,y-117+j*4,a+s*j*10,y,1.3,night?blue:cream);
+      glow(a+5*s,y-122,'#ff6565',9)
+     }
+     rect(a-6,y-111,12,5,steel);rect(a-8,y-38,16,6,steel)
+    }
+    rect(x-185,y,370,8,shade);rect(x-185,y,370,2,blue);
+    for(let i=-9;i<=9;i++){const a=x+i*20;rect(a,y-9,1,9,steel);glow(a,y-10,fire,7)}
+   }
+   function minar(x,y){
+    let r=17;
+    for(let i=0;i<5;i++){
+     const t=y-35+i*2;
+     poly(stone,x-r,y,x-r+3,t,x+r-3,t,x+r,y);
+     for(let j=-2;j<=2;j++)line(x+j*r*.4,y,x+j*(r-3)*.4,t,1.8,j<0?shade:cream);
+     rect(x-r-1,t,r*2+2,5,shade);rect(x-r-1,t,r*2+2,2,fire);r-=2.2;y=t
+    }
+   }
+   function gate(x,y){
+    for(const s of [-1,1]){
+     rect(x+21*s-13,y+29,26,104,stone);rect(x+21*s-13,y+29,6,104,shade);
+     rect(x+21*s-14,y+77,28,4,cream);rect(x+21*s-15,y+97,30,12,steel)
+    }
+    rect(x-35,y+10,70,36,stone);rect(x-36,y+14,72,4,cream);
+    rect(x-28,y,56,10,stone);rect(x-13,y-4,26,5,cream);
+    c.beginPath();c.arc(x,y+46,9,Math.PI,2*Math.PI);c.strokeStyle=cream;c.lineWidth=4;c.stroke();
+    for(let i=-3;i<=3;i++)glow(x+i*10,y+19,fire,12)
+   }
+   function glass(x){
+    tower(x-55,115,41,steel);tower(x+53,134,38,blue);
+    tower(x,65,55,steel);tower(x+5,43,32,steel);
+    for(let i=0;i<4;i++)rect(x-17+i*3,40-i*4,43-i*6,3,shade);
+    line(x+5,40,x+5,9,2,shade);glow(x+5,9,'#fa5967',10);
+    for(let j=0;j<3;j++)rect(x-27,53+j*28,56,2,blue)
+   }
+   if(city==='Kolkata'){
+    bridge(340,181);palace(785,147,108);tower(1170,53,45,steel);tower(1220,100,43,blue);
+    // Oval stadium roof and pairs of high floodlights.
+    for(const s of [-1,1]){
+     const x=1700+s*92;
+     line(x,196,x,71,4,shade);rect(x-22,62,44,20,shade);
+     for(let j=-3;j<=3;j++)for(let i=0;i<3;i++)glow(x+j*6,66+6*i,blue,14)
+    }
+    c.fillStyle=steel;c.beginPath();c.ellipse(1700,192,146,39,0,0,Math.PI*2);c.fill();
+    c.lineWidth=9;c.strokeStyle=cream;c.stroke();rect(1554,192,292,64,shade)
+   }else if(city==='Delhi'){
+    minar(339,218);palace(755,144,115);gate(1198,104);tower(1610,110,59,blue);tower(1665,61,46,steel);tower(1717,131,35,steel)
+   }else{
+    glass(340);palace(842,146,106);tower(1331,106,42,blue);tower(1380,75,47,steel);tower(1450,129,76,steel);
+    // A pair of fan pylons above the eastern flyover.
+    for(const x of [1742,1838]){
+     for(const s of [-1,1]){
+      line(x+2*s,78,x+16*s,214,6,cream);
+      for(let i=1;i<7;i++)line(x,83+4*i,x+s*i*8,187,1.6,blue)
+     }
+     glow(x,78,'#ee5656',10)
+    }
+    rect(1650,187,283,8,steel);rect(1650,187,283,2,fire)
+   }
+   // Soften the bottom edge where the silhouette meets the low city layer.
+   c.globalCompositeOperation='destination-in';
+   rect(0,0,w,h,ramp(c,0,176,0,h,['#fff','#ffffff00']))
+  });
+  if(tiles.size>=3)tiles.delete(tiles.keys().next().value);
+  tiles.set(key,tile);return tile
+ }
+ function draw(c,g,w,h,base,angle,light,weight){
+   if(!w||!h||!g.route.city||(!g.roam&&['country','airport'].includes(g.route.theme)))return;
+   const strength=g.roam?1:1-weight('fields')-weight('ridge')-weight('runway');
+   if(strength<.01)return;
+   const city=g.route.city,plate=paint(city,light);
+   // Full turns wrap exactly, and reversing over a road retraces the panorama.
+   const factor=Math.min(w*.0011,h*.00069),tw=2048*factor;
+   const move=g.roam?(Math.cos(angle)*g.roam.x+Math.sin(angle)*g.roam.z)*.15:
+     (g.route.reverse?g.route.length-g.dist:g.dist)*.057+((g.route.i%3)-1)*45;
+   const shift=340+move+angle*2048/(2*Math.PI);
+   const start=w*.5-shift*factor,first=start-Math.ceil(start/tw)*tw,opacity=c.globalAlpha;
+   c.globalAlpha=opacity*strength*(prefs.rain?.55:light==='night'?.88:.73);
+   for(let x=first;x<w;x+=tw)c.drawImage(plate,x,base-256*factor,tw,256*factor);
+   c.globalAlpha=opacity
+ }
+ return {draw}
+})();
+
 const horizonTiles=new Map();
 function horizonTile(kind,light,far){
  const key=kind+light+far;
@@ -984,7 +1123,7 @@ function drawHorizon(c,g,w,h,base,angle,day){
  const i=lastPassed(route.marks,d),a=districts[i],b=districts[i+1];
  const t=clamp(((d-route.marks[i])/(route.marks[i+1]-route.marks[i])-.18)/.64,0,1);
  const mix=a===b?0:t*t*(3-2*t),weight=kind=>Number(a===kind)*(1-mix)+Number(b===kind)*mix;
- const offset=route.origin+(route.reverse?route.length-d:d);
+ const offset=g.roam?Math.cos(angle)*g.roam.x+Math.sin(angle)*g.roam.z:route.origin+(route.reverse?route.length-d:d);
  const airport=route.theme==='airport',delhi=route.group===4&&lighting()==='route';
  const alpha=c.globalAlpha;
  const bottom=base+.04*h;
@@ -993,7 +1132,7 @@ function drawHorizon(c,g,w,h,base,angle,day){
   // exclusively near their own landmarks, never behind a city street.
   const band=night?[.17,.45,.59]:day?(airport?[.15,.64,.67]:[0,1,.37]):[0,1,.6];
   const sw=sky.naturalWidth,sh=sky.naturalHeight;
-  const pan=clamp(.5+.22*Math.sin(route.i*1.7+offset*.00022)+angle*.25,0,1);
+  const pan=clamp(.5+.22*Math.sin(route.i*1.7+offset*.00022)+(g.roam?Math.sin(angle):angle)*.25,0,1);
   const width=Math.max(w*1.25,h*2.25);
   c.drawImage(sky,sw*band[0],0,sw*band[1],sh*band[2],(w-width)*pan,0,width,bottom+1);
   const tint=night?'#395080':day?'#deeced':'#ffb278';
@@ -1008,8 +1147,9 @@ function drawHorizon(c,g,w,h,base,angle,day){
  if((visualStyle==='cinematic'||visualStyle==='3d'))cinema.sky(c,g,w,h,base,angle,day);
  const size=Math.max(h*.00099,w*.00033);
  for(const far of [true,false]){
+  if(!far){c.globalAlpha=alpha;cityProfile60.draw(c,g,w,h,bottom,angle,light,weight)}
   const width=Math.ceil(1280*size),height=220*size;
-  const shift=route.i*143+offset*(far?.059:.19)+angle*(far?310:410)+(route.reverse?610:0);
+  const shift=route.i*143+offset*(far?.059:.19)+angle*(g.roam?1280/Math.PI:far?310:410)+(route.reverse?610:0);
   const start=-Math.round(((shift*size%width)+width)%width);
   for(let j=0;j<=(mix?1:0);j++){
    const kind=j?b:a;
@@ -1022,7 +1162,7 @@ function drawHorizon(c,g,w,h,base,angle,day){
   }
  }
  c.globalAlpha=alpha;
- if(visualStyle!=='standard'&&g.views?.length){
+ if(!g.roam&&visualStyle!=='standard'&&g.views?.length){
    for(const view of g.views){
      const gap=Math.abs(view.z-d),image=view.image;
      if(gap>=980||!image.naturalWidth)continue;

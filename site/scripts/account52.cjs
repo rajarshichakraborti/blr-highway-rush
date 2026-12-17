@@ -87,6 +87,9 @@ async function suite(){
   assert.equal(old.value('blrhr1-careerV1').cash,5500);
   const imported=await boot(reply(row()),old,[reply({account:A,revision:1})]);
   imported.button('Import my progress');await tick();
+  assert.match(imported.api.badge(),/data-state="saved"/);
+  assert.match(imported.api.panel(),/Signed in/);
+  assert.match(imported.api.panel(),/save automatically/);
   assert.equal(imported.calls.length,2);
   assert.deepEqual(imported.calls[1].body,row(A,0,{careerV1:{cash:5500},'driver-v1':{name:'Raj'},'daily-2026-12-17':{total:78}}));
   assert.equal(imported.calls[1].options.headers['Content-Type'],'application/json');
@@ -94,6 +97,7 @@ async function suite(){
   assert.equal(old.value('hr52/imported'),true);assert.equal(old.value(pending(A)),null);
   imported.store.set('prefs',{hour:9});imported.store.set('officeLeague1',{token:'my-group'});
   imported.store.set('car',2);
+  assert.match(imported.api.badge(),/data-state="saving"/);
   const other=await boot(reply(row(B)),old);
   assert.equal(other.scripts().length,1);
   for(const key of ['officeLeague1','prefs','careerV1','car'])assert.equal(other.store.get(key,null),null);
@@ -134,6 +138,7 @@ async function suite(){
 
   const retries=local(),r=await boot(reply(row(A,1)),retries,[Error('offline'),reply({},503),reply({account:A,revision:2})]);
   r.store.set('stage',2);assert.equal(await r.api.flush(),false);
+  assert.match(r.api.badge(),/data-state="warn"/);
   assert.ok(retries.value(pending(A)));assert.match(r.warning().textContent,/Retry/);
   await r.timerAt(12000);assert.equal(r.calls.length,3);
   r.warning().click();await tick();

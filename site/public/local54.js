@@ -70,10 +70,12 @@ const local54=(()=>{
  const occasions={pujo:'pandal',baraat:'wedding',lights:'lights',market:'market',office:'office',coffee:'coffee',terminal:'terminal'};
  function schedule(g){
   const route=g.route,festival=g.daily?.festive||g.localFestival||(g.daily?.eventId==='puja'?'pujo':'');
+  const special=g.daily?.eventId;
+  const motif=['stadium','diya','q7','biryani'].includes(special)?special:festival||route.city;
   const existing=plans.get(route);
-  if(existing&&existing.path===g.path&&existing.festival===festival)return existing;
+  if(existing&&existing.path===g.path&&existing.festival===festival&&existing.motif===motif)return existing;
   const city=route.city,L=route.length,slots=[],cells=new Map();
-  const info={slots,cells,festival,path:g.path};plans.set(route,info);
+  const info={slots,cells,festival,motif,path:g.path,lights:[]};plans.set(route,info);
   if(!legends[city]||!route.marks||!route.stops||!g.path?.elev)return info;
   const near=z=>Math.abs(g.path.elev[Math.floor(z)]||0);
   function theme(z){
@@ -118,7 +120,11 @@ const local54=(()=>{
    }
    if(i===n-1)continue;
    const length=route.marks[i+1]-m;
-   if(festival&&length>=118)put(occasions[festival]||'lights',m+Math.min(109,Math.round(length*.58)),1);
+   if(festival&&length>=118){
+    const site=m+Math.min(109,Math.round(length*.58));
+    const eventKind=motif==='stadium'?'supporters':motif==='diya'?'lanterns':occasions[festival]||'lights';
+    put(eventKind,site,1)
+   }
    if((route.id==='east'&&i===0||del&&i%3===0||route.id==='kol-newtown'&&i===0)&&length>155)
      put('metro',m+120,0);
    if(near(m+62)<.2&&kind!=='metro'&&length>135&&route.theme!=='country'&&route.theme!=='airport')
@@ -133,6 +139,14 @@ const local54=(()=>{
    }
   }
   slots.sort((a,b)=>a.z-b.z);
+  // Near-field dressing is independent of each landmark. Lamps clamp onto
+  // the barrier on flyovers, where stalls and other buildings cannot go.
+  const stride=festival?112:route.longDrive?470:route.urban?157:217;
+  for(let z=27;z<L-20;z+=stride){
+   if(z>30&&route.marks.some(m=>m-z<55&&m-z>-11))continue;
+   if(slots.some(a=>a.kind==='metro'&&Math.abs(z-a.z)<11))continue;
+   info.lights.push({z,rail:near(z)>.22||!route.urban})
+  }
   return info
  }
  function reserve(g,o){
@@ -177,9 +191,22 @@ const local54=(()=>{
     box(1.4*s,2.31,.86,.45,.065,.2,lit)
    }
    box(0,2.41,.51,4.25,.22,1.56,red);
+   // Scalloped fabric over the counter, enamel trim and exposed bulbs.
+   // These panels share the same mesh and draw call as the stall.
+   const cream=night?0xf6cd8d:0xffefcf;
+   for(let i=0;i<12;i++){
+    const x=-2.1+i*.35,tint=i%2?red:cream;
+    const l=[x,2.26,1.95],r=[x+.35,2.26,1.95],tip=[x+.175,2.07,1.951];
+    quad(l,r,[x+.35,2.58,.91],[x,2.58,.91],tint);quad(l,tip,r,r,tint);
+    if(i%3===0)box(x+.17,2.15,1.61,.11,.14,.11,0xffef81)
+   }
    sign(tea?1:0,0,2.58,1.2,3.96,1.19);
    box(0,.08,1.21,3.8,.85,.66,red);
    box(0,.93,1.21,4,.096,.8,steel);
+   for(let i=0;i<6;i++){
+    const x=i*.57-1.735;
+    quad([x,.15,1.55],[x+.52,.15,1.55],[x+.52,.82,1.55],[x,.82,1.55],i%2?brick:gold)
+   }
    person(-.38,.13,.83,0xecd46c);person(1.91,.12,1.68,0x4793b6,1.77);
    if(tea){
     for(const x of [-1.41,-.91])pole([x,1,x+2.68],[x,1.58,x+2.68],.2,.185,trim,8,true);
@@ -202,9 +229,25 @@ const local54=(()=>{
      const x=3.34*k,pale=heritage?green:slate;
      box(x,y+.38,1.78,2.24,2.22,.16,pale);
      box(x,y+.58,1.88,1.94,1.88,.12,white,pane(j+1+k));
+     if(!heritage&&k===-1&&j===1){
+      // Marigolds hanging down the shaded veranda.
+      for(let i=0;i<16;i++){
+       const u=i/15,a=x-1.56+u*3.12,b=y+2.63-.57*Math.sin(pi*u);
+       quad([a-.12,b,2.84],[a,b-.14,2.84],[a+.12,b,2.84],[a,b+.14,2.84],i%3?gold:0xf8611c)
+      }
+     }
      if(heritage)for(const s of [-1,1]){
       box(x+s*.86,y+.42,1.99,.52,2,.21,green);
       for(let q=0;q<5;q++)box(x+s*.86,y+.57+q*.34,2.13,.49,.07,.06,0x42937a)
+     }
+     if(j===1&&k===1){
+      // A wire strung between balcony columns with a line of drying fabric.
+      box(x,y+2.38,2.79,3.31,.035,.038,ink);
+      for(let i=0;i<4;i++){
+       const p=x-1.46+i*.736,h=y+1.33+(i%2)*.28,c=[0xe68032,0x29879f,0xfcc745,0xb14751][i];
+       quad([p+.1,h,2.9],[p+.67,h+.04,2.96],[p+.64,y+2.42,2.818],[p,y+2.42,2.818],c);
+       quad([p+.1,h+.054,2.94],[p+.67,h+.095,3],[p+.67,h+.152,3],[p+.1,h+.11,2.94],trim)
+      }
      }
      if(!villa&&j===0)continue;
      box(x,y+.09,2.28,3.26,.17,1.29,trim);box(x,y+1.02,2.85,3.26,.077,.08,pale);
@@ -277,11 +320,24 @@ const local54=(()=>{
    pole([0,16.32,0],[0,21,0],3.02,.25,slate,4,true)
   }
   function celebration(){
-   const wedding=kind==='wedding';
+   const wedding=kind==='wedding',match=kind==='supporters',diwali=kind==='lanterns';
    box(0,-.67,0,11,1,.99,brick);
    for(let k=-2;k<=2;k++){
     const x=2*k,h=6-Math.abs(k)*1.24;
-    if(!wedding){
+    if(match||diwali){
+     const club=k%2?0xde282a:0x178166;
+     const hue=match?club:0xff922d;
+     box(x,0,0,.085,h,.08,steel);
+     if(match){
+      box(x+.66,h-.91,0,1.35,.91,.07,hue);
+      box(x+.66,h-.57,.06,1.36,.26,.06,trim);
+      box(x,1.49,2.09,.59,.13,.086,hue)
+     }else{
+      pole([x,h-.85,0],[x,h,0],.36,.16,gold,8,true);
+      pole([x,h-1.2,0],[x,h-.85,0],.09,.36,0xed6120,8,true);
+      pole([x,1.78,2.21],[x,2.1,2.21],.18,.015,lit,6,true)
+     }
+    }else if(!wedding){
      pole([x,.26,0],[x,h,0],1.36,.68,k%2?gold:brick,8,true);
      pole([x,h,0],[x,h+2.17,0],1.36,.055,0xc54128,8,true);
      pole([x,h+1.88,0],[x,h+2.49,0],.18,.18,gold,8,true)
@@ -292,7 +348,8 @@ const local54=(()=>{
     person(x,.12,1.85,[0xfda538,0xffffff,0xdf343a,0x11aaac,0xfcca87][k+2]);
     if(wedding)pole([x,1.04,2.02],[x,1.04,2.38],.29,.31,trim,8,true)
    }
-   box(0,5.46,1,10.3,.18,.23,gold);sign(7,0,3.08,1.26,6.4,1.24)
+   box(0,5.46,1,10.3,.18,.23,gold);
+   if(!diwali)sign(match?3:7,0,3.08,1.26,6.4,1.24)
   }
   function rail(){
    if(kind==='metro'||kind==='upper'){
@@ -361,8 +418,126 @@ const local54=(()=>{
   const root=build();root.matrixAutoUpdate=false;root.name='City · tram rails';root.castShadow=false;
   return {root}
  }
+ // One reusable streetside print per city or event. Banner art, metal
+ // supports, illuminated garlands and the row of bulbs share a single mesh.
+ const prints={
+  Bengaluru:['ಬೆಂಗಳೂರು','BENGALURU','#19475b','#ffbc31','#db493c'],
+  Kolkata:['কলকাতা','KOLKATA','#183e78','#ffe48c','#53d7f2'],
+  Delhi:['दिल्ली','DELHI','#762b25','#ffca75','#29cab3'],
+  market:['বাজার','BAZAAR','#90163a','#ffe27c','#fa631d'],
+  coffee:['ಕಾಫಿ','FILTER COFFEE','#381c26','#ffd86c','#ff892f'],
+  office:['ಬೆಂಗಳೂರು','TECH PARK','#112448','#50ffda','#41aafc'],
+  terminal:['ಆಗಮನ','ARRIVALS','#132b50','#e6fbff','#32c1fa'],
+  pujo:['শারদীয়া','PUJO','#ae1439','#ffe8ac','#ff9223'],
+  baraat:['शुभ विवाह','BARAAT','#6c123b','#ffd75e','#ff529e'],
+  diya:['दीपावली','DIWALI','#2c1446','#ffbf3c','#ff5d22'],
+  stadium:['খেলা হবে','SALT LAKE','#103955','#eeffea','#ef4e4c'],
+  q7:['कार बाज़ार','TEST DRIVE','#152434','#daf8ff','#37bfeb'],
+  biryani:['বিরিয়ানি','BIRYANI','#672120','#ffdd68','#6eedb4'],
+  lights:['उत्सव','LIGHTS','#501c54','#ffdb61','#ff6e42']
+ };
+ function streetPrint(T,city,motif,night,half,rail){
+  const key=Object.hasOwn(prints,motif)?motif:city;
+  const [title,caption,bg,a,b]=prints[key];
+  const bright=new T.Color(a).getHex(),accent=new T.Color(b).getHex();
+  const party=['pujo','baraat','diya','lights','stadium'].includes(key);
+  const mat=cityScape.surface(T,'localPrint/'+key,()=>{
+   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
+   const c=canvas.getContext('2d');
+   function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+   function disc(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*pi);c.fill()}
+   function path(col,...pts){
+    c.fillStyle=col;c.beginPath();c.moveTo(pts[0],pts[1]);
+    for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+    c.closePath();c.fill()
+   }
+   rect(0,0,256,512,bg);
+   rect(12,17,232,480,a);rect(16,21,224,472,bg);
+   const shade=c.createLinearGradient(0,32,0,250);
+   shade.addColorStop(0,b);shade.addColorStop(1,bg);rect(20,25,216,226,shade);
+   disc(128,149,88,bg);disc(128,149,83,a);disc(128,149,77,bg);
+   if(key==='terminal'){
+    path(a,128,76,139,100,139,130,195,166,195,180,138,161,135,190,152,205,151,213,128,206,105,213,104,205,121,190,118,161,61,180,61,166,117,130,117,100)
+   }else if(key==='stadium'||key==='q7'){
+    disc(128,149,59,a);disc(128,149,48,bg);
+    for(let i=0;i<6;i++){
+     c.save();c.translate(128,149);c.rotate(i*pi/3);
+     path(a,-13,11,13,11,22,37,0,54,-22,37);c.restore()
+    }
+   }else if(key==='coffee'||key==='biryani'||key==='market'){
+    for(let j=-1;j<=1;j++)path(a,120+j*23,144,125+j*23,123,121+j*23,103,136+j*23,121);
+    path(b,65,149,191,149,162,189,94,189);rect(99,194,58,7,a)
+   }else if(party){
+    for(let i=0;i<14;i++){
+     c.save();c.translate(128,149);c.rotate(i*pi/7);
+     path(i%2?b:a,-7,45,0,72,7,45,0,30);c.restore()
+    }
+    disc(128,149,23,b);path(a,128,113,144,157,128,170,112,157)
+   }else if(key==='Delhi'){
+    rect(78,136,100,67,a);rect(70,123,116,16,b);rect(89,104,78,19,a);
+    disc(128,161,23,bg);rect(105,161,46,42,bg)
+   }else if(key==='Kolkata'){
+    rect(61,162,134,7,a);
+    for(const s of [-1,1]){
+     rect(124+s*36,99,8,96,b);
+     path(a,128+36*s,99,128+66*s,162,128+59*s,162,128+36*s,118,128,152,128,145)
+    }
+   }else{
+    for(let k=0;k<3;k++){
+     const x=76+k*36,y=[131,94,115][k];
+     rect(x,y,30,201-y,k===1?b:a);
+     for(let j=y+6;j<195;j+=14)rect(x+6,j,19,6,bg)
+    }
+   }
+   c.textAlign='center';
+   c.font='bold 46px Kannada,"Noto Sans Bengali","Noto Sans Devanagari",sans-serif';
+   c.fillStyle='#fff9ed';c.fillText(title,128,304,209);
+   c.fillStyle=a;c.font='bold 38px Cond,sans-serif';c.fillText(caption,128,353,211);
+   for(let j=0;j<3;j++)path(j%2?a:b,43,385+26*j,128,407+26*j,213,385+26*j,213,403+26*j,128,425+26*j,43,403+26*j);
+   return c
+  },true);
+  const {box,quad,build}=cityScape.batch(T,mat),w=half+(rail?.36:1.35),steel=night?0x4e6279:0x64717b;
+  const high=party?7.3:5.7,poster=[8,15,240,486];
+  for(const s of [-1,1]){
+   const x=s*w,centre=x+s*1.1;
+   box(x,.04,0,.14,high,.15,steel);
+   box(x,rail?.77:.14,0,.29,1.27,.25,bg);
+   box(x,1.16,.16,.19,.18,.04,bright);
+   box(centre,5.26,0,2.48,.12,.15,steel);
+   box(centre,1.29,0,1.99,3.94,.05,white,poster);
+   box(centre,1.24,0,2.04,.09,.15,accent);
+   box(centre,5.15,.11,2.04,.1,.12,bright);
+   if(!party)continue;
+   // Keep the lanterns outside the traffic envelope, even on a two-lane road.
+   for(let i=0;i<4;i++){
+    const q=5.74+i*.46;
+    quad([x-.2,q,.11],[x,q-.23,.11],[x+.2,q,.11],[x,q+.23,.11],i%2?bright:accent)
+   }
+  }
+  if(party){
+   const p=(i,dz=0)=>[(i/12-1)*w,high-1.16*Math.sin(i*pi/24)+dz,.06];
+   for(let i=0;i<24;i++){
+    const l=p(i),r=p(i+1),x=(l[0]+r[0])*.5,y=(l[1]+r[1])*.5;
+    quad(l,r,p(i+1,.053),p(i,.053),bright);
+    const tip=[x,y-(i%2?.38:.53),.08];
+    quad(l,tip,r,r,i%2?accent:bright);
+    quad([x-.075,y-.075,.11],[x+.075,y-.075,.11],[x+.075,y+.075,.11],[x-.075,y+.075,.11],0xffffd2)
+   }
+  }
+  const root=build();root.name='City · '+caption+' lanterns';root.castShadow=false;root.receiveShadow=false;
+  return {root}
+ }
  function draw(T,g,get,pos,far){
-  const {slots}=schedule(g);
+  const {slots,lights,motif}=schedule(g);
+  // Search by distance, including the rear view in photo mode.
+  const near=g.dist-(g.photo?115:14);
+  let lo=0,hi=lights.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(lights[mid].z<near)lo=mid+1;else hi=mid}
+  for(let i=lo;i<lights.length&&lights[i].z<g.dist+Math.min(far,166);i++){
+   const {z,rail}=lights[i],p=pos(z);
+   const root=get('street54/'+motif+'/'+rail,()=>streetPrint(T,g.route.city,motif,!!g.night,g.half,rail)).root;
+   root.position.set(p.x,p.y,p.z);root.rotation.y=p.yaw
+  }
   const model=kind=>get('local54/'+kind,()=>build(T,g.route.city,!!g.night,kind,g.half)).root;
   for(const o of slots){
    const {kind,z,r,side}=o,m=z-g.dist;
@@ -391,5 +566,5 @@ const local54=(()=>{
    }
   }
  }
- return {draw,reserve,schedule}
+ return {draw,reserve,schedule,build}
 })();

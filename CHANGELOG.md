@@ -1,5 +1,11 @@
 # Highway Rush changelog
 
+## v60 · City visuals and sign-in · 17 December 2026
+
+- Skyline art changes by city and lighting. See the fan of bridge cables in Kolkata, glass towers in Bengaluru and a fluted minaret in Delhi. In Free Roam, look for a moving metro, striped café awnings, neighbourhood façades and streetlights reflected in the wet road.
+- City runs now have illustrated weekly cards, event-specific banners, pennants, lamps and bilingual artwork. Sharing a city drive or event opens the matching sign-in artwork.
+- The home screen shows account sync status next to your level. On a phone the dot is green when saved, blue while saving and amber on a retry. Tap your level to open Driver profile for the full status.
+
 ## v60 · This week · 17 December 2026
 
 - The new home row opens Free roam, Workshop, My crew and This week. All four work with the existing account gate.

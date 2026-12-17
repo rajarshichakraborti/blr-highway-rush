@@ -131,3 +131,16 @@
 #modal .paceReport b{font:700 20px Cond;color:var(--lime)}
 #modal .paceReport span{font-size:13px;color:#c0cee0}
 @media(max-height:510px) and (orientation:landscape){#pace53{top:auto;bottom:calc(100% + 3px);font-size:12px}}
+
+.profile52{padding:10px 12px 10px 15px;border-radius:10px;background:#11202b;border:1px solid #b1def022;gap:8px}
+.profile52 strong{font:700 19px Cond;color:var(--lime);display:block;line-height:1.2}
+#saveState52{display:block;line-height:1.45;font-size:13px}
+.profile52 a{white-space:nowrap}
+#welcome .driverEntry{position:relative}
+#welcome #syncBadge60{display:inline-flex;align-items:center;justify-content:center;min-width:49px;font-size:13px;color:#defaea;border-left:1px solid #fff3;padding-left:7px}
+#welcome #syncBadge60[data-state="warn"]{color:#ffb573}
+@media(max-width:1060px),(max-height:520px){
+ #welcome #syncBadge60{position:absolute;top:1px;right:1px;min-width:0;width:7px;height:7px;background:var(--lime);box-shadow:0 0 0 2px #0c171b;border-radius:50%;font-size:0;padding:0;border:0}
+ #welcome #syncBadge60[data-state="saving"]{background:#7ddaef}
+ #welcome #syncBadge60[data-state="warn"]{background:#ffac50}
+}

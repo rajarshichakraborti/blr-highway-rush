@@ -30,6 +30,11 @@ const rushCloud=(()=>{
  }
  function status(text,warn=false){
    syncText=text;
+   const badge=document.getElementById('syncBadge60');
+   if(badge){
+    badge.textContent=warn?'Retry':text==='Saving…'?'Saving…':'Saved';
+    badge.title=text;badge.dataset.state=warn?'warn':text==='Saving…'?'saving':'saved'
+   }
    const label=document.getElementById('saveState52');if(label)label.textContent=text;
    let flag=document.getElementById('saveWarning52');
    if(warn&&!flag){
@@ -119,7 +124,7 @@ const rushCloud=(()=>{
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=rush-v60-streets';
+   const entry=document.createElement('script');entry.src='/game.js?v=rush-v60-citylights';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }
@@ -158,8 +163,12 @@ const rushCloud=(()=>{
      else if(!writing&&posted===epoch&&r.revision>revision)stale('Your progress changed on another device. Load it before continuing.')
    }catch(e){if(e.status===401)location.reload()}
  }
+ function badge(){
+   const state=syncText==='Saving…'?'saving':syncText==='Saved to your account'?'saved':'warn';
+   return '<span id="syncBadge60" data-state="'+state+'" title="'+syncText+'">'+(state==='saved'?'Saved':state==='saving'?'Saving…':'Retry')+'</span>'
+ }
  function panel(){
-   return '<div class="profile52"><span role="status" id="saveState52">'+syncText+'</span><a id="logout52" target="_top" href="'+logout+'">Sign out</a></div>'
+   return '<div class="profile52"><div><strong>Signed in</strong><span role="status" id="saveState52">'+syncText+'</span></div><a id="logout52" target="_top" href="'+logout+'">Sign out</a></div><p class="dpCopy">Your garage, Story, Free Roam and weekly progress save automatically. Sign in with this account on another device to continue. Driving settings stay on this device.</p>'
  }
  document.addEventListener('click',async e=>{
    if(e.target.closest?.('#logout52')){
@@ -174,5 +183,5 @@ const rushCloud=(()=>{
  window.addEventListener('pagehide',()=>queueMicrotask(flush));
  window.addEventListener('online',flush);
  boot();
- return {storage,panel,flush}
+ return {storage,panel,flush,badge}
 })();

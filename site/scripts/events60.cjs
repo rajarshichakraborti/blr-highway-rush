@@ -36,10 +36,15 @@ assert.equal(a.weekAt(mon-1),-1);assert.equal(a.weekAt(mon),0);
 assert.equal(a.runs.length,11);
 assert.equal(new Set(Array.from({length:10},(_,i)=>a.weekly(i)).flat()).size,11);
 ui.click('events60');assert.match(ui.screen.html,/Street food/);
+assert.equal((ui.screen.html.match(/class="plate60"/g)||[]).length,3);
+for(const i of [0,1,2])assert.ok(ui.screen.html.includes('data-city="'+i+'"'));
 const pos=(z,x=0)=>({x,y:0,z:-z,yaw:0,slope:.01}),nodes=[];
 const get=(k,create)=>{const item=create();nodes.push(item.root);return item};
 for(const e of a.runs){
  ui.click('ev60-'+e.id);assert.ok(ui.screen.html.includes(e.name));
+ assert.ok(ui.screen.html.includes(['ಬೆಂಗಳೂರು','কলকাতা','दिल्ली'][e.city]));
+ const preview=ui.screen.html.match(/<img[^>]+src="(art\/[\w-]+\.webp)"/);
+ assert.ok(preview&&fs.existsSync('public/'+preview[1]),'garage preview '+e.id);
  ui.click('ev60Go');
  const g=ui.run,d=g.daily;
  assert.equal(d.eventId,e.id);assert.equal(d.weekly60,true);
