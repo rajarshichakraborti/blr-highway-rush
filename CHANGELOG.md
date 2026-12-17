@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v96 · Test 75 setups on 15 car bodies and save a favourite per car for free roam
+
 ## v95 · Run a ₹15 lakh build across three cities with temporary parts, separate records and a one-time championship bonus
 
 ## v94 · Open 160 district contracts with Local and Express paths, timed stops, weather, finales and encore rewards
