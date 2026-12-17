@@ -2002,7 +2002,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     return glass={w,h,pivots,radius,pivotY,angle,base,drops};
   }
 
-  function wipe(c,s,phase){
+  function wipe(c,s,phase,film){
     const r=s.radius, t=Math.min(phase/.77,1);
     const angle=s.base+s.angle*(.5-.5*Math.cos(t*2*pi));
     c.lineCap='round';c.lineJoin='round';
@@ -2012,6 +2012,22 @@ var {drawWetRoad, drawMonsoon} = (() => {
       if(t<1){
         c.beginPath();c.arc(0,0,r,pi+s.base,pi+angle);
         c.strokeStyle='#d7ebff3c';c.lineWidth=r*.004;c.stroke();
+        // The blade leaves a transient comb of fine wet arcs behind it.
+        // Batch all seven arcs, including the pooled outer lip, in one path.
+        const forward=t<.5,tail=forward?Math.max(s.base,angle-.48):Math.min(s.base+s.angle,angle+.48);
+        c.globalAlpha=film;
+        c.beginPath();
+        const co=Math.cos(angle),si=Math.sin(angle);
+        for(let j=0;j<7;j++){
+          const span=r*(.23+.126*j);
+          c.moveTo(-span*co,-span*si);c.arc(0,0,span,pi+angle,pi+tail,forward);
+        }
+        c.strokeStyle='#d8eeff50';c.lineWidth=Math.max(.65,r*.0027);c.stroke();
+        // Front of the blade pushes a thicker wave in the direction of travel.
+        c.rotate((forward?1:-1)*.021);
+        c.beginPath();c.moveTo(-.23*r*co,-.23*r*si);c.lineTo(-r*co,-r*si);
+        c.strokeStyle='#e2f6ff7a';c.lineWidth=r*.009;c.stroke();
+        c.rotate((forward?-1:1)*.021);c.globalAlpha=1;
       }
       c.rotate(angle+pi);c.scale(r,r);
       function stroke(color,width){
@@ -2068,6 +2084,19 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
     const off=g.wiper===0,phase=off?.845:((g.wipeClock??time)/(g.wiper===2?.75:1.55)+.845)%1;
     const s=cabin?windscreen(w,h):null;
+    // Heavy rain and road spray refill the wiped area faster. A fast
+    // blade makes another pass before most drops have time to form.
+    const rain=unit(g.wetness??1),film=(.27+.54*rain+.19*velocity)*(.36+.64*outside);
+    const refill=(g.wiper===2?.53:1)*film;
+    let lamp=0;
+    if(cabin&&night&&!g.roam&&g.traffic){
+      for(const t of g.traffic){
+        if(t.hidden||t.ghost||!t.brake)continue;
+        const gap=t.z-g.dist;
+        if(gap>0&&gap<25&&Math.abs(t.x-g.x)<4)lamp=Math.max(lamp,1-gap/25)
+      }
+    }
+    let flares=0;
     const n=cabin?(size<520?99:148):58;
     for(let i=0;i<n;i++){
       const q=field[i], drop=s?.drops[i];
@@ -2079,7 +2108,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       if(cabin&&!off){
         for(const at of drop.crossings){
           const elapsed=(phase-at+1)%1;
-          opacity*=unit((elapsed-.08-q.size*.28)*4);
+          opacity*=unit((elapsed*refill-.067-q.size*.211)*5);
         }
       }
       if(opacity<.05)continue;
@@ -2093,10 +2122,18 @@ var {drawWetRoad, drawMonsoon} = (() => {
         c.strokeStyle=night?'#b6d3f331':'#eaf3ff47';c.lineWidth=r*.18;
         c.beginPath();c.moveTo(x,y-r*.26);c.quadraticCurveTo(x+r*.22,y-travel*.7,x-r*.13,y-travel);c.stroke()
       }
+      if(cabin&&night&&q.size>.7&&flares<12&&Math.abs(y-hor)<size*.22){
+        // Bounded lens halos only, no sampling the framebuffer.
+        const warm=lamp>.04&&Math.abs(x-w*.5)<size*.37;
+        const alpha=c.globalAlpha;
+        c.globalAlpha=alpha*(warm?lamp*.83:.32);
+        c.drawImage(warm?a.bloom:a.silver,x-2*r,y-2*r,4*r,4*r);
+        c.globalAlpha=alpha;flares++;
+      }
       c.drawImage(a.bead,x-r*.5,y-r*.65,r,r*1.26);
     }
     c.globalAlpha=1;
-    if(cabin)wipe(c,s,phase);
+    if(cabin)wipe(c,s,phase,film);
     c.restore();
   }
   return {drawWetRoad,drawMonsoon};

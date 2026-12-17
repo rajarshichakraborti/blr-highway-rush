@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v68 · Sweep water into blade trails, let road spray refill cleared glass and refract nearby braking lights at night
+
 ## v67 · Reflect adjacent traffic and braking lamps across paint, chrome and glass in a single vehicle pass
 
 ## v66 · Add live cabin shift lights, rear parking sensors and dashboard guidance tied to the selected street
