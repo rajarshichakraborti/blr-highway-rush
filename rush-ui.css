@@ -2770,6 +2770,12 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 #crewSeek{margin:0;width:100%;height:42px;accent-color:var(--lime)}
 @media(max-width:370px){#modal .crewSeats{grid-template-columns:1fr 1fr}}
 #seats.largeGrid{max-height:min(32vh,280px);overflow-y:auto;scrollbar-gutter:stable}
+#spectatorFocus:not(:empty){background:linear-gradient(110deg,#0a2438,#112c32);border:1px solid #7fdff45e;border-radius:12px;padding:12px;margin:10px 0}
+#spectatorFocus>div{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#d4e3f1;overflow-wrap:anywhere}
+#spectatorFocus b{font:700 19px Cond,sans-serif;color:white}
+#spectatorFocus strong{color:var(--lime)}
+#spectatorFocus progress{width:100%;accent-color:#73daff;height:10px}
+#spectatorEvents:not(:empty){font-size:12px;line-height:1.5;color:#c7eaff;margin:8px 0}
 
 /* events60.css */
 .runs60{--amber60:#ffd08b;--tone60:var(--amber60);line-height:1.35;grid-column:1/-1;min-width:0}

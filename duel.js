@@ -435,20 +435,69 @@ const duel=(()=>{
    catch{if(session!==s)return;const field=$('#inviteUrl');if(field){field.hidden=false;field.focus();field.select()}}
  }
  function stopWatch(){if(spectator){clearTimeout(spectator.timer);spectator=null}}
+ function watchFrame(w,d){
+   const order=ranked(d).filter(({p})=>p),leader=order[0];
+   const ended=!!d.start&&d.players.every(p=>p?.done||p?.left);
+   const live=d.start&&d.now>=d.start;
+   const note=text=>w.events.unshift(clockShort((d.now-d.start)/1000)+' · '+text);
+   if(live&&w.last?.start){
+     if(leader&&leader.i!==w.leader&&!leader.p.left)note(name(leader.i,d)+' takes the lead');
+     for(const {p,i} of order){
+       const prev=w.last.players[i];
+       if(!prev||prev.done||prev.left)continue;
+       if(p.done)note(name(i,d)+' finishes in '+raceTime(total(p)));
+       else if(p.left)note(name(i,d)+' retired');
+       else if(p.damage>prev.damage)note(name(i,d)+' · '+Math.round(p.damage)+'% damage');
+     }
+     w.events.length=Math.min(4,w.events.length)
+   }
+   w.leader=leader?.i;w.last=d;
+   const options='<option value="-1">Follow leader</option>'+d.players.map((p,i)=>p?
+     '<option value="'+i+'">Car '+(i+1)+' · '+esc(name(i,d))+'</option>':'').join('');
+   const select=$('#spectatorSelect');
+   if(w.options!==options){
+     w.options=options;select.innerHTML=options;select.value=String(w.focus)
+   }
+   $('#spectatorRows').innerHTML=d.players.some(p=>!p)?seats(d):seats(d,true)+seriesHTML(d);
+   $('#spectatorEvents').innerHTML=w.events.map(e=>'<div>'+esc(e)+'</div>').join('');
+   const state=ended?'Final standings':!d.start?'Waiting for drivers':!live?'Starts in '+Math.ceil((d.start-d.now)/1000)+'s':'Live · '+clockShort((d.now-d.start)/1000);
+   $('#spectatorInfo').textContent=routes[d.track].name+' · Round '+(d.round||1)+' · '+state;
+   showFocus(w);
+   return ended
+ }
+ function showFocus(w){
+   const d=w.last;if(!d)return;
+   const order=ranked(d),rank=Math.max(0,order.findIndex(row=>row.i===w.focus));
+   const {i,p}=order[rank],front=order[0].p;
+   if(!p)return;
+   const gap=p.left&&!p.done?'Retired':!d.start||d.now<d.start?p.ready?'Ready':'Grid':!rank?(p.done?'P1 · '+raceTime(total(p)):'Leading'):
+     p.done?'+'+(total(p)-total(front)).toFixed(2)+'s':Math.round(Math.max(0,front.z-p.z))+' m back';
+   $('#spectatorFocus').innerHTML='<div><b>P'+(rank+1)+' · '+esc(name(i,d))+'</b><strong>'+gap+'</strong></div>'+
+     '<div><span>'+esc(carOf(p,d).name)+'</span><span>'+Math.round(p.done||p.left?0:p.v)+' km/h</span></div>'+
+     '<progress max="'+d.metres+'" value="'+p.z+'" aria-label="Race progress"></progress><div><span>'+Math.min(100,Math.floor(p.z*100/d.metres))+'% raced</span><span>+'+p.penalty+'s · '+Math.round(p.damage||0)+'% damage</span></div>';
+   w.route??=runRoute(d.track,false,null,d.reverse);
+   drawRouteMap($('#spectatorMap'),w.route,p.z/d.metres,false,-1,d.players.map((r,k)=>r&&k!==i&&!r.left?
+     {fraction:r.z/d.metres,colour:colours[k],label:String(k+1)}:null).filter(Boolean))
+ }
  async function watch(){
    stopWatch();clearURL();
-   const w=spectator={room:invite};panel='spectate';
-   sheet('Live spectator','<div class="routeDiagram"><canvas id="spectatorMap" aria-label="Rival locations on route"></canvas></div><div id="spectatorRows"></div><p id="spectatorInfo" class="note">Connecting…</p>'+btn('close','Back to garage'));
+   const w=spectator={room:invite,focus:-1,events:[]};panel='spectate';
+   sheet('Live spectator','<p id="spectatorInfo" class="note">Connecting…</p>'+
+     '<div class="routeDiagram"><canvas data-live="true" id="spectatorMap" aria-label="White arrow follows the selected driver. Numbers identify other cars."></canvas></div>'+
+     '<label class="roomCarSelect">Follow on map<select id="spectatorSelect"></select></label>'+
+     '<div id="spectatorFocus"></div><div id="spectatorEvents"></div><div id="spectatorRows"></div>'+btn('close','Back to garage'));
+   $('#spectatorSelect').onchange=e=>{if(spectator===w){w.focus=Number(e.target.value);showFocus(w)}};
    async function update(){
      if(spectator!==w||panel!=='spectate')return;
+     if(document.hidden){w.timer=setTimeout(update,2000);return}
      try{
        const d=await call({op:'watch',room:w.room});
        if(spectator!==w||panel!=='spectate')return;
-       $('#spectatorRows').innerHTML=d.players.some(p=>!p)?seats(d):seats(d,true)+seriesHTML(d);
-       $('#spectatorInfo').textContent=d.start?'Round '+(d.round||1)+' · Live standings':'Waiting for the starting grid';
-       const r=runRoute(d.track,false,null,d.reverse);
-       drawRouteMap($('#spectatorMap'),r,0,false,-1,d.players.map((p,i)=>p?{fraction:p.z/d.metres,colour:colours[i],label:String(i+1)}:null).filter(Boolean));
-     }catch(e){if(spectator===w&&$('#spectatorInfo'))$('#spectatorInfo').textContent=e.message}
+       if(watchFrame(w,d))return
+     }catch(e){
+       if(spectator===w&&$('#spectatorInfo'))$('#spectatorInfo').textContent=e.message;
+       if(e.permanent)return
+     }
      if(spectator===w)w.timer=setTimeout(update,1200)
    }
    update()

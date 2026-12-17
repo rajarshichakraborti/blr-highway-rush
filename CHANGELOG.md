@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v88 · Let spectators follow any car, track live gaps, penalties and lead changes, and keep final standings without polling
+
 ## v87 · Save crew seats to signed-in accounts and score four-week seasons with joint podiums, crew progress and previous champions
 
 ## v86 · Expand private free-for-all grids to 12 drivers with distinct cars, pace bots, contact and series rematches
