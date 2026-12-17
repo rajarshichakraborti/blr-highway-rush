@@ -18,7 +18,7 @@ async function test(){
      if(stmt.trim())await DB.prepare(stmt.trim()).run()
    }
  }
- const endpoint=(body,from=origin)=>leagues(new Request(origin+'/api/leagues',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify(body)}),{DB});
+ const endpoint=(body,from=origin,account)=>leagues(new Request(origin+'/api/leagues',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify(body)}),{DB},account);
  async function call(op,extra={},status=200,from=origin){
    const res=await endpoint({op,invite,token,...extra},from),text=await res.text();
    assert.equal(res.status,status,text);
@@ -63,7 +63,21 @@ async function test(){
  await call('read',{token:token3},403);
  await call('leave',{token:other});
  assert.equal((await call('read')).members.length,1);
- await call('leave');
+ // An original pass migrates one old seat. The same account can open
+ // its invite on a different browser. No account or pass reaches a client.
+ const signed=async (op,account,pass=token,status=200)=>{
+   const res=await endpoint({op,invite,token:pass,name:'Driver 1'},origin,account);
+   const data=await res.text();assert.equal(res.status,status,data);
+   assert.ok(!data.includes(account)&&!data.includes(pass)&&!data.includes('auth'));
+   return JSON.parse(data)
+ };
+ const before=await signed('read','my-account');
+ const after=await signed('join','my-account',other);
+ assert.deepEqual(before,after);assert.equal(after.members.length,1);
+ assert.ok(!JSON.stringify(await DB.prepare('SELECT * FROM office_leagues').first()).includes('my-account'));
+ await signed('read','another-account',token,403);
+ await call('read',{},403);
+ await signed('leave','my-account');
  await call('read',{},404);
  now=monday;
  // Client through the same D1 API, with browser-only functions stubbed.
@@ -106,8 +120,12 @@ async function test(){
    assert.match(a.api.result(),/#1 of 2/);
    b.api.finish(drive(0,36));await until(()=>!b.store.officeLeague1.pending.length);
    assert.match(b.ui['#leagueRivals'].innerHTML,/1 W · 0 L/);
+   assert.match(b.ui['#leagueSeason'].innerHTML,/Joy.*3.12 stages.*6 pts/);
+   assert.match(b.ui['#leagueSeason'].innerHTML,/4 \/ 24 crew stages/);
    assert.ok(!a.requests.some(r=>r.code||r.tape||r.location));
    now+=week;b.api.action('lgRefresh');await until(()=>b.ui['#leagueTitles'].innerHTML?.includes('Joy'));
+   now=monday+week*4;b.api.action('lgRefresh');await until(()=>b.ui['#leagueSeason'].innerHTML?.includes('Last season · Joy · 6 pts'));
+   assert.match(b.ui['#leagueSeason'].innerHTML,/0 \/ 24 crew stages/);
    b.api.action('lgLeave');b.api.action('lgDelete');await until(()=>!b.store.officeLeague1)
  }finally{a.api.close();b.api.close()}
  console.log('PASS D1 league privacy, concurrent joins and results, 27 grids, expiry, browser consent, offline retry, rival and champion history')

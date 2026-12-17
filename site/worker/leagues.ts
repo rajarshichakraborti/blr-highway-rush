@@ -36,7 +36,7 @@ function label(v:unknown,max:number){
  const s=v.normalize('NFC').replace(/ +/g,' ').trim();
  return [...s].length>=2&&[...s].length<=max&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u.test(s)?s:'';
 }
-export async function leagues(request:Request,env:Cloudflare.Env){
+export async function leagues(request:Request,env:Cloudflare.Env,account?:string){
  const origin=gameOrigin(request);
  const headers={
    ...(origin?{'Access-Control-Allow-Origin':origin}:{}),'Vary':'Origin',
@@ -66,7 +66,10 @@ export async function leagues(request:Request,env:Cloudflare.Env){
    if(body.week!==week)return fail(409,'A new week has begun. Race the current City Cup.');
    if(!validResult(body,week))return fail(400,'This time does not match the current course.');
  }
- const id=await digest('league/'+invite),auth=await digest('member/'+id+'/'+token);
+ // A seat is scoped to one group and one signed-in account. Legacy seats
+ // convert on first use of the original browser pass, never on invite alone.
+ const id=await digest('league/'+invite),legacy=await digest('member/'+id+'/'+token);
+ const auth=account?await digest('crew/'+id+'/'+account):legacy;
  const db=env.DB;
  const response=(l:League,me:Member,revision:number)=>Response.json({
    week,revision,title:l.name,me:me.seat,members:l.members.map(m=>({
@@ -90,6 +93,11 @@ export async function leagues(request:Request,env:Cloudflare.Env){
      if(!row)return fail(404,'League not found or inactive for six months.');
      const l=JSON.parse(row.data) as League;
      let me=l.members.find(m=>m.auth===auth);
+     let migrating=false;
+     if(account&&!me){
+       me=l.members.find(m=>m.auth===legacy);
+       if(me){me.auth=auth;migrating=true}
+     }
      if(op==='create'&&!me)return fail(409,'Unable to create league. Try again.');
      if(op==='join'&&!me){
        if(l.members.length>=maxDrivers)return fail(409,'This league already has 16 drivers.');
@@ -97,13 +105,15 @@ export async function leagues(request:Request,env:Cloudflare.Env){
        me={auth,seat:++l.sequence,name,weeks:{}};
        l.members.push(me);
      }else if(!me)return fail(403,'This browser is no longer a member.');
-     else if(op==='read'||op==='join'||op==='create')return response(l,me,row.revision);
+     else if(op==='read'||op==='join'||op==='create'){
+       if(!migrating)return response(l,me,row.revision);
+     }
      else if(op==='leave')l.members=l.members.filter(m=>m.auth!==auth);
      else {
        const stage=body.stage as number,cs=body.cs as number;
        const scores=me.weeks[week]??=[0,0,0];
-       if(scores[stage]&&scores[stage]<=cs)return response(l,me,row.revision);
-       scores[stage]=cs;
+       if(!scores[stage]||scores[stage]>cs)scores[stage]=cs;
+       else if(!migrating)return response(l,me,row.revision);
      }
      for(const m of l.members)for(const key of Object.keys(m.weeks))if(+key<week-8)delete m.weeks[key];
      const updated=l.members.length?

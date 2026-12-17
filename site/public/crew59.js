@@ -47,7 +47,7 @@ const crew59=(()=>{
      '<div class="crew59hero"><small>WEEKLY CHALLENGE · MONDAY RESET</small><b>'+(cities.size===3?'Three cities complete':cities.size+' / 3 cities')+'</b><p>Finish a live race in Bengaluru, Kolkata and Delhi. Pick a city below to host.</p><div class="crewCities">'+
      ['Bengaluru','Kolkata','Delhi'].map((city,j)=>btn('crewCity'+j,(cities.has(city)?'✓ ':'')+city)).join('')+'</div></div>'+
      '<div class="crewStats"><span><b>'+current.length+'</b>Finishes</span><span><b>'+current.filter(r=>r.rank===1).length+'</b>First places</span><span><b>'+current.filter(r=>r.rank<=3).length+'</b>Top three</span></div>'+
-     btn('league','Office league · Weekly standings',true)+
+     btn('league','Office league · Crew season',true)+
      '<div class="region">Your best ghosts</div>'+(laps||'<p>Finish a multiplayer race to record your first ghost. Send it to a friend or race it here.</p>')+
      '<p class="note">Up to eight recent setups on this device. Ghost times use driving time plus penalties. Live standings use the server clock.</p>'+
      '<label class="roomCarSelect">Race a friend’s ghost<input type="text" id="crewPaste" autocomplete="off" maxlength="1800" placeholder="Paste a shared ghost link"></label>'+

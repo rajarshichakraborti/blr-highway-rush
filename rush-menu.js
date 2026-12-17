@@ -2032,6 +2032,31 @@ const officeLeague=(()=>{
    rows.forEach((r,i)=>{const prev=rows[i-1];r.rank=prev&&r.total===prev.total&&r.count===prev.count?prev.rank:i+1});
    return rows
  }
+ // Seasons use the persisted weekly bests. Replaying or resending a
+ // stage cannot inflate points and a tie always earns the same bonus.
+ function season(d,first){
+   const roster=new Map(d.members.map(m=>[m.seat,{seat:m.seat,name:m.name,points:0,cities:0}]));
+   for(let w=first;w<first+4&&w<=d.week;w++){
+     for(const r of ranked(d,w)){
+       const p=roster.get(r.seat),bonus=r.count===3?Math.max(0,4-r.rank):0;
+       p.points+=r.count+bonus;p.cities+=r.count
+     }
+   }
+   const rows=[...roster.values()].sort((a,b)=>b.points-a.points||a.seat-b.seat);
+   rows.forEach((r,i)=>r.rank=rows[i-1]?.points===r.points?rows[i-1].rank:i+1);
+   return rows
+ }
+ function seasonBoard(d){
+   const first=Math.floor(d.week/4)*4,rows=season(d,first),me=rows.find(p=>p.seat===d.me);
+   const target=rows.length*12,count=rows.reduce((n,p)=>n+p.cities,0);
+   const prev=season(d,first-4).filter(p=>p.points&&p.rank===1);
+   return '<div class="lgSeason"><div class="lgPair"><b>Week '+(d.week-first+1)+' of 4 · '+stamp(first)+' – '+stamp(first+27/7)+'</b><span>'+me.points+' pts · You</span></div>'+
+     '<progress max="'+target+'" value="'+count+'" aria-label="Crew stage finishes"></progress>'+
+     '<span>'+count+' / '+target+' crew stages · Weeks start Monday, 00:00 IST</span></div>'+
+     '<p>Earn 1 point per city each week. Finish all three to earn 3, 2 or 1 bonus points for first, second or third. Ties share points.</p>'+
+     rows.map(p=>'<div class="lgPair"><span>'+(p.points?'#'+p.rank:'–')+'</span><b>'+esc(p.name)+(p.seat===d.me?' · You':'')+'</b><span>'+p.cities+'/12 stages</span><strong>'+p.points+' pts</strong></div>').join('')+
+     (prev.length?'<p>Last season · '+prev.map(p=>esc(p.name)).join(' &amp; ')+' · '+prev[0].points+' pts</p>':'')
+ }
  function champions(d){
    const list=[];
    for(let n=1;n<=8;n++){
@@ -2082,6 +2107,7 @@ const officeLeague=(()=>{
    if($('#leagueScores').dataset.revision!==sig){
      $('#leagueScores').dataset.revision=sig;
      $('#leagueScores').innerHTML=standings(d);
+     $('#leagueSeason').innerHTML=seasonBoard(d);
      $('#leagueRivals').innerHTML=rivals(d);
      $('#leagueTitles').innerHTML=champions(d)
    }
@@ -2097,7 +2123,7 @@ const officeLeague=(()=>{
        '<label class="lgField">League name<input id="leagueTitle" maxlength="28" placeholder="Friday Drivers" autocomplete="off"></label>')+
      '<label class="lgField">Your nickname<input id="leagueAlias" maxlength="18" placeholder="Driver name" autocomplete="off"></label>'+
      '<p>Anyone with the link can join. Up to 16 drivers can see your nickname and future City Cup bests. No live location or replays are shared.</p>'+
-     '<p class="note">Your membership is saved in this browser. Leaving deletes your league results. You can save five groups. Only one shares new times at a time.</p>'+
+     '<p class="note">Open the same invite while signed in to recover your crew and scores on another device. Leaving deletes your league results. You can save five groups. Only one shares new times at a time.</p>'+
      '<div role="status" id="leagueStatus"></div>'+
      btn(join?'lgJoin':'lgCreate',join?'Join & share future times':'Create & share future times',true)+
      btn(join?'lgNew':'lgCode',join?'Create a league':'I have an invite'))
@@ -2123,9 +2149,10 @@ const officeLeague=(()=>{
    try{
      const d=await call(join?'join':'create',joining,{name,title});
      const member={invite:joining.invite,token:joining.token,title:d.title,name:d.members.find(p=>p.seat===d.me).name,pending:[]};
-     if(ticket!==epoch||panel!=='league'||read()){void call('leave',member).catch(()=>{});return}
+     // Returning to an existing signed-in crew must never delete its scores on cancel.
+     if(ticket!==epoch||panel!=='league'||read())return;
      storage.set(key,member);
-     if(read()?.token!==member.token){void call('leave',member).catch(()=>{});return status('Enable browser storage and try again.')}
+     if(read()?.token!==member.token)return status('Enable browser storage and try the same invite again.');
      draft=null;invite='';clearLink();board(member,d)
    }catch(e){if(ticket===epoch)status(error(e))}
    finally{if(ticket===epoch)busy=false}
@@ -2140,6 +2167,7 @@ const officeLeague=(()=>{
      '<div class="lgButtons">'+btn('lgInvite',icon('linkIcon')+'Invite')+btn('lgLive','Live room')+'</div>'+
      '<input id="lgCopy" hidden readonly aria-label="League invite">'+
      '<p>Lowest three-city total wins on Monday at 00:00 IST. Green times lead each stage. Only the best run per city counts.</p>'+
+     '<details><summary>Crew season · Four weeks</summary><div id="leagueSeason"></div></details>'+
      '<details><summary>Switch or add a group</summary>'+shortcuts()+
        (other?'':btn('lgAdd','Save & add another group'))+'<p class="note">Adding a group pauses sharing here. You can switch back on this device.</p></details>'+
      '<details><summary>Head-to-head</summary><div id="leagueRivals"></div></details>'+
@@ -5784,7 +5812,7 @@ const crew59=(()=>{
      '<div class="crew59hero"><small>WEEKLY CHALLENGE · MONDAY RESET</small><b>'+(cities.size===3?'Three cities complete':cities.size+' / 3 cities')+'</b><p>Finish a live race in Bengaluru, Kolkata and Delhi. Pick a city below to host.</p><div class="crewCities">'+
      ['Bengaluru','Kolkata','Delhi'].map((city,j)=>btn('crewCity'+j,(cities.has(city)?'✓ ':'')+city)).join('')+'</div></div>'+
      '<div class="crewStats"><span><b>'+current.length+'</b>Finishes</span><span><b>'+current.filter(r=>r.rank===1).length+'</b>First places</span><span><b>'+current.filter(r=>r.rank<=3).length+'</b>Top three</span></div>'+
-     btn('league','Office league · Weekly standings',true)+
+     btn('league','Office league · Crew season',true)+
      '<div class="region">Your best ghosts</div>'+(laps||'<p>Finish a multiplayer race to record your first ghost. Send it to a friend or race it here.</p>')+
      '<p class="note">Up to eight recent setups on this device. Ghost times use driving time plus penalties. Live standings use the server clock.</p>'+
      '<label class="roomCarSelect">Race a friend’s ghost<input type="text" id="crewPaste" autocomplete="off" maxlength="1800" placeholder="Paste a shared ghost link"></label>'+

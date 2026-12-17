@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v87 · Save crew seats to signed-in accounts and score four-week seasons with joint podiums, crew progress and previous champions
+
 ## v86 · Expand private free-for-all grids to 12 drivers with distinct cars, pace bots, contact and series rematches
 
 ## v85 · Propagate hazard lights through the queue and help damaged vehicles edge clear before rejoining when safe

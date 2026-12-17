@@ -41,3 +41,7 @@
 #modal .leagueGroups>b{color:var(--lime);font-size:14px}
 #modal .leagueGroups .secondary{display:block;width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:9px 12px;font-size:16px}
 #modal .leagueGroups p{margin-bottom:0;color:#b4c4d6;font-size:12px}
+.lgSeason{padding:12px;border:1px solid #a9daf448;border-radius:10px;background:#142e3c}
+.lgSeason .lgPair{margin-bottom:5px}
+.lgSeason progress{display:block;accent-color:var(--lime);width:100%;height:12px}
+.lgSeason>span{color:#c2d5ee;display:block;font-size:12px;margin-top:6px}
