@@ -1,5 +1,39 @@
 # Highway Rush changelog
 
+## Rush 2.0 · v46–v51 · 17 December 2026
+
+[Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/)
+
+### v51 · First drive, City Stories and local food
+
+- A skippable 2.65-second intro frames your chosen car, city and road. A synthesized engine rises before the cut back to your driving view. Reduced motion, returning trips, daily events and multiplayer bypass the film.
+- On casual solo runs, turn and tap the brake above 43 km/h to slide. Straighten to collect charge. Tap Nitro or Space twice within the cyan window for a 1.18-second surge. Clean pass chains add charge.
+- On eligible straight sections, line up with the lime chevrons at 54 km/h or more. Clear landings recharge 18%. Blocked landings suppress takeoff. You can drive around each ramp.
+- Seven City Stories add timed drives, local dialogue and captioned radio cues alongside the 15 original missions.
+- A phone-friendly Food trail banner features @sahilk on Jsan and @lightroastguy on Fraction 9. Tap to open the sources and see the next mapped stop. The Bengaluru route from Indiranagar to Koramangala features both posts.
+
+### v50 · City passport and Story market
+
+- Finish drives to track city stats and earn reputation. Three daily goals reset at midnight in India. Complete the weekly City Cup for extra reputation. Choose bronze, silver and gold plate surrounds at 5, 24 and 60 points.
+- Four daily Story offers use game credits. Review the price and balance before buying. The garage keeps its separate reference prices. The A4, Compass and Octavia remain Story starters. Other modes allow the whole garage.
+
+### v49 · Office knockout
+
+- Four entrants race in two semifinal pairs. The winners qualify for a final. Watch the result, rematch or share a summary.
+- Save up to five groups on the device and revisit recent rivals. Match highlights use short text summaries.
+
+### v48 · City traffic
+
+- New school crossings, wet-road hazards, slower trucks and signalled overtakes. Kolkata bus departures and stop timing vary. Timed competitive events keep their own traffic rules.
+
+### v47 · Controls and feedback
+
+- Retuned steering response, brake travel, shifts, tyre sounds and collision feedback. The chase mirror reacts to nearby traffic and turn signals. Press Y or use Settings to change it.
+
+### v46 · Car detail and lighting
+
+- One detailed 3D style for all 15 cars. Updated lamps, damaged lenses, wheel motion, suspension, road reflections, headlight spill and street scenery.
+
 ## Rush 2.0 · v43–v45 · 16 December 2026
 
 [Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/)

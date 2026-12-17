@@ -123,6 +123,7 @@ const festival=(()=>{
     '<div class="festRules">'+rules(d).map(v=>'<span>'+v+'</span>').join('')+'</div>'+
     btn('festGo',icon('flag')+(best?'Replay':'Start')+(e.legs.length>1?' leg '+(k+1):' event'),true)+
     (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
+    (typeof cityStories==='undefined'?'':cityStories.shelf())+
     '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
     'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges stay in this browser.</p>');
    if(garage)$('#festCar').addEventListener('change',ev=>{

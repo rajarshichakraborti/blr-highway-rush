@@ -1,11 +1,11 @@
 'use strict';
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(v))}catch{}}};
+const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v))}catch{}}};
 // Keep personal controls independent of shared setups and race restores.
 // All entry points use the detailed car and road. GPU fallback is automatic.
 const visualStyle='3d';
-let hudStyle=storage.get('hudStyle','full');
+let hudStyle=storage.get('hudStyle','immersive');
 if(!['full','immersive'].includes(hudStyle))hudStyle='full';
 let steeringFeel=storage.get('steeringFeel','responsive');
 if(!['classic','responsive','quick'].includes(steeringFeel))steeringFeel='responsive';
@@ -153,8 +153,9 @@ function openPage(p){
     keys('Camera',touch?'Camera icon':'C')+keys('Horn',touch?'Horn button':'H')+
     (touch?'':keys('Pause','P or Esc')+keys('Paddles','Q / E')+keys('Repairs near a station','F'))+
     '<p>Easy handling helps you slow for traffic, bends and red lights. Boost overrides the assist. Release boost above 22 km/h to recharge.</p>'+
+    '<details open><summary>Quick Drive and solo sprints</summary><p>Tap Nitro twice while the cyan strip is lit, or double-tap Space. Above 43 km/h, turn and tap the brake, then straighten to collect charge. Take a clear lime ramp at 54 km/h or faster for a jump. Land for 18% charge.</p><p>Press Y to switch the chase mirror or change it in Settings.</p></details>'+
     '<details><summary>Races and rewards</summary><p>In Gate Rush, tap the accelerator once. Pass a cyan gate and tap Boost or Space when Perfect appears. Brake as you turn and straighten to finish a drift.</p><p>Try Story for deliveries and car unlocks. Race friends live in Multiplayer or compare weekly City Cup runs in Office League. Your level badge shows your next reward.</p><p>Three clean solo overtakes recharge 35% of your boost. Save a time at Darshini, or pause a solo drive to replay a moment in Photo mode.</p></details>'+
-    '<p class="note">Highway Rush · v45</p>'+btn('close','Got it',true))
+    '<p class="note">Highway Rush · v51</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times',(typeof timeLog==='undefined'?'':timeLog.history())+'<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
     const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('leaderboard','Daily leaderboard')+btn('close','Back to garage',true))
@@ -175,6 +176,9 @@ function openPage(p){
 }
 function dismiss(){if(typeof rushHighlights!=='undefined')rushHighlights.stop();if(panel==='engine')engineRoom.stop();if(modal.open)modal.close();panel='';if(typeof welcome!=='undefined')welcome.syncOptions()}
 function back(){
+ if(panel==='passport'){driverProfile.open();return}
+ if(panel==='marketReview'){career.market();return}
+ if(panel==='market'){openPage('jobs');return}
  if(panel==='driver'){
    if(new URL(window.location.href).searchParams.get('play')==='driver')history.replaceState(null,'',location.pathname);
    dismiss();welcome.show(true);return
@@ -191,6 +195,8 @@ function command(action){
  if(typeof driverProfile!=='undefined'&&driverProfile.action(action))return;
  if(typeof officeLeague!=='undefined'&&officeLeague.action(action))return;
  if(typeof festival!=='undefined'&&festival.action(action))return;
+ if(typeof cityStories!=='undefined'&&cityStories.action(action))return;
+ if(typeof cityPassport!=='undefined'&&cityPassport.action(action))return;
  if(typeof career!=='undefined'&&career.action(action))return;
  if(typeof roadSim!=='undefined'&&roadSim.action(action))return;
  if(action==='radioToggle'){rushRadio.control('play');return}
@@ -292,6 +298,10 @@ const gyroSteering=(()=>{
    const a=orientation(),r=a*Math.PI/180;
    const tilt=e.gamma*Math.cos(r)+e.beta*Math.sin(r);
    if(neutral===null||angle!==a){neutral=tilt;angle=a;axis=0;last=clock();return}
+   if(typeof tiltResponse==='function'){
+     const point=tiltResponse(tilt,neutral,axis,sensitivity,(clock()-last)/1000);
+     neutral=point.neutral;axis=point.axis;last=clock();return
+   }
    const delta=((tilt-neutral+540)%360)-180;
    const magnitude=Math.max(0,(Math.abs(delta)-2)/(26/sensitivity));
    const next=Math.sign(delta)*clamp(magnitude,0,1);
@@ -387,6 +397,7 @@ window.addEventListener('keydown',e=>{
    return
  }
  const key=e.code;
+ if(!modal.open&&typeof startFilm!=='undefined'&&startFilm.key(key)){e.preventDefault();return}
  if(key==='KeyX'&&g&&(!modal.open||panel==='pause')&&typeof driverTalk!=='undefined'){
    e.preventDefault();if(!e.repeat)command('resetSlang');return
  }
@@ -402,6 +413,7 @@ window.addEventListener('keydown',e=>{
    return
  }
  if(mode!=='drive'&&mode!=='count')return;
+ if(key==='KeyY'&&typeof chaseMirror!=='undefined'){e.preventDefault();if(!e.repeat)chaseMirror.cycle();return}
  if(['KeyQ','KeyE','KeyV','KeyZ','KeyT'].includes(key)){e.preventDefault();if(!e.repeat)command(({KeyQ:'gearDown',KeyE:'gearUp',KeyV:'wipers',KeyZ:'turnL',KeyT:'turnR'})[key]);return}
  if(['KeyM','KeyC','Tab'].includes(key)){e.preventDefault();if(!e.repeat)command(({KeyM:'driveMode',KeyC:'camera',Tab:'map'})[key]);return}
  if(key==='KeyB'){e.preventDefault();if(!e.repeat&&typeof driverTalk!=='undefined')command('slang');return}
@@ -420,6 +432,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',()=>pause());
 window.addEventListener('resize',()=>{if(mode==='home'){revealCar();if(['grid','online'].includes(panel))grid.paint()}else if(g){resizeWorld();if(typeof drivePhoto!=='undefined'&&drivePhoto.active())drivePhoto.paint();else drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
 function start(saved=null,tharRun=false){
+ const skipFilm=!!saved||!!g&&mode!=='home';
+ if(typeof startFilm!=='undefined')startFilm.end();
  const quick=typeof welcome!=='undefined'&&welcome.consumeQuick?.();
  if(typeof roadSim!=='undefined')roadSim.restore(g);
  if(typeof career!=='undefined'&&missionOf(selectedRoute())&&!career.owns(cars[ci])&&!commute.loaner?.()&&!duel.loaner?.()){mode='home';career.unlock();return}
@@ -459,7 +473,11 @@ function start(saved=null,tharRun=false){
  g.physicsCarry=0;
  if(typeof cleanRun!=='undefined')cleanRun.start(g);
  if(typeof encore!=='undefined')encore.start(g,saved);
- prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();if(sound.enabled&&sound.ctx&&sound.pack!=='factory')engineBanks.load(sound.ctx,sound.pack);sound.tick(430,.21);drawFrame(g);updateHUD();requestLoop()
+ if(typeof rushRide!=='undefined')rushRide.setup(g);
+ if(g.rushRide&&typeof rushJump!=='undefined')rushJump.setup(g);
+ prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();if(sound.enabled&&sound.ctx&&sound.pack!=='factory')engineBanks.load(sound.ctx,sound.pack);sound.tick(430,.21);drawFrame(g);updateHUD();
+ if(typeof startFilm!=='undefined')startFilm.begin(g,skipFilm);
+ requestLoop()
 }
 let timerFrame=0;
 // A visible embedded browser may deliver animation frames at a very low rate.
@@ -474,12 +492,13 @@ function queueLoop(){
   },34)
 }
 function pause(next='pause'){
+ if(typeof startFilm!=='undefined')startFilm.end();
  if(g?.arcade&&typeof rushTrack!=='undefined')rushTrack.stop();
  release();if(!['drive','count'].includes(mode))return;
  stopLoop();saveTrip();mode='paused';sound.drive();openPage(next)
 }
 function resume(){dismiss();if(g)g.readAt=-Infinity;document.activeElement?.blur();mode=g.wait>0?'count':'drive';requestLoop()}
-function quit(){if(g?.arcade)gateRush.stop();if(typeof cityWeather!=='undefined')cityWeather.stop();if(typeof roadSim!=='undefined')roadSim.restore(g);if(g?.tharRun)pursuit.restore();if(g?.multi)duel.leave();if(g?.daily)commute.restore();if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';if(typeof roadWorld!=='undefined')roadWorld.release();sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
+function quit(){if(typeof startFilm!=='undefined')startFilm.end();if(g?.arcade)gateRush.stop();if(typeof cityWeather!=='undefined')cityWeather.stop();if(typeof cityStories!=='undefined')cityStories.restore();if(typeof roadSim!=='undefined')roadSim.restore(g);if(g?.tharRun)pursuit.restore();if(g?.multi)duel.leave();if(g?.daily)commute.restore();if(mode==='paused')saveTrip();release();dismiss();stopLoop();mode='home';if(typeof roadWorld!=='undefined')roadWorld.release();sound.drive();$('#home').hidden=false;$('#race').hidden=true;showRoute(ri);revealCar();g=null}
 function finish(){
  mode='done';
  if(typeof driverProfile!=='undefined')driverProfile.finish(g);
@@ -499,7 +518,7 @@ function message(s,style='',duration=1.05){
 }
 function impact(f,quiet=false){
  if(typeof rushRadio!=='undefined')rushRadio.duck?.();
- g.flash=.34;g.inv=1;g.hits++;if(window.matchMedia?.('(pointer: coarse)').matches&&typeof rushFeel!=='undefined')rushFeel.pulse('impact');g.v=Math.max(5,g.v*f);g.boost=false;
+ g.flash=.34;g.inv=1;g.hits++;if(window.matchMedia?.('(pointer: coarse)').matches&&typeof rushFeel!=='undefined')rushFeel.pulse('impact',Math.min(1,Math.max(0,g.v*(1-f)/65)));g.v=Math.max(5,g.v*f);g.boost=false;
  if(!quiet)sound.tick(110,.34,'sawtooth',.5,22);message(g.mission||g.daily||g.multi?'Contact  +3 s':'Contact','hit',.68)
 }
 const boostRules={rechargeSpeed:22,perSecond:.024,restart:.13};
@@ -515,12 +534,14 @@ function simulate(dt){
  g.awaitThrottle=false;g.time+=dt;if(typeof roadSim!=='undefined')roadSim.step(g,dt);g.flash=Math.max(0,g.flash-dt);g.inv=Math.max(0,g.inv-dt);g.message-=dt;
  if(g.message<=0)$('#callout').hidden=true;
  g.brake=held('brake');
- const perfect=!!g.arcade&&gateRush.boost(g,held('boost'));
- const boost=(held('boost')||perfect)&&!g.service?.duration&&!g.motorState?.hot&&!g.brake&&!g.empty&&g.charge>0;
+ const ride=!!g.rushRide&&typeof rushRide!=='undefined';
+ const surge=ride&&rushRide.nitro(g,dt,held('boost'));
+ const perfect=surge||!!g.arcade&&gateRush.boost(g,held('boost'));
+ const boost=(held('boost')||perfect)&&!g.service?.duration&&!g.motorState?.hot&&!g.brake&&(surge||!g.empty&&g.charge>0);
  if(boost&&!g.boost)sound.tick(115,.38,'triangle',.4,790);
  g.boost=boost;
  if(g.boost&&!perfect){g.charge=Math.max(0,g.charge-dt*.225);if(!g.charge)g.empty=true}
- else if(g.v>boostRules.rechargeSpeed)g.charge=Math.min(1,g.charge+dt*boostRules.perSecond);
+ else if(!surge&&g.v>boostRules.rechargeSpeed)g.charge=Math.min(1,g.charge+dt*boostRules.perSecond);
  if(!held('boost')&&g.charge>boostRules.restart)g.empty=false;
  const profile=driveModes[prefs.drive],ratio=g.v/p.top;
  const pedal=held('gas')||boost||prefs.autoGas||!!g.arcade;
@@ -535,6 +556,10 @@ function simulate(dt){
  if((g.a4Sim||g.roadSim)&&typeof a4Traction==='function')accel=a4Traction(g,accel,dt);
  const grade=g.path.y[Math.floor(g.dist)+1]-g.path.y[Math.floor(g.dist)];
  if(!g.brake&&g.v>5)accel-=grade*26;
+ // A short traction kick rewards a clean drift exit or landing. Driver
+ // braking, assistance, service limits and normal speed caps take priority.
+ if(ride&&g.rushRide.kick>0&&!boost&&!g.brake&&!g.service?.duration&&g.v<target)
+   accel+=22*Math.min(1,g.rushRide.kick/.13);
  if(g.assist&&!g.brake&&!boost)accel=assistDriver(g,accel);
  else g.assistBraking=false;
  g.v=clamp(g.v+accel*dt,0,Math.max(g.v>target?g.v:target,0));
@@ -558,10 +583,12 @@ function simulate(dt){
  }else if(Math.abs(g.x)<wall-.09)g.wall=false;
  if(!g.counted&&g.v>0){g.counted=true;activity.send('plays',g.car.id,g.daily?.cup?(g.daily.retry?'retry':'start'):'')}
  const prev=g.dist;g.peak=Math.max(g.peak,g.v);g.dist+=g.v*dt/3.6;
+ if(ride&&typeof rushJump!=='undefined'&&rushJump.step(g,dt,prev)?.landed)rushRide.landing(g);
  if(g.jam)jamTick(g,dt);else moveTraffic(g,dt);if(!g.jam&&typeof streetTick==='function')streetTick(g,dt);surfaceTick(g,prev,dt);if(g.multi)duel.step(g,dt);else moveRival(g,dt,prev);checkLight(g,prev);
  if(typeof timeLog!=='undefined')timeLog.step(g,prev,dt);
  if(g.daily?.event)festival.step(g,prev);
  if(g.arcade)gateRush.step(g,prev,dt);
+ if(ride)rushRide.progress(g);
  if(typeof passChain!=='undefined')passChain.step(g);
  if(g.pursuit)pursuit.tick(g,dt);
  if(typeof cleanRun!=='undefined')cleanRun.step(g,dt);
@@ -569,7 +596,7 @@ function simulate(dt){
  if(g.tharRun&&!g.pursuit)return true;
  if(g.service)repairService.step(g,dt);
  // Sample the tyre paths by distance so marks cannot grow while stopped.
- if(Math.abs(g.drift)>.16&&g.dist-prev>0){
+ if(!g.rushRide?.airborne&&Math.abs(g.drift)>.16&&g.dist-prev>0){
    const marks=g.skids??=[],last=marks.at(-1);
    if(!last||g.dist-last.z>.31){
      marks.push({z:g.dist,x:g.x-.66*g.yaw,strength:Math.abs(g.drift)});
@@ -602,6 +629,7 @@ function simulate(dt){
 const boostButton=$('#controls [data-control=boost]'),boostLabel=$('#controls [data-control=boost] span');
 function updateHUD(){
  if(typeof firstDrive!=='undefined')firstDrive.sync(g);
+ if(typeof chaseMirror!=='undefined')chaseMirror.hud(g);
  if(Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
  driveConditions(g);if(g.daily){commute.hud(g);if(g.daily.event)festival.hud(g)}else if(!g.multi)rivalHUD(g);missionHUD();if(typeof cleanRun!=='undefined')cleanRun.hud(g);signalHUD(g);gripHUD(g);surfaceHUD(g);if(g.jam)jamHUD(g);else if($('#jamCue'))$('#jamCue').hidden=true;
  if(typeof driverTalk!=='undefined')driverTalk.hud(g);
@@ -634,6 +662,7 @@ function updateHUD(){
    boostButton.classList.toggle('waiting',!!hint);
    boostButton.setAttribute('aria-label',hint?'Speed mode · '+hint.replace('\n',' '):'Speed mode')
  }
+ if(typeof rushRide!=='undefined')rushRide.hud(g);
  if(g.wait<=0){
   const j=g.checkpoint+1;
   const hits=g.pursuit?.hits??g.chaseResult?.hits??0;
@@ -660,7 +689,8 @@ function loop(t){
  if(!['count','drive'].includes(mode))return;
  let done=false;
  if(mode==='count'){
-   const old=Math.ceil(g.wait/.8);if(g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait=g.multi?duel.delay():g.wait-dt;
+   const filming=typeof startFilm!=='undefined'&&startFilm.frame(g);
+   const old=Math.ceil(g.wait/.8);if(!filming&&g.sprite.naturalWidth&&g.sky.naturalWidth)g.wait=g.multi?duel.delay():g.wait-dt;
    if(g.wait<=0){$('#race').classList.remove('ready45');mode='drive';g.repaint=true;message('GO!','count go',.52);sound.tick(880,.38);if(g.arcade)rushTrack.cue(g,'start')}
    else if(g.multi){$('#callout').textContent=Math.ceil(g.wait)}
    else if(old!==Math.ceil(g.wait/.8)){$('#callout').textContent=Math.ceil(g.wait/.8);sound.tick(430,.2)}
@@ -704,6 +734,10 @@ if(typeof commute!=='undefined'){
  else if(['banter','thar'].includes(launch.get('play'))&&typeof driverTalk!=='undefined')driverTalk.open();
  else if(!fromSetup&&['drop','pickup','sapa','breakfast','bar','friend','concert'].includes(launch.get('play')))setJob(launch.get('play'));
  else if(launch.get('play')==='darshini'&&typeof pitStop!=='undefined')pitStop.open();
+ else if(launch.get('play')==='stories'&&typeof cityStories!=='undefined')cityStories.open();
+ else if(launch.get('play')==='market'&&typeof career!=='undefined')career.market();
+ else if(launch.get('play')==='passport'&&typeof cityPassport!=='undefined')cityPassport.open();
+ else if(launch.get('play')==='bites'&&typeof foodTrail!=='undefined')foodTrail.open(runRoute(routes.findIndex(r=>r.id==='sol55'),false));
  else if(launch.get('play')==='missions')openPage('jobs');
  else if(launch.get('play')==='coffee'&&typeof foodTrail!=='undefined')foodTrail.openCoffee();
  else if(launch.get('play')==='food'&&typeof foodTrail!=='undefined')foodTrail.open();

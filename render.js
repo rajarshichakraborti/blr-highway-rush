@@ -517,6 +517,8 @@ const laneLife=(()=>{
 })();
 function visibleItems(g,near,far,depth=false,chase=false){
  let items=[];
+ if(!depth&&g.rushRide?.ramps)for(const r of g.rushRide.ramps)
+   if(r.z+8>near&&r.z-33<far)items.push({jump:r,z:Math.max(near+.01,r.z-33),x:r.x});
  for(const k of g.blocks.keys())if(k<Math.floor(near/120)||k>Math.floor(far/120))g.blocks.delete(k);
  for(let k=Math.max(0,Math.floor(near/120));k<=Math.floor(far/120);k++){
   if(!g.blocks.has(k)){
@@ -689,6 +691,7 @@ function place(g,o,p,project){
  if(!img?.width)return;
  const sw=(o.w||widths[o.type])*p.u,sh=sw*img.height/img.width*(o.squash||1);
  let y=(o.type||o.road?p.y:p.ground)-(o.rise||0)*p.u;
+ if(o.type&&g.rushRide?.ramps?.length)y-=rushJump.support(g,o.z,o.x)*p.u;
  const extent=sw*.5+sh*Math.abs(o.lean||0);
  if(y<0)return;
  // A long vehicle may still fill the outer edge once the rear moves offscreen.
@@ -1037,6 +1040,18 @@ function drawFrame(g){
  if(typeof roadWorld!=='undefined'&&roadWorld.draw(g))return;
  drawClassic(g)
 }
+// Clip each ramp face to the near plane so the cockpit can cross the lip
+// without stretching the last few metres of paint across the windshield.
+function paintRamp(r,near,project){
+ for(const f of r.panels){
+   if(f.b<=near)continue;
+   const z=Math.max(near,f.a),t=(z-f.a)/(f.b-f.a);
+   const a=project(z),b=project(f.b),x=f.x+t*(f.X-f.x),half=f.w*.5;
+   const y=a.y-a.u*(f.y+t*(f.Y-f.y)),Y=b.y-b.u*f.Y;
+   quad(a.x+(x-half)*a.u,y,b.x+(f.X-half)*b.u,Y,
+     b.x+(f.X+half)*b.u,f.wall?b.y:Y,a.x+(x+half)*a.u,f.wall?a.y:y,f.css)
+ }
+}
 function drawClassic(g){
  const c=ctx,w=W,h=H,d=g.dist,idx=Math.floor(d),path=g.path,route=g.route,R=g.half;
  const aspect=w/h,portrait=aspect<1,rural=route.theme==='country',local=route.theme==='local',urban=route.urban,night=g.night;
@@ -1051,6 +1066,7 @@ function drawClassic(g){
  const F=Math.min(w*(cabin?.87:1.03),h*(cabin?1.04:1.16))*(1-feel.gain*(.105*speed+surge*.065+pitch*.016)-feel.zoom);
  const foot=h*((portrait?.737:.81)+pitch*.011),hor=h*(pitch*.017+feel.pitch*.47)+h*(cabin?(portrait?.43:.39):portrait?.385:.363)+shake;
  const seat=g.car.id.startsWith('compass')?1.66:g.car.id==='macan'?1.68:g.car.id==='cayenne'?1.82:g.car.id.startsWith('q')?1.8:1.48;
+ const lift=g.rushRide?.height||0,follow=lift*(cabin||!feel.gain?1:.68);
  const camera=(cabin?seat:portrait?clamp(1.96/aspect,3.48,5.9):3.08)+(ride?ride.heave:0)+feel.heave;
  const yaw=g.yaw||0,look=yaw*(cabin?.58:.14);
  const back=cabin?1.45:F*camera/(foot-hor),camX=(cabin?g.x+.2:g.x*(portrait?.88:.68)-yaw*.85)-g.vx*.028+feel.pan,dir=path.heading[idx];
@@ -1062,7 +1078,7 @@ function drawClassic(g){
   const dy=m>0?path.y[k]+(path.y[k+1]-path.y[k])*u-baseY:0;
   const dx=m>0?path.x[k]+path.heading[k]*u-baseX-(dir+look)*m:0;
   const elev=path.elev[k]+(path.elev[k+1]-path.elev[k])*u;
-  const y=hor+(camera-dy+slope*Math.max(0,m))*s;
+  const y=hor+(camera+follow-dy+slope*Math.max(0,m))*s;
   return {z,x:w*.5+(dx-camX)*s,y,u:s,ground:y+elev*s,elev}
  }
  c.save();
@@ -1148,6 +1164,16 @@ function drawClassic(g){
     if(!detailed&&!local&&seq%9===0){c.fillStyle='#ffe895';c.fillRect(a.x+n*(half-.14)*a.u,a.y,a.u*.11,a.u*.038)}
    }
    if(detailed&&!local&&seq%6===0&&a.z>near+.2)cinema.studs(c,g,a,project,half,day,feel.gain);
+   if(g.streetZones)for(const zone of g.streetZones){
+    const m=(a.z+b.z)*.5-zone.z;
+    if(zone.kind==='school'&&Math.abs(m)<1.85){
+      for(let x=-R+.79;x<R-.52;x+=.86)strip(a,b,x-.22,x+.22,paint)
+    }else if(zone.kind==='water'&&(prefs.rain||g.wetness>.25)&&a.z<zone.end&&b.z>zone.start){
+      const span=1.4*Math.sqrt(Math.max(0,1-(2*m/(zone.end-zone.start))**2));
+      strip(a,b,zone.x-span,zone.x+span,night?'#89b6e27a':'#9bb9ccb3');
+      strip(a,b,zone.x-span,zone.x-.81*span,'#e8fcff98')
+    }
+   }
    if(g.arrival&&typeof missionRoadPaint==='function')missionRoadPaint(g,a,b,seq);
    // Worn wheel paths and retroreflective studs taper into the distance.
    if(a.z<d+49){
@@ -1173,7 +1199,8 @@ function drawClassic(g){
    const o=items[ix--],p=project(o.z),fade=clamp((o.z-d-110)/155,0,1);
    c.globalAlpha=1-fade*fade;
    if(!cabin&&o.type&&o.z<d)c.globalAlpha*=clamp((o.z-near)/(back*.35),0,1);
-   if(o.arch)rushArches.classic(c,g,o,p,project);
+   if(o.jump)paintRamp(o.jump,near,project);
+   else if(o.arch)rushArches.classic(c,g,o,p,project);
    else if(o.hole)paintHole(c,p,o);
    else if(o.stopLine)strip(p,project(o.z+.5),-R+.49,R-.49,paint);
    else place(g,o,p,project);
@@ -1241,11 +1268,11 @@ function drawClassic(g){
  c.fillStyle=shade;c.fillRect(0,0,w,h);
  const p=project(d),car=g.sprite,cw=p.u*g.car.width*(1.04-.09*surge),ch=cw*(car.naturalHeight/(car.naturalWidth||1));
  if(!cabin&&car.naturalWidth){
-   const carX=p.x+g.x*p.u,carY=foot+feel.gain*Math.sin(d*.54)*speed*.0012*h+shake*.38-feel.heave*p.u*.62;
+   const carX=p.x+g.x*p.u,carY=foot+(follow-lift)*p.u+feel.gain*Math.sin(d*.54)*speed*.0012*h+shake*.38-feel.heave*p.u*.62;
    const detailedBody=prefs.carLook==='detail'&&typeof carProfile!=='undefined'&&carProfile.rear;
    if(film&&!detailedBody)cinema.contact(c,g,car,carX,p.y,cw,ch,day,cast,detailed);
    c.save();c.translate(carX,carY);
-   if(!film&&!detailedBody){
+   if(!film&&!detailedBody&&lift<.05){
    c.save();c.scale(1,.22);const halo=c.createRadialGradient(0,-cw*.14,cw*.15,0,-cw*.14,cw*.68);
    halo.addColorStop(0,'#06070af2');halo.addColorStop(.57,'#060709cd');halo.addColorStop(1,'#00000000');
    c.fillStyle=halo;c.fillRect(-cw,-cw,cw*2,cw*2);c.restore();
@@ -1259,7 +1286,7 @@ function drawClassic(g){
      carProfile.rear(c,g,car,cw,ch,day,speed,anchors,renderScale>.72,roofOffset)
    }else{
      contactLight(c,g,cw,ch,anchors[0]);
-     tyreWake(c,g,cw,ch,speed);
+     if(lift<.05)tyreWake(c,g,cw,ch,speed);
      if(g.damage?.total>0)damageArt.steam(c,g,cw,ch);
      if(renderScale>.72)bodyLight(c,g,car,cw,ch,cast);
      else c.drawImage(car,-cw/2,-ch,cw,ch);
@@ -1276,7 +1303,7 @@ function drawClassic(g){
      }
    }
    c.restore();
-   if(typeof rushFeel!=='undefined')rushFeel.tyre(c,g,carX,carY,cw,prefs.rain,renderScale>.78)
+   if(lift<.05&&typeof rushFeel!=='undefined')rushFeel.tyre(c,g,carX,carY,cw,prefs.rain,renderScale>.78)
  }
  if(film)cinema.finish(c,g,w,h,day,renderScale);
  if(g.liveWeather&&typeof cityWeather!=='undefined')cityWeather.atmosphere(c,g,w,h,hor);

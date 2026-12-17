@@ -1,6 +1,6 @@
 # Highway Rush · Rush 2.0
 
-**v45** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions
+**v51** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
 
 [Play now](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Live race](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [City Cup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cup) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league) · [Changelog](CHANGELOG.md)
 
@@ -10,12 +10,24 @@ Every mode uses one detailed 3D style. [Drive the Audi A4 in Salt Lake at night]
 
 [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/) · [Original promotional artwork](release/a4-photo.jpg)
 
+## What to try in v51
+
+Choose **Quick Drive**. A short camera move introduces your car and route. Tap Skip or hold W to get to the countdown. The clock waits for the throttle.
+
+- **Drift** above 43 km/h. Turn, tap the brake and straighten to bank charge.
+- **Surge** by tapping Nitro or Space twice. The second tap has to land during the cyan strip.
+- **Jump** by taking a clear lime ramp at 54 km/h or faster. A clean landing returns 18% charge.
+- **Find a stop** in the [Food trail](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=bites). The two posts link to their authors on X.
+- [Play seven City Stories](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stories), [check your passport](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=passport) or [browse four daily Story offers](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=market). Your progress is saved in this browser on this host.
+
+The new stunts are available in casual solo sprints. Daily competitions, missions, multiplayer, bot races, traffic jams and long drives keep their own rules.
+
 ## Pick a drive
 
 | If you have… | Try… |
 | --- | --- |
 | A minute | **Gate Rush**. Pass through 12 gates, time your boost and challenge a friend to beat your score. |
-| Two to four people online now | **Multiplayer**. Share one room link, choose individual cars and press Ready. Race individually or play 2v2. The host can fill vacant seats with bots. |
+| Two to four people online now | **Multiplayer**. Share one room link, choose individual cars and press Ready. Race individually, play 2v2 or run a four-seat knockout. The host can fill vacant seats with bots. |
 | An office group on different schedules | **Office League**. Invite up to 16 drivers. Join before racing the three City Cup stages so new times count automatically. |
 | A longer drive | [Events](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=events) includes the three-stage Great Indian Road Trip. Story starts with an Audi A4, Jeep Compass diesel and Škoda Octavia. Earn credits for the rest of the garage. |
 

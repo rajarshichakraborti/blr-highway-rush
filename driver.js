@@ -26,6 +26,10 @@ const driverProfile=(()=>{
    const d=read(),km=Math.min(4,Math.floor(run.route.length/1000)),clean=!run.hits&&!run.reds;
    const xp=30+10*km+(clean?20:0)+(run.arcade?Math.min(30,2*run.arcade.hits+3*run.arcade.perfect):0);
    run.driverGain={before:d.lv,xp,clean};
+   if(typeof cityPassport!=='undefined'){
+     run.passportRain=typeof prefs!=='undefined'&&!!prefs.rain;
+     cityPassport.finish(run)
+   }
    d.xp+=xp;d.finishes++;d.metres+=Math.round(run.route.length);if(clean)d.clean++;
    save(d)
  }
@@ -39,7 +43,7 @@ const driverProfile=(()=>{
    const gain=run?.driverGain;if(!gain)return '';
    const d=read(),unlock=rewards.find(([n])=>gain.before<n&&d.lv>=n);
    const award=unlock?'Unlocked · '+unlock[1]:d.lv>gain.before?'Level up':d.lv===50?'City Legend':(100-d.xp%100)+' XP to level '+(d.lv+1);
-   return '<div class="dpAward"><b>+'+gain.xp+' XP</b><span>Lv '+d.lv+' · '+award+'</span></div>'
+   return (run.passportNotice||'')+'<div class="dpAward"><b>+'+gain.xp+' XP</b><span>Lv '+d.lv+' · '+award+'</span></div>'
  }
  function sync(){
    if(typeof document==='undefined')return;
@@ -102,7 +106,7 @@ const driverProfile=(()=>{
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
     '<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>'+
-    (edit?editor(d):progress(d))+btn('close',edit?'Cancel':'Done'));
+    (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{
        const now=form(read());
@@ -230,6 +234,13 @@ const driverProfile=(()=>{
      const sport=specs(run.car,1);
      run.stats={...sport,accel:sport.accel*1.04,map:{...sport.map,brand:'Club',kind:'club'}};
      run.clubTune=true
+   }
+   if(typeof cityPassport!=='undefined'){
+     const trim=cityPassport.read().plate;
+     if(trim!=='factory'){
+       run.vanity=trim;
+       run.vanityBox=fit[run.car.sprite||run.car.id]?.[4]
+     }
    }
    rear(run,d)
  }

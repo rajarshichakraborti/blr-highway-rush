@@ -1665,7 +1665,13 @@ const rushCar = (() => {
     const prisms=[-1,1].map(()=>frontMat(0x9d1420,.112,.18,{name:'Red reflector',emissive:0x460005}));
     const centreStop=lit(0x370709,{name:'Centre stop',toneMapped:false});
     const roundel=lit(0x1667ad,{name:"Enamel"});
-    const beam=lit(0xe1fbff,{name:'Running lights',toneMapped:false});
+    const beams=[-1,1].map(()=>lit(0xe1fbff,{name:'Running lights',toneMapped:false}));
+    const signals=[-1,1].map(()=>lit(0xffac18,{name:'Amber repeater',toneMapped:false,visible:false}));
+    const cracks=[-1,1].map(()=>frontMat(0x190e12,.83,.06,{name:'Broken lens',visible:false}));
+    const headCracks=[-1,1].map(()=>frontMat(0x171f2a,.77,.12,{name:'Damaged projector',visible:false}));
+    const frame=frontMat(0x414750,.21,.65,{name:'Plate surround',emissive:0x050608});
+    const finishes={bronze:0xd27b45,silver:0xe2efff,gold:0xffbe36};
+    const tailOutput=[1,1],frontOutput=[1,1];
     function canvasMap(w,h,draw){
       const canvas=document.createElement('canvas');
       canvas.width=w; canvas.height=h;
@@ -1730,13 +1736,19 @@ const rushCar = (() => {
       const angle=(g.dist||0)*.009+(g.x||0)*.082+(g.yaw||0)*1.4;
       for(const m of reflective){
         if(m.envMap!==env){m.envMap=env;m.needsUpdate=true}
-        m.envMapRotation.y=angle;
-        m.envMapIntensity=strength*(m===backGlass?(suv?1.42:1.22):m===windowGlass?1.34:m===chrome?1.18:1.02);
+        // Close kerbside reflections cross the glass faster than the sky
+        // reflected by the bonnet. Use distance so replay and live agree.
+        const glass=m===backGlass||m===windowGlass;
+        m.envMapRotation.y=angle+(glass?.135*sin((g.dist||0)*.077):0);
+        m.envMapRotation.x=body.rotation.x*1.7;
+        m.envMapRotation.z=body.rotation.z*1.7;
+        const gain=m===backGlass?(suv?1.42:1.22):m===windowGlass?1.34:m===chrome?1.18:1.02;
+        m.envMapIntensity=strength*gain*(1+wet*(glass?.13:.21));
       }
       coat.clearcoatRoughness=(dark?.107:.129)-.039*wet;
       backGlass.roughness=.086+.04*wet;
     }
-    const reflective=[coat,chrome,backGlass,windowGlass];
+    const reflective=[coat,chrome,backGlass,windowGlass,frame];
     // Project the retained rear artwork onto the actual panel and glass
     // meshes. Each model has its own UV landmarks. The tyres, roof, deck,
     // suspension and flanks remain independent pieces in the depth buffer.
@@ -1846,7 +1858,7 @@ const rushCar = (() => {
     const stations=[-L], wheelBay=[];
     const cuts=[-L,-axle-.368,-axle+.368,axle-.368,axle+.368,L];
     for(let i=0;i<5;i++){
-      const count=i%2?30:21;
+      const count=i%2?30:19;
       for(let j=1;j<=count;j++){
         stations.push(mix(cuts[i],cuts[i+1],i%2?(1-cos(pi*j/count))*.5:j/count));
         wheelBay.push(i%2);
@@ -1997,6 +2009,7 @@ const rushCar = (() => {
       }
       patch(windowGlass,16,2,(u,v)=>[s*(.948+.101*cos(u*tau)*v),.99+.053*sin(u*tau)*v,-.608-.014*v*v]);
       patch(chrome,12,1,(u,v)=>[s*(.959+.108*cos(u*pi)),.979+.008*v,-.715-.102*sin(u*pi)]);
+      patch(signals[s>0?1:0],12,1,(u,v)=>[s*(.951+.12*cos((u-.24)*2.1)),.976+.015*v,-.713-.108*sin((u-.24)*2.1)]);
     }
     // The estate has a real spoiler lip, dark underside, stop light and
     // articulated wiper. Saloons have their lamp inside the glass header.
@@ -2052,7 +2065,7 @@ const rushCar = (() => {
         return [s*(u-.5)*(w/sx-.004*pow(2*v-1,8)),y,s*((s>0?2.329:2.376)+d)];
       };
       patch(black,8,4,plane(.552,.134/sy,0));
-      patch(chrome,8,4,plane(.532,.12/sy,.003));
+      patch(frame,8,4,plane(.559,.15/sy,.003));
       patch(tag,8,4,plane(.521,.112/sy,.006));
       for(const x of [-1,1])patch(black,4,1,(u,v)=>[x*.275/sx,y0+(u-.5)*.134/sy,s*((s>0?2.329:2.376)-.038*v)]);
     }
@@ -2171,7 +2184,7 @@ const rushCar = (() => {
     const lightStart=macan?.325:porsche?.377:bmw?.28:city?.319:skoda?.482:benz?.458:jeep?.427:q7?.391:a4?.419:.403;
     const lightEnd=jeep?.995:skoda?.907:benz?.976:suv?.914:.943;
     for(const s of [-1,1]){
-      const lamp=tails[s>0?1:0],lens=prisms[s>0?1:0];
+      const side=s>0?1:0, lamp=tails[side],lens=prisms[side],beam=beams[side],signal=signals[side];
       const wrap=(x,y,d=0)=>{
         if(x<=span(L))return end(1,s*x,y,d);
         const z=L-(x-span(L))*2.22;
@@ -2192,7 +2205,18 @@ const rushCar = (() => {
       const strip=(mat,fn,u1,u2,v1,v2,w,d,steps=21)=>{
         patch(mat,steps,1,(u,v)=>fn(mix(u1,u2,u),mix(v1,v2,u)+(v-.5)*w,d));
       };
+      function fracture(mat,surface){
+        for(const [a,b,c,d] of [[.38,.57,.26,.51],[.57,.63,.51,.31],[.63,.73,.31,.086],
+           [.57,.64,.51,.79],[.64,.77,.79,.91],[.57,.84,.51,.63],[.49,.38,.41,.82]]){
+          strip(mat,surface,a,b,c,d,.046,.042,5);
+        }
+        patch(mat,10,1,(u,v)=>surface(.57+.06*v*cos(u*tau),.51+.19*v*sin(u*tau),.043));
+      }
       if(!finish){
+      // Three amber light guides follow the curvature of the boot and
+      // wing. Fractures sit above the optics so a chip breaks the LED line.
+      for(let j=0;j<3;j++)strip(signal,rear,.41+j*.16,.554+j*.16,.442,.431,.166,.038,8);
+      fracture(cracks[side],rear);
       patch(black,36,4,(u,v)=>rear(u,v,.007));
       patch(red,36,4,(u,v)=>rear(.009+.982*u,.032+.93*v,.012));
       patch(smoked,30,3,(u,v)=>rear(.029+.947*u,.119+.736*v,.016));
@@ -2335,6 +2359,20 @@ const rushCar = (() => {
           return wrap(x,(suv?.374:.322)+.018*u*u+(v-.5)*h*(.5+.5*sat(7*min(u,1-u))),d);
         });
       }
+      // Prismatic cells reflect brake light through the lower lens.
+      // Reuse the side's lens circuit to preserve left/right damage.
+      for(let j=0;j<12;j++){
+        patch(lens,3,2,(u,v)=>{
+          const t=.067+.072*j+.055*u;
+          return wrap(suv?.341+.539*t:.538+.323*t,
+            (suv?.374:.322)+.018*t*t+(v-.5)*.014,.016+.005*sin(pi*v)*sin(pi*u));
+        });
+      }
+      // A pair of formed edges catches the sun along the loading sill.
+      const rail=suv?.665:.49;
+      patch(suv?graphite:coat,22,3,(u,v)=>end(1,s*rail*u,.438+.026*v-.013*u*u,
+        .002+.012*(1-u**6)*sin(pi*v)));
+      patch(suv?chrome:graphite,22,1,(u,v)=>end(1,s*rail*u,.444+.006*v-.013*u*u,.016-.01*u**6));
       for(const x of [.274,.725]){
         patch(graphite,16,1,(u,v)=>end(1,s*x+(.009+.003*v)*cos(tau*u),.407+(.009+.003*v)*sin(tau*u),.006));
       }
@@ -2359,9 +2397,13 @@ const rushCar = (() => {
         const hi=(q7?.707:.718)-.009*u-.021*pow(2*u-1,8);
         return end(-1,s*x,mix(lo,hi,v),d);
       }
+      const projector=porsche?(u,v,d)=>deck(s*(.717+(u-.5)*.246),-2.06+(v-.5)*.39,d):front;
+      fracture(headCracks[side],projector);
+      if(!porsche)strip(signal,front,.56,.926,.374,.414,.15,.036,10);
       if(porsche){
         // Oval LED nacelles sit on top of the front wings.
         const nacelle=(u,t,d)=>deck(s*(.717+t*.146*cos(tau*u)), -2.06+t*.241*sin(tau*u),d);
+        patch(signal,12,1,(u,v)=>nacelle(.73+.284*u,.761+.107*v,.032));
         patch(black,32,5,(u,v)=>nacelle(u,v,.007+.018*(1-v*v)));
         patch(clear,32,5,(u,v)=>nacelle(u,v*.885,.014+.018*(1-v*v)));
         for(let j=0;j<4;j++){
@@ -2439,12 +2481,15 @@ const rushCar = (() => {
           const side=sy*sat((abs(x)-.495)/.401)**2*(x>0?right:left)*sat((1.433-abs(z))/.431);
           // The two corners crush at different rates; the central mounting
           // face and number plate stay comparatively rigid.
-          const focal=sat(1-abs(x+.56)/.52);
+          const focal=sat(1-abs(x+(right>left?-.56:.56))/.52);
+          // Plastic bumper corners release from their mounts and droop.
+          const sag=sat((.495-y)/.22)*sat((abs(z)-1.79)/.42)*sat((abs(x)-.24)/.5)
+            *sat((max(z>0?rear:front,x>0?right:left)-.22)/.78);
           const crease=sin(x*13+z*6+y*19)*sin(z*13+x*9);
           const fold=crunch*focal;
-          a[i]=x-Math.sign(x)*side*(.165+.027*crease);
-          a[i+1]=y+.043*fold*crease+.027*side*crease-.032*fold;
-          a[i+2]=z-Math.sign(z)*crunch*(.139+.116*focal-.065*x+.041*focal*crease);
+          a[i]=x-Math.sign(x)*(side*(.165+.027*crease)-sag*.042);
+          a[i+1]=y+.043*fold*crease+.027*side*crease-.032*fold-.095*sag;
+          a[i+2]=z-Math.sign(z)*crunch*(.123+.185*focal+.056*focal*crease);
         }
         attr.needsUpdate=true; geo.computeVertexNormals();
       }
@@ -2526,31 +2571,52 @@ const rushCar = (() => {
       knuckle.rotation.y=s===1?0:pi;
       knuckle.scale.set(width,tire/.329,tire/.329*sy/sz);
       knuckle.add(spin,caliper.clone()); shell.add(knuckle);
-      wheels.push({s,e,knuckle,spin});
+      wheels.push({s,e,knuckle,spin,track:track*sx,angle:0});
     }
-    const phase={roll:0,pitch:0,rot:0};
+    const phase={roll:0,pitch:0};
     function update(g={},dt=0){
       const v=g.v||0, steer=max(-1,min(1,g.steer||0));
       const brake=!!(g.brake||g.assistBraking), delta=max(0,min(.1,dt)), weight=1-Math.exp(-delta*8);
       phase.pitch=mix(phase.pitch,max(-.031,min(.031,(g.longG||0)*.028)),weight);
       phase.roll=mix(phase.roll,(suv?.034:.023)*steer*sat(v/71),weight);
-      // Timeline previews sample suspension at the selected instant.
-      // The A4's ride state is solved by the fixed-step driving model; the
-      // remaining cars retain their previous presentation and replay poses.
+      // A road disturbance reaches the rear axle one wheelbase later.
+      // Keep the tyres in contact and move the sprung body independently.
       const ride=a4&&g.a4Sim&&!g.photo?g.a4Ride:null;
-      body.rotation.x=ride?ride.pitch:g.photo?max(-.031,min(.031,(g.longG||0)*.028)):phase.pitch;
-      body.rotation.z=ride?ride.roll:g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
-      body.position.y=ride?ride.heave:g.rough?.005*sin(phase.rot*1.8):0;
-      phase.rot=(phase.rot-v*delta/(3.6*tire*sy))%tau;
-      for(const {s,e,knuckle,spin} of wheels){
-        knuckle.rotation.y=(s===1?0:pi)-(e===-1?steer*.435/(1+v*.022):0);
-        spin.rotation.x=s*(g.photo?(-g.dist/(tire*sy))%tau:phase.rot);
+      const halfBase=axle*sz,dist=g.dist||0,rate=tire*sy;
+      const rough=(g.rough?.017:.002)*sat(abs(v)/28);
+      const frontHop=rough*sin((dist+halfBase)*1.34),rearHop=rough*sin((dist-halfBase)*1.34);
+      const pitch=g.photo?max(-.031,min(.031,(g.longG||0)*.028)):phase.pitch;
+      const roll=g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
+      body.rotation.x=ride?ride.pitch:pitch+(frontHop-rearHop)/(2*halfBase);
+      body.rotation.z=ride?ride.roll:roll;
+      body.position.y=ride?ride.heave:(frontHop+rearHop)*.5/sy;
+      // Ackermann angles, with the outer wheels following a longer arc.
+      const turn=Math.tan(steer*.435/(1+abs(v)*.022)),curvature=turn/(2*halfBase);
+      for(const w of wheels){
+        const {s,e,knuckle,spin,track}=w,arc=1-s*track*curvature;
+        knuckle.rotation.y=(s===1?0:pi)-(e===-1?Math.atan(turn/arc):0);
+        const ratio=e===-1?Math.hypot(arc,turn):arc;
+        if(!g.photo)w.angle=(w.angle-v*delta*ratio/(3.6*rate))%tau;
+        spin.rotation.x=s*(g.photo?(-dist/rate)%tau:w.angle);
       }
+      const tint=finishes[g.vanity];
+      const colour=typeof tint==='number'?tint:0x414750;
+      frame.color.setHex(colour);
+      frame.emissive.copy(frame.color).multiplyScalar(colour===0x414750?.05:.26);
+      const time=g.time||0,impact=g.crashFX,age=time-(impact?.t??-10);
+      const hazard=impact?.force>.45&&age>=0&&age<2.5;
+      const on=Math.floor(time*2)%2===0;
       centreStop.color.setHex(brake?0xff3435:0x370709);
       reflections(g);
       for(let i=0;i<2;i++){
         const d=g.damage;
         const light=d?1-.89*sat((((i?d.right:d.left)||0)+(d.rear||0)*(i?.58:.72)-10)/34):1;
+        const head=d?1-.96*sat((((i?d.right:d.left)||0)+(d.front||0)*(i?.72:.58)-12)/34):1;
+        tailOutput[i]=light;frontOutput[i]=head;
+        cracks[i].visible=light<.6;headCracks[i].visible=head<.6;
+        signals[i].visible=on&&(hazard||g.indicator===(i?1:-1));
+        signals[i].color.setHex(0xffac18).multiplyScalar(Math.sqrt(head*light));
+        beams[i].color.setHex(g.night?0xf3faff:0xd4efff).multiplyScalar(head);
         tails[i].color.setHex(brake?0xff8765:g.night?0xff3431:0xe91323).multiplyScalar(light);
         prisms[i].emissive.setHex(brake?0xf61a0d:g.night?0x73030a:0x420108).multiplyScalar(light);
       }
@@ -2558,7 +2624,7 @@ const rushCar = (() => {
       finish?.illuminate(g,brake);
       deform(g.damage);
     }
-    return {root,update,length,height};
+    return {root,update,length,height,rearLevels:tailOutput,frontLevels:frontOutput};
   }
   return {build};
 })();

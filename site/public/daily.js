@@ -43,7 +43,7 @@ const commute=(()=>{
    const hasBoard=typeof dailyBoard!=='undefined'&&dailyBoard.enabled&&d.key===today();
    const stamp=demo?'Ghost race':d.key===today()?'Today':d.key;
    sheet('Beat '+time(d.target),
-     '<div class="dailyMeta"><span>'+heading+'</span>'+(hasBoard?'<button data-cmd="leaderboard">'+icon('trophy')+' Leaderboard</button>':'<b>'+stamp+'</b>')+'</div>'+
+     (typeof cityPassport!=='undefined'?cityPassport.summary():'')+'<div class="dailyMeta"><span>'+heading+'</span>'+(hasBoard?'<button data-cmd="leaderboard">'+icon('trophy')+' Leaderboard</button>':'<b>'+stamp+'</b>')+'</div>'+
      '<div class="dailyPhoto" style="background-image:linear-gradient(90deg,#06101bad,#06101b25),url(art/'+(d.hour>=19?'night':'sky0')+'.webp)"><img src="art/'+(car.sprite||car.id)+'.webp" alt="'+car.name+'"></div>'+
      '<div class="commuteRoute">'+title(d)+'</div>'+
      '<div class="dailySub">'+kmLabel(d.route.length/1000)+' · '+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+car.year+' '+car.name+' · '+tuned+'</div>'+

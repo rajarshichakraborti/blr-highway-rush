@@ -1,0 +1,55 @@
+/* The existing speed control doubles as a timing strip. No added footprint. */
+#controls button[data-control=boost][data-ride]:not([data-ride=""]) {
+  font-variant-numeric:tabular-nums;
+  isolation:isolate;
+}
+#race #controls button[data-control=boost] span[data-ride-hint]:not([data-ride-hint=""]) {
+  font-size:0;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  line-height:1;
+}
+#race #controls button[data-control=boost] span[data-ride-hint]:not([data-ride-hint=""])::after {
+  content:attr(data-ride-hint);
+  font:700 clamp(14px,1.4vw,22px)/1 Race,Arial,sans-serif;
+  letter-spacing:.015em;
+}
+#controls button[data-control=boost]:is([data-ride=ready],[data-ride=surge],[data-ride=prime])::before {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  left:11%;
+  bottom:9%;
+  width:calc(.78 * var(--rideTime,0%));
+  height:3px;
+  background:currentColor;
+  border-radius:2px;
+}
+#controls button[data-control=boost][data-ride=ready] {
+  color:#a5ffff;
+  border-color:#6efff9;
+  background:#07323cf2;
+  box-shadow:0 0 18px #32f7ed56;
+}
+#controls button[data-control=boost][data-ride=surge] {
+  background:#88ffff;
+  color:#032b32;
+  border-color:white;
+  box-shadow:0 0 19px #27effa70;
+}
+#controls button[data-control=boost]:is([data-ride=reward],[data-ride=drift],[data-ride=air]) {
+  color:#ffe3a0;
+  border-color:#ffc963;
+  background:#392400e6;
+}
+@media(max-height:480px) {
+  #race #controls button[data-control=boost] span[data-ride-hint]:not([data-ride-hint=""])::after {font-size:13px}
+}
+@media (min-aspect-ratio:6/5) and (max-height:630px) {
+  #race #controls button[data-control=boost][data-ride]:not([data-ride=""]) svg {display:none}
+  #race #controls button[data-control=boost] span[data-ride-hint]:not([data-ride-hint=""])::after {
+    font-size:clamp(10px,1.65vw,14px);
+    letter-spacing:0;
+  }
+}

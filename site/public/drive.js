@@ -31,7 +31,8 @@ function activeCarLook(){
  return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
 }
 function graphicsSettings(){
- return (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
+ return (typeof chaseMirror!=='undefined'?chaseMirror.settings():'')+
+   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
    (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
     '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
 }
@@ -42,8 +43,8 @@ function handlingOptions(inRun){
 }
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>'+
- (g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
+ if(inRun&&(g.daily||g.multi||g.mission?.special))return sheet(g.mission?.special?'Story settings':'Challenge settings','<p>'+
+ (g.mission?.special?'This mission sets the time, traffic and weather.':g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
  '</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
@@ -65,6 +66,8 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='rearGlass'&&typeof chaseMirror!=='undefined'){chaseMirror.set(value);if(panel==='settings')settingsSheet();return}
+ if(g?.mission?.special&&['rain','weatherMode','weatherCycle','hour','light','density'].includes(name))return;
  if((name==='rushMotion'||name==='rushPulse')&&typeof rushFeel!=='undefined')return rushFeel.set(name,value);
  if(name==='weatherMode'&&mode==='home'&&typeof cityWeather!=='undefined'){
   cityWeather.setMode(value);showRoute(ri);

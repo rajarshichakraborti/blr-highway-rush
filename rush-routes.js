@@ -640,7 +640,147 @@ const errands=[
  {id:'cooke',brief:'Max 2 contacts',name:'Vinyl express',venue:'The Reservoire',district:'Koramangala 5th Block',seconds:139,story:'The DJ left the record case in Cooke Town. Get it to the booth before the first set.',goal:'Make it on time with no more than two contacts.',link:'https://www.thereservoire.com/'},
  {id:'sol55',passes:5,brief:'5 clean overtakes',name:'Opening set',venue:'SOL55',district:'Koramangala 4th Block',seconds:110,story:'Carry the replacement mixer from Indiranagar across Domlur Flyover to SOL55.',goal:'Beat the timer and make five clean overtakes.',link:'https://unsobered.com/cocktail-bars-you-must-visit-in-bengaluru'}
 ];
-const jobForRoute=(id,route)=>errands.find(m=>m.id===id&&(m.route||m.id)===route);
+// These contracts have a separate shelf and stamp page. The original job list
+// and its progress count stay stable for returning drivers.
+const cityStories=(()=>{
+ const jobs=[
+  {id:'airportpanic',route:'airport',name:'Airport Panic',venue:'KIA Terminal 2',seconds:240,hour:6,limit:40,photo:'departures',
+   story:'The boarding call came early. Your passenger still has a suitcase and a very optimistic ETA.',
+   goal:'Slow to 55 km/h at Sadahalli, then enter departures at 40 km/h or less.',brief:'Toll 55 · Arrive ≤ 40',win:'Check-in made!',
+   zones:[[11,'Sadahalli toll',55]],language:'kn',radio:'ಬೇಗ ಬನ್ನಿ, ಫ್ಲೈಟ್ ಹೊರಡುತ್ತೆ!',translation:'Hurry, the plane is leaving!',reply:'FASTag, don’t fail me now.',news:'Toll ahead. Keep the change ready.'},
+  {id:'silksurvivor',route:'double',name:'Silk Board Survivor',venue:'Silk Board',seconds:170,hour:18,maxHits:1,photo:'blr',
+   story:'Your passenger has a bus to catch on the far side of the double-decker.',
+   goal:'Take the right lane at Jayadeva and the left at BTM. One contact allowed.',brief:'Max 1 hit',win:'Beat the bottleneck!',
+   zones:[[1,'Jayadeva',0,1],[2,'BTM Layout',0,-1]],language:'kn',radio:'ಸಿಲ್ಕ್ ಬೋರ್ಡ್ ದಾಟಿದ್ರಾ?',translation:'Made it past Silk Board yet?',reply:'Left it is. Hold on to that ticket.',news:'BTM exit open on the left.'},
+  {id:'pujorush',route:'kol-south',name:'Kolkata Pujo Rush',venue:'Deshapriya Park',seconds:280,hour:20,photo:'kolkata-city',
+   story:'The dhaak players are on the way to the pandal. Volunteers are directing traffic through two diversions.',
+   goal:'Pass Ruby on the left and Gariahat on the right, both at 40 km/h or less.',brief:'Two diversions ≤ 40',win:'Just in time for the dhaak!',
+   zones:[[2,'Ruby',40,-1],[4,'Gariahat',40,1]],language:'bn',radio:'দাদা, পুজোর ভিড়! আস্তে চলুন।',translation:'Pujo crowds ahead. Go slowly!',reply:'Right at Gariahat. Got it.',news:'Gariahat diversion. Keep right.'},
+  {id:'wedding',route:'ring-del',name:'Wedding Pickup',venue:'Sarai Kale Khan',seconds:275,hour:19,comfort:70,photo:'del',
+   story:'The baraat is waiting. Collect the groom at South Extension and bring him to the venue.',
+   goal:'Stop on the left for two seconds at South Extension. Keep passenger comfort at 70% or higher.',brief:'Left pickup · 70% comfort',win:'The groom has arrived!',
+   zones:[[3,'South Extension',0,-1,2]],language:'hi',radio:'बारात आ गई, दूल्हा कहाँ है?',translation:'The procession is here. Where’s the groom?',reply:'Tell them to play one more.',news:'The band is on its third encore.'},
+  {id:'friday',route:'sol55',name:'Friday Night Indiranagar',venue:'SOL55',seconds:240,hour:22,photo:'night',
+   story:'You’re the designated driver. Two friends are waiting between Indiranagar and Koramangala.',
+   goal:'Stop on the left for one second each at Domlur and Ejipura.',brief:'Pick up both friends',win:'Everyone made it!',
+   zones:[[1,'Domlur',0,-1,1],[3,'Ejipura',0,-1,1]],language:'kn',radio:'ಮಗಾ, ಎಲ್ಲಿ ಇದ್ದೀಯ?',translation:'Maga, where are you?',reply:'Hope they’re at the kerb this time.',news:'One more friend is waiting in Ejipura.'},
+  {id:'standup',route:'fly',name:'9 AM Stand-up',venue:'Electronic City',seconds:180,hour:8,redFree:true,photo:'blr',
+   story:'Your daily meeting starts in three minutes. Your manager is already in the call.',
+   goal:'Reach Electronic City within three minutes without running a red light.',brief:'No red lights',win:'You’re off mute!',
+   zones:[],language:'kn',radio:'ಮೀಟಿಂಗ್ ಶುರುವಾಯ್ತಾ?',translation:'Has the meeting started?',reply:'Keep my camera off for a minute.',news:'The first agenda item is punctuality.'},
+  {id:'mayhem',route:'kol-saltlake',name:'Monsoon Mayhem',venue:'Salt Lake Sector V',seconds:260,hour:17,rain:1,comfort:75,photo:'monsoon',
+   story:'A fragile cake is going from the stadium to Sector V in a downpour.',
+   goal:'Cross two flooded stretches at 35 km/h or less. Keep the cake at 75% comfort.',brief:'Floods ≤ 35 · 75% comfort',win:'Cake delivered intact!',
+   zones:[[1,'Broadway',35],[3,'Central Park',35]],language:'bn',radio:'কেকটা সামলে, দাদা!',translation:'Mind the cake, dada!',reply:'Slow and steady. Save the icing.',news:'Water on the road at Central Park.'}
+ ].map(m=>({...m,special:true,stamp:m.name}));
+ const byId=id=>jobs.find(m=>m.id===id);
+ let original=null;
+ const stampCount=best=>jobs.filter(m=>best[m.id]).length;
+ function shelf(){
+   const n=stampCount(storage.get('missionTimes',{})||{});
+   return '<button class="storyShelf51" data-cmd="stories"><span><b>City stories</b><small>'+jobs.length+' missions · 3 cities</small></span><strong>'+n+' / '+jobs.length+'  ›</strong></button>'
+ }
+ function open(){
+   if(mode!=='home')return;
+   const best=storage.get('missionTimes',{})||{};
+   panel='stories';
+   const cards=jobs.map(m=>{
+     const r=routes.find(r=>r.id===m.route);
+     return '<button class="venueCard photoCard tourCard story51" style="--view:url(art/'+m.photo+'.webp)" data-job="'+m.id+'">'+
+      '<span class="venueLine"><b>'+r.city+' · '+String(m.hour).padStart(2,'0')+':00'+(m.rain?' · Rain':'')+'</b><em>'+raceTime(m.seconds).slice(0,5)+'</em></span>'+
+      '<strong>'+m.name+'</strong><span>'+r.stops[0]+' → '+m.venue+' · '+kmLabel(r.km)+'</span><small>'+m.story+'</small>'+
+      '<small class="storyGoal51">'+m.goal+'</small>'+
+      (typeof career==='undefined'?'':'<b class="careerJobPay">'+career.money(career.payout(m))+' game credits'+(!career.read().jobs[m.id]?' · ₹1,000 first win':'')+'</b>')+
+      (best[m.id]?'<b class="missionBest">✓ Best time '+raceTime(best[m.id])+'</b>':'')+'</button>'
+   });
+   sheet('City stories','<div class="progressText"><span>Story stamps</span><strong>'+stampCount(best)+' / '+jobs.length+'</strong></div>'+
+     '<p class="note">Choose a story and take an owned car. Each contact adds 3 seconds and each red adds 5. The game sets the time, traffic and weather.</p>'+
+     cards.join('')+btn('jobs','All Story missions')+btn('events','Browse events'))
+ }
+ function action(cmd){
+   if(cmd==='stories'){open();return true}
+   if(cmd==='nextStory'&&mode==='done'&&g?.mission?.special){quit();open();return true}
+   return false
+ }
+ // The garage stores the player's weather preferences, never a mission's.
+ function prepare(m){
+   if(!m?.special)return;
+   const fixed={weatherMode:'manual',light:'clock',hour:m.hour,density:'normal',rain:m.rain||0,weatherCycle:'off'};
+   if(!original)original=Object.fromEntries(Object.keys(fixed).map(k=>[k,prefs[k]]));
+   Object.assign(prefs,fixed)
+ }
+ function saved(v){return original?{...v,...original}:v}
+ function restore(){
+   if(!original)return;
+   for(const [key,value] of Object.entries(original)){
+     if(value===undefined)delete prefs[key];else prefs[key]=value
+   }
+   original=null
+ }
+ function zones(r,m){
+   return m.zones.map(([i,name,speed,side=0,hold=0])=>{
+     const at=r.marks[i];
+     const instruction=(side<0?'Left':side>0?'Right':'')+
+       (hold?' · Stop '+hold+' s':speed?(side?' · ':'')+'≤ '+speed+' km/h':'');
+     return {name,speed,side,hold,start:at-70,end:at+50,instruction}
+   })
+ }
+ function step(run,dt){
+   const m=run.mission;
+   if(!run.arrival){
+     const list=zones(run.route,m);
+     run.arrival={items:0,penalty:0,hold:0,list,zone:list[0]}
+   }
+   const s=run.arrival,z=s.zone;
+   if(!z)return false;
+   const left=z.start-run.dist;
+   if(left<=250&&!z.warned){
+     z.warned=true;message(z.name+' · '+z.instruction,'bonus',1.8)
+   }
+   if(left>0)return false;
+   if(run.dist>=z.end){
+     s.missed='Missed '+z.name+'. '+z.instruction+' inside the marked zone.';
+     return true
+   }
+   if(!z.entered){z.entered=true;message(z.instruction,'bonus',1.35)}
+   const aligned=!z.side||run.x*z.side>=.35;
+   let done=aligned&&(!z.speed||run.v<=z.speed);
+   if(z.hold){
+     s.hold=aligned&&run.v<=.15?s.hold+dt:0;
+     done=s.hold+1e-7>=z.hold
+   }
+   if(done){
+     s.zone=s.list[++s.items];s.hold=0;
+     message(z.hold?'Passenger aboard':z.name+' clear','bonus',1.35)
+   }
+   return false
+ }
+ function issue(run){
+   const m=run.mission,s=run.arrival;
+   if(s?.missed)return s.missed;
+   if((s?.items||0)<m.zones.length)return 'Complete every marked stop.';
+   if(m.maxHits!=null&&run.hits>m.maxHits)return 'More than one contact at Silk Board.';
+   if(m.redFree&&run.reds)return 'Wait for green at every signal.';
+   return ''
+ }
+ function goal(run){
+   const m=run.mission,s=run.arrival,z=s?.zone;
+   if(z){
+     if(s.hold>0)return 'Hold '+(z.hold-s.hold).toFixed(1)+' s';
+     return z.instruction+(run.dist<z.start?' · '+Math.ceil(z.start-run.dist)+' m':'')
+   }
+   if(m.comfort)return (run.ride?.value??100)+'% · Need '+m.comfort+'%';
+   if(m.redFree)return run.reds?'Red light missed':'No reds';
+   if(m.maxHits!=null)return run.hits+' / '+m.maxHits+' hits';
+   return m.limit?'Finish ≤ '+m.limit:'Finish'
+ }
+ return {open,shelf,byId,action,prepare,saved,restore,step,zones,issue,goal,jobs}
+})();
+
+const findJob=id=>errands.find(m=>m.id===id)||cityStories.byId(id);
+const jobForRoute=(id,route)=>{
+ const m=findJob(id);return m&&(m.route||m.id)===route?m:undefined
+};
 function missionOf(r){
  if(!r||r.custom||r.longDrive)return null;
  const m=jobForRoute(prefs.job,r.id);
@@ -650,7 +790,7 @@ const missionKm=(m,r)=>r.km+(m.id==='concert'?.35:0);
 function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
  const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
- sheet('Story Mode',(typeof career==='undefined'?'':career.banner())+'<p>Start with three free cars: Audi A4, Jeep Compass 2.0 Diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p>'+btn('careerGarage','Open Story garage')+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
+ sheet('Story Mode',(typeof career==='undefined'?'':career.banner())+cityStories.shelf()+'<p>Start with the Audi A4, Jeep Compass diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p><div class="aux">'+btn('careerGarage','Open Story garage')+btn('market','Used-car market')+'</div>'+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
   const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
@@ -662,7 +802,7 @@ function openJobs(){
 }
 function missionStamps(r,box){
  const best=storage.get('missionTimes',{});
- const won=errands.filter(m=>(m.route||m.id)===r.id&&best[m.id]);
+ const won=errands.concat(cityStories.jobs).filter(m=>(m.route||m.id)===r.id&&best[m.id]);
  const line=box.querySelector?.('.mapWords');
  if(!line||!won.length)return;
  const tray=document.createElement('div');tray.className='routeStamps';
@@ -673,6 +813,7 @@ function missionStamps(r,box){
 // sprint gets the café pickups, home gate or simulated BIEC approach.
 function prepareMissionRoute(r){
  const m=missionOf(r);
+ cityStories.prepare(m);
  if(!m||(!m.pickups&&!m.hold))return;
  r.stops=r.stops.slice();r.points=r.points.map(p=>p.slice());
  const rename=(i,name)=>{r.stops[i]=name;r.points[i][0]=name};
@@ -689,10 +830,14 @@ function prepareMissionRoute(r){
  }else r.finishLabel='←  PICKUP';
 }
 function setJob(id){
- const m=errands.find(m=>m.id===id);if(!m)return;
+ const m=findJob(id);if(!m)return;
  const i=routes.findIndex(r=>r.id===(m.route||m.id));if(i<0)return;
  Object.assign(prefs,{job:id,reverse:!!m.reverse,longDrive:false,section:null});
- if(['empty','light','jam'].includes(prefs.density))prefs.density='live';
+ if(m.special&&typeof document!=='undefined'){
+   const screen=$('#welcome');if(screen)screen.hidden=true;
+   const home=$('#home');if(home)home.hidden=false
+ }
+ if(!m.special&&['empty','light','jam'].includes(prefs.density))prefs.density='live';
  if(typeof career!=='undefined')career.setBrowse(true);storage.set('prefs',prefs);dismiss();showRoute(i)
 }
 function jobClock(){
@@ -740,6 +885,7 @@ function nextZone(g,state){
 }
 function missionStep(g,dt,prev){
  const m=g.mission;
+ if(m.special)return cityStories.step(g,dt);
  if(!m.hold&&!m.pickups)return false;
  if(!g.arrival){
    g.arrival={items:0,hold:0,penalty:0,spills:0};
@@ -812,6 +958,7 @@ function missionRoadPaint(g,a,b,seq){
 }
 function jobGoal(g){
  const m=g.mission;
+ if(m.special)return cityStories.goal(g);
  const s=g.arrival,z=s?.zone;
  if(z&&g.dist>=z.start-185){
    if(g.dist<z.start)return (m.pickups?'30 km/h':z.side>0?'Right':'Left')+' · '+Math.ceil(z.start-g.dist)+' m';
@@ -843,7 +990,7 @@ function missionHUD(){
 function finishMission(){
  const m=g.mission,t=jobClock(),best=storage.get('missionTimes',{});
  const trip=g.arrival;
- const missed=trip?.missed||(m.pickups&&trip?.items!==2?'Collect both orders':m.hold&&!trip?.parked?'Stop inside the marked bay':'');
+ const missed=m.special?cityStories.issue(g):trip?.missed||(m.pickups&&trip?.items!==2?'Collect both orders':m.hold&&!trip?.parked?'Stop inside the marked bay':'');
  const issue=t>m.seconds?'Over time by '+(t-m.seconds).toFixed(1)+' s':missed?missed:m.limit&&g.v>m.limit?'Arrival speed exceeded '+m.limit+' km/h':m.comfort&&(g.ride?.value??100)<m.comfort?'You needed '+m.comfort+'% comfort':m.id==='cooke'&&g.hits>2?'Too many contacts':m.passes&&g.passes<m.passes?'You needed '+m.passes+' clean passes':'';
  const earned=!issue&&!best[m.id];
  if(!issue){
@@ -860,7 +1007,7 @@ function finishMission(){
   '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+btn('otherJobs','Continue story')+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+(m.special?btn('nextStory','More city stories'):btn('otherJobs','Continue story'))+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);
@@ -917,15 +1064,22 @@ const missionSigns=(()=>{
  }
  return function(g,items,near,far){
    const m=g.mission;
-   if(!m.pickups&&!m.hold)return;
+   if(!m.special&&!m.pickups&&!m.hold)return;
    const end=g.route.length,R=g.half;
    function add(z,x,w,title,sub,lamp=false){
      if(z<=near||z>=far)return;
-     const key=lamp?'phone-'+title:title;
+     const key=lamp?'phone-'+title:title+'|'+sub;
      if(!art.has(key))art.set(key,lamp?phone(title):board(title,sub,m.pickups?'#ffca6b':'#c7fa53'));
      items.push({z,x,w,road:true,rise:.15,art:art.get(key)})
    }
-   if(m.pickups){
+   if(m.special){
+     for(const z of g.arrival?.list||[]){
+       const side=z.side||-1;
+       add(z.start,side*(R+2.1),4,z.name.toUpperCase(),z.instruction.toUpperCase());
+       add(z.start-120,side*(R+2.1),4,z.name.toUpperCase(),'120 M · '+z.instruction.toUpperCase());
+       if(z.hold)add(z.start+50,side*(R+1.1),1.52,Math.cos(g.time*5)>.1,'',true)
+     }
+   }else if(m.pickups){
      add(g.route.marks[1]-38,-R-1.96,3.8,'THOM’S','PASTRIES   /   30 km/h');
      add(g.route.marks.at(-2)-38,-R-1.96,3.8,'LUCID DREAMS','COFFEE   /   30 km/h')
    }else if(m.id==='concert'){
@@ -2157,7 +2311,7 @@ const commute=(()=>{
    const hasBoard=typeof dailyBoard!=='undefined'&&dailyBoard.enabled&&d.key===today();
    const stamp=demo?'Ghost race':d.key===today()?'Today':d.key;
    sheet('Beat '+time(d.target),
-     '<div class="dailyMeta"><span>'+heading+'</span>'+(hasBoard?'<button data-cmd="leaderboard">'+icon('trophy')+' Leaderboard</button>':'<b>'+stamp+'</b>')+'</div>'+
+     (typeof cityPassport!=='undefined'?cityPassport.summary():'')+'<div class="dailyMeta"><span>'+heading+'</span>'+(hasBoard?'<button data-cmd="leaderboard">'+icon('trophy')+' Leaderboard</button>':'<b>'+stamp+'</b>')+'</div>'+
      '<div class="dailyPhoto" style="background-image:linear-gradient(90deg,#06101bad,#06101b25),url(art/'+(d.hour>=19?'night':'sky0')+'.webp)"><img src="art/'+(car.sprite||car.id)+'.webp" alt="'+car.name+'"></div>'+
      '<div class="commuteRoute">'+title(d)+'</div>'+
      '<div class="dailySub">'+kmLabel(d.route.length/1000)+' · '+fmt(d.hour)+':00 · '+(d.rain?'Monsoon':'Dry')+' · '+car.year+' '+car.name+' · '+tuned+'</div>'+

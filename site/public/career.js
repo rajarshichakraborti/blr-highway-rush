@@ -7,7 +7,7 @@ const career=(()=>{
  const active=()=>browse||(typeof selectedRoute==='function'&&typeof missionOf==='function'&&!!missionOf(selectedRoute()));
  function setBrowse(v){browse=!!v}
  const prices={a4:0,rapid:9000,city:10500,compasspetrol:14500,compass:0,q3:22000,a6:26000,q7old:31000,octavia:0,merc:40000,q5:48000,bmw:55000,q7:59000,macan:75000,cayenne:85000};
- const rewards={courier:3200,documents:4300,kolkatafood:5800,kolkataart:6400,kolkatajazz:6800,breakfast:4600,bar:5200,friend:5500,concert:7300,drop:6200,pickup:6500,sapa:8000,bsf:3900,cooke:4200,sol55:4800};
+ const rewards={airportpanic:7100,silksurvivor:6800,pujorush:7300,wedding:7700,friday:7600,standup:7200,mayhem:7900,courier:3200,documents:4300,kolkatafood:5800,kolkataart:6400,kolkatajazz:6800,breakfast:4600,bar:5200,friend:5500,concert:7300,drop:6200,pickup:6500,sapa:8000,bsf:3900,cooke:4200,sol55:4800};
  const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
  const price=c=>prices[c.id]??60000;
  function read(){
@@ -50,7 +50,7 @@ const career=(()=>{
    panel='careerUnlock';
    sheet('Unlock '+c.name,banner()+'<div class="careerUnlock"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><strong>'+money(cost)+'</strong><span>Permanent garage unlock</span></div>'+
     (d.cash>=cost?btn('careerBuy','Buy for '+money(cost),true):'<p>Earn '+money(cost-d.cash)+' more by completing story missions.</p>'+btn('jobs','Earn money in Story Mode',true))+
-    btn('careerOwned','Choose an owned car')+btn('close','Back to garage'));
+    btn('market','Check today’s used cars')+btn('careerOwned','Choose an owned car')+btn('close','Back to garage'));
    return false
  }
  function buy(){
@@ -87,9 +87,70 @@ const career=(()=>{
    const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
    panel='workshop';sheet(c.name+' · Workshop',banner()+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
      Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
-     (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('close','Back to garage',true));
+     (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('market','Used-car market')+btn('close','Back to garage',true));
+ }
+ // The four tiers change on the same calendar as the daily challenge.
+ // Even the best offer stays above the workshop trade-in value.
+ const dayAt=(now=Date.now())=>Math.floor((now+19800000)/86400000);
+ let quote=null;
+ function offers(day=dayAt()){
+   const list=cars.filter(c=>!starters.includes(c.id)).sort((a,b)=>price(a)-price(b));
+   const perk=typeof cityPassport!=='undefined'?cityPassport.perk():0;
+   const count=Math.min(4,list.length);
+   return Array.from({length:count},(_,tier)=>{
+     const begin=Math.floor(tier*list.length/count),end=Math.floor((tier+1)*list.length/count);
+     const c=list[begin+((day+tier*7)%(end-begin)+(end-begin))%(end-begin)];
+     const pct=8+((day*7+tier*5)%15+15)%15+perk;
+     const ask=Math.round(price(c)*(100-pct)/100);
+     return {c,day,ask,pct,perk}
+   })
+ }
+ function market(note=''){
+   if(mode!=='home')return;
+   panel='market';quote=null;
+   const d=read(),rows=offers();
+   const cards=rows.map(({c,ask,pct})=>{
+     const own=d.owned.includes(c.id);
+     return '<button class="mkCar" data-cmd="offer-'+c.id+'" '+(own?'disabled':'')+'>'+
+       '<img src="art/'+(c.sprite||c.id)+'.webp" alt=""><span><b>'+c.name+'</b><small>'+c.year+' · '+c.km.toLocaleString('en-IN')+' km</small>'+
+       '<small>'+(own?'In your garage':pct+'% off · was '+money(price(c)))+'</small></span>'+
+       '<span><strong>'+(own?'Owned':money(ask))+'</strong>'+(!own&&ask>d.cash?'<small>Need '+money(ask-d.cash)+'</small>':'')+'</span></button>'
+   }).join('');
+   sheet('Used-car market',banner()+
+     (note?'<p class="mkNotice" role="status">'+note+'</p>':'')+
+     '<p class="dpCopy">Four Story offers change at midnight IST. Prices use game credits.'+
+     (rows[0]?.perk?' Your reputation saves another '+rows[0].perk+'% on each car.':'')+'</p><div class="mkStock">'+cards+'</div>'+
+     '<div class="aux">'+btn('jobs','Story missions')+btn('careerGarage','My garage')+'</div>')
+ }
+ function inspect(id){
+   if(mode!=='home'||panel!=='market')return;
+   quote=offers().find(x=>x.c.id===id);
+   if(!quote||owns(quote.c))return market('That offer is unavailable.');
+   const {c,ask}=quote,d=read();
+   panel='marketReview';
+   sheet(c.name,banner()+'<div class="mkReview"><img src="art/'+(c.sprite||c.id)+'.webp" alt="'+c.name+'">'+
+     '<b>'+c.year+' · '+c.engine+'</b><span>'+c.km.toLocaleString('en-IN')+' km · '+c.hp[0]+' hp</span></div>'+
+     '<div class="mkBill"><span>Story price <s>'+money(price(c))+'</s></span><strong>'+money(ask)+'</strong></div>'+
+     (ask<=d.cash?'<p class="dpCopy">You’ll have '+money(d.cash-ask)+' in game credits left. You can sell this car in the Story workshop.</p>'+btn('marketBuy','Buy for '+money(ask),true):
+      '<p class="dpCopy">Earn another '+money(ask-d.cash)+' in Story missions to buy this car.</p>'+btn('jobs','Find a mission',true))+
+     btn('market','Back to offers'))
+ }
+ function accept(){
+   if(mode!=='home'||panel!=='marketReview'||!quote)return;
+   const {c,ask,day}=quote;quote=null;
+   const row=offers().find(o=>o.c.id===c.id),d=read();
+   if(!row||row.day!==day||ask!==row.ask)return market('The offers changed. Review today’s prices.');
+   if(d.owned.includes(c.id)||d.cash<ask)return market('Your wallet or garage changed. Review the offers again.');
+   d.owned.push(c.id);d.cash-=ask;save(d);
+   if(!owns(c))return market('Saving is unavailable. Check browser storage before buying.');
+   setBrowse(true);dismiss();showCar(cars.indexOf(c),true);showRoute(ri);
+   panel='careerBought';sheet('Added to your garage',banner()+
+     '<p>'+c.name+' is ready for your next Story mission.</p>'+btn('jobs','Choose a mission',true)+btn('careerWorkshop','Open workshop')+btn('market','Back to offers'))
  }
  function action(cmd){
+   if(cmd==='market'){market();return true}
+   if(cmd.startsWith('offer-')){inspect(cmd.slice(6));return true}
+   if(cmd==='marketBuy'){accept();return true}
    if(cmd==='careerGarage'){setBrowse(true);dismiss();showCar(ci);showRoute(ri);return true}
    if(cmd==='careerWorkshop'){if(active())workshop();return true}
    if(cmd.startsWith('upgrade-')&&panel==='workshop'){
@@ -120,5 +181,5 @@ const career=(()=>{
    }
    return false
  }
- return {active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
+ return {offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
 })();

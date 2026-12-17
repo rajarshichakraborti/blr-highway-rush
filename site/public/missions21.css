@@ -30,3 +30,26 @@
  #modal .tourCard .venueLine b,#modal .tourCard small,#modal .tourCard span{font-size:12px}
  #modal .tourCard .venueLine em{font-size:16px}
 }
+
+/* Story shelf is also reachable from the Events menu. */
+#modal .storyShelf51{
+ display:flex;gap:10px;align-items:center;justify-content:space-between;
+ width:100%;height:auto;padding:14px 16px;margin:10px 0 14px;text-align:left;
+ border:1px solid #ccff5570;border-radius:12px;color:white;
+ background:linear-gradient(100deg,#0c221cee 22%,#0c201ac4 65%,#0c221cf7),url(art/kolkata-city.webp) 50% 55% / cover;
+}
+#modal .storyShelf51:focus-visible,#modal .storyShelf51:hover{border-color:var(--lime)}
+#modal .storyShelf51 span{display:grid;gap:3px}
+#modal .storyShelf51 b{font:800 20px/1.1 Body}
+#modal .storyShelf51 small{font:600 13px/1.3 Body;color:#d3e6df}
+#modal .storyShelf51 strong{color:var(--lime);white-space:nowrap;font:800 18px Body}
+#modal[data-panel="stories"]{width:min(560px,94vw)}
+#modal .story51{height:auto;white-space:normal}
+#modal .story51 small.storyGoal51{color:#f3ffd9;font-weight:700}
+#modal .story51 .venueLine{flex-wrap:wrap}
+#modal .story51 .venueLine em{color:var(--lime)}
+@media(max-width:360px){
+ #modal .storyShelf51{padding:11px;gap:6px}
+ #modal .storyShelf51 strong{font-size:16px}
+ #modal .story51 .venueLine b{letter-spacing:.02em}
+}

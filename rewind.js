@@ -36,7 +36,7 @@ const driveMemory=(()=>{
  function pose(g){
   const m=g.motorState,f=g.service;
   return {
-   time:g.time,dist:g.dist,charge:g.charge,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
+   rushRide:g.rushRide?{...g.rushRide}:null,time:g.time,dist:g.dist,charge:g.charge,v:g.v,x:g.x,vx:g.vx,yaw:g.yaw,steer:g.steer,bodyRoll:g.bodyRoll,
    longG:g.longG,drift:g.drift,boost:g.boost,brake:g.brake,assistBraking:g.assistBraking,
    wall:g.wall,rough:g.rough,flash:g.flash,bump:g.bump,surge:g.surge,lensTime:g.time,
    checkpoint:g.checkpoint,hpIndex:g.hpIndex,checkIndex:g.checkIndex,workIndex:g.workIndex,

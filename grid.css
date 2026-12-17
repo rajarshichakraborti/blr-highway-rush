@@ -103,3 +103,13 @@
 #modal .roomRules summary{cursor:pointer;font:700 13px/1.3 Body,Arial;padding:12px 0;color:#c6d5e1}
 #modal[data-panel=online] .routeDiagram{height:clamp(94px,15dvh,160px)}
 @media(max-width:400px){#modal .pitOptions{grid-template-columns:1fr 1fr;gap:6px}#modal[data-panel=waiting] .pitRow span{font-size:11px}}
+
+/* Compact standings, readable with long nicknames on a phone. */
+#modal .cupPairs,#modal .raceMoments,#modal .rushAwards{margin:12px 0;border-radius:10px;background:#ffffff09;padding:10px 12px;line-height:1.4;font-size:14px;overflow-wrap:anywhere}
+#modal .cupPairs small{display:block;margin-top:6px;color:#b3cadf}
+#modal .cupPairs>div:not(.region),#modal .rushAwards>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:4px 0}
+#modal .cupPairs b,#modal .rushAwards b{color:var(--lime)}
+#modal .raceMoments summary{cursor:pointer;color:#8ceaff;font-weight:700}
+#modal .raceMoments p{margin:5px 0;font-size:13px}
+#modal #boardCopy{width:100%;height:auto;white-space:pre-wrap}
+#modal [data-cmd="make4cup"]{border-color:#b4f16b78;color:var(--lime)}

@@ -785,7 +785,8 @@ function activeCarLook(){
  return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
 }
 function graphicsSettings(){
- return (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
+ return (typeof chaseMirror!=='undefined'?chaseMirror.settings():'')+
+   (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
    (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
     '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
 }
@@ -796,8 +797,8 @@ function handlingOptions(inRun){
 }
 function settingsSheet(){
  const inRun=mode==='paused';
- if(inRun&&(g.daily||g.multi))return sheet('Challenge settings','<p>'+
- (g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
+ if(inRun&&(g.daily||g.multi||g.mission?.special))return sheet(g.mission?.special?'Story settings':'Challenge settings','<p>'+
+ (g.mission?.special?'This mission sets the time, traffic and weather.':g.multi?'Each driver picks their car in the lobby. Route and race conditions are shared.':g.arcade?'You picked your car before the start. This sprint fixes the drive mode and road conditions.':'This challenge sets the car, drive mode and road conditions.')+
  '</p>'+steeringSettings()+
  '<div class="region">Camera</div>'+presets('view',[['chase','Chase'],['cockpit','Cockpit']],prefs.view)+graphicsSettings()+(typeof horn==='undefined'?'':horn.settings())+(typeof driverTalk==='undefined'?'':driverTalk.settings())+(typeof engineRoom==='undefined'?'':engineRoom.button())+
  btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+btn('help','How to play')+btn('close','Resume drive',true));
@@ -819,6 +820,8 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='rearGlass'&&typeof chaseMirror!=='undefined'){chaseMirror.set(value);if(panel==='settings')settingsSheet();return}
+ if(g?.mission?.special&&['rain','weatherMode','weatherCycle','hour','light','density'].includes(name))return;
  if((name==='rushMotion'||name==='rushPulse')&&typeof rushFeel!=='undefined')return rushFeel.set(name,value);
  if(name==='weatherMode'&&mode==='home'&&typeof cityWeather!=='undefined'){
   cityWeather.setMode(value);showRoute(ri);
@@ -1603,7 +1606,7 @@ function createDriveAudio(ctx, master) {
     src.buffer=buffer;src.loop=true;src.connect(eq);
     src.onended=()=>{src.disconnect();eq.disconnect();level.disconnect()};
     src.start(ctx.currentTime,offset);
-    return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
+    return {src,rate:src.playbackRate,hz:eq.frequency,q:eq.Q,level:level.gain};
   }
   // Game sound design. Resonance, load gain and intake rise are tuned
   // by model rather than changing the actual firing rate from the tach.
@@ -1728,11 +1731,18 @@ function createDriveAudio(ctx, master) {
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
     const slide=unit(Math.abs(g.drift||0));
-    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460;
-    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),surface?.023:.07);
+    // The loaded contact patch develops a narrower scrub tone on dry
+    // tarmac. Reuse the existing tyre voice and the simulation ABS phase.
+    const abs=g.chassis?.abs||0;
+    const chatter=abs*(.5-.5*Math.cos((g.chassis?.absPhase||0)*Math.PI*2));
+    const scrub=unit(Math.max(slide,slip,(g.chassis?.usage||0)-.42)*1.55)*(1-.62*spray)*(1-surface);
+    const mass=unit(((g.car?.weight||1610)-1150)/1200);
+    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460+scrub*(490-220*mass)-240*chatter;
+    target(s.tires.q,.88+scrub*3.9,.035);
+    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),abs?.011:surface?.023:.07);
     target(s.tires.rate,(.54+.73*road)*(1-.28*surface),.057);
     const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
-    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact),surface?.015:.054);
+    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact+.29*scrub+.19*chatter),abs?.009:surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }
@@ -2343,6 +2353,19 @@ function usedDetails(){
 ;
 /* handling.js */
 'use strict';
+// Apply the same curve at different sensor rates. Only track neutral drift
+// inside the dead band, where an intentional turn cannot be lost.
+function tiltResponse(tilt,neutral,axis,sensitivity,dt){
+ const delta=((tilt-neutral+540)%360)-180;
+ if(dt>.45)return {neutral:tilt,axis:0};
+ const interval=clamp(dt,0,.1);
+ if(Math.abs(delta)<1.2&&Math.abs(axis)<.03)neutral+=delta*(1-Math.exp(-interval*.6));
+ const turn=clamp((Math.abs(delta)-1.75)*sensitivity/26,0,1);
+ const aim=Math.sign(delta)*turn*(.74+.26*turn);
+ const rate=aim*axis<0?31:Math.abs(aim)<Math.abs(axis)?27:17;
+ axis+=(aim-axis)*(1-Math.exp(-rate*interval));
+ return {neutral,axis:!turn&&Math.abs(axis)<.004?0:axis}
+}
 // Two-axle grip model in road-relative coordinates. The chase camera follows the
 // centreline. Steering requests lateral acceleration in addition to bend demand.
 // Grip is shared with braking/drive, and slip carries across input changes.
@@ -2386,8 +2409,15 @@ function pedalForce(g,requested,dt){
  const gas=requested>0&&!g.brake&&!g.boost;
  s.throttle=gas?1-(1-s.throttle)*Math.exp(-dt*(prefs.drive===0?17:prefs.drive===2?36:24)):0;
  s.brake=g.brake?1-(1-s.brake)*Math.exp(-dt*38):0;
+ // ABS only cycles when the pedal requests nearly all available grip.
+ // Share the pressure waveform with tyre sound and camera feedback.
+ const wet=g.wetness??(prefs.rain?1:0);
+ const demand=(g.brakeUse||0)*s.brake;
+ s.abs=g.brake&&requested<0?clamp((demand-.925+.055*wet)*19,0,1)*clamp((g.v-9)/14,0,1):0;
+ s.absPhase=s.abs?((s.absPhase||0)+dt*9)%1:0;
  if(g.brake&&requested<0){
-   const bite=.69+.31*s.brake;
+   const release=.5-.5*Math.cos(s.absPhase*2*Math.PI);
+   const bite=(.69+.31*s.brake)*(1-(.036+.024*wet)*s.abs*release);
    if(g.brakeUse!=null)g.brakeUse*=bite;
    return requested*bite
  }
@@ -2461,6 +2491,7 @@ function steeringGain(g){
 // sim-endurance.js (QSOLKCB, 03c038c, Apache 2.0, bare3d-license.txt).
 // Here they filter a rear steering moment in seconds, not lane position.
 function brakeSlide(g,dt,input,desired,cap,assist){
+ if(g.rushRide&&typeof rushRide!=='undefined')return rushRide.slide(g,dt,input,desired);
  const rear=g.car.axle==='RWD',front=g.car.axle==='FWD';
  const current=g.drift||0,contra=current*input<-.025;
  const brakeTurn=g.brake&&!g.wall&&Math.abs(input)>.46&&input*g.steer>.24&&desired*input>0;
@@ -2494,7 +2525,9 @@ function rack(g,dt,input,response){
  const feel=steeringGain(g);
  const target=input*(1+.095*feel*(1-turn));
  const unwind=opposite?1.72:turn<.001?1.93:1;
- const rate=response*unwind*(1+.135*city+.10*feel*(1-turn));
+ // Mass and wheelbase affect turn-in, never delay a corrective input.
+ const inertia=turn>.001&&!opposite&&input*g.vx>=0?(s.inertia||1):1;
+ const rate=response*unwind*(1+.135*city+.10*feel*(1-turn))/inertia;
  g.steer+=(target-g.steer)*(1-Math.exp(-rate*dt));
  if(!turn&&Math.abs(g.steer)<.0003)g.steer=0;
  // Acceleration moves weight off the front wheels, braking loads them.
@@ -2571,8 +2604,8 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  const actual=.59*front+.41*back;
  // The sprung body rolls with corner acceleration even if the player is
  // following the centreline with the stick released. Use seconds, not frames.
- const lean=clamp(actual/limit,-1,1)*(heavy?.054:rear?.022:.031);
- const settle=heavy?4.7:rear?10.5:8.1;
+ const lean=clamp(actual/limit,-1,1)*(heavy?.054:rear?.022:.031)*(chassis?.rollGain||1);
+ const settle=(heavy?4.7:rear?10.5:8.1)/(chassis?.inertia||1);
  g.bodyRoll=lean+((g.bodyRoll||0)-lean)*Math.exp(-settle*dt);
  const force=clamp(actual-demand,-15,15);
  const settleGrip=(1-.46*g.over)*(1-.26*slide);
@@ -2634,6 +2667,8 @@ function gripHUD(g){
    s=g.wetness>.5||prefs.rain?'Wet road · ease off':'Grip limit · ease off';kind='caution'
   }
  }
+ // Keep a more urgent corner or slip warning visible while ABS is active.
+ if(!s&&g.chassis?.abs>.2){s='ABS active';kind='caution'}
  if(el.textContent!==s)el.textContent=s;
  el.hidden=!s;el.className=kind
 }

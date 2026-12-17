@@ -8,7 +8,8 @@ const duel=(()=>{
  const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff'];
  const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
  const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
- const label=d=>team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
+ const semi=d=>d.format==='knockout',final=d=>d.format==='final';
+ const label=d=>semi(d)?'Knockout · Semi-finals':final(d)?'Knockout · Final':team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
  const clock=()=>Date.now();
  const errorText='Lost the connection. Retrying…';
  let session=null,requestNo=0,invite='',spectator=null;
@@ -32,6 +33,73 @@ const duel=(()=>{
      return '<div class="liveBoardRow '+(i===d.me?'isMe':'')+'" style="--driver:'+(team(d)?i%2?'#ff7781':'#5aeaff':colours[i])+'"><b>'+ (k+1)+'</b><i></i><span>'+esc(name(i,d))+(i===d.me?' · You':'')+'</span><em>'+t+'</em></div>'
    }).join('')
  }
+ // Equal adjusted times break in starting order, as on the server.
+ function winner(d,i){
+   const a=d.players[i],b=d.players[i+1];
+   if(!(a?.done||a?.left)||!(b?.done||b?.left)||(!a.done&&!b.done))return -1;
+   return !b.done||a.done&&total(a)<=total(b)?i:i+1
+ }
+ function bracket(d){
+   const names=(i)=>esc(d.players[i]?name(i,d):'Seat '+(i+1));
+   return '<div class="cupPairs"><div class="region">'+(final(d)?'Final':'Semi-finals · winners advance')+'</div>'+
+     (final(d)?[0]:[0,2]).map(i=>{
+       const w=winner(d,i);
+       return '<div>'+names(i)+' vs '+names(i+1)+(w<0?'':'<b>'+ (final(d)?'Champion · ':'Through · ')+names(w)+'</b>')+'</div>'
+     }).join('')+'<small>Lowest adjusted time wins. Exact ties go to the earlier grid slot.</small></div>'
+ }
+ function awards(d){
+   const finishers=ranked(d).filter(({p})=>p?.done);
+   if(!finishers.length)return [];
+   const list=[],add=(title,row)=>list.push({title,name:name(row.i,d)});
+   const most=key=>finishers.reduce((best,r)=>(r.p[key]||0)>(best.p[key]||0)?r:best);
+   const clean=finishers.find(({p})=>!p.damage&&!p.penalty);
+   if(final(d))add('Knockout champion',finishers[0]);
+   else add('Office Schumacher',finishers[0]);
+   if(clean)add('Cleanest driver',clean);
+   const dents=most('damage'),reds=most('reds');
+   if(dents.p.damage>0)add('Most expensive accident',dents);
+   const survivor=finishers.find(({p})=>p.busHit);
+   if(survivor){
+     const city=routes[d.track]?.city;
+     add(city==='Bengaluru'?'BMTC survivor':city==='Delhi'?'DTC survivor':'City bus survivor',survivor)
+   }
+   if(reds.p.reds>0)add('Signal jumper',reds);
+   return list
+ }
+ function socialHTML(board){
+   if(!board)return '';
+   return '<div class="rushAwards">'+board.awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.name)+'</b></div>').join('')+'</div>'+
+     (board.highlights.length?'<details class="raceMoments"><summary>Your race highlights</summary>'+board.highlights.map(h=>'<p>'+esc(h)+'</p>').join('')+'</details>':'')+
+     btn('shareBoard','Share result')+'<textarea id="boardCopy" class="roomLink" rows="6" aria-label="Race result" hidden readonly></textarea>'
+ }
+ function summaryText(b){
+   return ['Highway Rush · '+b.city+' · '+b.route,b.outcome,...b.results.map((p,i)=>(i+1)+'. '+p.name+' · '+p.car+' · '+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')),
+     ...b.awards.map(a=>a.title+' · '+a.name),...b.highlights].filter(Boolean).join('\n')
+ }
+ async function shareBoard(s){
+   const text=summaryText(s.board);
+   if(navigator.share)try{await navigator.share({title:'Highway Rush',text});return}catch(e){if(e.name==='AbortError')return}
+   if(session!==s)return;
+   try{await navigator.clipboard.writeText(text);if(session===s)$('[data-cmd=shareBoard]').textContent='Result copied ✓'}
+   catch{const node=$('#boardCopy');if(session===s&&node){node.value=text;node.hidden=false;node.focus();node.select()}}
+ }
+ function rivalries(records){
+   const rivals=new Map();
+   for(const r of records){
+     const me=r.results.find(p=>p.me);
+     if(!Number.isFinite(me?.seconds)||r.setup?.format==='team')continue;
+     for(const p of r.results){
+       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver [1-4]$/.test(p.name)||p.name===me.name)continue;
+       if(semi(r.setup||{})&&p.slot!==(me.slot^1))continue;
+       const q=rivals.get(p.name)||{wins:0,losses:0,ties:0};
+       q[me.seconds===p.seconds?'ties':me.seconds<p.seconds?'wins':'losses']++;
+       rivals.set(p.name,q)
+     }
+   }
+   if(!rivals.size)return '';
+   return '<details class="raceMoments"><summary>Recent rivalries · '+rivals.size+'</summary><p class="note">Individual finishes by nickname on this device. Identical nicknames count together.</p>'+
+     Array.from(rivals,([n,q])=>'<div class="lineItem"><span>'+esc(n)+'</span><b>'+q.wins+' W · '+q.losses+' L · '+q.ties+' D</b></div>').join('')+'</details>'
+ }
  const historyKey='multiplayerBoardsV1';
  // Keep only public race settings, the local driver's slot and displayed
  // standings. A repeat creates a fresh room. Neither the old invite nor the
@@ -41,11 +109,11 @@ const duel=(()=>{
    return Array.isArray(list)?list.filter(v=>v&&Array.isArray(v.results)).slice(0,12):[]
  }
  function setupOf(d){
-   return {track:d.track,car:d.self.car??d.car,reverse:!!d.reverse,hour:d.hour,rain:!!d.rain,contact:!!d.contact,size:d.size,format:team(d)?'team':'individual'}
+   return {track:d.track,car:d.self.car??d.car,reverse:!!d.reverse,hour:d.hour,rain:!!d.rain,contact:!!d.contact,size:d.size,format:semi(d)?'knockout':final(d)?'final':team(d)?'team':'individual'}
  }
  function validSetup(t){
    return t&&Number.isInteger(t.track)&&routes[t.track]&&Number.isInteger(t.car)&&cars[t.car]&&Number.isInteger(t.hour)&&t.hour>=0&&t.hour<24&&
-     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&t.format==='team')&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
+     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
  }
  function bestTime(setup,records){
    const times=records.filter(r=>r.setup&&Object.keys(setup).every(k=>r.setup[k]===setup[k])).map(r=>r.results.find(p=>p.me)?.seconds).filter(t=>Number.isFinite(t)&&t>0);
@@ -60,10 +128,17 @@ const duel=(()=>{
  function rememberBoard(s){
    const d=s.d;if(!s.complete||s.savedBoard)return;s.savedBoard=true;
    const id=d.start+'-'+(d.round||1),records=recent().filter(x=>x.id!==id),setup=setupOf(d);
-   const results=ranked(d).filter(({p})=>p).map(({p,i})=>({name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot,me:i===d.me}));
+   const results=ranked(d).filter(({p})=>p).map(({p,i})=>({slot:i,name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot,me:i===d.me}));
    const seconds=results.find(p=>p.me)?.seconds;
    const comparison=compare(bestTime(setup,records),seconds);
-   s.board={id,date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
+   const highlights=(s.moments||[]).slice(-4);
+   const close=results.filter(p=>!p.me&&Number.isFinite(p.seconds)&&(!semi(d)||p.slot===(d.me^1))).sort((a,b)=>Math.abs(a.seconds-seconds)-Math.abs(b.seconds-seconds))[0];
+   if(close&&Number.isFinite(seconds)&&Math.abs(seconds-close.seconds)<1)highlights.push('Photo finish · '+Math.abs(seconds-close.seconds).toFixed(2)+'s gap to '+close.name);
+   const outcome=semi(d)?'Finalists · '+[0,2].map(i=>winner(d,i)<0?'No finisher':name(winner(d,i),d)).join(' / '):final(d)?'Champion · '+name(winner(d,0),d):team(d)?'Teams · '+['Blue','Red'].map((t,i)=>{
+     const pair=results.filter(p=>p.slot%2===i);
+     return t+' '+(pair.every(p=>Number.isFinite(p.seconds))?raceTime(pair[0].seconds+pair[1].seconds):'DNF')
+   }).join(' / '):'Round '+(d.round||1);
+   s.board={id,highlights,outcome,awards:awards(d),date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
    storage.set(historyKey,[s.board,...records].slice(0,12))
  }
  function lastSetup(){
@@ -72,12 +147,13 @@ const duel=(()=>{
  }
  function lastButton(){
    const t=lastSetup();if(!t)return '';
-   return '<button class="lastRoom" data-cmd="repeatRoom"><span>Host last setup<small>'+esc(routes[t.track].name)+' · '+(team(t)?'2 vs 2':t.size+' drivers')+' · '+(t.contact?'Contact on':'Ghost')+'</small></span>'+icon('next')+'</button>'
+   return '<button class="lastRoom" data-cmd="repeatRoom"><span>Host last setup<small>'+esc(routes[t.track].name)+' · '+(semi(t)?'Knockout':team(t)?'2 vs 2':t.size+' drivers')+' · '+(t.contact?'Contact on':'Ghost')+'</small></span>'+icon('next')+'</button>'
  }
  function pastRaces(){
    const records=recent();
    panel='multiHistory';
-   sheet('Multiplayer race results',lastButton()+(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+   sheet('Multiplayer race results',lastButton()+rivalries(records)+(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+     (r.outcome?'<small class="recentGap">'+esc(r.outcome)+'</small>':'')+
      (r.comparison?'<small class="recentGap">'+esc(r.comparison)+'</small>':'')+
      r.results.map((p,i)=>'<div class="lineItem"><span>'+String(i+1)+'. '+esc(p.name)+(p.me?' · You':p.bot?' · Bot':'')+'<small>'+esc(p.car)+'</small></span><strong>'+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')+'</strong></div>').join('')+'</div>').join(''):'<p>Finish a live race to see your standings and compare runs on the same setup.</p>')+
      '<p class="note">The last 12 races stay on this device. Comparisons use the same route, direction, car, conditions and race format.</p>'+btn('newRoom','New multiplayer race',true)+btn('close','Done'))
@@ -97,7 +173,7 @@ const duel=(()=>{
  }
  const aliasOf=v=>String(v||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,18);
  const series=d=>d.players.map((p,i)=>({i,score:(d.series?.[i]||0)+(p?.done&&d.players.every(q=>q?.done)?d.size-d.players.filter(q=>q&&total(q)<total(p)).length:0)})).sort((a,b)=>b.score-a.score);
- function seriesHTML(d){return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+esc(name(i,d))+'</span><b>'+score+' pts</b></div>').join('')}
+ function seriesHTML(d){if(semi(d)||final(d))return bracket(d);return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+esc(name(i,d))+'</span><b>'+score+' pts</b></div>').join('')}
 
  function boot(id){
    if(!/^[a-f0-9]{32}$/.test(id))return failed('This invite looks incomplete.');
@@ -116,23 +192,23 @@ const duel=(()=>{
      const res=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:keep,body:JSON.stringify(body),signal:controller.signal});
      const data=await res.json();
      if(!res.ok)throw Object.assign(new Error(data.error||'Could not open this race.'),{permanent:res.status<500&&res.status!==429});
-     if(!data.players||(body.op!=='watch'&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
+     if(!data.players||(body.op!=='watch'&&!(body.op==='advance'&&data.me===-1)&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
      return data
    }finally{clearTimeout(timer)}
  }
  function create(size,reverse,format){return enter({op:'create',size,format,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain,contact:prefs.roomContact==='on'})}
- async function enter(body){
+ async function enter(body,instant=false,received=null){
    const ticket=++requestNo;
    clearURL();
    panel='waiting';sheet('Connecting…','<p>Setting up the starting grid.</p>'+btn('close','Cancel'));
    const at=clock();
    try{
-     const d=await call(body);
+     const d=received||await call(body);
      if(ticket!==requestNo){call({op:'leave',room:d.room,token:d.token},true).catch(()=>{});return}
      const lastCar=body.op==='join'?storage.get('roomLastCar',null):null;
-     const s=session={room:d.room,token:d.token,ready:false,alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     const s=session={room:d.room,token:d.token,ready:instant,moments:[],alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
      const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;s.ping=clock()-at;
-     lobby(s);schedule(s,550)
+     lobby(s);schedule(s,instant?0:550)
    }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.',body.op==='join'&&e.permanent)}
  }
  function lobby(s){
@@ -167,9 +243,9 @@ const duel=(()=>{
    $('#sharing').hidden=false;const ping=$('#racePing');if(ping)ping.textContent=s.ping>800?'High latency · '+Math.round(s.ping)+' ms':Math.round(s.ping||0)+' ms · Connected';
    const n=d.players.filter(p=>!p||p.pending).length;
    const fill=$('#fillBots');if(fill)fill.hidden=d.joined||d.rematch;
-   const cup=$('#cupLobby');if(cup&&d.round>1)cup.innerHTML=seriesHTML(d);
+   const cup=$('#cupLobby');if(cup&&(d.round>1||semi(d)))cup.innerHTML=seriesHTML(d);
    const waiting=d.players.filter(p=>p&&!p.pending&&!p.ready).length;
-   const tip=n&&d.rematch?'Waiting for '+n+' to accept the rematch.':n?(d.size-n)+'/'+d.size+' joined · invite '+n+' more '+(n===1?'driver':'drivers'):s.ready?(waiting?'Waiting for '+waiting+' to tap Ready…':'Starting together…'):'Grid full · pick your car and tap Ready';
+   const tip=n&&final(d)?'Waiting for the other finalist…':n&&d.rematch?'Waiting for '+n+' to accept the rematch.':n?(d.size-n)+'/'+d.size+' joined · invite '+n+' more '+(n===1?'driver':'drivers'):s.ready?(waiting?'Waiting for '+waiting+' to tap Ready…':'Starting together…'):'Grid full · pick your car and tap Ready';
    if($('#roomInfo').textContent!==tip)$('#roomInfo').textContent=tip;
    $('[data-cmd=sendRoom]').textContent=n&&!d.rematch?'Share invite':'Invite spectators';
    const b=$('[data-cmd=ready]');b.disabled=s.ready;$('#roomAlias').disabled=s.ready;const choose=$('#roomCar');if(choose)choose.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
@@ -185,7 +261,7 @@ const duel=(()=>{
    const at=clock(),go=s.started&&g?.multi,done=!!s.done,chat=s.chat||0;
    try{
      const d=await call({op:'sync',room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
-       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
+       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),reds:g.reds,busHit:!!s.busHit,points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
      }:{})});
      if(session!==s)return;
      const rtt=clock()-at;s.ping=s.ping==null?rtt:s.ping*.72+rtt*.28;
@@ -238,12 +314,25 @@ const duel=(()=>{
  function delay(){return (session.d.start-clock()-session.offset)/1000}
  function step(state,dt){
    const s=session;
+   const note=text=>{
+     s.moments.push(clockShort(state.time)+' · '+text);
+     if(s.moments.length>4)s.moments.shift()
+   };
+   if(state.hits>(s.hits||0)){
+     const bus=state.traffic?.some(t=>t.type==='bus'&&t.hit&&Math.abs(t.z-state.dist)<12);
+     if(bus)s.busHit=true;
+     note(bus?'Bus impact · +3s':'Impact · +3s')
+   }
+   s.hits=state.hits;
    for(const o of s.peers){
      const p=s.d.players[o.i],age=(clock()+s.offset-p.at)/1000;
      const wear=Math.max(0,Math.min(100,p.damage||0));o.damage={total:wear,front:0,left:0,right:0,rear:wear*.65};
      o.hidden=p.left||age>4||p.done;
      o.finishTime=p.finish;
      if(o.hidden)continue;
+     const gap=p.z-state.dist;
+     if(gap>6)o.wasAhead=true;
+     if(o.wasAhead&&gap<-4&&state.dist>40){note('Passed '+name(o.i,s.d)+' at '+Math.round(state.v)+' km/h');o.wasAhead=false}
      o.realZ=p.z;
      const real=Math.min(state.route.length-.01,p.z+p.v/3.6*clamp(age,0,.65));
      // Display the starting grid even before the first packet has speed.
@@ -263,8 +352,8 @@ const duel=(()=>{
    const n=ranked(d,state).findIndex(x=>x.i===d.me)+1;
    tag.classList.toggle('leading',n===1);
    $('#position strong').textContent=n+' / '+d.size;
-   $('#position span').textContent=name(d.me,d);
-   const lead=others.sort((a,b)=>d.players[b.i].z-d.players[a.i].z)[0];
+   $('#position span').textContent=semi(d)?'vs '+name(d.me^1,d):name(d.me,d);
+   const lead=semi(d)?others.find(o=>o.i===(d.me^1)):others.sort((a,b)=>d.players[b.i].z-d.players[a.i].z)[0];
    const now=clock()+s.offset,live=$('#liveRivals'),ribbon=compactBoard(d,state,now);
    if(live.dataset.stamp!==ribbon){live.dataset.stamp=ribbon;live.innerHTML=ribbon}
 
@@ -291,16 +380,23 @@ const duel=(()=>{
      const gap=closest?total(d.self)-total(closest.p):0;
      summary=!closest?'Only finisher':gap===0?'Level with '+name(closest.i,d):Math.abs(gap).toFixed(2)+'s '+(gap<0?'ahead of ':'behind ')+name(closest.i,d);
    }
-   const rematch=s.complete&&!d.left;
+   const through=semi(d)&&[0,2].every(i=>winner(d,i)>=0);
+   if(semi(d)&&s.complete){
+     title=!through?'Bracket incomplete':winner(d,d.me&2)===d.me?'You made the final!':'Eliminated · Semi-final';
+     summary=through?s.board.outcome:'Both pairs need a finisher.'
+   }
+   if(final(d)&&s.complete)title=winner(d,0)===d.me?'Knockout champion!':name(winner(d,0),d)+' wins the cup!';
+   const rematch=s.complete&&(semi(d)?through:!d.left&&!final(d));
    const comparison=s.board?.comparison||'';
-   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d);
+   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d)+socialHTML(s.board);
    if(s.resultShown){
      $('#rematchPanel').hidden=!rematch;
      $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=standings;return
    }
    s.resultShown=true;
    sheet(esc(title),'<div id="standings">'+standings+'</div><p id="roomInfo" class="connect" role="status">'+esc(summary)+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
-     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Rematch · Round '+((d.round||1)+1),true)+'<p class="note">Everyone taps Rematch. Keep your points and change cars before Ready.</p></div>'+
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+(semi(d)?btn('rematch','Continue to final · Race or watch',true):
+       btn('quickAgain','Rematch & ready',true)+btn('rematch','Rematch · Round '+((d.round||1)+1))+'<p class="note">Everyone opts in. Rematch &amp; ready keeps your car. Choose a round to change it.</p>')+'</div>'+
      btn('quit','Back to garage'),false)
  }
  function finish(){
@@ -349,6 +445,20 @@ const duel=(()=>{
    const s=session;if(!s||s.d.me!==0||s.d.start)return;
    try{s.d=await call({op:'fill',room:s.room,token:s.token});if(session===s){drawLobby(s);schedule(s,0)}}catch(e){if($('#roomInfo'))$('#roomInfo').textContent=e.message}
  }
+ async function nextRound(s,instant){
+   if(s.restarting||final(s.d))return;
+   s.restarting=true;
+   const body={op:semi(s.d)?'advance':'rematch',room:s.room,token:s.token};
+   try{
+     const d=await call(body);
+     if(session!==s)return;
+     quit();
+     if(d.me===-1){invite=d.room;watch();return}
+     enter(body,instant,d)
+   }catch(e){
+     if(session===s){s.restarting=false;$('#roomInfo').textContent=e.permanent?e.message:'Connection interrupted. Tap again to retry.'}
+   }
+ }
  function action(cmd){
    if(cmd==='multiHistory'){pastRaces();return true}
    if(cmd==='pasteRoom'&&panel==='online'){pasteInvite();return true}
@@ -368,10 +478,10 @@ const duel=(()=>{
    if(cmd==='toggleChat'&&g?.multi){const menu=$('#chatMenu');menu.hidden=!menu.hidden;return true}
    if(/^say[1-4]$/.test(cmd)&&g?.multi&&session){session.chat=Number(cmd.slice(-1));$('#chatMenu').hidden=true;schedule(session,0);return true}
 
-   if(cmd==='rematch'&&session?.complete&&!session.d.left&&mode==='done'){
-     const {room,token}=session;
-     quit();
-     enter({op:'rematch',room,token})
+   if(cmd==='shareBoard'&&session?.board){void shareBoard(session);return true}
+   if((cmd==='rematch'||cmd==='quickAgain')&&session?.complete&&mode==='done'){
+     if(cmd==='quickAgain'){rushRadio.drive();sound.init()}
+     void nextRound(session,cmd==='quickAgain')
    }
    else if(cmd==='backLobby'){leave();dismiss();grid.show(true)}
    else if(cmd==='joinRace')enter({op:'join',room:invite});

@@ -73,7 +73,14 @@ const powertrain=(()=>{
    // Wheels and crank stay linked except for the launch clutch or a shift.
    rpm=Math.max(s.idle,s.change*ratio/up[gear]);
    if(gear===1&&s.loaded)rpm=Math.max(rpm,s.idle+Math.min(600,g.v*90));
-   if(s.shift)rpm+=(s.from-rpm)*s.shift*s.shift;
+   if(s.shift){
+    // Synchronise the clutch smoothly. A downshift gets a short throttle
+    // blip to match the higher wheel-driven rpm before drive re-engages.
+    const t=s.shift,diff=rpm-s.from;
+    const blend=g.roadSim?t*t*(3-2*t):t*t;
+    rpm-=diff*blend;
+    if(g.roadSim&&diff>0)rpm+=Math.min(195,diff*.19)*Math.sin(Math.PI*t);
+   }
    if(g.v<1){s.shift=0;rpm=s.idle}
   }
   s.rpm=Math.round(clamp(rpm,s.idle,scale*.93));
@@ -92,7 +99,11 @@ const powertrain=(()=>{
   else{
    const pressure=s.loaded?(.28+.72*band)*(1-s.shift*s.cut):0;
    const lag=s.lag*(prefs.drive===2?.73:1)*(g.stats.map?.stage===2?.90:1);
-   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?lag:.34)));
+   // A brief lift retains shaft speed. Hard braking vents pressure sooner.
+   // Keep boost through clutch handover, especially with fast gearsets.
+   const build=g.roadSim?lag*(1+.38*(1-band)):lag;
+   const vent=!g.roadSim?.34:g.brake?.14:s.loaded&&s.shift?.48:s.petrol?.26:.38;
+   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?build:vent)));
   }
   if(g.daily||g.multi||g.mission)return;
   // Heat rises under sustained throttle. Short shifts cool between gears.
@@ -141,8 +152,13 @@ const powertrain=(()=>{
  }
  function shift(g,dir){
     const s=g.motorState;if(!s||g.multi||g.daily)return false;
-    const target=clamp(s.gear+dir,1,s.gears.length-1);
-    if(dir<0&&g.v/(g.car.top||g.stats.top)>s.gears[target]*1.19)return false;
+    const ratio=g.v/(g.car.top||g.stats.top);
+    let current=s.gear;
+    // CVT Drive shows no numbered gear. Start from a speed-matched step
+    // rather than dropping from highway speed into second on the first tap.
+    if(g.roadSim&&s.cvt)while(current<s.gears.length-1&&ratio>s.gears[current])current++;
+    const target=clamp(current+dir,1,s.gears.length-1);
+    if(dir<0&&ratio>s.gears[target]*(g.roadSim?1.08:1.19))return false;
     s.manual=true;s.cvt=false;
     if(target!==s.gear){s.from=s.rpm;s.shift=1;s.gear=target}
     return true

@@ -9,12 +9,42 @@ const officeLeague=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
  const stamp=w=>new Date(Date.UTC(2026,11,14)+w*604800000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
  const time=cs=>raceTime(cs/100+.00001);
- const read=()=>{
-   const d=storage.get(key,null);
+ const validated=d=>{
    if(!d||!hex(d.invite)||!hex(d.token))return null;
    const pending=Array.isArray(d.pending)?d.pending.slice(0,3).filter(s=>s&&Number.isInteger(s.week)&&[0,1,2].includes(s.stage)&&Number.isSafeInteger(s.cs)&&s.cs>0).map(({stage,week,metres,cs,hits,reds})=>({stage,week,metres,cs,hits,reds})):[];
    return {...d,pending}
  };
+ const read=()=>validated(storage.get(key,null));
+ // Only the active membership is used by finish()/flush(). Inactive groups
+ // retain their own unsent scores, never those of another membership.
+ const groupKey='officeLeagueGroups1';
+ function groups(){
+   const active=read(),saved=storage.get(groupKey,[]);
+   const list=Array.isArray(saved)?saved.map(validated).filter(Boolean):[];
+   return list.filter((m,i)=>m.invite!==active?.invite&&list.findIndex(g=>g.invite===m.invite)===i).slice(0,5)
+ }
+ function shortcuts(){
+   const list=groups();
+   if(!list.length)return '';
+   return '<div class="leagueGroups"><b>My groups</b>'+list.map((g,i)=>btn('lgUse'+i,esc(g.title)+' · '+esc(g.name))).join('')+
+     '<p>Switch to share future City Cup times with that group only. Each group keeps its own standings.</p></div>'
+ }
+ function switchGroup(next){
+   if(busy)return;
+   const m=read(),saved=groups();
+   if(m){
+     if(!next&&saved.length>=4)return status('Five groups saved. Leave one to add a new group.');
+     storage.set(groupKey,[m,...saved]);
+     const copy=storage.get(groupKey,null);
+     if(!Array.isArray(copy)||copy[0]?.token!==m.token)return status('Allow browser storage before switching groups.');
+   }
+   storage.set(key,next);
+   if((read()?.token||null)!==(next?.token||null))return status('Could not switch groups. Check browser storage.');
+   if(next)storage.set(groupKey,groups());
+   draft=null;lastMessage='';
+   if(next){invite='';clearLink();board(next)}
+   else{if(invite===m?.invite)invite='';landing(!!invite)}
+ }
  let epoch=0,poll=null,invite='',draft=null,busy=false,lastMessage='',flushing=false;
  function status(text){const node=$('#leagueStatus');if(node)node.textContent=text}
  function stop(){clearTimeout(poll);epoch++;busy=false}
@@ -102,11 +132,12 @@ const officeLeague=(()=>{
    if(m)return board(m);
    sheet(join?'Join league':'Office league',
      '<div class="lgBanner"><b>Three cities. One champion.</b><span>Race your colleagues on your own schedule.</span></div>'+
+     shortcuts()+
      (join?'<label class="lgField">Invite link or code<input id="leagueInvite" autocomplete="off" maxlength="512" spellcheck="false" placeholder="Paste the private link" value="'+esc(invite)+'"></label>':
        '<label class="lgField">League name<input id="leagueTitle" maxlength="28" placeholder="Friday Drivers" autocomplete="off"></label>')+
      '<label class="lgField">Your nickname<input id="leagueAlias" maxlength="18" placeholder="Driver name" autocomplete="off"></label>'+
      '<p>Anyone with the link can join. Up to 16 drivers can see your nickname and future City Cup bests. No live location or replays are shared.</p>'+
-     '<p class="note">Your membership is saved in this browser. Leaving deletes your league results. One league at a time.</p>'+
+     '<p class="note">Your membership is saved in this browser. Leaving deletes your league results. You can save five groups. Only one shares new times at a time.</p>'+
      '<div role="status" id="leagueStatus"></div>'+
      btn(join?'lgJoin':'lgCreate',join?'Join & share future times':'Create & share future times',true)+
      btn(join?'lgNew':'lgCode',join?'Create a league':'I have an invite'))
@@ -120,6 +151,9 @@ const officeLeague=(()=>{
    const name=$('#leagueAlias').value.trim(),title=join?'':$('#leagueTitle').value.trim();
    const id=join?parse($('#leagueInvite').value.trim()):'';
    if(join&&!id)return status('Paste the full invitation link or code.');
+   const existing=groups().find(g=>g.invite===id);
+   if(existing)return switchGroup(existing);
+   if(groups().length>=5)return status('Switch to a group and leave it before adding a sixth.');
    if(!name||(!join&&!title))return status('Fill in both fields to continue.');
    // A retried request reuses the same secrets in case the reply was lost.
    if(!draft||draft.id!==id)draft={id,invite:id||secret(),token:secret()};
@@ -140,12 +174,14 @@ const officeLeague=(()=>{
    stop();panel='league';
    const other=invite&&invite!==m.invite;
    sheet(esc(m.title),
-     (other?'<p>You have an invite to another league. Leave this league first to switch.</p>':'')+
+     (other?'<p>You have an invite to another league.</p>'+btn('lgAdd','Save this group & open invite'):'')+
      '<div id="leagueScores"></div><div id="leagueStatus" role="status"></div>'+
      btn('lgRace',icon('flag')+'Race City Cup',true)+
      '<div class="lgButtons">'+btn('lgInvite',icon('linkIcon')+'Invite')+btn('lgLive','Live room')+'</div>'+
      '<input id="lgCopy" hidden readonly aria-label="League invite">'+
      '<p>Lowest three-city total wins on Monday at 00:00 IST. Green times lead each stage. Only the best run per city counts.</p>'+
+     '<details><summary>Switch or add a group</summary>'+shortcuts()+
+       (other?'':btn('lgAdd','Save & add another group'))+'<p class="note">Adding a group pauses sharing here. You can switch back on this device.</p></details>'+
      '<details><summary>Head-to-head</summary><div id="leagueRivals"></div></details>'+
      '<details><summary>Weekly champions</summary><div id="leagueTitles"></div></details>'+
      '<p class="note">New City Cup times sync automatically. Live races are separate. Boards show this week and eight previous weeks. Times are player-reported.</p>'+
@@ -189,6 +225,7 @@ const officeLeague=(()=>{
    if(busy)return;busy=true;const ticket=epoch;
    try{
      try{await call('leave',m)}catch(e){if(e.status!==403&&e.status!==404)throw e}
+     storage.set(groupKey,groups().filter(g=>g.token!==m.token));
      if(read()?.token===m.token)storage.set(key,null);
      if(ticket!==epoch||panel!=='league')return;
      if(invite===m.invite)invite='';
@@ -249,6 +286,8 @@ const officeLeague=(()=>{
    if(panel!=='league')return false;
    const m=read();
    if(cmd==='close')close();
+   else if(cmd==='lgAdd'&&m)switchGroup(null);
+   else if(/^lgUse[0-4]$/.test(cmd)){const next=groups()[Number(cmd.at(-1))];if(next)switchGroup(next)}
    else if(cmd==='lgCode')landing(true);
    else if(cmd==='lgNew')landing();
    else if(cmd==='lgCreate'||cmd==='lgJoin')void enter(cmd==='lgJoin');

@@ -250,7 +250,7 @@ const foodTrail=(()=>{
   sheet('Food trail','<div class="foodTabs">'+
    '<a class="foodCredit" href="https://sahilk.in/blog" target="_blank" rel="noopener noreferrer">Sahil Khan’s picks <span>↗</span></a>'+
    '<button data-cmd="coffeeList">Coffee stops · '+cafes.length+' '+icon('next')+'</button></div>'+
-   bakeryLink+'<div class="foodGuide">'+(sapa?'<div class="cityPhoto"><img src="art/mysuru.webp" alt="Illustrated bakery in Gokulam"><span>ಮೈಸೂರು <small>MYSURU</small></span></div>':'<button class="cityPhoto'+(wet?' wet':'')+'" data-cmd="foodPhoto" aria-label="Switch Bengaluru photo">'+photo()+'</button>')+
+   (typeof localPicks!=='undefined'?localPicks.trail(stops,live?g.dist:0):'')+bakeryLink+'<div class="foodGuide">'+(sapa?'<div class="cityPhoto"><img src="art/mysuru.webp" alt="Illustrated bakery in Gokulam"><span>ಮೈಸೂರು <small>MYSURU</small></span></div>':'<button class="cityPhoto'+(wet?' wet':'')+'" data-cmd="foodPhoto" aria-label="Switch Bengaluru photo">'+photo()+'</button>')+
    head+(selected?feature:'')+'<div class="foodMeta"><span>'+stops.length+(stops.length===1?' stop':' stops')+' · '+kmLabel(route.length/1000)+'</span><span>'+(live?'Distance ahead':'From '+route.stops[0])+'</span></div>'+
    btn(live?'resume':'foodGo',icon('flag')+(live?'Resume drive':parent==='grid'&&route===original?'Back to race setup':'Drive this route'),true)+
    '<p>'+(sapa?'The pink loaf marks <a href="https://www.sapabakery.com/" target="_blank" rel="noopener noreferrer">SAPA bakery ↗</a> in Gokulam, Mysuru. ':'')+(n?'Orange dots mark Sahil’s picks. Tap one to read his post. ':'')+(coffee?'Mint cups mark Raj’s coffee stops. Tap a café for Google Maps.':'')+'</p>'+
@@ -269,6 +269,12 @@ const foodTrail=(()=>{
   else dismiss()
  }
  function action(cmd){
+  if(cmd==='foodPosts'&&mode==='home'){
+    if(typeof career!=='undefined')career.setBrowse(false);
+    if(typeof welcome!=='undefined'&&!$('#welcome')?.hidden)welcome.garage?.();
+    const i=routes.findIndex(r=>r.id==='sol55');
+    open(runRoute(i,false));return true
+  }
   if(cmd==='food'){
    open(mode==='paused'?g.route:panel==='grid'?grid.currentRoute():previewRoute());
    return true

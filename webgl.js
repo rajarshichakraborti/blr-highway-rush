@@ -110,9 +110,17 @@ const roadWorld=(()=>{
   driver.toneMapping=g.a4Sim?T.ACESFilmicToneMapping:T.NoToneMapping;
   driver.toneMappingExposure=g.a4Sim?(night?1.08:wet?1.12:day?1.14:1.23):1;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.86:wet?.93:1.03;
-  const foggy=g.cityWeather?.code===45||g.cityWeather?.code===48;
-  scene.fog=new T.FogExp2(foggy?0xb3c0cc:night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898,
-   foggy?.016:night?.0108:wet?.012:day?.0081:.0097);
+  const horizonColor=night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898;
+  const density=night?.0108:wet?.012:day?.0081:.0097;
+  scene.fog=new T.FogExp2(horizonColor,density);
+  function atmosphere(){
+   // Live weather may arrive after this scene was built. Keep fog in step
+   // with the latest observation, even while the same route is in use.
+   const code=g.cityWeather?.code,foggy=code===45||code===48;
+   scene.fog.color.setHex(foggy?(night?0x3c5067:0xb3c0cc):horizonColor);
+   scene.fog.density=foggy?.016:density;
+   return foggy
+  }
   scene.add(new T.HemisphereLight(night?0xa9bde2:wet?0xe1efff:day?0xe3f3ff:0xfff3ec,
    night?0x322d42:0x99928c,night?1.14:wet?1.62:1.54));
   const sun=new T.DirectionalLight(night?0xa8c6ff:day?0xfff2de:0xffce98,night?1.12:wet?1.22:day?2.35:2.22);
@@ -126,8 +134,15 @@ const roadWorld=(()=>{
   const size=quality>1?1536:768;
   sun.shadow.mapSize.set(size,size);Object.assign(sun.shadow.camera,{left:-24,right:24,bottom:-26,top:26,near:.5,far:103});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.043;sun.shadow.bias=-.00025;
-  const lamp=new T.SpotLight(0xe4efff,night?380:wet?106:0,47,.49,.59,1.55);
-  if(night||wet)scene.add(lamp,lamp.target);
+  // These illuminate the bodywork of the vehicle ahead. The soft road
+  // patches in roadmesh also follow the same left/right damage readings.
+  const lamps=[];
+  if(night||wet)for(const side of [-1,1]){
+   const lamp=new T.SpotLight(0xe4efff,0,47,.42,.67,1.55);
+   lamp.name=side<0?'Left low beam':'Right low beam';
+   scene.add(lamp,lamp.target);lamps.push(lamp)
+  }
+  let reduced=false,litTraffic=0;
   const player=garage.player.build(T,g.car,artReady?g.sprite:null);scene.add(player.root);
   if(typeof driverProfile!=='undefined')driverProfile.model(player.root);
   player.root.userData.carLook=look;player.root.userData.carId=g.car.id;
@@ -238,16 +253,29 @@ const roadWorld=(()=>{
     const key='car/'+traffic.key(u)+(['bus','cab'].includes(kind)?'/'+g.route.city:'')+(u.police?'/police':''),length=traffic.length(u);
     const model=get(key,()=>traffic.create(T,u,g));
     const root=model.root;
-    root.position.set(p.x,p.y+.01,p.z);
+    const deck=g.rushRide?.ramps?.length?rushJump.support(g,o.z,o.x):0;
+    root.position.set(p.x,p.y+.01+deck,p.z);
     const face=u.sidewalk?(u.direction<0?Math.PI:0):o.opposing||kind==='ebike'?Math.PI:['person','scooter','cycle'].includes(kind)?side*Math.PI/2:0;
     const drift=clamp((u.prevX==null?0:(u.x-u.prevX)*6)+(u.yaw||0),-.28,.28);
     root.rotation.set(p.slope,p.yaw+face-drift,clamp(-(u.lean||0),-.13,.13),'YXZ');
     model.update(u,g,dt);
     const width=u.w||widths[kind]||u.car?.width||1.9;
     if(m<68)shadowAt({...p,yaw:p.yaw-drift},width,face===Math.PI/2||face===-Math.PI/2?.72:length);
+    // Two lobes share one texture and one draw per nearby motor vehicle.
+    // Retain the angle during a lane change, and turn it for oncoming cars.
+    if((night||wet)&&!o.parked&&!o.ghost&&!o.streetUser&&!['person','cycle'].includes(kind)
+        &&m>-1&&m<42&&litTraffic<(reduced?2:6)){
+      const sign=o.opposing||kind==='ebike'?-1:1;
+      const extent=reduced?7.4:12.4,reach=(extent+length)*.5;
+      const z=o.z+sign*reach;
+      const point=pos(z,(o.x||0)+sign*reach*Math.sin(drift));
+      point.yaw+=face-drift;
+      mark(point,Math.max(3.6,width*2.87),extent,trafficBeam,.043);
+      litTraffic++
+    }
     // Short pools use the same road slope, orientation and depth test as
     // the occlusion shadows. Restrict the extra draw calls to nearby cars.
-    if(wet&&m>1&&m<34&&renderScale>.72&&!o.ghost&&!o.streetUser&&kind!=='person'){
+    if(wet&&m>1&&m<34&&renderScale>.72&&!o.parked&&!o.ghost&&!o.streetUser&&kind!=='person'){
       const facing=o.opposing||kind==='ebike';
       const point=pos(o.z-length*.43-.85,o.x||0);
       const reflection=facing?whiteTrail:(u.brake||u.v<2)?stopTrail:tailTrail;
@@ -272,8 +300,16 @@ const roadWorld=(()=>{
    }
    if(o.art?.width){
     const h=o.w*o.art.height/o.art.width*(o.squash||1);
-    const wall=o.landmark||o.banner;
-    board(o.art,base,o.w,h,wall?-.13*Math.sign(o.x):0,wall)
+    const featured=o.banner||o.restaurant,wall=o.landmark||featured;
+    const angle=featured?-.34:wall?-.13:0;
+    board(o.art,base,o.w,h,angle*Math.sign(o.x),wall);
+    if(featured){
+     const mat=picture(o.art);mat.toneMapped=false;
+     if(night&&m<65){
+      const spill=pos(o.z,g.half*Math.sign(o.x));
+      mark(spill,6.8,9,lightPool,.044)
+     }
+    }
    }
   }
   const lightPool=new T.MeshBasicMaterial({map:picture(exposure.warm).map,color:0xffd999,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.32});
@@ -289,20 +325,40 @@ const roadWorld=(()=>{
       c.fillRect(.5*(w-span)+dx,y,span,1)
     }
   }):null;
-  const rear=new T.MeshBasicMaterial({map:picture(sheen||exposure.red).map,color:0xff6655,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+  const cone=makeTile(64,128,(c,w,h)=>{
+   const px=c.createImageData(w,h),data=px.data;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const v=(y+.5)/h,u=Math.abs(2*(x+.5)/w-1);
+    const width=.105+.36*(1-v),offset=.226+.057*(1-v);
+    const beam=Math.exp(-((u-offset)**2)/(width*width));
+    const level=beam*Math.sin(v*Math.PI)**.75*(.27+.73*v);
+    const k=(y*w+x)*4;
+    data[k]=218;data[k+1]=234;data[k+2]=255;data[k+3]=Math.round(255*level)
+   }
+   c.putImageData(px,0,0)
+  });
+  const trafficBeam=new T.MeshBasicMaterial({map:picture(cone).map,transparent:true,
+    blending:T.AdditiveBlending,depthWrite:false,opacity:night?.29:.108,toneMapped:false});
   const trail=(color,opacity)=>new T.MeshBasicMaterial({map:picture(sheen||exposure.warm).map,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const whiteTrail=trail(0xcce7ff,.35),stopTrail=trail(0xff3e22,.45),tailTrail=trail(0xff5433,night?.23:.13);
+  const rear=[trail(0xff6655,0),trail(0xff6655,0)];
   function draw(view){
     // Scrubbing swaps only the render pose. Keep one GPU scene per race.
     g=view;
     const dt=g.photo?0:clamp(g.time-active.t,0,.2);if(!g.photo)active.t=g.time;
     tick++;for(const b of banks.values())b.used=0;
+    const foggy=atmosphere();
+    // Do not keep rebuilding shader programs near the adaptive threshold.
+    if(renderScale<.74)reduced=true;
+    else if(renderScale>.88)reduced=false;
+    litTraffic=0;
     tags.length=0;
     const w=W,h=H,portrait=w<h,aspect=w/h,photo=g.photo?.gl?g.photo:null,cabin=!photo&&prefs.view==='cockpit';
     if(canvas.width!==w||canvas.height!==h){
      driver.setSize(w,h,false);skyCanvas.width=w;skyCanvas.height=h
     }
     const speed=clamp(g.v/215,0,1.5),pitch=clamp(g.longG||0,-1,1),yaw=g.yaw||0;
+    const lift=g.rushRide?.height||0,rampPitch=g.rushRide?.pitch||0;
     const ride=(g.a4Sim||g.roadSim)&&!photo?g.a4Ride:null;
     const feel=typeof rushFeel!=='undefined'?rushFeel.lens(g,cabin):{gain:1,zoom:0,pitch:0,pan:0,heave:0};
     const calm=!feel.gain;
@@ -322,7 +378,7 @@ const roadWorld=(()=>{
     // anchored during pause, photo orbit and rewind.
     scene.environmentRotation.y=dir*.85+Math.sin(g.dist*.048)*.21+Math.sin(g.dist*.107)*.07;
     camera.fov=360/Math.PI*Math.atan(h/(2*F));camera.aspect=aspect;
-    camera.position.set(camX,height,back);camera.rotation.set(0,0,motion&&cabin?-motion.roll*.26:0);
+    camera.position.set(camX,height+lift*(cabin||calm?1:.68),back);camera.rotation.set(0,0,motion&&cabin?-motion.roll*.26:0);
     camera.setViewOffset(w,h,0,h*.5-horizon,w,h);camera.updateProjectionMatrix();
     let skyline=horizon+slope*F,pan=dir;
     if(photo){
@@ -331,8 +387,8 @@ const roadWorld=(()=>{
       camera.clearViewOffset();camera.aspect=aspect;
       const aperture=Math.max(.4,.52/aspect)/photo.zoom;
       camera.fov=360/Math.PI*Math.atan(aperture);
-      camera.position.set(g.x+Math.sin(angle)*r*Math.cos(elev),.8+r*Math.sin(elev),Math.cos(angle)*r*Math.cos(elev));
-      camera.lookAt(g.x,.8,0);camera.updateProjectionMatrix();
+      camera.position.set(g.x+Math.sin(angle)*r*Math.cos(elev),.8+lift+r*Math.sin(elev),Math.cos(angle)*r*Math.cos(elev));
+      camera.lookAt(g.x,.8+lift,0);camera.updateProjectionMatrix();
       skyline=clamp(h*.5*(1-Math.tan(elev)/aperture),.06*h,.8*h);
       pan+=Math.sin(angle)*.85
     }
@@ -342,26 +398,37 @@ const roadWorld=(()=>{
     const fog='#'+scene.fog.color.getHexString();
     sky.fillStyle=ramp(sky,0,skyline,0,skyline+h*.19,[fog,night?'#1b212c':wet?'#747980':'#737268',night?'#101721':'#464943']);
     sky.fillRect(0,skyline,w,h)
-    drawHorizon(sky,g,w,h,skyline,pan,day);sky.restore();
+    drawHorizon(sky,g,w,h,skyline,pan,day);
+    if(foggy){
+     sky.fillStyle=ramp(sky,0,0,0,Math.max(1,skyline),[fog+'4d',fog+'bb',fog]);
+     sky.fillRect(0,0,w,skyline+1)
+    }
+    sky.restore();
     const mobile=window.matchMedia?.('(pointer: coarse)').matches;
-    const far=photo?175:renderScale<.76?146:mobile?166:quality>1?244:191;
+    const far=photo?175:foggy?139:reduced?146:mobile?166:quality>1?244:191;
     const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
-    const left=typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1,right=typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1;
+    player.root.visible=!cabin;
+    player.root.position.set(g.x,.009+lift,0);player.root.rotation.set(p.slope+rampPitch,-aim,0,'YXZ');
+    player.update(g,dt);
+    const left=player.frontLevels?.[0]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1);
+    const right=player.frontLevels?.[1]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1);
     road.update(g,pos,far,aim,left,right);
     const items=visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
     for(const o of items)props(o,pos,dt,far);
-    player.root.visible=!cabin;
-    player.root.position.set(g.x,.009,0);player.root.rotation.set(p.slope,-aim,0,'YXZ');
-    player.update(g,dt);
     if(!cabin){
-      shadowAt({...p,yaw:-aim},g.car.width,length);
+      if(lift>.05){
+        const blur=1+lift*.16;
+        mark({...p,yaw:-aim},g.car.width*1.73*blur,length*1.43*blur,ao,.03)
+      }else shadowAt({...p,yaw:-aim},g.car.width,length);
       const braking=!!(g.brake||g.assistBraking);
-      if((wet||night)&&(braking||night)){
-        rear.opacity=wet?(braking?.46:.13):(braking?.15:.038);
+      if(lift<.05&&(wet||night)&&(braking||night)){
+        const glow=wet?(braking?.46:.13):(braking?.15:.038);
         for(const s of [-1,1]){
           const dx=s*g.car.width*.369,dz=tail+(wet?.44:.095);
           const a=pos(g.dist-dz*Math.cos(aim)-dx*Math.sin(aim),g.x+dx*Math.cos(aim)-dz*Math.sin(aim));
-          mark({...a,yaw:-aim},wet?.56:.66,wet?3.35:1.07,rear,.039)
+          const side=s>0?1:0;
+          rear[side].opacity=glow*(player.rearLevels?.[side]??1);
+          mark({...a,yaw:-aim},wet?.56:.66,wet?3.35:1.07,rear[side],.039)
         }
       }
     }
@@ -370,14 +437,19 @@ const roadWorld=(()=>{
      if(g.dist-b.z>back+3||b.z-a.z>1)continue;
      for(const s of [-1,1])mark(pos(b.z-1.74,b.x+s*.74),.14,.54,flat,.04)
     }
-    lamp.intensity=(night?380:wet?106:0)*(left+right)*.5;
-    lamp.position.set(g.x+aim*1.7,.92,-1.83);lamp.target.position.set(aim*10+g.x+1.7*(right-left),0,-13);
-    if(shadows&&sun.castShadow!==(renderScale>=.7)){
-      sun.castShadow=renderScale>=.7;driver.shadowMap.enabled=sun.castShadow
+    for(let i=0;i<lamps.length;i++){
+      const light=lamps[i],side=i?1:-1,offset=side*g.car.width*.34;
+      const target=pos(g.dist+15,g.x+15*aim+offset+(i?.18:-.52));
+      light.intensity=(night?204:61)*(i?right:left);
+      light.position.set(g.x+offset+aim*1.7,.82+lift,-1.83);
+      light.target.position.set(target.x,target.y,target.z)
+    }
+    if(shadows&&sun.castShadow===reduced){
+      sun.castShadow=!reduced;driver.shadowMap.enabled=sun.castShadow
     }
     for(const b of banks.values())for(let i=b.used;i<b.slots.length;i++)b.slots[i].root.visible=false;
     if(tick%180===0)for(const [image,v] of pictures){
-      if(v.tick<tick-180&&image!==footprint&&image!==sheen&&image!==exposure.contact&&image!==exposure.warm&&image!==exposure.red){
+      if(v.tick<tick-180&&image!==footprint&&image!==cone&&image!==sheen&&image!==exposure.contact&&image!==exposure.warm&&image!==exposure.red){
         v.mat.map.dispose();v.mat.dispose();pictures.delete(image)
       }
     }
@@ -391,7 +463,7 @@ const roadWorld=(()=>{
         const scale=F/(back-p.z);
         if(scale>0)vehicleTag(c,g,o,w/2+(p.x-camX)*scale,horizon+(camera.position.y-p.y-height)*scale,width*scale)
       }
-      if(!cabin&&typeof rushFeel!=='undefined'){
+      if(!cabin&&lift<.05&&typeof rushFeel!=='undefined'){
         const scale=F/(back-tail);
         rushFeel.tyre(c,g,w/2+(g.x-camX-tail*Math.sin(aim))*scale,horizon+height*scale,g.car.width*scale,wet,renderScale>.78)
       }
@@ -420,7 +492,7 @@ const roadWorld=(()=>{
   Object.assign(active,{draw,camera,player});
   active.dispose=()=>{
     for(const {mat} of pictures.values()){mat.map.dispose();mat.dispose()}
-    for(const m of [pin,ao,underbody,flat,lightPool,rear,tailTrail,stopTrail,whiteTrail])m.dispose();
+    for(const m of [pin,ao,underbody,flat,lightPool,...rear,trafficBeam,tailTrail,stopTrail,whiteTrail])m.dispose();
     plane.dispose();surface.dispose()
   }
  }

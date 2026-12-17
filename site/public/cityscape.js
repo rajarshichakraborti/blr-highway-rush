@@ -9,7 +9,7 @@ const cityScape=(()=>{
    return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  }
  function key(o,g){
-   if(!o.art||!scenery||o.banner)return null;
+   if(!o.art||!scenery||o.banner||o.restaurant)return null;
    const i=lamps.indexOf(o.art),w=o.w;
    if(i>=0){
      // Sprite centres differ from the foot of a lamp. Seat posts over the
@@ -203,7 +203,25 @@ const cityScape=(()=>{
    },night);
    const {box,pole,build}=batch(T,m);
    const d=.83*w,cream=night?0x414657:0xe1d7c2,concrete=night?0x232736:0xa29380;
-   const trim=night?0x52404a:[0xb56846,0x77958c,0xd7904c][i];
+   const kol=city==='Kolkata',del=city==='Delhi';
+   const trim=night?(kol?0x214d4f:del?0x713e33:0x52404a):kol?0x286758:del?0xb35b38:[0xb56846,0x77958c,0xd7904c][i];
+   // Projecting galleries on the road-facing sides cast real shadows at
+   // speed. Keep each balcony in the same building batch and atlas.
+   function gallery(sign,wall,z,y){
+     const span=d*.31;
+     box(wall+sign*.54,y,z,1.14,.16,span+.16,cream);
+     if(kol){
+       box(wall+sign*1.02,y+.16,z,.12,.77,span,trim);
+       for(const end of [-1,1])box(wall+sign*.98,y+.18,z+end*span*.48,.13,2.29,.14,trim);
+       box(wall+sign*.55,y+2.47,z,1.29,.15,span+.31,cream)
+     }else if(del){
+       for(let k=-2;k<=2;k++)box(wall+sign*1.02,y+.16,z+k*span*.2,.17,.73,span*.164,trim);
+       box(wall+sign*1.02,y+.89,z,.21,.11,span+.17,cream)
+     }else{
+       for(let k=-1;k<=1;k++)box(wall+sign*.99,y+.16,z+k*span*.49,.08,.82,.08,concrete);
+       for(const rise of [.53,.95])box(wall+sign*.99,y+rise,z,.08,.07,span,trim)
+     }
+   }
    function tank(x,y,z,r){
      pole([x,y,z],[x,y+r*1.75,z],r,r,0x343844,10,true);
      pole([x,y+r*1.74,z],[x,y+r*1.98,z],r*.63,r*.63,0x1d242c,8,true);
@@ -216,6 +234,11 @@ const cityScape=(()=>{
      box(wall+sign*.41,bottom-.19,z,.96,.16,d+.25,cream);
      box(wall+sign*.85,bottom-.31,z,.1,.16,d+.27,trim);
      box(wall+sign*.09,.15,z+d*.31,.15,bottom+rise*count-.22,.15,concrete);
+     if(!shop){
+       for(const floor of [1,count-1]){
+         gallery(sign,wall,z+(floor===1?-.22:.22)*d,bottom+floor*rise)
+       }
+     }
      for(let f=0;f<count;f++){
        const y=bottom+f*rise;
        box(wall+sign*.21,y+rise*.805,z,.49,.115,d-.55,cream);

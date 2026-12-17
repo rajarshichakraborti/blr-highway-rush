@@ -67,13 +67,13 @@ const welcome=(()=>{
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
-      tile('jobs',icon('pin'),'Story Mode','Missions & deliveries')+
+      tile('jobs',icon('pin'),'Story Mode','City stories & garage')+
       tile('cup',icon('trophy'),'City Cup','3 weekly sprints')+
       tile('league',icon('leagueIcon'),'Office League','Weekly standings')+
       tile('events',icon('eventIcon'),'Events','Seasonal challenges')+
    '</section>'+
    '<footer class="startBottom"><div id="startRadio" class="startRadio"><button data-cmd="radio" aria-label="Open radio">'+icon('radioIcon')+'<span><small>Highway FM</small><b id="startRadioTrack">Choose a station</b></span></button>'+
-   '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div><button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
+   '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div>'+ (typeof localPicks!=='undefined'?localPicks.banner():'') +'<button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
   '</div>'
  }
  function show(focus=false){
@@ -217,7 +217,7 @@ const welcome=(()=>{
    show()
   }
  }
- return {boot,assisted,setAssisted,show,syncOptions,consumeQuick(){const value=quickPending;quickPending=false;return value}}
+ return {boot,garage,assisted,setAssisted,show,syncOptions,consumeQuick(){const value=quickPending;quickPending=false;return value}}
 })();
 
 // Keep instructions off the road. Briefly light up the control the driver

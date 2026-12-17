@@ -1,16 +1,26 @@
 'use strict';
 // Simulation enhancements are opt-in for weather and stock for ranked races.
 const roadSim=(()=>{
+ // Game tuning in metres (wheelbase, effective weight transfer height) and
+ // relative suspension response. These are model estimates, not measurements.
+ const geometry={
+   a4:[2.81,.54,1],a6:[2.91,.55,1],q3:[2.60,.63,.96],q5:[2.81,.67,.97],
+   q7:[2.99,.71,.98],q7old:[3.00,.73,.91],merc:[2.87,.55,1.02],bmw:[2.81,.51,1.09],
+   macan:[2.81,.60,1.11],cayenne:[2.90,.66,1.07],compass:[2.64,.68,.93],
+   compasspetrol:[2.64,.66,.93],octavia:[2.69,.52,1.02],rapid:[2.55,.53,.97],city:[2.60,.52,.96]
+ };
  function setup(g,saved,challenge){
    g.roadSim=!g.daily&&!g.multi&&!g.mission&&!challenge;
    // Keep race timing, ghost lines and live rivals on their original controls.
    // The steering rack also benefits story missions without enabling free-drive
    // weather changes, pursuits, or a different engine map in those missions.
    const car=g.car||{},mass=car.weight||1650;
-   const tall=['q3','q5','q7','q7old','compass','compasspetrol','macan','cayenne'].includes(car.id);
+   const [wheelbase,height,spring]=geometry[car.id]||[2.79,.55,1];
    g.chassis=g.daily||g.multi||challenge?null:{
       front:car.axle==='RWD'?.505:(car.axle==='AWD'||car.axle==='4×4')?.54:.59,
-      height:tall?.67:.53,wheelbase:clamp(2.79+(mass-1600)*.00035,2.55,3.06),
+      height,wheelbase,
+      inertia:clamp(Math.sqrt(mass/1610)*(wheelbase/2.81)/spring,.88,1.18),
+      rollGain:clamp(height/(.54*spring),.83,1.32),abs:0,absPhase:0,
       transfer:0,brake:0,throttle:0,centre:0,reversal:0,usage:0,gripTime:0
    };
    g.upgrades=g.mission&&typeof career!=='undefined'?career.upgrades(g.car):{};

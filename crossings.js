@@ -20,7 +20,8 @@ var {streetTick,streetItems,roadSUV}=(()=>{
      const type=order[slots.length%6],kind=kindOf(type);
      const pre=type==='ebike'?58:21,post=kind==='suv'?91:23;
      // Never cross an elevated section, work site, light or pothole.
-     if(g.path.features.some(f=>f.from<=z+post&&f.to>=z-pre)||
+     if(g.streetZones?.some(s=>s.z>=z-pre-18&&s.z<=z+post+17)||
+        g.path.features.some(f=>f.from<=z+post&&f.to>=z-pre)||
         r.marks.slice(1,-1).some(m=>m>z-pre-14&&m<z+post+10)||
         g.works.some(a=>a.start<=z+post&&a.end>=z-pre)||
         g.holes.some(p=>p.z>=z-pre&&p.z<=z+post))continue;
@@ -55,8 +56,64 @@ var {streetTick,streetItems,roadSUV}=(()=>{
    const name={person:'Pedestrian crossing',ebike:'Wrong-way e-bike',cycle:'Cyclist crossing',scooter:'Scooter crossing',thar:'Thar merging',creta:'Creta merging'};
    message((u.side<0?'→ ':'← ')+name[u.type],'hit',.88)
  }
+ function zoneTick(g,dt){
+   for(const s of g.streetZones){
+     const gap=s.z-g.dist;
+     if(gap>105||gap<-10||s.kind==='water'&&!wetStreet(g))continue;
+     if(s.kind==='school'&&!s.arrived&&gap>34&&!g.streetUsers.some(u=>u.elapsed)){
+       s.arrived=true;
+       g.streetUsers.push({z:s.z,x:-(g.route.lanes*1.825+.62),type:'person',kind:'person',side:-1,
+         w:widths.person,speed:2.08,elapsed:0,school:true})
+     }
+     if(!s.warned&&gap>12&&!(g.message>0)&&typeof message==='function'){
+       const label={school:'School crossing · slow down',water:'Standing water · keep right',parked:'Parked van · keep clear'};
+       message(label[s.kind],'hit',1.32);s.warned=true
+     }
+     if(dt<=0)continue;
+     if(s.kind==='water'&&Math.abs(gap)<=7&&Math.abs(g.x-s.x)<1.4+g.car.width*.4){
+       // A shallow puddle adds resistance without yanking the steering.
+       g.v*=Math.exp(-.31*dt);g.boost=false
+     }
+     if(s.kind!=='parked'||Math.abs(gap)>4.35)continue;
+     const edge=s.x+(g.car.width+1.88)*.47;
+     if(g.x>=edge)continue;
+     // Glance off the parked van once and slide back onto the roadway.
+     if(!s.hit&&g.v>4&&!g.inv){
+       const loss=g.v*.41;
+       g.hits++;g.inv=.62;g.flash=.24;g.v-=loss;g.boost=false;
+       if(typeof collisionDamage!=='undefined')
+         collisionDamage.add(g,{zone:'left',loss,side:Math.abs(g.vx),mass:1550,kind:'traffic'})
+     }
+     s.hit=true;g.x=edge;g.vx=Math.max(0,g.vx)
+   }
+ }
+ function zoneItems(g,near,far,items){
+   for(const s of g.streetZones){
+     if(s.kind==='water'&&!wetStreet(g))continue;
+     if(s.kind==='parked'&&s.z>near&&s.z<far)
+       items.push({type:'van',road:true,parked:true,x:s.x,z:s.z,w:1.88,speed:0,v:0,phase:0});
+     const z=s.start-24;
+     if(z<=near||z>=far)continue;
+     const key='warning.'+s.kind;
+     if(!cache.has(key))cache.set(key,makeTile(256,390,c=>{
+       const labels={school:['SCHOOL','SLOW'],water:['WATER','AHEAD'],parked:['PARKING','KEEP RIGHT']};
+       const [top,bottom]=labels[s.kind];
+       c.fillStyle='#596370';c.fillRect(119,126,18,264);
+       c.fillStyle='#e4ecf1';c.fillRect(122,126,5,264);
+       c.fillStyle='#121927';c.fillRect(0,0,256,144);
+       c.fillStyle='#ffcd44';c.fillRect(5,5,246,134);
+       c.fillStyle='#121927';c.fillRect(10,10,236,124);
+       c.fillStyle='#ffcd44';c.fillRect(13,13,230,118);
+       c.fillStyle='#141720';c.textAlign='center';
+       c.font='900 53px Cond,Arial,sans-serif';c.fillText(top,128,65,204);
+       c.font='bold 42px Cond,Arial,sans-serif';c.fillText(bottom,128,113,204)
+     }));
+     items.push({x:-g.route.lanes*1.825-1.28,z,w:2.22,road:true,art:cache.get(key)})
+   }
+ }
  function streetTick(g,dt){
    if(!g.crossings)g.crossings=plan(g);
+   if(g.streetZones?.length)zoneTick(g,dt);
    const slots=g.crossings,users=g.streetUsers;
    while(slots.length&&slots[0].z<g.dist+175){
      const u=slots.shift();
@@ -119,6 +176,7 @@ var {streetTick,streetItems,roadSUV}=(()=>{
  const cache=new Map();
  function streetItems(g,near,far,items){
    const r=g.route;
+   if(g.streetZones?.length)zoneItems(g,near,far,items);
    // Sidewalk walkers are scenery only. Parallel walking is separate from
    // the crossing collision solver and is also visible in multiplayer.
    if((r.urban||r.theme==='local')&&!r.deck){

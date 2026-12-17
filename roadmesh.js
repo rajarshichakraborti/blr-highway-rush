@@ -138,6 +138,80 @@ const rushRoad=(()=>{
     position.needsUpdate=uv.needsUpdate=rgba.needsUpdate=true
   }
  }
+ // A single reusable strip mesh projects standing water onto the actual
+ // road profile. Gameplay pools take priority over cosmetic verge puddles.
+ function standingWater(T,scene){
+  const limit=16,steps=14,stride=2*(steps+1),geo=new T.BufferGeometry();
+  const point=new T.BufferAttribute(new Float32Array(limit*stride*3),3).setUsage(T.DynamicDrawUsage);
+  const normal=new T.BufferAttribute(new Float32Array(limit*stride*3),3),index=[];
+  for(let j=0;j<limit;j++)for(let i=0;i<=steps;i++){
+   const k=j*stride+i*2;
+   if(i<steps)index.push(k,k+1,k+2,k+2,k+1,k+3);
+   for(let q=k;q<=k+1;q++)normal.setXYZ(q,.026*Math.sin(q*17),1,.037*Math.cos(q*2.41))
+  }
+  geo.setAttribute('position',point);geo.setAttribute('normal',normal);geo.setIndex(index);
+  const water=new T.MeshStandardMaterial({color:0x7796ab,metalness:.44,roughness:.115,
+   envMapIntensity:1.65,transparent:true,opacity:.73,depthWrite:false});
+  const mesh=new T.Mesh(geo,water);mesh.name='Standing water';mesh.frustumCulled=false;
+  // Draw before tyre shadows, headlight reflections and spray.
+  mesh.renderOrder=-1;scene.add(mesh);
+  let count=0;
+  function patch(g,pos,z,x,width,length){
+   if(count===limit)return;
+   for(let j=0;j<=steps;j++){
+    const t=j/steps-.5,p=pos(z+length*t);
+    const half=width*.5*Math.sqrt(Math.max(0,1-4*t*t));
+    const k=stride*count+j*2;
+    const a=x-half*(.88+.12*Math.sin(z+j*1.57)),b=x+half*(.86+.14*Math.cos(z+j*2.15));
+    point.setXYZ(k,p.x+Math.max(-g.half+.03,a),p.y+.016,p.z);
+    point.setXYZ(k+1,p.x+Math.min(g.half-.03,b),p.y+.016,p.z)
+   }
+   count++
+  }
+  return (g,pos,far)=>{
+   count=0;
+   if(prefs.rain||g.wetness>.25){
+    const near=g.dist-(g.photo?.gl?112:14),end=g.dist+Math.min(far,98);
+    for(const zone of g.streetZones||[])if(zone.kind==='water'&&zone.end>=near&&zone.start<end)
+     patch(g,pos,zone.z,zone.x,2.8,zone.end-zone.start);
+    // Keep the pools anchored to road metres even during pause and rewind.
+    for(let n=Math.floor(near/19);n*19<end;n++){
+     const x=(n%2?1:-1)*(g.half-.61);
+     patch(g,pos,n*19+Math.sin(n)*3,x,.78+.32*Math.sin(n*7),4.9+2*Math.cos(n*11))
+    }
+   }
+   mesh.visible=count>0;geo.setDrawRange(0,count*steps*6);
+   if(count)point.needsUpdate=true
+  }
+ }
+ // Ramps are spaced farther apart than the entire render window. Rebase a
+ // single indexed mesh against the live bend and animate no static artwork.
+ function launchDeck(T,g,scene){
+   const ramps=g.rushRide?.ramps;
+   if(!ramps?.length)return;
+   const count=ramps[0].panels.length,geometry=new T.BufferGeometry(),index=[];
+   const xyz=new T.BufferAttribute(new Float32Array(count*12),3).setUsage(T.DynamicDrawUsage);
+   const colors=new T.BufferAttribute(new Float32Array(count*12),3),tint=new T.Color();
+   ramps[0].panels.forEach((face,i)=>{
+     const j=i*4;
+     index.push(j,j+1,j+2,j+2,j+1,j+3);
+     tint.setHex(face.color);
+     for(let k=j;k<j+4;k++)colors.setXYZ(k,tint.r,tint.g,tint.b)
+   });
+   geometry.setAttribute('position',xyz);geometry.setAttribute('color',colors);geometry.setIndex(index);
+   const mat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false});
+   const mesh=new T.Mesh(geometry,mat);mesh.frustumCulled=false;mesh.name='Jump ramp';scene.add(mesh);
+   return (g,pos,far)=>{
+     const ramp=ramps.find(r=>r.z>g.dist-(g.photo?.gl?116:22)&&r.z<g.dist+far);
+     mesh.visible=!!ramp;if(!ramp)return;
+     for(let i=0;i<count;i++){
+       const f=ramp.panels[i],a=pos(f.a,f.x,f.y),b=pos(f.b,f.X,f.Y),h=f.w*.5,k=i*4;
+       xyz.setXYZ(k,a.x-h,a.y,a.z);xyz.setXYZ(k+1,a.x+h,a.y-(f.wall?f.y:0),a.z);
+       xyz.setXYZ(k+2,b.x-h,b.y,b.z);xyz.setXYZ(k+3,b.x+h,b.y-(f.wall?f.Y:0),b.z)
+     }
+     xyz.needsUpdate=true
+   }
+ }
  function build(T,g,scene){
   const R=g.half,n=160,span=2;
   const road=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array((n+1)*6),3).setUsage(T.DynamicDrawUsage);
@@ -179,9 +253,9 @@ const rushRoad=(()=>{
     dummy.scale.set(w,h,depth);dummy.updateMatrix();batch.setMatrixAt(batch.count,dummy.matrix);
     batch.setColorAt(batch.count++,tint.setHex(color))
   }
-  const illuminate=lowBeams(T,g,scene);
+  const illuminate=lowBeams(T,g,scene),pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
   function update(g,pos,far,aim=0,left=1,right=1){
-   illuminate?.(g,pos,aim,left,right);
+   illuminate?.(g,pos,aim,left,right);pools(g,pos,far);jump?.(g,pos,far);
    roadEdge.count=bridge.count=0;
    const start=Math.floor((g.dist-(g.photo?.gl?116:22))/span)*span,steps=Math.min(n,Math.ceil((g.dist+far-start)/span));
    const features=g.path.features.filter(f=>f.to>start-12&&f.from<g.dist+far);
@@ -203,7 +277,8 @@ const rushRoad=(()=>{
          block(roadEdge,b,x,.031,.046,.11,.028,.062,0xffefbf)
        }
      }
-     const barrier=seq&1?0x3a3938:hosur||street?0xd3cbc2:0xe1aa47;
+     const bengal=street&&g.route.city==='Kolkata';
+     const barrier=bengal?(seq&1?0x2477b5:0xebece5):seq&1?0x3a3938:hosur||street?0xd3cbc2:0xe1aa47;
      for(const side of [-1,1]){
        const water=zone==='lake'&&side<0;
        // Split terrain around a sunken carriageway, leaving the cut open.
@@ -217,6 +292,15 @@ const rushRoad=(()=>{
        }else if(street||hosur&&side<0){
          beam(roadEdge,a,b,side*(R+1.76),[3.5,.19],.035,hosur?0xa59479:0xa58876);
          beam(roadEdge,a,b,side*(R+.073),[.22,.23],.067,barrier);
+         if(Math.abs(z-g.dist)<38){
+          beam(roadEdge,a,b,side*(R+1.06),[.31,.018],.133,0xd2ac62);
+          block(roadEdge,a,side*(R+1.84),.134,0,3.28,.013,.027,0x726658);
+          if(seq%7===0){
+           const x=side*(R+.52);
+           block(roadEdge,a,x,.139,0,.54,.017,.77,0x383635);
+           for(let j=-2;j<=2;j++)block(roadEdge,a,x,.151,j*.136,.51,.015,.043,0x8a8983)
+          }
+         }
          if(hosur){
           beam(roadEdge,a,b,side*(R+3.2),[.18,2.2],1.12,0x80aacf);
           beam(roadEdge,a,b,side*(R+3.2),[.21,.14],2.22,0xe7e6df)
@@ -251,6 +335,13 @@ const rushRoad=(()=>{
        const x=deck?0:R+3.45,y=deck?7.35:10.5,w=deck?R*2+.6:5.5;
        beam(bridge,a,b,x,[w,1.14],y,0x918e89);
        beam(bridge,a,b,x,[w+.6,.5],y+.73,0xc4bfb6);
+       if(Math.abs(z-g.dist)<55){
+        for(const sign of [-1,1]){
+         beam(bridge,a,b,x+sign*w*.29,[.56,.43],y-.75,0x776d66);
+         beam(bridge,a,b,x+sign*(w*.5+.055),[.14,.16],y-.18,0xb3aba2)
+        }
+        if(seq%14===0)block(bridge,a,x,y-1.05,0,w-.26,.31,1.53,0xafa699)
+       }
        if(seq%14===0){
          const s=deck?[-1,1]:[1];
          for(const sign of s){
@@ -263,6 +354,13 @@ const rushRoad=(()=>{
      if(g.works?.some(w=>z>w.start&&z<w.end))
        beam(roadEdge,a,b,0,[2*R,.024],.005,seq%3?0xa58565:0x92785c);
      a=b
+   }
+   for(const stop of g.streetZones||[]){
+    if(stop.kind!=='school'||stop.z<start-2||stop.z>g.dist+far)continue;
+    const begin=pos(stop.z-1.8),end=pos(stop.z+1.8);
+    for(let x=-R+.79;x<R-.52;x+=.86)
+      beam(roadEdge,begin,end,x,[.44,.012],.025,0xe7e5d9);
+    block(roadEdge,pos(stop.z-3.5),0,.021,0,2*R-1,.018,.33,0xeee9d8)
    }
    // Clamp unrendered data to the final valid section before normal calculation.
    for(let i=steps+1;i<=n;i++){

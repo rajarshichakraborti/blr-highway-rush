@@ -32,20 +32,24 @@ const rushFeel=(()=>{
    }
    if(panel==='settings')settingsSheet()
  }
- let mutedUntil=0;
- const patterns={tap:10,impact:[26,25,40],hole:[16,34,12],shift:9,kerb:15,pass:11,grip:19};
- function pulse(event){
+ let mutedUntil=0,lastImpact=-Infinity;
+ const patterns={abs:[9,46,7,46,7],tap:10,impact:[26,25,40],hole:[16,34,12],shift:9,kerb:15,pass:11,grip:19};
+ function pulse(event,severity=1){
    if(!supported()||settingsValue().haptics==='off'||!Object.hasOwn(patterns,event))return;
    if(globalThis.document?.hidden)return;
    const now=performance.now();
-   if(now<mutedUntil&&event!=='impact')return;
+   if(event==='impact'){
+     if(now-lastImpact<85)return;
+     lastImpact=now
+   }else if(now<mutedUntil)return;
    mutedUntil=now+(event==='impact'?350:event==='tap'?64:210);
-   try{globalThis.navigator.vibrate(patterns[event])}catch{}
+   const pattern=event!=='impact'||severity>.63?patterns[event]:severity>.24?[14,23,16]:10;
+   try{globalThis.navigator.vibrate(pattern)}catch{}
  }
  const unit=n=>Math.max(0,Math.min(1,n));
  function state(g){
    return g.feel??={lastGear:g.motorState?.gear||1,gearHit:0,sliding:false,holes:g.potholes||0,
-     lastBump:0,heave:0,vertical:0,secondAxle:0,kick:0,pitch:0,pitchRate:0,smoke:0,
+     lastBump:0,absTimer:0,load:0,heave:0,vertical:0,secondAxle:0,kick:0,pitch:0,pitchRate:0,smoke:0,
      cutTime:-10,cutDir:0,cutPower:0,pan:0,stretch:0,finish:0}
  }
  function pass(g,t){
@@ -59,6 +63,8 @@ const rushFeel=(()=>{
  function step(g,dt){
    if(!dt||dt<0)return;
    const s=state(g),v=g.v,speed=v/3.6,gear=g.motorState?.gear;
+   s.absTimer=Math.max(0,s.absTimer-dt);
+   if(g.chassis?.abs>.35&&!s.absTimer){pulse('abs');s.absTimer=.32}
    if(gear&&s.lastGear!==gear){
      if(gear>s.lastGear&&!g.motorState.cvt&&v>30&&!g.brake){
        s.gearHit=1;
@@ -79,7 +85,7 @@ const rushFeel=(()=>{
    if(hole||bump>s.lastBump+.12){
      const magnitude=unit(bump)*(.4+.6*unit(v/95));
      s.vertical+=magnitude*.87;s.pitchRate-=magnitude*.18;
-     s.kick=magnitude;s.secondAxle=g.dist+((g.car.weight||1500)>1900?2.96:2.72);
+     s.kick=magnitude;s.secondAxle=g.dist+(g.chassis?.wheelbase||((g.car.weight||1500)>1900?2.96:2.72));
      if(hole)pulse('hole');else if(g.onShoulder||g.rough)pulse('kerb')
    }
    s.holes=g.potholes||0;s.lastBump=bump;
@@ -92,7 +98,12 @@ const rushFeel=(()=>{
    s.vertical+=dt*(144*stiffness*(road-s.heave)-13*s.vertical);
    s.heave+=dt*s.vertical;
    const load=Math.max(-1,Math.min(.85,g.longG||0))-.13*s.gearHit;
-   s.pitchRate+=dt*(95*stiffness*(load*.025-s.pitch)-14*s.pitchRate);
+   // A small transient on pedal changes settles back to the steady pitch.
+   const change=load-s.load;
+   s.load+=change*(1-Math.exp(-dt*11));
+   const cycle=g.chassis?.abs ? .0012*g.chassis.abs*Math.sin(2*Math.PI*g.chassis.absPhase) : 0;
+   s.pitchRate+=dt*(95*stiffness*(load*.025+change*.011-s.pitch)-14*s.pitchRate);
+   s.pedalPulse=cycle;
    s.pitch+=dt*s.pitchRate;
    // A photo finish opens the lens briefly to keep the other car visible.
    // A plain finish or distant opponent has no camera cut.
@@ -116,7 +127,7 @@ const rushFeel=(()=>{
    const s=g.feel;
    if(!s||!Number.isFinite(s.stretch))return {gain:1,pitch:0,heave:0,pan:0,zoom:0};
    const gain=(settingsValue().motion==='cinema'?1.38:1)*(cabin?.76:1);
-   return {gain:1,pitch:s.pitch*gain,heave:s.heave*gain,pan:s.pan*gain*(cabin?.45:1),
+   return {gain:1,pitch:s.pitch*gain,heave:(s.heave+(s.pedalPulse||0))*gain,pan:s.pan*gain*(cabin?.45:1),
      zoom:Math.max(-.038,Math.min(.12,(s.pitch*1.38+s.stretch)*gain))}
  }
  // Lamp condition is coupled to existing cosmetic damage; no permanent

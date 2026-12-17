@@ -1,33 +1,126 @@
 'use strict';
 // Both official hosts share a small text-only feed. A failed request leaves the
 // last good set in place. No X scripts, sign-in, or requests to the authors.
+const streetQuotes=[];
 const cityPosts=(()=>{
  const bundled=[
-  {"handle":"sahilk","text":"Landlords are asking for 1L rent in Cooke Town for a 3bhk. Have people lost their minds?"},
-  {"handle":"lightroastguy","text":"Hot coffee hits hard."},
-  {"handle":"lightroastguy","text":"If anyone can help me with house hunting brokers and owners in the following area's of Bangalore it would be very much appreciated!"},
-  {"handle":"sahilk","text":"I’d any day live in Bangalore over Pune…"},
-  {"handle":"lightroastguy","text":"Thank you IG reels for introducing me to Terumasa Hino's music. Absolute legend…"},
-  {"handle":"sahilk","text":"More good ramen in Bangalore — Jsan opened on Sunday.","id":"2123304003312422922"},
-  {"handle":"lightroastguy","text":"Coffee adoption is here. Coffee maturity is still loading.","id":"2007716154694087006"},
-  {"handle":"sahilk","text":"When you’re in HSR, you make a pit stop at Louie Bakeshop.","id":"2126916144758215162"},
-  {"handle":"lightroastguy","text":"Wife’s advice on 1st day of 2026: Don’t make work your entire personality, there is life beyond work.","id":"2006790364745839109"},
-  {"handle":"sahilk","text":"How's your Friday night going?","id":"2126355522689597572"},
-  {"handle":"lightroastguy","text":"Same, main toh coffee shop jaake setup cost calculate karta hoon…","id":"2007449723771191459"},
-  {"handle":"sahilk","text":"Cubbon Park is 300 acres.","id":"2004220186128535729"},
-  {"handle":"lightroastguy","text":"Building a business changes you year after year.","id":"2028755760180818196"},
-  {"handle":"sahilk","text":"Kuchina, a pasta bar by the Soka guys, opens on Sunday. Crack focaccia.","id":"2120862401302335762"},
-  {"handle":"lightroastguy","text":"Last cup before heading back to BLR","id":"2007804280061984835"},
-  {"handle":"sahilk","text":"Out of 208 places, 65 make the cut for my regulars/favorites.","id":"1720420098245050685"},
-  {"handle":"lightroastguy","text":"I’m all in on the protein/healthy eating hype.","id":"2027405412614668322"},
-  {"handle":"sahilk","text":"Crispy pork belly on black sesame veg curry is absolutely gorgeous.","id":"2121456440900812959"},
-  {"handle":"lightroastguy","text":"More people need to open single-outlet specialty coffee shops."},
-  {"handle":"lightroastguy","text":"I worked at Uber and was closely involved during multiple driver strikes in Bangalore.","id":"2007088446612152492"},
-  {"handle":"lightroastguy","text":"Ordered the same, do try fraction 9 coffee roasters too","id":"2028041143431364879"},
-  {"handle":"sahilk","text":"Alright. Guess me cooking for the cookbook potlucks since 2016 is the experience I needed for the pivot.","id":"2132712990348898509"},
-  {"handle":"lightroastguy","text":"Extremely poor milk frothing on the cortado, too thin and watery. They should work on it."},
-  {"handle":"lightroastguy","text":"Though I drink extremely light coffees so take this advice with a pinch of salt :)","id":"2006722832085168284"}
- ];
+  {
+    "handle": "sahilk",
+    "text": "More good ramen in Bangalore — Jsan opened on Sunday.",
+    "id": "2123304003312422922"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Ordered the same, do try fraction 9 coffee roasters too",
+    "id": "2028041143431364879"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Landlords are asking for 1L rent in Cooke Town for a 3bhk. Have people lost their minds?"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "If anyone can help me with house hunting brokers and owners in the following area's of Bangalore it would be very much appreciated!"
+  },
+  {
+    "handle": "sahilk",
+    "text": "I’d any day live in Bangalore over Pune…"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Thank you IG reels for introducing me to Terumasa Hino's music. Absolute legend…"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Coffee adoption is here. Coffee maturity is still loading.",
+    "id": "2007716154694087006"
+  },
+  {
+    "handle": "sahilk",
+    "text": "When you’re in HSR, you make a pit stop at Louie Bakeshop.",
+    "id": "2126916144758215162"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Wife’s advice on 1st day of 2026: Don’t make work your entire personality, there is life beyond work.",
+    "id": "2006790364745839109"
+  },
+  {
+    "handle": "sahilk",
+    "text": "How's your Friday night going?",
+    "id": "2126355522689597572"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Same, main toh coffee shop jaake setup cost calculate karta hoon…",
+    "id": "2007449723771191459"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Cubbon Park is 300 acres.",
+    "id": "2004220186128535729"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Building a business changes you year after year.",
+    "id": "2028755760180818196"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Kuchina, a pasta bar by the Soka guys, opens on Sunday. Crack focaccia.",
+    "id": "2120862401302335762"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Last cup before heading back to BLR",
+    "id": "2007804280061984835"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Out of 208 places, 65 make the cut for my regulars/favorites.",
+    "id": "1720420098245050685"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I’m all in on the protein/healthy eating hype.",
+    "id": "2027405412614668322"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Crispy pork belly on black sesame veg curry is absolutely gorgeous.",
+    "id": "2121456440900812959"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "More people need to open single-outlet specialty coffee shops."
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I worked at Uber and was closely involved during multiple driver strikes in Bangalore.",
+    "id": "2007088446612152492"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I can't wait to go to QBF in delhi and drink the best goddamn cortado. Looking forward!",
+    "id": "1995137530493374568"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Alright. Guess me cooking for the cookbook potlucks since 2016 is the experience I needed for the pivot.",
+    "id": "2132712990348898509"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Extremely poor milk frothing on the cortado, too thin and watery. They should work on it."
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Though I drink extremely light coffees so take this advice with a pinch of salt :)",
+    "id": "2006722832085168284"
+  }
+];
+ // Same approved, sourced text as the signs. No fetched content goes into HTML.
+ streetQuotes.push(...bundled.slice(0,2));
  const cache=new Map(),plans=new WeakMap();
  function wrap(text){
   const lines=[''];
@@ -49,7 +142,8 @@ const cityPosts=(()=>{
    if(lines.length>4||lines.some(l=>l.length>34))return null;
    const key=row.handle+':'+text;
    if(unique.has(key))continue;
-   unique.add(key);set.push({handle:row.handle,lines,key,color:row.handle==='sahilk'?'#d0ff4e':'#ffbc80'})
+   const id=typeof row.id==='string'&&/^[0-9]{16,20}$/.test(row.id)?row.id:'';
+   unique.add(key);set.push({id,handle:row.handle,lines,key,color:row.handle==='sahilk'?'#d0ff4e':'#ffbc80'})
   }
   return set.length&&new Set(set.map(r=>r.handle)).size===2?set:null
  }
@@ -72,11 +166,12 @@ const cityPosts=(()=>{
  }
  refresh();
  function paint(c,post){
-  c.fillStyle='#08101b';c.fillRect(0,0,840,386);
+  const food=/coffee|roasters|bakeshop|ramen|focaccia|cortado|still where/i.test(post.lines.join(' '));
+  c.fillStyle=post.handle==='sahilk'?'#071d1c':'#271510';c.fillRect(0,0,840,386);
   c.fillStyle=post.color;c.fillRect(0,0,840,10);
   c.textBaseline='middle';c.textAlign='left';
   c.font='bold 42px Arial';c.fillText('@'+post.handle,36,66,540);
-  c.textAlign='right';c.font='bold 29px Arial';c.fillText('POST ON X',802,66);
+  c.textAlign='right';c.font='bold 29px Arial';c.fillText(food?'FOOD TRAIL   /   X':'POST ON X',802,66,294);
   c.fillStyle='#384456';c.fillRect(36,108,768,2);
   c.fillStyle='#fff';c.textAlign='left';
   const n=post.lines.length;
@@ -91,7 +186,7 @@ const cityPosts=(()=>{
   const style=index%3,base=scenery.facades[style];
   const b=document.createElement('canvas');b.width=base.width*2;b.height=base.height*2;
   const c=b.getContext('2d');c.drawImage(base,0,0,b.width,b.height);
-  const width=b.width*.865,x=(b.width-width)*.5,y=b.height-171-width*386/840;
+  const width=b.width*.94,x=(b.width-width)*.5,y=b.height-171-width*386/840;
   c.translate(x,y);c.scale(width/840,width/840);
   c.fillStyle='#05081088';c.fillRect(-8,3,859,406);
   c.fillStyle=night?'#a1acbc':'#354353';c.fillRect(-6,-6,852,398);
@@ -103,12 +198,28 @@ const cityPosts=(()=>{
  function plan(g){
   const route=g.route,prior=plans.get(g);
   if(prior&&prior.works===g.works&&prior.service===g.service&&prior.route===route&&prior.group===route.group)return prior;
-  const rows=posts,dayKey=day(),edition=rows[0].key;
+  const rows=posts.slice(),dayKey=day(),edition=rows[0].key;
   const prev=typeof storage==='undefined'?null:storage.get('nextBanner',null);
   // A new edition always leads. Between editions, short runs carry on
   // from the last building passed, even when the day rolls over.
   const first=route.group===4&&edition===bundled[0].handle+':'+bundled[0].text?1:0;
   const offset=prev?.edition===edition&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:first;
+  // Alternate authors at the entrance to a drive. Do not mutate the live
+  // feed or replace already-planned building textures in an active race.
+  if(route.city==='Bengaluru'&&route.theme!=='country'){
+    const second=(offset+1)%rows.length;
+    const swap=(a,b)=>{if(b>=0)[rows[a],rows[b]]=[rows[b],rows[a]]};
+    if(route.id==='sol55'){
+      swap(offset,rows.findIndex(p=>p.id==='2123304003312422922'));
+      swap(second,rows.findIndex(p=>p.id==='2028041143431364879'))
+    }
+    if(rows[offset].handle===rows[second].handle){
+      for(let j=2;j<rows.length;j++){
+        const i=(offset+j)%rows.length;
+        if(rows[i].handle!==rows[offset].handle){swap(second,i);break}
+      }
+    }
+  }
   const p={rows,route,group:route.group,works:g.works,service:g.service,spots:[],cursor:0,edition,day:dayKey};
   plans.set(g,p);
   if(route.theme==='country'||route.city!=='Bengaluru')return p;
@@ -332,4 +443,26 @@ const cityLandmarks=(()=>{
   return block
  }
  return {add,inRange}
+})();
+
+// These are in-game excerpts of two previously sourced food posts.
+// Links never load a social widget and only open on a deliberate click.
+const localPicks=(()=>{
+ const names=['Jsan · ramen','Fraction 9 · coffee'];
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+ const cards=(detail)=>streetQuotes.map((r,i)=>{
+   const label=detail?'Read @'+r.handle+' on X':names[i];
+   const text='<b>@'+r.handle+'</b><span>'+esc(r.text)+'</span>';
+   if(detail)return '<a class="post51" target="_blank" rel="noopener noreferrer" aria-label="'+label+'" href="https://x.com/'+r.handle+'/status/'+r.id+'">'+text+'<small>'+names[i]+' ↗</small></a>';
+   return '<span class="post51" title="'+esc(r.text)+'">'+text+'</span>'
+ }).join('');
+ function banner(){
+   return '<button class="headlines51" data-cmd="foodPosts" aria-label="Food trail · Sahil and Light Roast"><strong>Food trail ↗</strong>'+cards(false)+'</button>'
+ }
+ function trail(stops,dist){
+   const next=stops.find(p=>p.z>=dist);
+   const label=next?'<p class="pick51"><strong>'+(dist?'Up ahead':'First stop')+' · '+esc(next.name)+'</strong><span>'+esc(next.dish)+' · '+formatDistance(next.z-dist)+'</span></p>':'';
+   return '<div class="tips51"><div>'+cards(true)+'</div>'+label+'</div>'
+ }
+ return {banner,trail}
 })();

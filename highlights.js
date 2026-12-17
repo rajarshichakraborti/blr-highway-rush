@@ -7,7 +7,7 @@ const rushHighlights=(()=>{
  function state(run){
    let s=runs.get(run);
    if(!s){
-     s={passes:run.passes,last:run.time,dist:run.dist};
+     s={hits:run.hits,passes:run.passes,last:run.time,dist:run.dist};
      runs.set(run,s)
    }
    return s
@@ -31,6 +31,11 @@ const rushHighlights=(()=>{
    if(!run||run.multi||run.awaitThrottle||typeof driveMemory==='undefined')return;
    const s=state(run);
    if(s.pending?.hits!==run.hits)s.pending=null;
+   if(run.hits>s.hits&&run.dist>36&&run.crashFX&&run.time-run.crashFX.t<.4){
+     const score=720+run.crashFX.force*90;
+     if(score>(s.best?.score||0))s.pending={label:'Impact replay',score,time:run.time,hits:run.hits,side:run.crashFX.zone==='left'?-1:1,speed:run.v}
+   }
+   s.hits=run.hits;
    if(run.passes>s.passes&&run.v>=80)offer(run,s,'Fast overtake',run.v,run.x>0?-1:1);
    if(run.rival&&!run.rival.ghost){
      const crossed=r=>!r.hidden&&!r.finishTime&&r.prevZ>s.dist&&r.z<=run.dist;

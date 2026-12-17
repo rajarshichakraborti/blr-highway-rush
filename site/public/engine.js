@@ -123,7 +123,7 @@ function createDriveAudio(ctx, master) {
     src.buffer=buffer;src.loop=true;src.connect(eq);
     src.onended=()=>{src.disconnect();eq.disconnect();level.disconnect()};
     src.start(ctx.currentTime,offset);
-    return {src,rate:src.playbackRate,hz:eq.frequency,level:level.gain};
+    return {src,rate:src.playbackRate,hz:eq.frequency,q:eq.Q,level:level.gain};
   }
   // Game sound design. Resonance, load gain and intake rise are tuned
   // by model rather than changing the actual firing rate from the tach.
@@ -248,11 +248,18 @@ function createDriveAudio(ctx, master) {
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
     const slide=unit(Math.abs(g.drift||0));
-    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460;
-    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),surface?.023:.07);
+    // The loaded contact patch develops a narrower scrub tone on dry
+    // tarmac. Reuse the existing tyre voice and the simulation ABS phase.
+    const abs=g.chassis?.abs||0;
+    const chatter=abs*(.5-.5*Math.cos((g.chassis?.absPhase||0)*Math.PI*2));
+    const scrub=unit(Math.max(slide,slip,(g.chassis?.usage||0)-.42)*1.55)*(1-.62*spray)*(1-surface);
+    const mass=unit(((g.car?.weight||1610)-1150)/1200);
+    const treadHz=440+310*road+430*slip+hard*283+spray*730+slide*460+scrub*(490-220*mass)-240*chatter;
+    target(s.tires.q,.88+scrub*3.9,.035);
+    target(s.tires.hz,muffle*(treadHz*(1-surface*.69)+70*tread),abs?.011:surface?.023:.07);
     target(s.tires.rate,(.54+.73*road)*(1-.28*surface),.057);
     const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
-    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact),surface?.015:.054);
+    target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact+.29*scrub+.19*chatter),abs?.009:surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
     if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
   }

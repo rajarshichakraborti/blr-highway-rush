@@ -173,6 +173,30 @@ const driverTalk=(()=>{
    s.next=s.live=null;return null
   }
   if(s.live&&(s.live.until<=now||(!s.live.manual&&(game.inv||game.wall))))s.live=null;
+  // Keep story captions out of the way of the next checkpoint, horn
+  // exchanges and road warnings. They do not consume dialogue rotation.
+  if(s.live?.broadcast)return null;
+  const m=game.mission;
+  if(m?.special&&!blocked&&!s.live&&!game.inv&&!game.wall&&now>1.5){
+   const progress=game.dist/game.route.length,z=game.arrival?.zone;
+   const greeting=!s.greeted&&progress<.2;
+   const bulletin=!s.tuned&&progress>=.30&&progress<=.72;
+   if((greeting||bulletin)&&(!z||z.start-game.dist>260)){
+    const local=greeting&&(language()==='mix'||language()===m.language);
+    s.live={broadcast:true,otherFirst:true,label:greeting?'Rider':'Rush FM',
+     first:bulletin?m.news:local?m.radio:m.translation,
+     second:local?m.translation:bulletin?m.reply:m.brief,
+     caption:local?'English':greeting?'Goal':'You',until:now+4};
+    s.next=null;s.cool=now+8;
+    if(greeting)s.greeted=true;
+    else{
+     s.tuned=true;
+     if(typeof rushRadio!=='undefined')rushRadio.duck?.(1.3);
+     if(typeof sound!=='undefined')sound.tick?.(725,.16,'triangle',.14,968)
+    }
+    return s.live
+   }
+  }
   if(s.next){
    const {t,incoming,at,hits}=s.next;
    if(now-at>1.3||game.hits!==hits||!clear(game,t))s.next=null;
@@ -234,7 +258,7 @@ const driverTalk=(()=>{
   if(s.shown!==msg||box.hidden){
    s.shown=msg;box.hidden=false;
    $('#speakerOne').textContent=msg.otherFirst?msg.label:'You';
-   $('#speakerTwo').textContent=msg.otherFirst?'You':msg.label;
+   $('#speakerTwo').textContent=msg.caption||(msg.otherFirst?'You':msg.label);
    $('#lineOne').textContent=msg.first;$('#lineTwo').textContent=msg.second;
    box.classList.toggle('otherFirst',msg.otherFirst)
   }

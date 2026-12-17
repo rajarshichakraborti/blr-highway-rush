@@ -148,14 +148,25 @@ async function main(){
     assert.deepEqual(report.issues,[],label+(home?' home':' drive'))
    };
    await checkLayout(true);await detail();
+   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#welcome .post51')).map(p=>[p.querySelector('b').textContent,p.scrollWidth<=p.clientWidth+1])"),
+     [['@sahilk',true],['@lightroastguy',true]],label+' legible food banner');
+   if(width===390){
+     await evaluate("document.querySelector('#welcome .headlines51').scrollIntoView({block:'center',behavior:'instant'})");
+     await frame45('MOBILE_POSTS');
+     await evaluate("document.querySelector('#welcome').scrollTop=0")
+   }
    // Observe the countdown inside the real click event, before the first
    // animation frame. Wall-clock assertions would depend on GPU speed.
-   await evaluate("document.querySelector('#welcome').addEventListener('click',()=>{window.__rushReady=[mode,g?.quickStart,g?.wait,document.querySelector('#callout').textContent]},{once:true})");
+   await evaluate("document.querySelector('#welcome').addEventListener('click',()=>{window.__film51=[!document.querySelector('#film51').hidden,!!g.rushRide,g.time,g.dist];window.__rushReady=[mode,g?.quickStart,g?.wait,document.querySelector('#callout').textContent]},{once:true})");
    await press('#quickDrive',mobile);
    const ready=await until(()=>evaluate('window.__rushReady'),label+' Quick drive');
    assert.deepEqual(ready,['count',true,.72,'Ready'],label+' short countdown');
+   assert.deepEqual(await evaluate('window.__film51'),[true,true,0,0],label+' intro and solo driving');
+   if(width===1360)await frame45('INTRO');
+   if(width===360)await evaluate("document.querySelector('#filmSkip').click()");
    await until(()=>evaluate("mode==='drive'&&g.awaitThrottle&&document.querySelector('#world').dataset.renderer==='webgl2'"),label+' WebGL 2 launch',45000);
    assert.deepEqual(await evaluate('[g.time,g.dist,prefs.view]'),[0,0,'chase']);
+   assert.equal(await evaluate("!g.photo&&document.querySelector('#film51').hidden"),true);
    await checkLayout(false);
    await key('rawKeyDown','KeyW','w',87);
    await until(()=>evaluate('g.time>0&&g.v>6&&g.dist>.25'),label+' movement',45000);
@@ -175,6 +186,13 @@ async function main(){
    await detail();
    await evaluate("changePref('visualStyle','cinematic');changePref('carLook','original')");
    await detail()
+  }
+  for(const [play,panelName,selector,count] of [
+    ['bites','food','.tips51 a',2],['market','market','.mkStock .mkCar',4],
+    ['stories','stories','button.story51',7],['passport','passport','.pass51City',3]
+  ]){
+    await open('play='+play);
+    assert.deepEqual(await evaluate("[(modal.open&&panel),modal.querySelectorAll("+JSON.stringify(selector)+").length]"),[panelName,count],play+' panel')
   }
   await open('play=webgl&car=a4&look=original');
   await detail();

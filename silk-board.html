@@ -14,11 +14,13 @@
 <link rel="preload" href="art/a4.webp" as="image">
 <link rel="preload" href="fonts/BarlowCondensed_700Bold_Italic.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="fonts/Inter_700Bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="rush-ui.css?v=5f01d01202">
+<link rel="stylesheet" href="rush-ui.css?v=321d2d3a47">
 
 
 
 <meta name="description" content="Drive the streets and flyovers of Bengaluru, Kolkata and Delhi. Pick a pre-owned car, tune it, switch on the radio and beat your best time.">
+
+
 
 
 
@@ -129,9 +131,14 @@
   <canvas id="horizon3d" hidden aria-hidden="true"></canvas>
   <canvas id="track3d" hidden aria-hidden="true"></canvas>
   <canvas id="world" aria-label="Highway racing game"></canvas>
+  <div id="film51" hidden>
+    <img id="filmStill" alt="">
+    <header><i></i><span id="filmCity"></span></header><button id="filmSkip" type="button" aria-label="Skip driving intro">SKIP ▸</button>
+    <section><small>Highway Rush</small><b id="filmCar"></b><b id="filmRoad"></b></section><footer></footer>
+  </div>
   <div id="hud">
     <div id="location"><div id="trackName"></div><div id="nextStop"></div><div id="roadTime"></div></div>
-    <div id="progress"><div><span id="clock"></span><span id="left"></span></div><div id="line"><div id="travel"></div><i id="rivalMark" hidden></i></div><div id="position" hidden><strong></strong><span></span><b></b></div></div>
+    <div id="progress"><div><span id="clock"></span><canvas id="rearGlass" width="480" height="130" aria-label="Rear-view mirror" hidden></canvas><span id="left"></span></div><div id="line"><div id="travel"></div><i id="rivalMark" hidden></i></div><div id="position" hidden><strong></strong><span></span><b></b></div></div>
     <nav>
       <button id="driveMode" aria-label="Switch drive mode" data-cmd="driveMode" title="Switch drive mode (M)">Auto</button>
       <button data-cmd="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#camera"/></svg></button>
@@ -182,35 +189,24 @@
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalInner"></div></dialog>
 <script src="silk-board.js?v=4002b4b115"></script>
-<script src="rush-road.js?v=38d9f9eb53"></script>
+<script src="rush-road.js?v=8c92d70621"></script>
 
 
 
 
 
-<script src="rush-art.js?v=b29448ba64"></script>
+<script src="rush-art.js?v=e9aaea233f"></script>
 
 
 
 
 
-<script src="rush-render.js?v=6f22955b06"></script>
+<script src="rush-render.js?v=121fe86a60"></script>
 
 
 
 
-<script src="rush-sound.js?v=72246fe815"></script>
-
-
-
-
-
-
-
-
-
-
-<script src="rush-routes.js?v=290ccb7e4e"></script>
+<script src="rush-sound.js?v=23e4dab923"></script>
 
 
 
@@ -221,8 +217,19 @@
 
 
 
+<script src="rush-routes.js?v=17668819a3"></script>
 
-<script src="rush-traffic.js?v=4d03bbba6f"></script>
+
+
+
+
+
+
+
+
+
+
+<script src="rush-traffic.js?v=567898182a"></script>
 
 
 
@@ -233,15 +240,13 @@
 
 
 <script src="three-r180.js?v=c8236eeb10"></script>
-<script src="rush-models.js?v=0c7cd47d8f"></script>
+<script src="rush-models.js?v=42d8014334"></script>
 
-<script src="rush-scene.js?v=e081dd8234"></script>
-
-
-
-<script src="rush-menu.js?v=4c79c4b20d"></script>
+<script src="rush-scene.js?v=47b478785b"></script>
 
 
+
+<script src="rush-menu.js?v=da078e4190"></script>
 
 
 
@@ -256,5 +261,12 @@
 
 
 
-<script src="game.js?v=45529dac18"></script>
+
+
+
+
+
+
+
+<script src="game.js?v=328806c334"></script>
 </body></html>

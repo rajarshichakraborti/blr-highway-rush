@@ -727,7 +727,12 @@ var drawCockpit = (() => {
   // same ones used for passing and collisions. Never reveal cars still in front.
   function mirror(c,s,g){
     const k=Math.min(1.16,Math.max(.45,s.span*.00054));
-    c.save();c.translate(.295*s.span,Math.min(182,Math.max(132,91000/s.h)));c.scale(k,k);
+    c.save();
+    if(s.compact){
+      c.translate(s.w/2,s.h/2);c.scale(s.w/230,s.h/63)
+    }else{
+      c.translate(.295*s.span,Math.min(182,Math.max(132,91000/s.h)));c.scale(k,k)
+    }
     paint(c,'M-23 -525 L23 -525 L19 -84 L12 -36 L-12 -36 L-19 -84Z',
       gradient(c,-17,0,17,0,'#030405','#191a1f','#101115','#06070a'));
     rect(c,-18,-48,36,14,6,'#181a21','#080c0f',1.5);
@@ -767,7 +772,7 @@ var drawCockpit = (() => {
       }
     }
     const behind=[];
-    for(const t of g.traffic||[])if(t.z<d-1&&t.z>d-90)behind.push(t);
+    for(const t of g.traffic||[])if(!t.hidden&&!t.ghost&&!t.opposing&&t.z<d-1&&t.z>d-90)behind.push(t);
     for(const peer of [g.rival,...(g.extraRivals||[]),g.police])if(peer&&!peer.hidden&&!peer.finishTime&&peer.z<d-1&&peer.z>d-90)behind.push(peer);
     if(behind.length)behind.sort((a,b)=>a.z-b.z);
     for(const t of behind){
@@ -797,15 +802,36 @@ var drawCockpit = (() => {
       if(t.type==='bus')line(c,-.91,-.95,.91,-.95,'#f2f8ff',.09);
       rect(c,-.94,-.62,1.88,.58,.17,'#131e26');
       for(const side of [-1,1])circle(c,.67*side,-.57,.174,'#fff5d4');
+      if(t.flashUntil>(g.trafficFlow?.time??g.time))for(const side of [-1,1]){
+        line(c,side*.94,-.55,side*1.76,-.58,'#ffeec696',.052);
+        circle(c,.67*side,-.57,.25,'#fffef9')
+      }
       if(t.police){rect(c,-.45,-1.66,.9,.18,.03,Math.floor(g.time*6)%2?'#ff3040':'#288fff')}
       if(t.rival)paint(c,'M-.37 -1.94L.37 -1.94L0 -1.62Z','#57eaff');
       c.restore();
+    }
+    // Include side-by-side traffic even when the centre mirror can't see it.
+    const blocked=[false,false];
+    function blindSpot(t){
+      if(!t||t.hidden||t.ghost||t.finishTime||t.opposing||t.z<d-7||t.z>d+1.2)return;
+      const off=t.x-g.x;if(Math.abs(off)>1.05&&Math.abs(off)<4.85)blocked[+(off>0)]=true
+    }
+    for(const t of g.traffic||[])blindSpot(t);
+    blindSpot(g.rival);for(const t of g.extraRivals||[])blindSpot(t);
+    for(const i of [0,1]){
+      const side=2*i-1,signal=g.indicator===side;
+      if(blocked[i]||signal){
+        const colour=blocked[i]?'#ffb233':'#a8ff4a';
+        rect(c,side*107-4,-10,8,20,3,'#071326c4');
+        circle(c,side*107,0,3.6,colour);
+        if(signal&&blocked[i])line(c,side*114,-28,side*114,28,colour,4)
+      }
     }
     paint(c,'M-67 -33L-12 -33L-50 35L-103 35Z','#ffffff10');
     c.restore();
   }
 
-  return function drawCockpit(ctx,w,h,g) {
+  function drawCockpit(ctx,w,h,g) {
     if(!w||!h)return;
     const id=g.car.id;
     if(!cache||cache.w!==w||cache.h!==h||cache.id!==id)cache=build(w,h,id);
@@ -822,4 +848,6 @@ var drawCockpit = (() => {
     ctx.drawImage(s.wheel,-300,-300,600,600);
     ctx.restore();
   };
+  drawCockpit.rearPane=(ctx,w,h,g)=>mirror(ctx,{compact:true,w,h,span:w},g);
+  return drawCockpit;
 })();

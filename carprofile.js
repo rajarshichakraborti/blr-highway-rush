@@ -224,6 +224,7 @@ const carProfile=(()=>{
    }
    b.restore()
  }
+ const surrounds={bronze:'#d27b45',silver:'#e2efff',gold:'#ffbe36'};
  function coat(c,g,car,w,h,day,detail,anchors,offset,belt){
    const b=exposure.paint,night=g.night,wet=prefs.rain,id=g.car.sprite||g.car.id;
    const width=detail?car.naturalWidth:300,height=detail?car.naturalHeight:Math.round(300*h/w);
@@ -279,6 +280,15 @@ const carProfile=(()=>{
      b.fillRect(0,0,300,210)
    }
    highlights(b,g,contours[id]||contours.a4,day,wet);
+   const trim=surrounds[g.vanity];
+   if(typeof trim==='string'&&g.vanityBox&&car.naturalWidth&&car.naturalHeight){
+     // The garage records landmarks in the original sprite coordinates.
+     const [x,y,pw,ph]=g.vanityBox;
+     b.save();b.scale(300/car.naturalWidth,300/car.naturalHeight);
+     b.strokeStyle=trim;b.lineWidth=6;b.strokeRect(x-3,y-3,pw+6,ph+6);
+     b.strokeStyle='#fffbd1bf';b.lineWidth=1;b.strokeRect(x-5,y-5,pw+10,ph+10);
+     b.restore()
+   }
    b.restore();
    if(g.damage?.total>0){
      b.save();b.translate(150,300);damageArt.body(b,g,300,300,anchors);b.restore()
@@ -380,6 +390,9 @@ const carProfile=(()=>{
      c.drawImage(exposure.red,x-w*.17,y-w*.029,w*.34,w*.058);
      c.fillStyle='#ff4420';c.fillRect(x-w*.081,y-w*.004,w*.162,Math.max(1,w*.008))
    }
+   const time=g.time||0,impact=g.crashFX,age=time-(impact?.t??-10);
+   const hazard=impact?.force>.45&&age>=0&&age<2.5;
+   const on=Math.floor(time*2)%2===0;
    for(const n of [-1,1]){
      c.save();
      const brightness=g.damage?.total?damageArt.lamp(g.damage,n):1;
@@ -392,6 +405,12 @@ const carProfile=(()=>{
      c.globalAlpha=brightness*(braking?.98:g.night?.72:prefs.rain?.43:.28);
      c.strokeStyle=braking?'#ff8062':'#ff250d';c.stroke(lenses.get(id));
      c.restore()
+     if(on&&(hazard||g.indicator===n)){
+       c.save();c.globalAlpha=brightness;c.globalCompositeOperation='source-over';
+       c.fillStyle='#ffac18';
+       for(let j=-1;j<=1;j++)c.fillRect(n*spacing*w+(j*.035-.014)*w,-h*level+.014*h,.029*w,Math.max(2,h*.017));
+       c.restore()
+     }
    }
    c.restore()
  }

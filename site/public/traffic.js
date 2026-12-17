@@ -926,7 +926,13 @@ function localTrafficDetail(c,g,o,x,y,w,h,img){
      else{c.fillRect(35,156,30,10);c.fillRect(335,156,30,10);c.fillRect(173,93,54,3)}
    }
  }
- if(cue&&cue.dir){
+ if(cue&&cue.dir&&!cab&&!bus){
+   if(o.type==='thar'||o.type==='creta'){
+     if(Math.floor(g.time*4)%2===0){
+       c.fillStyle='#ffb238';c.fillRect(182+cue.dir*133,164,36,14)
+     }
+     c.restore();return
+   }
    c.translate(200,0);c.scale(cue.dir,1);
    if(!auto&&cue.check>.02){
      // A glimpse of visor as the rider looks towards the new lane.

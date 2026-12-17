@@ -42,6 +42,8 @@ const grid=(()=>{
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
    (online?'<p class="note">Choose a format to create a private room. Share one link. Everyone picks a car and taps Ready.</p>'+
      '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
+     btn('make4cup','Knockout · 4 drivers')+
+     '<p class="note">Knockout runs two pairs together in ghost mode. Pair winners race the final. Eliminated drivers can watch.</p>'+
      '<p class="note">Everyone gets the same weather and traffic. Teams combine times. Hits +3s · red lights +5s.</p>'+
      btn('practice','Practise with AI')+btn('backMenu','Back to main menu'):
      (density==='jam'?'<p class="matchTip">Solo traffic jam · Brake for the queue. Watch for the gap when traffic moves.</p>':prefs.longDrive?'<p class="note">Long drives are solo and save as you go.</p>':cpu)+
@@ -65,6 +67,7 @@ const grid=(()=>{
   if(/^dir[01]$/.test(cmd)){direction=cmd==='dir1';paint()}
   else if(/^cpu[0-3]$/.test(cmd)){bots=+cmd.slice(-1);paint()}
   else if(cmd==='practice'){panel='grid';paint()}
+  else if(cmd==='make4cup')duel.create(4,direction,'knockout');
   else if(['make2','make3','make4','make4free'].includes(cmd))duel.create(Number(cmd[4]),direction,cmd==='make4'?'team':'individual');
   else if(cmd==='jam'){density=density==='jam'?'live':'jam';paint()}
   else if(cmd==='gridGo'){
@@ -108,7 +111,8 @@ const duel=(()=>{
  const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff'];
  const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
  const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
- const label=d=>team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
+ const semi=d=>d.format==='knockout',final=d=>d.format==='final';
+ const label=d=>semi(d)?'Knockout · Semi-finals':final(d)?'Knockout · Final':team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
  const clock=()=>Date.now();
  const errorText='Lost the connection. Retrying…';
  let session=null,requestNo=0,invite='',spectator=null;
@@ -132,6 +136,73 @@ const duel=(()=>{
      return '<div class="liveBoardRow '+(i===d.me?'isMe':'')+'" style="--driver:'+(team(d)?i%2?'#ff7781':'#5aeaff':colours[i])+'"><b>'+ (k+1)+'</b><i></i><span>'+esc(name(i,d))+(i===d.me?' · You':'')+'</span><em>'+t+'</em></div>'
    }).join('')
  }
+ // Equal adjusted times break in starting order, as on the server.
+ function winner(d,i){
+   const a=d.players[i],b=d.players[i+1];
+   if(!(a?.done||a?.left)||!(b?.done||b?.left)||(!a.done&&!b.done))return -1;
+   return !b.done||a.done&&total(a)<=total(b)?i:i+1
+ }
+ function bracket(d){
+   const names=(i)=>esc(d.players[i]?name(i,d):'Seat '+(i+1));
+   return '<div class="cupPairs"><div class="region">'+(final(d)?'Final':'Semi-finals · winners advance')+'</div>'+
+     (final(d)?[0]:[0,2]).map(i=>{
+       const w=winner(d,i);
+       return '<div>'+names(i)+' vs '+names(i+1)+(w<0?'':'<b>'+ (final(d)?'Champion · ':'Through · ')+names(w)+'</b>')+'</div>'
+     }).join('')+'<small>Lowest adjusted time wins. Exact ties go to the earlier grid slot.</small></div>'
+ }
+ function awards(d){
+   const finishers=ranked(d).filter(({p})=>p?.done);
+   if(!finishers.length)return [];
+   const list=[],add=(title,row)=>list.push({title,name:name(row.i,d)});
+   const most=key=>finishers.reduce((best,r)=>(r.p[key]||0)>(best.p[key]||0)?r:best);
+   const clean=finishers.find(({p})=>!p.damage&&!p.penalty);
+   if(final(d))add('Knockout champion',finishers[0]);
+   else add('Office Schumacher',finishers[0]);
+   if(clean)add('Cleanest driver',clean);
+   const dents=most('damage'),reds=most('reds');
+   if(dents.p.damage>0)add('Most expensive accident',dents);
+   const survivor=finishers.find(({p})=>p.busHit);
+   if(survivor){
+     const city=routes[d.track]?.city;
+     add(city==='Bengaluru'?'BMTC survivor':city==='Delhi'?'DTC survivor':'City bus survivor',survivor)
+   }
+   if(reds.p.reds>0)add('Signal jumper',reds);
+   return list
+ }
+ function socialHTML(board){
+   if(!board)return '';
+   return '<div class="rushAwards">'+board.awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.name)+'</b></div>').join('')+'</div>'+
+     (board.highlights.length?'<details class="raceMoments"><summary>Your race highlights</summary>'+board.highlights.map(h=>'<p>'+esc(h)+'</p>').join('')+'</details>':'')+
+     btn('shareBoard','Share result')+'<textarea id="boardCopy" class="roomLink" rows="6" aria-label="Race result" hidden readonly></textarea>'
+ }
+ function summaryText(b){
+   return ['Highway Rush · '+b.city+' · '+b.route,b.outcome,...b.results.map((p,i)=>(i+1)+'. '+p.name+' · '+p.car+' · '+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')),
+     ...b.awards.map(a=>a.title+' · '+a.name),...b.highlights].filter(Boolean).join('\n')
+ }
+ async function shareBoard(s){
+   const text=summaryText(s.board);
+   if(navigator.share)try{await navigator.share({title:'Highway Rush',text});return}catch(e){if(e.name==='AbortError')return}
+   if(session!==s)return;
+   try{await navigator.clipboard.writeText(text);if(session===s)$('[data-cmd=shareBoard]').textContent='Result copied ✓'}
+   catch{const node=$('#boardCopy');if(session===s&&node){node.value=text;node.hidden=false;node.focus();node.select()}}
+ }
+ function rivalries(records){
+   const rivals=new Map();
+   for(const r of records){
+     const me=r.results.find(p=>p.me);
+     if(!Number.isFinite(me?.seconds)||r.setup?.format==='team')continue;
+     for(const p of r.results){
+       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver [1-4]$/.test(p.name)||p.name===me.name)continue;
+       if(semi(r.setup||{})&&p.slot!==(me.slot^1))continue;
+       const q=rivals.get(p.name)||{wins:0,losses:0,ties:0};
+       q[me.seconds===p.seconds?'ties':me.seconds<p.seconds?'wins':'losses']++;
+       rivals.set(p.name,q)
+     }
+   }
+   if(!rivals.size)return '';
+   return '<details class="raceMoments"><summary>Recent rivalries · '+rivals.size+'</summary><p class="note">Individual finishes by nickname on this device. Identical nicknames count together.</p>'+
+     Array.from(rivals,([n,q])=>'<div class="lineItem"><span>'+esc(n)+'</span><b>'+q.wins+' W · '+q.losses+' L · '+q.ties+' D</b></div>').join('')+'</details>'
+ }
  const historyKey='multiplayerBoardsV1';
  // Keep only public race settings, the local driver's slot and displayed
  // standings. A repeat creates a fresh room. Neither the old invite nor the
@@ -141,11 +212,11 @@ const duel=(()=>{
    return Array.isArray(list)?list.filter(v=>v&&Array.isArray(v.results)).slice(0,12):[]
  }
  function setupOf(d){
-   return {track:d.track,car:d.self.car??d.car,reverse:!!d.reverse,hour:d.hour,rain:!!d.rain,contact:!!d.contact,size:d.size,format:team(d)?'team':'individual'}
+   return {track:d.track,car:d.self.car??d.car,reverse:!!d.reverse,hour:d.hour,rain:!!d.rain,contact:!!d.contact,size:d.size,format:semi(d)?'knockout':final(d)?'final':team(d)?'team':'individual'}
  }
  function validSetup(t){
    return t&&Number.isInteger(t.track)&&routes[t.track]&&Number.isInteger(t.car)&&cars[t.car]&&Number.isInteger(t.hour)&&t.hour>=0&&t.hour<24&&
-     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&t.format==='team')&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
+     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
  }
  function bestTime(setup,records){
    const times=records.filter(r=>r.setup&&Object.keys(setup).every(k=>r.setup[k]===setup[k])).map(r=>r.results.find(p=>p.me)?.seconds).filter(t=>Number.isFinite(t)&&t>0);
@@ -160,10 +231,17 @@ const duel=(()=>{
  function rememberBoard(s){
    const d=s.d;if(!s.complete||s.savedBoard)return;s.savedBoard=true;
    const id=d.start+'-'+(d.round||1),records=recent().filter(x=>x.id!==id),setup=setupOf(d);
-   const results=ranked(d).filter(({p})=>p).map(({p,i})=>({name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot,me:i===d.me}));
+   const results=ranked(d).filter(({p})=>p).map(({p,i})=>({slot:i,name:name(i,d),car:carOf(p,d).name,seconds:p.done?total(p):null,bot:!!p.bot,me:i===d.me}));
    const seconds=results.find(p=>p.me)?.seconds;
    const comparison=compare(bestTime(setup,records),seconds);
-   s.board={id,date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
+   const highlights=(s.moments||[]).slice(-4);
+   const close=results.filter(p=>!p.me&&Number.isFinite(p.seconds)&&(!semi(d)||p.slot===(d.me^1))).sort((a,b)=>Math.abs(a.seconds-seconds)-Math.abs(b.seconds-seconds))[0];
+   if(close&&Number.isFinite(seconds)&&Math.abs(seconds-close.seconds)<1)highlights.push('Photo finish · '+Math.abs(seconds-close.seconds).toFixed(2)+'s gap to '+close.name);
+   const outcome=semi(d)?'Finalists · '+[0,2].map(i=>winner(d,i)<0?'No finisher':name(winner(d,i),d)).join(' / '):final(d)?'Champion · '+name(winner(d,0),d):team(d)?'Teams · '+['Blue','Red'].map((t,i)=>{
+     const pair=results.filter(p=>p.slot%2===i);
+     return t+' '+(pair.every(p=>Number.isFinite(p.seconds))?raceTime(pair[0].seconds+pair[1].seconds):'DNF')
+   }).join(' / '):'Round '+(d.round||1);
+   s.board={id,highlights,outcome,awards:awards(d),date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
    storage.set(historyKey,[s.board,...records].slice(0,12))
  }
  function lastSetup(){
@@ -172,12 +250,13 @@ const duel=(()=>{
  }
  function lastButton(){
    const t=lastSetup();if(!t)return '';
-   return '<button class="lastRoom" data-cmd="repeatRoom"><span>Host last setup<small>'+esc(routes[t.track].name)+' · '+(team(t)?'2 vs 2':t.size+' drivers')+' · '+(t.contact?'Contact on':'Ghost')+'</small></span>'+icon('next')+'</button>'
+   return '<button class="lastRoom" data-cmd="repeatRoom"><span>Host last setup<small>'+esc(routes[t.track].name)+' · '+(semi(t)?'Knockout':team(t)?'2 vs 2':t.size+' drivers')+' · '+(t.contact?'Contact on':'Ghost')+'</small></span>'+icon('next')+'</button>'
  }
  function pastRaces(){
    const records=recent();
    panel='multiHistory';
-   sheet('Multiplayer race results',lastButton()+(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+   sheet('Multiplayer race results',lastButton()+rivalries(records)+(records.length?records.map(r=>'<div class="historyRace"><div class="region">'+esc(r.city)+' · Round '+Number(r.round||1)+'</div><b>'+esc(r.route)+'</b>'+
+     (r.outcome?'<small class="recentGap">'+esc(r.outcome)+'</small>':'')+
      (r.comparison?'<small class="recentGap">'+esc(r.comparison)+'</small>':'')+
      r.results.map((p,i)=>'<div class="lineItem"><span>'+String(i+1)+'. '+esc(p.name)+(p.me?' · You':p.bot?' · Bot':'')+'<small>'+esc(p.car)+'</small></span><strong>'+(Number.isFinite(p.seconds)?raceTime(p.seconds):'DNF')+'</strong></div>').join('')+'</div>').join(''):'<p>Finish a live race to see your standings and compare runs on the same setup.</p>')+
      '<p class="note">The last 12 races stay on this device. Comparisons use the same route, direction, car, conditions and race format.</p>'+btn('newRoom','New multiplayer race',true)+btn('close','Done'))
@@ -197,7 +276,7 @@ const duel=(()=>{
  }
  const aliasOf=v=>String(v||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,18);
  const series=d=>d.players.map((p,i)=>({i,score:(d.series?.[i]||0)+(p?.done&&d.players.every(q=>q?.done)?d.size-d.players.filter(q=>q&&total(q)<total(p)).length:0)})).sort((a,b)=>b.score-a.score);
- function seriesHTML(d){return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+esc(name(i,d))+'</span><b>'+score+' pts</b></div>').join('')}
+ function seriesHTML(d){if(semi(d)||final(d))return bracket(d);return '<div class="region">Office cup · Round '+(d.round||1)+'</div>'+series(d).map(({i,score})=>'<div class="lineItem"><span>'+esc(name(i,d))+'</span><b>'+score+' pts</b></div>').join('')}
 
  function boot(id){
    if(!/^[a-f0-9]{32}$/.test(id))return failed('This invite looks incomplete.');
@@ -216,23 +295,23 @@ const duel=(()=>{
      const res=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:keep,body:JSON.stringify(body),signal:controller.signal});
      const data=await res.json();
      if(!res.ok)throw Object.assign(new Error(data.error||'Could not open this race.'),{permanent:res.status<500&&res.status!==429});
-     if(!data.players||(body.op!=='watch'&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
+     if(!data.players||(body.op!=='watch'&&!(body.op==='advance'&&data.me===-1)&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');
      return data
    }finally{clearTimeout(timer)}
  }
  function create(size,reverse,format){return enter({op:'create',size,format,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain,contact:prefs.roomContact==='on'})}
- async function enter(body){
+ async function enter(body,instant=false,received=null){
    const ticket=++requestNo;
    clearURL();
    panel='waiting';sheet('Connecting…','<p>Setting up the starting grid.</p>'+btn('close','Cancel'));
    const at=clock();
    try{
-     const d=await call(body);
+     const d=received||await call(body);
      if(ticket!==requestNo){call({op:'leave',room:d.room,token:d.token},true).catch(()=>{});return}
      const lastCar=body.op==='join'?storage.get('roomLastCar',null):null;
-     const s=session={room:d.room,token:d.token,ready:false,alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     const s=session={room:d.room,token:d.token,ready:instant,moments:[],alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
      const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;s.ping=clock()-at;
-     lobby(s);schedule(s,550)
+     lobby(s);schedule(s,instant?0:550)
    }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.',body.op==='join'&&e.permanent)}
  }
  function lobby(s){
@@ -267,9 +346,9 @@ const duel=(()=>{
    $('#sharing').hidden=false;const ping=$('#racePing');if(ping)ping.textContent=s.ping>800?'High latency · '+Math.round(s.ping)+' ms':Math.round(s.ping||0)+' ms · Connected';
    const n=d.players.filter(p=>!p||p.pending).length;
    const fill=$('#fillBots');if(fill)fill.hidden=d.joined||d.rematch;
-   const cup=$('#cupLobby');if(cup&&d.round>1)cup.innerHTML=seriesHTML(d);
+   const cup=$('#cupLobby');if(cup&&(d.round>1||semi(d)))cup.innerHTML=seriesHTML(d);
    const waiting=d.players.filter(p=>p&&!p.pending&&!p.ready).length;
-   const tip=n&&d.rematch?'Waiting for '+n+' to accept the rematch.':n?(d.size-n)+'/'+d.size+' joined · invite '+n+' more '+(n===1?'driver':'drivers'):s.ready?(waiting?'Waiting for '+waiting+' to tap Ready…':'Starting together…'):'Grid full · pick your car and tap Ready';
+   const tip=n&&final(d)?'Waiting for the other finalist…':n&&d.rematch?'Waiting for '+n+' to accept the rematch.':n?(d.size-n)+'/'+d.size+' joined · invite '+n+' more '+(n===1?'driver':'drivers'):s.ready?(waiting?'Waiting for '+waiting+' to tap Ready…':'Starting together…'):'Grid full · pick your car and tap Ready';
    if($('#roomInfo').textContent!==tip)$('#roomInfo').textContent=tip;
    $('[data-cmd=sendRoom]').textContent=n&&!d.rematch?'Share invite':'Invite spectators';
    const b=$('[data-cmd=ready]');b.disabled=s.ready;$('#roomAlias').disabled=s.ready;const choose=$('#roomCar');if(choose)choose.disabled=s.ready;b.textContent=s.ready?'Ready ✓':'Ready'
@@ -285,7 +364,7 @@ const duel=(()=>{
    const at=clock(),go=s.started&&g?.multi,done=!!s.done,chat=s.chat||0;
    try{
      const d=await call({op:'sync',room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
-       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
+       z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),reds:g.reds,busHit:!!s.busHit,points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
      }:{})});
      if(session!==s)return;
      const rtt=clock()-at;s.ping=s.ping==null?rtt:s.ping*.72+rtt*.28;
@@ -338,12 +417,25 @@ const duel=(()=>{
  function delay(){return (session.d.start-clock()-session.offset)/1000}
  function step(state,dt){
    const s=session;
+   const note=text=>{
+     s.moments.push(clockShort(state.time)+' · '+text);
+     if(s.moments.length>4)s.moments.shift()
+   };
+   if(state.hits>(s.hits||0)){
+     const bus=state.traffic?.some(t=>t.type==='bus'&&t.hit&&Math.abs(t.z-state.dist)<12);
+     if(bus)s.busHit=true;
+     note(bus?'Bus impact · +3s':'Impact · +3s')
+   }
+   s.hits=state.hits;
    for(const o of s.peers){
      const p=s.d.players[o.i],age=(clock()+s.offset-p.at)/1000;
      const wear=Math.max(0,Math.min(100,p.damage||0));o.damage={total:wear,front:0,left:0,right:0,rear:wear*.65};
      o.hidden=p.left||age>4||p.done;
      o.finishTime=p.finish;
      if(o.hidden)continue;
+     const gap=p.z-state.dist;
+     if(gap>6)o.wasAhead=true;
+     if(o.wasAhead&&gap<-4&&state.dist>40){note('Passed '+name(o.i,s.d)+' at '+Math.round(state.v)+' km/h');o.wasAhead=false}
      o.realZ=p.z;
      const real=Math.min(state.route.length-.01,p.z+p.v/3.6*clamp(age,0,.65));
      // Display the starting grid even before the first packet has speed.
@@ -363,8 +455,8 @@ const duel=(()=>{
    const n=ranked(d,state).findIndex(x=>x.i===d.me)+1;
    tag.classList.toggle('leading',n===1);
    $('#position strong').textContent=n+' / '+d.size;
-   $('#position span').textContent=name(d.me,d);
-   const lead=others.sort((a,b)=>d.players[b.i].z-d.players[a.i].z)[0];
+   $('#position span').textContent=semi(d)?'vs '+name(d.me^1,d):name(d.me,d);
+   const lead=semi(d)?others.find(o=>o.i===(d.me^1)):others.sort((a,b)=>d.players[b.i].z-d.players[a.i].z)[0];
    const now=clock()+s.offset,live=$('#liveRivals'),ribbon=compactBoard(d,state,now);
    if(live.dataset.stamp!==ribbon){live.dataset.stamp=ribbon;live.innerHTML=ribbon}
 
@@ -391,16 +483,23 @@ const duel=(()=>{
      const gap=closest?total(d.self)-total(closest.p):0;
      summary=!closest?'Only finisher':gap===0?'Level with '+name(closest.i,d):Math.abs(gap).toFixed(2)+'s '+(gap<0?'ahead of ':'behind ')+name(closest.i,d);
    }
-   const rematch=s.complete&&!d.left;
+   const through=semi(d)&&[0,2].every(i=>winner(d,i)>=0);
+   if(semi(d)&&s.complete){
+     title=!through?'Bracket incomplete':winner(d,d.me&2)===d.me?'You made the final!':'Eliminated · Semi-final';
+     summary=through?s.board.outcome:'Both pairs need a finisher.'
+   }
+   if(final(d)&&s.complete)title=winner(d,0)===d.me?'Knockout champion!':name(winner(d,0),d)+' wins the cup!';
+   const rematch=s.complete&&(semi(d)?through:!d.left&&!final(d));
    const comparison=s.board?.comparison||'';
-   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d);
+   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d)+socialHTML(s.board);
    if(s.resultShown){
      $('#rematchPanel').hidden=!rematch;
      $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=standings;return
    }
    s.resultShown=true;
    sheet(esc(title),'<div id="standings">'+standings+'</div><p id="roomInfo" class="connect" role="status">'+esc(summary)+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
-     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+btn('rematch','Rematch · Round '+((d.round||1)+1),true)+'<p class="note">Everyone taps Rematch. Keep your points and change cars before Ready.</p></div>'+
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+(semi(d)?btn('rematch','Continue to final · Race or watch',true):
+       btn('quickAgain','Rematch & ready',true)+btn('rematch','Rematch · Round '+((d.round||1)+1))+'<p class="note">Everyone opts in. Rematch &amp; ready keeps your car. Choose a round to change it.</p>')+'</div>'+
      btn('quit','Back to garage'),false)
  }
  function finish(){
@@ -449,6 +548,20 @@ const duel=(()=>{
    const s=session;if(!s||s.d.me!==0||s.d.start)return;
    try{s.d=await call({op:'fill',room:s.room,token:s.token});if(session===s){drawLobby(s);schedule(s,0)}}catch(e){if($('#roomInfo'))$('#roomInfo').textContent=e.message}
  }
+ async function nextRound(s,instant){
+   if(s.restarting||final(s.d))return;
+   s.restarting=true;
+   const body={op:semi(s.d)?'advance':'rematch',room:s.room,token:s.token};
+   try{
+     const d=await call(body);
+     if(session!==s)return;
+     quit();
+     if(d.me===-1){invite=d.room;watch();return}
+     enter(body,instant,d)
+   }catch(e){
+     if(session===s){s.restarting=false;$('#roomInfo').textContent=e.permanent?e.message:'Connection interrupted. Tap again to retry.'}
+   }
+ }
  function action(cmd){
    if(cmd==='multiHistory'){pastRaces();return true}
    if(cmd==='pasteRoom'&&panel==='online'){pasteInvite();return true}
@@ -468,10 +581,10 @@ const duel=(()=>{
    if(cmd==='toggleChat'&&g?.multi){const menu=$('#chatMenu');menu.hidden=!menu.hidden;return true}
    if(/^say[1-4]$/.test(cmd)&&g?.multi&&session){session.chat=Number(cmd.slice(-1));$('#chatMenu').hidden=true;schedule(session,0);return true}
 
-   if(cmd==='rematch'&&session?.complete&&!session.d.left&&mode==='done'){
-     const {room,token}=session;
-     quit();
-     enter({op:'rematch',room,token})
+   if(cmd==='shareBoard'&&session?.board){void shareBoard(session);return true}
+   if((cmd==='rematch'||cmd==='quickAgain')&&session?.complete&&mode==='done'){
+     if(cmd==='quickAgain'){rushRadio.drive();sound.init()}
+     void nextRound(session,cmd==='quickAgain')
    }
    else if(cmd==='backLobby'){leave();dismiss();grid.show(true)}
    else if(cmd==='joinRace')enter({op:'join',room:invite});
@@ -618,7 +731,8 @@ var {streetTick,streetItems,roadSUV}=(()=>{
      const type=order[slots.length%6],kind=kindOf(type);
      const pre=type==='ebike'?58:21,post=kind==='suv'?91:23;
      // Never cross an elevated section, work site, light or pothole.
-     if(g.path.features.some(f=>f.from<=z+post&&f.to>=z-pre)||
+     if(g.streetZones?.some(s=>s.z>=z-pre-18&&s.z<=z+post+17)||
+        g.path.features.some(f=>f.from<=z+post&&f.to>=z-pre)||
         r.marks.slice(1,-1).some(m=>m>z-pre-14&&m<z+post+10)||
         g.works.some(a=>a.start<=z+post&&a.end>=z-pre)||
         g.holes.some(p=>p.z>=z-pre&&p.z<=z+post))continue;
@@ -653,8 +767,64 @@ var {streetTick,streetItems,roadSUV}=(()=>{
    const name={person:'Pedestrian crossing',ebike:'Wrong-way e-bike',cycle:'Cyclist crossing',scooter:'Scooter crossing',thar:'Thar merging',creta:'Creta merging'};
    message((u.side<0?'→ ':'← ')+name[u.type],'hit',.88)
  }
+ function zoneTick(g,dt){
+   for(const s of g.streetZones){
+     const gap=s.z-g.dist;
+     if(gap>105||gap<-10||s.kind==='water'&&!wetStreet(g))continue;
+     if(s.kind==='school'&&!s.arrived&&gap>34&&!g.streetUsers.some(u=>u.elapsed)){
+       s.arrived=true;
+       g.streetUsers.push({z:s.z,x:-(g.route.lanes*1.825+.62),type:'person',kind:'person',side:-1,
+         w:widths.person,speed:2.08,elapsed:0,school:true})
+     }
+     if(!s.warned&&gap>12&&!(g.message>0)&&typeof message==='function'){
+       const label={school:'School crossing · slow down',water:'Standing water · keep right',parked:'Parked van · keep clear'};
+       message(label[s.kind],'hit',1.32);s.warned=true
+     }
+     if(dt<=0)continue;
+     if(s.kind==='water'&&Math.abs(gap)<=7&&Math.abs(g.x-s.x)<1.4+g.car.width*.4){
+       // A shallow puddle adds resistance without yanking the steering.
+       g.v*=Math.exp(-.31*dt);g.boost=false
+     }
+     if(s.kind!=='parked'||Math.abs(gap)>4.35)continue;
+     const edge=s.x+(g.car.width+1.88)*.47;
+     if(g.x>=edge)continue;
+     // Glance off the parked van once and slide back onto the roadway.
+     if(!s.hit&&g.v>4&&!g.inv){
+       const loss=g.v*.41;
+       g.hits++;g.inv=.62;g.flash=.24;g.v-=loss;g.boost=false;
+       if(typeof collisionDamage!=='undefined')
+         collisionDamage.add(g,{zone:'left',loss,side:Math.abs(g.vx),mass:1550,kind:'traffic'})
+     }
+     s.hit=true;g.x=edge;g.vx=Math.max(0,g.vx)
+   }
+ }
+ function zoneItems(g,near,far,items){
+   for(const s of g.streetZones){
+     if(s.kind==='water'&&!wetStreet(g))continue;
+     if(s.kind==='parked'&&s.z>near&&s.z<far)
+       items.push({type:'van',road:true,parked:true,x:s.x,z:s.z,w:1.88,speed:0,v:0,phase:0});
+     const z=s.start-24;
+     if(z<=near||z>=far)continue;
+     const key='warning.'+s.kind;
+     if(!cache.has(key))cache.set(key,makeTile(256,390,c=>{
+       const labels={school:['SCHOOL','SLOW'],water:['WATER','AHEAD'],parked:['PARKING','KEEP RIGHT']};
+       const [top,bottom]=labels[s.kind];
+       c.fillStyle='#596370';c.fillRect(119,126,18,264);
+       c.fillStyle='#e4ecf1';c.fillRect(122,126,5,264);
+       c.fillStyle='#121927';c.fillRect(0,0,256,144);
+       c.fillStyle='#ffcd44';c.fillRect(5,5,246,134);
+       c.fillStyle='#121927';c.fillRect(10,10,236,124);
+       c.fillStyle='#ffcd44';c.fillRect(13,13,230,118);
+       c.fillStyle='#141720';c.textAlign='center';
+       c.font='900 53px Cond,Arial,sans-serif';c.fillText(top,128,65,204);
+       c.font='bold 42px Cond,Arial,sans-serif';c.fillText(bottom,128,113,204)
+     }));
+     items.push({x:-g.route.lanes*1.825-1.28,z,w:2.22,road:true,art:cache.get(key)})
+   }
+ }
  function streetTick(g,dt){
    if(!g.crossings)g.crossings=plan(g);
+   if(g.streetZones?.length)zoneTick(g,dt);
    const slots=g.crossings,users=g.streetUsers;
    while(slots.length&&slots[0].z<g.dist+175){
      const u=slots.shift();
@@ -717,6 +887,7 @@ var {streetTick,streetItems,roadSUV}=(()=>{
  const cache=new Map();
  function streetItems(g,near,far,items){
    const r=g.route;
+   if(g.streetZones?.length)zoneItems(g,near,far,items);
    // Sidewalk walkers are scenery only. Parallel walking is separate from
    // the crossing collision solver and is also visible in multiplayer.
    if((r.urban||r.theme==='local')&&!r.deck){
@@ -913,33 +1084,126 @@ var {streetTick,streetItems,roadSUV}=(()=>{
 'use strict';
 // Both official hosts share a small text-only feed. A failed request leaves the
 // last good set in place. No X scripts, sign-in, or requests to the authors.
+const streetQuotes=[];
 const cityPosts=(()=>{
  const bundled=[
-  {"handle":"sahilk","text":"Landlords are asking for 1L rent in Cooke Town for a 3bhk. Have people lost their minds?"},
-  {"handle":"lightroastguy","text":"Hot coffee hits hard."},
-  {"handle":"lightroastguy","text":"If anyone can help me with house hunting brokers and owners in the following area's of Bangalore it would be very much appreciated!"},
-  {"handle":"sahilk","text":"I’d any day live in Bangalore over Pune…"},
-  {"handle":"lightroastguy","text":"Thank you IG reels for introducing me to Terumasa Hino's music. Absolute legend…"},
-  {"handle":"sahilk","text":"More good ramen in Bangalore — Jsan opened on Sunday.","id":"2123304003312422922"},
-  {"handle":"lightroastguy","text":"Coffee adoption is here. Coffee maturity is still loading.","id":"2007716154694087006"},
-  {"handle":"sahilk","text":"When you’re in HSR, you make a pit stop at Louie Bakeshop.","id":"2126916144758215162"},
-  {"handle":"lightroastguy","text":"Wife’s advice on 1st day of 2026: Don’t make work your entire personality, there is life beyond work.","id":"2006790364745839109"},
-  {"handle":"sahilk","text":"How's your Friday night going?","id":"2126355522689597572"},
-  {"handle":"lightroastguy","text":"Same, main toh coffee shop jaake setup cost calculate karta hoon…","id":"2007449723771191459"},
-  {"handle":"sahilk","text":"Cubbon Park is 300 acres.","id":"2004220186128535729"},
-  {"handle":"lightroastguy","text":"Building a business changes you year after year.","id":"2028755760180818196"},
-  {"handle":"sahilk","text":"Kuchina, a pasta bar by the Soka guys, opens on Sunday. Crack focaccia.","id":"2120862401302335762"},
-  {"handle":"lightroastguy","text":"Last cup before heading back to BLR","id":"2007804280061984835"},
-  {"handle":"sahilk","text":"Out of 208 places, 65 make the cut for my regulars/favorites.","id":"1720420098245050685"},
-  {"handle":"lightroastguy","text":"I’m all in on the protein/healthy eating hype.","id":"2027405412614668322"},
-  {"handle":"sahilk","text":"Crispy pork belly on black sesame veg curry is absolutely gorgeous.","id":"2121456440900812959"},
-  {"handle":"lightroastguy","text":"More people need to open single-outlet specialty coffee shops."},
-  {"handle":"lightroastguy","text":"I worked at Uber and was closely involved during multiple driver strikes in Bangalore.","id":"2007088446612152492"},
-  {"handle":"lightroastguy","text":"Ordered the same, do try fraction 9 coffee roasters too","id":"2028041143431364879"},
-  {"handle":"sahilk","text":"Alright. Guess me cooking for the cookbook potlucks since 2016 is the experience I needed for the pivot.","id":"2132712990348898509"},
-  {"handle":"lightroastguy","text":"Extremely poor milk frothing on the cortado, too thin and watery. They should work on it."},
-  {"handle":"lightroastguy","text":"Though I drink extremely light coffees so take this advice with a pinch of salt :)","id":"2006722832085168284"}
- ];
+  {
+    "handle": "sahilk",
+    "text": "More good ramen in Bangalore — Jsan opened on Sunday.",
+    "id": "2123304003312422922"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Ordered the same, do try fraction 9 coffee roasters too",
+    "id": "2028041143431364879"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Landlords are asking for 1L rent in Cooke Town for a 3bhk. Have people lost their minds?"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "If anyone can help me with house hunting brokers and owners in the following area's of Bangalore it would be very much appreciated!"
+  },
+  {
+    "handle": "sahilk",
+    "text": "I’d any day live in Bangalore over Pune…"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Thank you IG reels for introducing me to Terumasa Hino's music. Absolute legend…"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Coffee adoption is here. Coffee maturity is still loading.",
+    "id": "2007716154694087006"
+  },
+  {
+    "handle": "sahilk",
+    "text": "When you’re in HSR, you make a pit stop at Louie Bakeshop.",
+    "id": "2126916144758215162"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Wife’s advice on 1st day of 2026: Don’t make work your entire personality, there is life beyond work.",
+    "id": "2006790364745839109"
+  },
+  {
+    "handle": "sahilk",
+    "text": "How's your Friday night going?",
+    "id": "2126355522689597572"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Same, main toh coffee shop jaake setup cost calculate karta hoon…",
+    "id": "2007449723771191459"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Cubbon Park is 300 acres.",
+    "id": "2004220186128535729"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Building a business changes you year after year.",
+    "id": "2028755760180818196"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Kuchina, a pasta bar by the Soka guys, opens on Sunday. Crack focaccia.",
+    "id": "2120862401302335762"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Last cup before heading back to BLR",
+    "id": "2007804280061984835"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Out of 208 places, 65 make the cut for my regulars/favorites.",
+    "id": "1720420098245050685"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I’m all in on the protein/healthy eating hype.",
+    "id": "2027405412614668322"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Crispy pork belly on black sesame veg curry is absolutely gorgeous.",
+    "id": "2121456440900812959"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "More people need to open single-outlet specialty coffee shops."
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I worked at Uber and was closely involved during multiple driver strikes in Bangalore.",
+    "id": "2007088446612152492"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "I can't wait to go to QBF in delhi and drink the best goddamn cortado. Looking forward!",
+    "id": "1995137530493374568"
+  },
+  {
+    "handle": "sahilk",
+    "text": "Alright. Guess me cooking for the cookbook potlucks since 2016 is the experience I needed for the pivot.",
+    "id": "2132712990348898509"
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Extremely poor milk frothing on the cortado, too thin and watery. They should work on it."
+  },
+  {
+    "handle": "lightroastguy",
+    "text": "Though I drink extremely light coffees so take this advice with a pinch of salt :)",
+    "id": "2006722832085168284"
+  }
+];
+ // Same approved, sourced text as the signs. No fetched content goes into HTML.
+ streetQuotes.push(...bundled.slice(0,2));
  const cache=new Map(),plans=new WeakMap();
  function wrap(text){
   const lines=[''];
@@ -961,7 +1225,8 @@ const cityPosts=(()=>{
    if(lines.length>4||lines.some(l=>l.length>34))return null;
    const key=row.handle+':'+text;
    if(unique.has(key))continue;
-   unique.add(key);set.push({handle:row.handle,lines,key,color:row.handle==='sahilk'?'#d0ff4e':'#ffbc80'})
+   const id=typeof row.id==='string'&&/^[0-9]{16,20}$/.test(row.id)?row.id:'';
+   unique.add(key);set.push({id,handle:row.handle,lines,key,color:row.handle==='sahilk'?'#d0ff4e':'#ffbc80'})
   }
   return set.length&&new Set(set.map(r=>r.handle)).size===2?set:null
  }
@@ -984,11 +1249,12 @@ const cityPosts=(()=>{
  }
  refresh();
  function paint(c,post){
-  c.fillStyle='#08101b';c.fillRect(0,0,840,386);
+  const food=/coffee|roasters|bakeshop|ramen|focaccia|cortado|still where/i.test(post.lines.join(' '));
+  c.fillStyle=post.handle==='sahilk'?'#071d1c':'#271510';c.fillRect(0,0,840,386);
   c.fillStyle=post.color;c.fillRect(0,0,840,10);
   c.textBaseline='middle';c.textAlign='left';
   c.font='bold 42px Arial';c.fillText('@'+post.handle,36,66,540);
-  c.textAlign='right';c.font='bold 29px Arial';c.fillText('POST ON X',802,66);
+  c.textAlign='right';c.font='bold 29px Arial';c.fillText(food?'FOOD TRAIL   /   X':'POST ON X',802,66,294);
   c.fillStyle='#384456';c.fillRect(36,108,768,2);
   c.fillStyle='#fff';c.textAlign='left';
   const n=post.lines.length;
@@ -1003,7 +1269,7 @@ const cityPosts=(()=>{
   const style=index%3,base=scenery.facades[style];
   const b=document.createElement('canvas');b.width=base.width*2;b.height=base.height*2;
   const c=b.getContext('2d');c.drawImage(base,0,0,b.width,b.height);
-  const width=b.width*.865,x=(b.width-width)*.5,y=b.height-171-width*386/840;
+  const width=b.width*.94,x=(b.width-width)*.5,y=b.height-171-width*386/840;
   c.translate(x,y);c.scale(width/840,width/840);
   c.fillStyle='#05081088';c.fillRect(-8,3,859,406);
   c.fillStyle=night?'#a1acbc':'#354353';c.fillRect(-6,-6,852,398);
@@ -1015,12 +1281,28 @@ const cityPosts=(()=>{
  function plan(g){
   const route=g.route,prior=plans.get(g);
   if(prior&&prior.works===g.works&&prior.service===g.service&&prior.route===route&&prior.group===route.group)return prior;
-  const rows=posts,dayKey=day(),edition=rows[0].key;
+  const rows=posts.slice(),dayKey=day(),edition=rows[0].key;
   const prev=typeof storage==='undefined'?null:storage.get('nextBanner',null);
   // A new edition always leads. Between editions, short runs carry on
   // from the last building passed, even when the day rolls over.
   const first=route.group===4&&edition===bundled[0].handle+':'+bundled[0].text?1:0;
   const offset=prev?.edition===edition&&Number.isSafeInteger(prev.next)&&prev.next>=0?prev.next%rows.length:first;
+  // Alternate authors at the entrance to a drive. Do not mutate the live
+  // feed or replace already-planned building textures in an active race.
+  if(route.city==='Bengaluru'&&route.theme!=='country'){
+    const second=(offset+1)%rows.length;
+    const swap=(a,b)=>{if(b>=0)[rows[a],rows[b]]=[rows[b],rows[a]]};
+    if(route.id==='sol55'){
+      swap(offset,rows.findIndex(p=>p.id==='2123304003312422922'));
+      swap(second,rows.findIndex(p=>p.id==='2028041143431364879'))
+    }
+    if(rows[offset].handle===rows[second].handle){
+      for(let j=2;j<rows.length;j++){
+        const i=(offset+j)%rows.length;
+        if(rows[i].handle!==rows[offset].handle){swap(second,i);break}
+      }
+    }
+  }
   const p={rows,route,group:route.group,works:g.works,service:g.service,spots:[],cursor:0,edition,day:dayKey};
   plans.set(g,p);
   if(route.theme==='country'||route.city!=='Bengaluru')return p;
@@ -1244,6 +1526,28 @@ const cityLandmarks=(()=>{
   return block
  }
  return {add,inRange}
+})();
+
+// These are in-game excerpts of two previously sourced food posts.
+// Links never load a social widget and only open on a deliberate click.
+const localPicks=(()=>{
+ const names=['Jsan · ramen','Fraction 9 · coffee'];
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+ const cards=(detail)=>streetQuotes.map((r,i)=>{
+   const label=detail?'Read @'+r.handle+' on X':names[i];
+   const text='<b>@'+r.handle+'</b><span>'+esc(r.text)+'</span>';
+   if(detail)return '<a class="post51" target="_blank" rel="noopener noreferrer" aria-label="'+label+'" href="https://x.com/'+r.handle+'/status/'+r.id+'">'+text+'<small>'+names[i]+' ↗</small></a>';
+   return '<span class="post51" title="'+esc(r.text)+'">'+text+'</span>'
+ }).join('');
+ function banner(){
+   return '<button class="headlines51" data-cmd="foodPosts" aria-label="Food trail · Sahil and Light Roast"><strong>Food trail ↗</strong>'+cards(false)+'</button>'
+ }
+ function trail(stops,dist){
+   const next=stops.find(p=>p.z>=dist);
+   const label=next?'<p class="pick51"><strong>'+(dist?'Up ahead':'First stop')+' · '+esc(next.name)+'</strong><span>'+esc(next.dish)+' · '+formatDistance(next.z-dist)+'</span></p>':'';
+   return '<div class="tips51"><div>'+cards(true)+'</div>'+label+'</div>'
+ }
+ return {banner,trail}
 })();
 
 ;
@@ -1500,7 +1804,7 @@ const foodTrail=(()=>{
   sheet('Food trail','<div class="foodTabs">'+
    '<a class="foodCredit" href="https://sahilk.in/blog" target="_blank" rel="noopener noreferrer">Sahil Khan’s picks <span>↗</span></a>'+
    '<button data-cmd="coffeeList">Coffee stops · '+cafes.length+' '+icon('next')+'</button></div>'+
-   bakeryLink+'<div class="foodGuide">'+(sapa?'<div class="cityPhoto"><img src="art/mysuru.webp" alt="Illustrated bakery in Gokulam"><span>ಮೈಸೂರು <small>MYSURU</small></span></div>':'<button class="cityPhoto'+(wet?' wet':'')+'" data-cmd="foodPhoto" aria-label="Switch Bengaluru photo">'+photo()+'</button>')+
+   (typeof localPicks!=='undefined'?localPicks.trail(stops,live?g.dist:0):'')+bakeryLink+'<div class="foodGuide">'+(sapa?'<div class="cityPhoto"><img src="art/mysuru.webp" alt="Illustrated bakery in Gokulam"><span>ಮೈಸೂರು <small>MYSURU</small></span></div>':'<button class="cityPhoto'+(wet?' wet':'')+'" data-cmd="foodPhoto" aria-label="Switch Bengaluru photo">'+photo()+'</button>')+
    head+(selected?feature:'')+'<div class="foodMeta"><span>'+stops.length+(stops.length===1?' stop':' stops')+' · '+kmLabel(route.length/1000)+'</span><span>'+(live?'Distance ahead':'From '+route.stops[0])+'</span></div>'+
    btn(live?'resume':'foodGo',icon('flag')+(live?'Resume drive':parent==='grid'&&route===original?'Back to race setup':'Drive this route'),true)+
    '<p>'+(sapa?'The pink loaf marks <a href="https://www.sapabakery.com/" target="_blank" rel="noopener noreferrer">SAPA bakery ↗</a> in Gokulam, Mysuru. ':'')+(n?'Orange dots mark Sahil’s picks. Tap one to read his post. ':'')+(coffee?'Mint cups mark Raj’s coffee stops. Tap a café for Google Maps.':'')+'</p>'+
@@ -1519,6 +1823,12 @@ const foodTrail=(()=>{
   else dismiss()
  }
  function action(cmd){
+  if(cmd==='foodPosts'&&mode==='home'){
+    if(typeof career!=='undefined')career.setBrowse(false);
+    if(typeof welcome!=='undefined'&&!$('#welcome')?.hidden)welcome.garage?.();
+    const i=routes.findIndex(r=>r.id==='sol55');
+    open(runRoute(i,false));return true
+  }
   if(cmd==='food'){
    open(mode==='paused'?g.route:panel==='grid'?grid.currentRoute():previewRoute());
    return true
@@ -1627,7 +1937,14 @@ const powertrain=(()=>{
    // Wheels and crank stay linked except for the launch clutch or a shift.
    rpm=Math.max(s.idle,s.change*ratio/up[gear]);
    if(gear===1&&s.loaded)rpm=Math.max(rpm,s.idle+Math.min(600,g.v*90));
-   if(s.shift)rpm+=(s.from-rpm)*s.shift*s.shift;
+   if(s.shift){
+    // Synchronise the clutch smoothly. A downshift gets a short throttle
+    // blip to match the higher wheel-driven rpm before drive re-engages.
+    const t=s.shift,diff=rpm-s.from;
+    const blend=g.roadSim?t*t*(3-2*t):t*t;
+    rpm-=diff*blend;
+    if(g.roadSim&&diff>0)rpm+=Math.min(195,diff*.19)*Math.sin(Math.PI*t);
+   }
    if(g.v<1){s.shift=0;rpm=s.idle}
   }
   s.rpm=Math.round(clamp(rpm,s.idle,scale*.93));
@@ -1646,7 +1963,11 @@ const powertrain=(()=>{
   else{
    const pressure=s.loaded?(.28+.72*band)*(1-s.shift*s.cut):0;
    const lag=s.lag*(prefs.drive===2?.73:1)*(g.stats.map?.stage===2?.90:1);
-   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?lag:.34)));
+   // A brief lift retains shaft speed. Hard braking vents pressure sooner.
+   // Keep boost through clutch handover, especially with fast gearsets.
+   const build=g.roadSim?lag*(1+.38*(1-band)):lag;
+   const vent=!g.roadSim?.34:g.brake?.14:s.loaded&&s.shift?.48:s.petrol?.26:.38;
+   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?build:vent)));
   }
   if(g.daily||g.multi||g.mission)return;
   // Heat rises under sustained throttle. Short shifts cool between gears.
@@ -1695,8 +2016,13 @@ const powertrain=(()=>{
  }
  function shift(g,dir){
     const s=g.motorState;if(!s||g.multi||g.daily)return false;
-    const target=clamp(s.gear+dir,1,s.gears.length-1);
-    if(dir<0&&g.v/(g.car.top||g.stats.top)>s.gears[target]*1.19)return false;
+    const ratio=g.v/(g.car.top||g.stats.top);
+    let current=s.gear;
+    // CVT Drive shows no numbered gear. Start from a speed-matched step
+    // rather than dropping from highway speed into second on the first tap.
+    if(g.roadSim&&s.cvt)while(current<s.gears.length-1&&ratio>s.gears[current])current++;
+    const target=clamp(current+dir,1,s.gears.length-1);
+    if(dir<0&&ratio>s.gears[target]*(g.roadSim?1.08:1.19))return false;
     s.manual=true;s.cvt=false;
     if(target!==s.gear){s.from=s.rpm;s.shift=1;s.gear=target}
     return true
@@ -2366,6 +2692,30 @@ const driverTalk=(()=>{
    s.next=s.live=null;return null
   }
   if(s.live&&(s.live.until<=now||(!s.live.manual&&(game.inv||game.wall))))s.live=null;
+  // Keep story captions out of the way of the next checkpoint, horn
+  // exchanges and road warnings. They do not consume dialogue rotation.
+  if(s.live?.broadcast)return null;
+  const m=game.mission;
+  if(m?.special&&!blocked&&!s.live&&!game.inv&&!game.wall&&now>1.5){
+   const progress=game.dist/game.route.length,z=game.arrival?.zone;
+   const greeting=!s.greeted&&progress<.2;
+   const bulletin=!s.tuned&&progress>=.30&&progress<=.72;
+   if((greeting||bulletin)&&(!z||z.start-game.dist>260)){
+    const local=greeting&&(language()==='mix'||language()===m.language);
+    s.live={broadcast:true,otherFirst:true,label:greeting?'Rider':'Rush FM',
+     first:bulletin?m.news:local?m.radio:m.translation,
+     second:local?m.translation:bulletin?m.reply:m.brief,
+     caption:local?'English':greeting?'Goal':'You',until:now+4};
+    s.next=null;s.cool=now+8;
+    if(greeting)s.greeted=true;
+    else{
+     s.tuned=true;
+     if(typeof rushRadio!=='undefined')rushRadio.duck?.(1.3);
+     if(typeof sound!=='undefined')sound.tick?.(725,.16,'triangle',.14,968)
+    }
+    return s.live
+   }
+  }
   if(s.next){
    const {t,incoming,at,hits}=s.next;
    if(now-at>1.3||game.hits!==hits||!clear(game,t))s.next=null;
@@ -2427,7 +2777,7 @@ const driverTalk=(()=>{
   if(s.shown!==msg||box.hidden){
    s.shown=msg;box.hidden=false;
    $('#speakerOne').textContent=msg.otherFirst?msg.label:'You';
-   $('#speakerTwo').textContent=msg.otherFirst?'You':msg.label;
+   $('#speakerTwo').textContent=msg.caption||(msg.otherFirst?'You':msg.label);
    $('#lineOne').textContent=msg.first;$('#lineTwo').textContent=msg.second;
    box.classList.toggle('otherFirst',msg.otherFirst)
   }
