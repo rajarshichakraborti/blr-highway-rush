@@ -8,7 +8,10 @@ function setAssist(value){welcome.setAssisted(value)}
 const welcome=(()=>{
  let screen,backButton,assist,quickPending=false;
  const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
- const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
+ const quickRoad=city=>{
+   const recent=storage.get('recent65',{})?.[city];
+   return routes.find(r=>r.city===city&&r.id===recent&&!r.mission)||routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0]
+ };
  function syncCityActions(city){
    if(typeof roam58==='undefined'||!roam58.summary)return;
    const d=roam58.summary(city);if(!d)return;
@@ -20,7 +23,7 @@ const welcome=(()=>{
    }
    const fill=(action,t)=>{const label=screen.querySelector('[data-launch="'+action+'"] small');if(label)label.textContent=t};
    fill('roam58',d.name+' · '+d.seen+'/9');fill('garage57',cars[ci].name);
-   if(typeof events60!=='undefined')fill('events60',events60.weekly(events60.weekAt())[d.index].name)
+   if(typeof events60!=='undefined'&&d.index<3)fill('events60',events60.weekly(events60.weekAt())[d.index].name)
  }
  function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;syncCityActions(city);screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
  const preferences={
@@ -99,7 +102,9 @@ const welcome=(()=>{
   if(mode!=='home'||modal.open)return;
   const tip=screen.querySelector('#welcomeTip');
   const hint=typeof encore!=='undefined'?encore.hint():'';
-  tip.textContent=hint||(window.matchMedia?.('(pointer: coarse)').matches?'Hold the pedal to drive. Drag the wheel to steer.':'Hold W to drive. Steer with A and D.');
+  const profile=typeof driverProfile!=='undefined'&&driverProfile.read?.();
+  const returnHint=profile?.finishes?profile.name+' · '+(profile.lv===50?'Level 50':(100-profile.xp%100)+' XP to level '+(profile.lv+1)):'';
+  tip.textContent=returnHint||hint||(window.matchMedia?.('(pointer: coarse)').matches?'Hold the pedal to drive. Drag the wheel to steer.':'Hold W to drive. Steer with A and D.');
   const car=cars[ci],hero=screen.querySelector('.startMotor img');
   hero.src='art/'+(car.sprite||car.id)+'.webp';
   hero.alt=car.year+' '+car.name+' '+car.engine;
@@ -161,7 +166,7 @@ const welcome=(()=>{
   if(mode!=='home'||modal.open||screen.hidden)return;
   if(action==='events60'&&typeof events60!=='undefined'&&typeof roam58!=='undefined'){
    const place=roam58.summary(routes[ri].city);
-   if(place){events60.open(events60.weekly(events60.weekAt())[place.index].id);return}
+   if(place&&place.index<3){events60.open(events60.weekly(events60.weekAt())[place.index].id);return}
   }
   if(action==='continue61'){command(action);return}
   if(['cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}

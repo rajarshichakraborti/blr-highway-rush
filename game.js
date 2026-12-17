@@ -454,6 +454,10 @@ function start(saved=null,tharRun=false){
  g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art((car.sprite||car.id)+'-r'),message:0,checkpoint:0};
  if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
  g.lastSave=g.dist;
+ if(!saved&&!tharRun&&!prefs.job&&!prefs.longDrive&&!prefs.section&&!route.mission&&
+    !g.daily&&routes.some(r=>r.id===route.id&&r.city===route.city)&&['Bengaluru','Delhi','Kolkata'].includes(route.city)){
+   storage.set('recent65',{...storage.get('recent65',{}),[route.city]:route.id})
+ }
  g.quickStart=!!quick&&!saved&&!tharRun;
  if(g.quickStart)g.wait=.72;
  if(typeof collisionDamage!=='undefined')collisionDamage.setup(g,saved);

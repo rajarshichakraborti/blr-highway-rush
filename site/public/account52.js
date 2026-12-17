@@ -4,7 +4,7 @@
 // reads storage. No credentials or email address are sent to the client here.
 const rushCloud=(()=>{
  const endpoint='/api/save',logout='/signout-with-chatgpt?return_to=%2F';
- const slots=new Set(['careerV1','records','missionTimes','wins','trip','driver-v1','rush-passport-1','solo-clean-v1','rush-events-v1','rush-weekly-v60','crew59v1','district58','driveLog','cleanChallenge','car','stage','route']);
+ const slots=new Set(['careerV1','records','missionTimes','wins','trip','driver-v1','rush-passport-1','solo-clean-v1','rush-events-v1','rush-weekly-v60','crew59v1','district58','recent65','driveLog','cleanChallenge','car','stage','route']);
  const owned=k=>slots.has(k)||/^(?:arcade-v1-[012]-[a-z0-9]+|(?:daily-|cup-v1-)20\d\d-\d\d-\d\d|cleanBest-[a-z0-9_@-]+)$/.test(k);
  let data={},account='',revision=0,epoch=0,posted=0,writing=null,alarm,blocked=false,ready=false,syncText='Loading…';
  const clone=v=>JSON.parse(JSON.stringify(v));
@@ -124,7 +124,7 @@ const rushCloud=(()=>{
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=rush-v64-afterhours';
+   const entry=document.createElement('script');entry.src='/game.js?v=rush-v65-afterhours';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }

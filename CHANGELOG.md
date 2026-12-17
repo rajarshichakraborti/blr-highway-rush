@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v65 · Remember the last route in each race city and suggest the next driver level on return
+
 ## v64 · Add opt-in guest imports, visible device save status and recovery for full browser storage
 
 ## v63 · Start solo immediately and keep cloud saves, live grids and rankings account-protected
