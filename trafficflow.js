@@ -505,6 +505,33 @@ function trafficRange(type,original=false){
   return trafficRanges[type]??(widths[type]<1?3.225:4.6)
 }
 
+// Look through the vehicle ahead. Lift before the bus finishes pulling
+// away, or when a queue two cars up begins to slow. Keep the existing
+// packet solver as the hard safety limit and use only its q coordinates.
+function approachPace(g,t,lead,next,desired){
+ if(!lead||t.v<2||t.hit||t.special==='ambulance'||lead.q-t.q>68)return desired;
+ const wet=wetStreet(g),braking=wet?4.8:6.6;
+ const reserve=wet?Math.max(15,6+t.v*(t.driver.headway+.54)):13;
+ const room=Math.max(0,lead.q-t.q-reserve);
+ if(wet)desired=Math.min(desired,Math.sqrt(lead.v*lead.v+braking*room));
+ if(!lead.hit){
+   const merge=lead.autoMove?.to!=null&&!lead.autoMove.done?lead.autoMove:
+     lead.pullOut?.elapsed?lead.pullOut:lead.merge?.elapsed?lead.merge:null;
+   const opening=lead.boarding&&lead.boarding.q-lead.q<2&&lead.boarding.left<1||
+     lead.departUntil>g.trafficFlow.time;
+   const target=opening?lead.returnLane??lead.boarding?.home??lead.x:merge?.to;
+   if(target!=null&&Math.abs(target-t.x)<2.25){
+     const buffer=lead.type==='bus'?6:3;
+     desired=Math.min(desired,Math.max(2,lead.v+(room-buffer)*.5))
+   }
+ }
+ if(next&&next.q-t.q<72&&next.v+1<lead.v&&t.v>next.v){
+   const clear=Math.max(0,next.q-t.q-reserve-13);
+   desired=Math.min(desired,Math.sqrt(next.v*next.v+braking*clear))
+ }
+ return desired
+}
+
 function moveTraffic(g,dt){
   const f=g.trafficFlow;
   if(!f)return;
@@ -622,6 +649,7 @@ function moveTraffic(g,dt){
       if(t.driver){
         desired=cityPace(g,t,desired);
         if(local){
+          desired=approachPace(g,t,lead,list[i+2],desired);
           if(t.merge&&dt)pickupAhead(g,t);
           citySignals(g,t,dt);
           if(priority&&dt>0)emergencyLane(g,t,priority,lights);
