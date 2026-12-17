@@ -752,6 +752,7 @@ if(typeof commute!=='undefined'){
  else if(launch.get('play')==='weekly'&&typeof events60!=='undefined')events60.open(launch.get('race'));
  else if(launch.get('play')==='workshop'&&typeof garage57!=='undefined')garage57.open();
  else if(launch.get('play')==='roam'&&typeof roam58!=='undefined')roam58.open(launch.get('city'));
+ else if(launch.get('play')==='wars')command('lgWars');
  else if(launch.get('play')==='league'&&typeof officeLeague!=='undefined')officeLeague.open();
  else if(launch.get('play')==='arcade'&&typeof gateRush!=='undefined')gateRush.open(launch);
  else if(launch.get('play')==='events'&&typeof festival!=='undefined')festival.open();

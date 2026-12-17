@@ -33,6 +33,7 @@ const grid=(()=>{
   sheet(online?'Live multiplayer':'Race setup',
    (online?'<div class="teamModes liveActions">'+btn('pasteRoom',icon('linkIcon')+'Join with link')+btn('multiHistory',icon('trophy')+'Race results')+'</div>'+(typeof duel!=='undefined'&&duel.lastButton?duel.lastButton():''):'')+
    (online&&typeof crew59!=='undefined'?'<button class="officeLaunch" data-cmd="crew59">'+icon('flag')+'<span>Racing crew<small>Weekly goals · race a friend’s ghost</small></span>'+icon('next')+'</button>':'')+
+   (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="lgWars">'+icon('flag')+'<span>City Wars<small>Represent your city · Weekly team scores</small></span>'+icon('next')+'</button>':'')+
    (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="league">'+icon('leagueIcon')+'<span>Office League<small>Crew seasons · office tournaments</small></span>'+icon('next')+'</button>':'')+
    '<div class="gridline"><b>'+r.name+'</b><span>'+kmLabel(r.length/1000)+'</span></div>'+
    '<button class="gridCar" data-cmd="pickCar"><img alt="" src="art/'+(cars[ci].sprite||cars[ci].id)+'.webp"><b>'+cars[ci].name+'<small>'+cars[ci].engine+'</small></b><strong>Change car</strong></button>'+

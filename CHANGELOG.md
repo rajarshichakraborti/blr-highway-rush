@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v90 · Launch weekly City Wars with opt-in Bengaluru, Kolkata and Delhi teams, private personal bests and each team’s top 12 scores
+
 ## v89 · Add captain-run weekly knockouts for 2–16 crew members with locked grids, provisional brackets and a chosen final city
 
 ## v88 · Let spectators follow any car, track live gaps, penalties and lead changes, and keep final standings without polling

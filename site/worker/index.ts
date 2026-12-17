@@ -60,13 +60,13 @@ const worker = {
       const cover = city==='kolkata'||(!city&&['pujo','biryani','stadium'].includes(event||'')) ? ['Kolkata','kolkata-city']
         : city==='delhi'||(!city&&['baraat','q7','diya'].includes(event||'')) ? ['Delhi','del'] : null;
       const needsAccount = options.has('room') || options.has('league') ||
-        ['signin','online','league'].includes(options.get('play')||'');
+        ['signin','online','league','wars'].includes(options.get('play')||'');
       const base = !isDriver && !needsAccount ? game : isDriver && game.includes(entry)
         ? game.replace(entry, '<script src="account52.js"></script>') : cover
           ? signInPage.replace('data-city="Bengaluru"','data-city="'+cover[0]+'"').replace('/art/blr.webp','/art/'+cover[1]+'.webp') : signInPage;
       const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v89-afterhours"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v90-afterhours"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
         'Cache-Control':'private, no-store',

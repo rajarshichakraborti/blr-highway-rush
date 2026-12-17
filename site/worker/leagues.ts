@@ -16,14 +16,17 @@ const sprints=[
  [[1144,210],[1305,196],[1203,230]],
  [[1207,250],[1341,229],[1319,232]]
 ];
+const courseAt=(week:number,stage:number)=>{
+ const n=((week%27)+27)%27;
+ return (n+Math.floor(n/[27,3,9][stage]))%3;
+};
 function validResult(body:Record<string,unknown>,week:number){
  const {stage,cs,hits,reds,metres}=body;
  if(typeof stage!=='number'||!Number.isInteger(stage)||stage<0||stage>2||
     typeof cs!=='number'||!Number.isSafeInteger(cs)||cs<=0||cs>240000||
     typeof hits!=='number'||!Number.isInteger(hits)||hits<0||hits>4095||
     typeof reds!=='number'||!Number.isInteger(reds)||reds<0||reds>255)return false;
- const n=((week%27)+27)%27;
- const [length,top]=sprints[stage][(n+Math.floor(n/[27,3,9][stage]))%3];
+ const [length,top]=sprints[stage][courseAt(week,stage)];
  const raw=cs-hits*300-reds*500;
  return metres===length && raw>=Math.floor(length*360/(top+53)) && hits<=Math.ceil(raw/40);
 }
@@ -36,6 +39,49 @@ function label(v:unknown,max:number){
  if(typeof v!=='string')return '';
  const s=v.normalize('NFC').replace(/ +/g,' ').trim();
  return [...s].length>=2&&[...s].length<=max&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u.test(s)?s:'';
+}
+// City Wars is independent of private crews. Only the signed-in driver's
+// own times and each team's aggregate are returned. An account is scoped
+// to a single team for one IST week. No league membership is needed.
+const tracks=['bengaluru','kolkata','delhi'] as const;
+const medals=[[55,48,52],[50,57,49],[46,50,55]];
+// D1 limits compound SELECTs. Read three teams at a time in one batch.
+const standingsSQL=tracks.map((_,i)=>
+ `SELECT ?2 AS ago,${i} AS team,coalesce(sum(points),0) AS points,count(*) AS scorers
+  FROM (SELECT points FROM city_wars WHERE week=?1 AND team=${i} AND points>0 ORDER BY points DESC LIMIT 12)`).join(' UNION ALL ');
+async function wars(body:Record<string,unknown>,db:D1Database,account:string,week:number,headers:Record<string,string>){
+ const {op,team}=body;
+ const fail=(status:number,error:string)=>Response.json({error},{status,headers});
+ const id=await digest('highway-rush/city-wars/'+week+'/'+account);
+ const readMine=db.prepare('SELECT team,points,bengaluru,kolkata,delhi FROM city_wars WHERE id=?').bind(id);
+ if(op!=='war'){
+   if(body.week!==week)return fail(409,'A new week has begun. Pick a city for this week.');
+   if(typeof team!=='number'||!Number.isInteger(team)||!tracks[team])return fail(400,'Choose a city.');
+ }
+ if(op==='warJoin'){
+   await db.prepare('INSERT OR IGNORE INTO city_wars(id,week,team) VALUES(?,?,?)').bind(id,week,team as number).run();
+   if(Math.random()<.05)await db.prepare('DELETE FROM city_wars WHERE id IN (SELECT id FROM city_wars WHERE week<? LIMIT 64)').bind(week-1).run().catch(()=>{});
+ }
+ if(op==='warScore'){
+   if(!validResult(body,week))return fail(400,'This time does not match the current course.');
+   const k=body.stage as number,col=tracks[k],gold=medals[k][courseAt(week,k)]*100;
+   const cs=body.cs as number,award=cs<=gold?3:cs<=gold+1400?2:1;
+   // Atomically adjust only this stage. Repeated, slower and delayed
+   // submissions cannot multiply the points or discard another finish.
+   const updated=await db.prepare(`UPDATE city_wars SET ${col}=?1,points=points+?2-
+     CASE WHEN ${col}=0 THEN 0 WHEN ${col}<=?3 THEN 3 WHEN ${col}<=?4 THEN 2 ELSE 1 END
+     WHERE id=?5 AND team=?6 AND (${col}=0 OR ${col}>?1)
+     RETURNING team,points,bengaluru,kolkata,delhi`).bind(cs,award,gold,gold+1400,id,team as number).first();
+   const mine=updated||await readMine.first();
+   if(!mine||mine.team!==team)return fail(409,'Open City Wars to pick your team first.');
+   return Response.json({week,mine},{headers})
+ }
+ const [own,current,previous]=await db.batch<Record<string,unknown>>([
+   readMine,db.prepare(standingsSQL).bind(week,0),db.prepare(standingsSQL).bind(week-1,1)
+ ]);
+ const mine=own.results[0]||null;
+ if(op==='warJoin'&&mine?.team!==team)return fail(409,'You already picked a city this week. Refresh the standings.');
+ return Response.json({week,mine,board:[...current.results,...previous.results]},{headers})
 }
 export async function leagues(request:Request,env:Cloudflare.Env,account?:string){
  const origin=gameOrigin(request);
@@ -57,6 +103,11 @@ export async function leagues(request:Request,env:Cloudflare.Env,account?:string
  const invalid=()=>fail(400,'Invalid league request.');
  if(!body)return invalid();
  const {op,invite,token}=body;
+ if(op==='war'||op==='warJoin'||op==='warScore'){
+   if(!account)return fail(401,'Sign in for City Wars.');
+   if(op==='warJoin'&&!await inBudget(request,'join'))return limited();
+   try{return await wars(body,env.DB,account,weekOf(Date.now()),headers)}catch{return unavailable()}
+ }
  if(typeof op!=='string'||!['create','join','read','score','leave','cup'].includes(op)||!secret(invite)||!secret(token)||invite===token)return invalid();
  if((op==='create'||op==='join')&&!await inBudget(request,op))return limited();
  const now=Date.now(),week=weekOf(now),stale=now-26*weekMS;

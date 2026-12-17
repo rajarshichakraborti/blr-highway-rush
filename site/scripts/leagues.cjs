@@ -153,6 +153,57 @@ async function test(){
    assert.match(b.ui['#leagueSeason'].innerHTML,/0 \/ 24 crew stages/);
    b.api.action('lgLeave');b.api.action('lgDelete');await until(()=>!b.store.officeLeague1)
  }finally{a.api.close();b.api.close()}
+ now=monday;
+ const war=async (account,op,fields={},status=200)=>{
+   const res=await endpoint({op,...fields},origin,account);
+   const raw=await res.text();assert.equal(res.status,status,raw);
+   assert.ok(!raw.includes('account-')&&!/[a-f0-9]{64}/.test(raw));
+   return JSON.parse(raw)
+ };
+ const entry={week:0,team:1};
+ const teamOf=(d,team,ago=0)=>d.board.find(r=>r.team===team&&r.ago===ago);
+ await war(undefined,'war',{account:'account-injected'},401);
+ await war('account-A','warJoin',{...entry,team:3},400);
+ await war('account-A','warScore',{...entry,...score(0,4700)},409);
+ await war('account-A','warJoin',entry);
+ await war('account-A','warJoin',{...entry,team:0},409);
+ await war('account-A','warScore',{...entry,...score(0,1)},400);
+ await Promise.all([0,1,2].map((k,i)=>war('account-A','warScore',{...entry,...score(k,[5500,6400,6600][i])})));
+ assert.equal((await war('account-A','war')).mine.points,6);
+ await Promise.all([4300,5800,5200].map(cs=>war('account-A','warScore',{...entry,...score(2,cs)})));
+ const my=await war('account-A','war');
+ assert.equal(my.mine.points,8);assert.equal(my.mine.delhi,4300);
+ for(let i=0;i<12;i++){
+   const who='account-other'+i;
+   await war(who,'warJoin',entry);
+   await war(who,'warScore',{...entry,...score(0,4100)})
+ }
+ const watcher=await war('account-watcher','war');
+ assert.equal(watcher.mine,null);
+ assert.equal(teamOf(watcher,1).points,41);assert.equal(teamOf(watcher,1).scorers,12);
+ assert.ok(!JSON.stringify(watcher).includes('4300'));
+ const racer=make('account-solo');
+ try{
+   racer.api.action('lgWars');await until(()=>racer.ui['#lgWars']?.innerHTML?.includes('lgWarPick0'));
+   racer.api.action('lgWarPick0');racer.api.action('lgWarJoin0');
+   await until(()=>racer.store.cityWars90?.team===0);
+   assert.equal(racer.store.officeLeague1,undefined);
+   racer.setOnline(false);
+   racer.api.finish({daily:build(0)[1],route:build(0)[1].route,time:51,hits:0,reds:0});
+   await until(()=>racer.api.result().includes('queued'));
+   racer.setOnline(true);await until(()=>racer.api.result().includes('2/9 pts'));
+   assert.ok(racer.requests.every(q=>!q.invite&&!q.token&&!q.name&&!q.route&&!q.tape));
+   assert.equal(teamOf(await war('account-watcher','war'),0).points,2)
+ }finally{racer.api.close()}
+ now=monday+week;
+ const fresh=await war('account-A','war');
+ assert.equal(fresh.mine,null);assert.equal(teamOf(fresh,1,1).points,41);
+ assert.equal(teamOf(fresh,1).points,0);
+ await war('account-A','warScore',{...entry,...score(0,5100)},409);
+ assert.equal((await war('account-A','warJoin',{week:1,team:0})).mine.team,0);
+ const rawRows=await DB.prepare('SELECT * FROM city_wars').all();
+ assert.ok(!JSON.stringify(rawRows).includes('account-'));
+ console.log('PASS City Wars account gating, consent, private scores, atomic bests, top 12 cap, retries and IST rollover');
  console.log('PASS D1 league privacy, concurrent joins and results, 27 grids, expiry, browser consent, offline retry, account recovery, season rollover and 2–16 driver tournaments')
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose())

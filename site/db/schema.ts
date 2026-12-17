@@ -58,3 +58,15 @@ export const roadStats = sqliteTable('road_stats',{
   channel:text('channel').notNull(),metric:text('metric').notNull(),
   total:integer('total').notNull().default(0)
 }, t=>[index('road_stats_day').on(t.day)]);
+
+// One opt-in, week-scoped digest per account. No names, league IDs or replays.
+// The covering index bounds each city standings read to its top 12 scores.
+export const cityWars = sqliteTable('city_wars', {
+  id: text('id').primaryKey(),
+  week: integer('week').notNull(),
+  team: integer('team').notNull(),
+  bengaluru: integer('bengaluru').notNull().default(0),
+  kolkata: integer('kolkata').notNull().default(0),
+  delhi: integer('delhi').notNull().default(0),
+  points: integer('points').notNull().default(0),
+}, table => [index('city_wars_standings').on(table.week, table.team, table.points)]);

@@ -1,7 +1,7 @@
 'use strict';
 const guest63=(()=>{
  const enabled=()=>typeof rushCloud==='undefined'&&typeof location!=='undefined'&&location.hostname?.endsWith('.chatgpt.site');
- const targets={league:'league',online:'online',cloud63:'driver',rank63:'daily',crew63:'crew'};
+ const targets={careerOnline:'online',lgWars:'wars',league:'league',online:'online',cloud63:'driver',rank63:'daily',crew63:'crew'};
  function panelLink(action='cloud63',label='Sign in to save'){
   return '<a class="login63" target="_top" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
  }

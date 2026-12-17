@@ -56,7 +56,7 @@ const officeLeague=(()=>{
  async function call(op,member,extra={}){
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8500);
    try{
-     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'no-referrer',keepalive:op==='score'||op==='warScore',signal:ctl.signal});
      const body=await res.json();
      if(!res.ok)throw Object.assign(Error(body.error||'Please try again shortly.'),{status:res.status});
      return body
@@ -355,13 +355,87 @@ const officeLeague=(()=>{
      }
    }finally{flushing=false}
  }
+ // Team scores are separate from private leagues. Only a weekly city
+ // choice is cached. Pending times stay in this tab and never include
+ // replay data, credentials, nicknames or crew membership.
+ const warKey='cityWars90',pendingWar=new Map();
+ let warBoard=null,warMessage='',warSending=false;
+ function warReport(text){
+   warMessage=text;const el=$('#lgWarResult');if(el)el.textContent=text
+ }
+ async function flushWar(){
+   if(warSending)return;
+   warSending=true;
+   try{
+     for(let n=0;n<6&&pendingWar.size;n++){
+       const [key,entry]=pendingWar.entries().next().value;
+       if(entry.week!==cityCup.weekAt()){pendingWar.delete(key);continue}
+       try{
+         const {mine}=await call('warScore',{},entry);
+         warReport(cities[mine.team]+' · Your City Wars score · '+mine.points+'/9 pts')
+       }catch(e){
+         if(![400,401,403,409].includes(e.status)){
+           warReport('City Wars queued in this tab · Open standings to retry');return
+         }
+         warReport(error(e))
+       }
+       if(pendingWar.get(key)===entry)pendingWar.delete(key)
+     }
+   }finally{warSending=false}
+ }
+ function warFinish(score){
+   const choice=storage.get(warKey,null);
+   if(!choice||choice.week!==score.week||!cities[choice.team])return;
+   const key=score.week+'-'+choice.team+'-'+score.stage,old=pendingWar.get(key);
+   if(!old||score.cs<old.cs)pendingWar.set(key,{...score,team:choice.team});
+   warReport('Updating City Wars…');void flushWar()
+ }
+ function warStandings(d){
+   const rows=ago=>d.board.filter(r=>r.ago===ago).sort((a,b)=>b.points-a.points||a.team-b.team);
+   const standings=rows(0),last=rows(1),mine=d.mine;
+   const champs=last.filter(r=>r.points&&r.points===last[0].points);
+   const selected=mine&&cities[mine.team];
+   const scores=mine&&[mine.bengaluru,mine.kolkata,mine.delhi];
+   let rank=1;
+   return '<div class="lgBanner"><b>'+(selected?selected+' · '+mine.points+'/9 pts':'City Wars')+'</b><span>Week of '+stamp(d.week)+' · Ends Monday at 00:00 IST</span></div>'+
+     '<p>Best 12 drivers per team count. Each City Cup stage awards 3 points for gold, 2 for silver or 1 for bronze. Only your fastest time counts.</p>'+
+     standings.map((r,i)=>{
+       if(i&&standings[i-1].points!==r.points)rank=i+1;
+       return '<div class="lgDriver'+(mine?.team===r.team?' mine':'')+'"><div><strong>'+(r.points?'#'+rank:'–')+'</strong><b>'+cities[r.team]+'</b><em>'+r.points+' pts</em></div>'+
+       '<progress max="108" value="'+r.points+'" aria-label="'+cities[r.team]+' score"></progress><small>'+r.scorers+'/12 scoring drivers</small></div>'
+     }).join('')+
+     (mine?'<p>Race for '+selected+' · Your times</p><div class="crewCities">'+cities.map((city,i)=>btn('lgWarRace'+i,city+'<br>'+(scores[i]?time(scores[i]):'Race'))).join('')+'</div>':
+       '<p>Pick a team for the week. Your new City Cup times will contribute to its total. Open this board first if you switch devices.</p><div class="crewCities">'+cities.map((city,i)=>btn('lgWarPick'+i,city)).join('')+'</div>')+
+     '<p class="note">Team totals are public to drivers. Only you see your times. Results are player-reported.</p>'+
+     (champs.length?'<p>Last week · '+champs.map(c=>cities[c.team]).join(' &amp; ')+' · '+champs[0].points+' pts</p>':'')
+ }
+ async function warOpen(team){
+   if(typeof team==='number'&&(busy||!warBoard||warBoard.mine))return;
+   stop();panel='league';busy=true;const ticket=epoch;
+   sheet('City Wars','<div id="lgWars"></div><p id="leagueStatus" role="status">Loading teams…</p>'+
+     '<div class="lgButtons">'+btn('lgWars','Refresh')+btn('lgWarBack','Racing crew')+'</div>');
+   try{
+     if(pendingWar.size)await flushWar();
+     if(ticket!==epoch||panel!=='league')return;
+     const join=typeof team==='number';
+     const d=join?await call('warJoin',{},{team,week:warBoard.week}):await call('war',{});
+     if(ticket!==epoch||panel!=='league')return;
+     warBoard=d;
+     storage.set(warKey,d.mine?{week:d.week,team:d.mine.team}:null);
+     $('#lgWars').innerHTML=warStandings(d);
+     status(pendingWar.size?'Scores queued in this tab. Refresh when online.':d.mine&&storage.get(warKey,null)?.team!==d.mine.team?'Allow browser storage to share your times.':'')
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
  function finish(run){
-   lastMessage='';
+   lastMessage='';warMessage='';
    const d=run.daily,m=read();
-   if(!m||!d?.cup||d.week!==cityCup.weekAt())return;
+   if(!d?.cup||d.week!==cityCup.weekAt()||(!m&&!storage.get(warKey,null)))return;
    const encoded=ghostTape.encode(run),tape=ghostTape.decode(encoded,run.route.length);
    const cs=Math.round(100*(tape?.total??(run.time+run.hits*3+run.reds*5)));
    const score={stage:d.k,week:d.week,metres:run.route.length,cs,hits:run.hits,reds:run.reds};
+   warFinish(score);
+   if(!m)return;
    const pending=m.pending;
    const same=pending.find(s=>s.week===score.week&&s.stage===score.stage);
    m.pending=pending.filter(s=>s.week===score.week&&s.stage!==score.stage);
@@ -369,14 +443,29 @@ const officeLeague=(()=>{
    report('Updating league…');void flush()
  }
  function result(){
-   return lastMessage?'<button class="lgResult" data-cmd="lgStandings">'+icon('trophy')+'<b id="lgResult">'+esc(lastMessage)+'</b>'+icon('next')+'</button>':''
+   return (warMessage?'<button class="lgResult" data-cmd="lgWars">'+icon('flag')+'<b id="lgWarResult">'+esc(warMessage)+'</b>'+icon('next')+'</button>':'')+
+     (lastMessage?'<button class="lgResult" data-cmd="lgStandings">'+icon('trophy')+'<b id="lgResult">'+esc(lastMessage)+'</b>'+icon('next')+'</button>':'')
  }
  function action(cmd){
+   if(cmd==='lgWars'&&(mode==='home'||panel==='cupResult')){
+     if(panel==='cupResult')quit();
+     void warOpen();return true
+   }
    if(cmd==='league'){open();return true}
    if(cmd==='lgStandings'&&panel==='cupResult'){quit();open();return true}
    if(panel!=='league')return false;
    const m=read();
    if(cmd==='close')close();
+   else if(cmd==='lgWarBack'){stop();dismiss();crew59.open()}
+   else if(/^lgWarPick[0-2]$/.test(cmd)&&warBoard&&!warBoard.mine){
+     const k=+cmd.at(-1);
+     $('#lgWars').innerHTML='<p>Race for '+cities[k]+' until Monday? You cannot change teams this week. New City Cup bests count toward team points.</p>'+
+       '<div class="lgButtons">'+btn('lgWars','Cancel')+btn('lgWarJoin'+k,'Join team',true)+'</div>'
+   }
+   else if(/^lgWarJoin[0-2]$/.test(cmd))void warOpen(+cmd.at(-1));
+   else if(/^lgWarRace[0-2]$/.test(cmd)&&warBoard?.mine){
+     stop();dismiss();cityCup.open();cityCup.action('cupPick'+cmd.at(-1))
+   }
    else if(cmd==='lgAdd'&&m)switchGroup(null);
    else if(/^lgUse[0-4]$/.test(cmd)){const next=groups()[Number(cmd.at(-1))];if(next)switchGroup(next)}
    else if(cmd==='lgCode')landing(true);
@@ -395,6 +484,6 @@ const officeLeague=(()=>{
    }else return false;
    return true
  }
- if(typeof window!=='undefined')window.addEventListener('online',()=>void flush());
+ if(typeof window!=='undefined')window.addEventListener('online',()=>{void flush();void flushWar()});
  return {open,action,finish,result,boot,close}
 })();

@@ -2046,6 +2046,7 @@ html:is([data-studio="1"],[data-studio="2"]) #welcome .startStage:before,
 .lgMatch span{background:#ffffff0b;border-radius:7px;font-size:13px;padding:8px 3px;overflow-wrap:anywhere}
 .lgMatch .lgAdvance{background:#27382e;color:var(--lime)}
 .lgMatch span b{display:block;margin-top:4px}
+#lgWars progress{display:block;width:100%;height:12px;accent-color:#61d4fc;margin:6px 0}#lgWars .mine progress{accent-color:var(--lime)}#lgWars small{color:#c3d2e8;font-size:12px}
 
 /* festival.css */
 #modal:is([data-panel=festival],[data-panel=festivalResult]){width:606px;max-width:95vw;max-height:94dvh;background:linear-gradient(152deg,#172636,#0c1119 78%);font-variant-numeric:tabular-nums}
