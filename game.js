@@ -130,6 +130,7 @@ function sheet(title,html,close=true){
  }
  modal.scrollTop=scroll;
  if(mode==='done'&&typeof rushHighlights!=='undefined')rushHighlights.mount(g,panel)
+ if(mode==='done'&&typeof highlight99!=='undefined')highlight99.mount(g,panel)
 }
 function openPage(p){
  panel=p;

@@ -1,0 +1,12 @@
+#modal .card99{grid-column:1/-1;min-width:0;margin:9px 0 13px;border:1px solid #b5d2f03d;border-radius:12px;background:#0d1825;color:#f7fbff;text-align:left;font:700 14px/1.4 Body,Arial,sans-serif}
+#modal .card99 [hidden]{display:none!important}
+#modal .card99 summary{cursor:pointer;padding:13px 15px;color:var(--lime,#ceff57);min-height:44px}
+#modal .card99 summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#modal .card99 canvas{display:block;width:min(100%,330px,42dvh);height:auto;margin:0 auto;border-radius:8px}
+#modal .card99 label{display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px;cursor:pointer}
+#modal .card99 input{width:20px;height:20px;accent-color:var(--lime,#ceff57)}
+#modal .card99>div{display:flex;flex-wrap:wrap;gap:6px;margin:8px}
+#modal .card99 button{min-width:0;min-height:44px;width:auto;flex:1 1 118px;margin:0;padding:8px;border:1px solid #f5ffff35;border-radius:9px;background:#1e3246;color:#fff;font:700 13px/1.3 Body,Arial,sans-serif}
+#modal .card99 .share99{color:#0a1820;background:var(--lime,#ceff57)}
+#modal .card99 textarea{width:calc(100% - 24px);margin:0 12px;font-size:16px}
+#modal .card99 output{display:block;padding:0 12px 12px;color:#c1d1e3;font-size:12px;font-weight:400}

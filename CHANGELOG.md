@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v99 · Share a city race card with real finish stats, PNG export, challenge links and an optional raceable ghost
+
 ## v98 · Race a new three-city night series and earn club colours and eight driver badges
 
 ## v97 · Score four-week championships, isolate account shortcuts and complete guest handoffs
