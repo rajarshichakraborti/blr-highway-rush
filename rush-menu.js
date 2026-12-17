@@ -4671,8 +4671,21 @@ const roam58=(()=>{
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const slot='district58';
  let pending=null,choice=0;
- function create(i){
-  const p=places[i],x=p.x,z=p.z,roads=[],nodes=[],crossings=[];
+ const neighbours=[
+   ['Indiranagar','ಇಂದಿರಾನಗರ','100 Feet Road','CMH Road','HAL Stage II','Chinmaya Mission','Domlur','12th Main'],
+   ['New Town','নিউ টাউন','Eco Park','Biswa Bangla Gate','Axis Mall','Nazrul Tirtha','City Square','Rabindra Tirtha'],
+   ['Connaught Place','कनॉट प्लेस','Janpath','Central Park','Baba Kharak Singh Marg','Minto Road','Regal','Barakhamba Road'],
+   ['Worli','वरळी','Sea Face','Love Grove','Fisheries Lane','Century Bazaar','Nehru Centre','Worli Fort'],
+   ['HITEC City','హైటెక్ సిటీ','Cyber Towers','Shilparamam','Mindspace','Kondapur Road','Cyber Gateway','Raidurg'],
+   ['Adyar','அடையாறு','Besant Nagar','Gandhi Nagar','Thiru Vi Ka Bridge','Indira Nagar','LB Road','Elliot’s Beach'],
+   ['Koregaon Park','कोरेगाव पार्क','North Main Road','Lane 5','Bund Garden','South Main Road','Boat Club','German Bakery']
+ ];
+ const span=42;
+ function create(i,zone=0){
+  const base=places[i],other=neighbours[i];
+  const p=zone?{...base,name:other[0],stops:other.slice(2),x:base.x.map(x=>-x).reverse(),
+    z:base.z.map(z=>-z).reverse(),cut:(base.cut+1)%4}:base;
+  const x=p.x,z=p.z,roads=[],nodes=[],crossings=[];
   // A narrower continuous shortcut crosses the middle three blocks.
   const cut=(z[p.cut]+z[p.cut+1])/2;
   const rows=[...z,cut].sort((a,b)=>a-b);
@@ -4693,9 +4706,15 @@ const roam58=(()=>{
   const stop=(name,u,v,type='visit')=>({name,x:x[u]-9,z:z[v]+25,type,node:at(x[u],z[v])});
   const stops=[stop(['Filter coffee','Chai & rolls','Paratha stop','Vada pav stall','Irani chai','Tiffin house','Misal corner'][i],2,2,'cafe'),stop('Petrol pump',1,1,'pump'),
    stop('Workshop',3,3,'work'),...[[1,3],[4,1],[0,2],[3,0],[4,3],[1,0]].map(([u,v],j)=>stop(p.stops[j],u,v))];
-  return {p,i,roads,nodes,crossings,stops,cut,x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
+  // The connector has no AI traffic. Crossing the covered midpoint streams
+  // the adjacent district while preserving lane, speed and heading.
+  const node=at(0,zone?z[4]:z[0]),sign=zone?1:-1;
+  const exit={x:0,z:node.z+sign*span,name:zone?base.name:other[0],node,sign};
+  const gateRoad={a:zone?node:exit,b:zone?exit:node,width:10,length:span,h:false};
+  return {p,i,roads,nodes,crossings,stops,cut,zone,exit,link:gateRoad,localName:zone?other[1]:titles[i],x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
  }
  function onRoad(s,x,z){
+   if(Math.abs(x)<9.4&&z>=s.link.a.z-4&&z<=s.link.b.z+4)return true;
    for(const r of s.roads){
      const h=r.width-.6;
      if(x>=r.a.x-h&&x<=r.b.x+h&&z>=r.a.z-h&&z<=r.b.z+h)return true
@@ -4704,12 +4723,14 @@ const roam58=(()=>{
  }
  // Recalculate a path from either end of the nearest road rather than
  // prescribing turns. Miss a junction and the next one becomes usable.
+ const destination=s=>s.travelling?s.exit:s.stops[s.goal];
  function guide(s){
-   const dest=s.stops[s.goal],apron={x:dest.node.x,z:dest.z};let nearest,score=Infinity;
+   const dest=destination(s),apron={x:dest.node.x,z:dest.z};let nearest,score=Infinity;
    for(const r of s.roads){
     const d=Math.hypot(s.x-clamp(s.x,r.a.x,r.b.x),s.z-clamp(s.z,r.a.z,r.b.z));
     if(d<score){score=d;nearest=r}
    }
+   if(s.travelling&&Math.abs(s.x)<10&&s.exit.sign*(s.z-s.exit.node.z)>=0)return [s,dest];
    if(!nearest.h&&nearest.a.x===dest.node.x&&dest.z>=nearest.a.z&&dest.z<=nearest.b.z)return [s,...(dist(s,dest)<13?[]:[apron]),dest];
    const open=new Set(s.nodes),cost=new Map(),parent=new Map();
    for(const n of [nearest.a,nearest.b])cost.set(n,dist(s,n));
@@ -4725,8 +4746,10 @@ const roam58=(()=>{
    const path=[apron,dest];while(n){path.unshift(n);n=parent.get(n)}
    return [s,...path]
  }
- function load(i){
-   const s=create(i),d=storage.get(slot,{})?.[i];
+ function load(i,zone){
+   const data=storage.get(slot,{})||{};
+   zone=zone??(data.active?.[i]===1?1:0);
+   const s=create(i,zone),d=data[i+zone*places.length];
    if(Array.isArray(d?.seen))s.seen=[...new Set(d.seen.filter(k=>Number.isInteger(k)&&s.stops[k]))];
    if(Number.isFinite(d?.km)&&d.km>0)s.km=d.km;
    if(Number.isInteger(d?.goal)&&s.stops[d.goal])s.goal=d.goal;
@@ -4735,13 +4758,14 @@ const roam58=(()=>{
  }
  function save(g){
   const s=g.roam,data=storage.get(slot,{})||{};
-  data[s.i]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen};
+  data.active={...data.active,[s.i]:s.zone};
+  data[s.i+s.zone*places.length]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen};
   storage.set(slot,data)
  }
  // The street plan and buttons share a single coordinate transform. Use a
  // real button for every stop so that touch and keyboard give the same route.
  const titles=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'];
- let planned=-1;
+ let planned=-1,selectedZone;
  const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(path[i],p),0);
  function summary(city){
    const i=places.findIndex(p=>p.city===city);
@@ -4752,7 +4776,7 @@ const roam58=(()=>{
  function resumeCity(city){
    const info=summary(city);
    if(!info||mode!=='home')return false;
-   choice=info.index;planned=-1;launch(false);return true
+   choice=info.index;selectedZone=undefined;planned=-1;launch(false);return true
  }
  function projection(s,large){
    const w=large?768:286,h=large?502:244;
@@ -4771,13 +4795,14 @@ const roam58=(()=>{
    const d=s.stops[s.goal],m=Math.ceil(lengthOf(guide(s)));
    return '<div class="next61" role="status"><span><small>'+(s.seen.includes(s.goal)?'Visited':d.type==='pump'||d.type==='work'?'Repair stop':'Next stop')+'</small><b>'+(s.goal+1)+' · '+d.name+'</b></span><strong>'+m+' m</strong></div>'
  }
- function open(city,j=-1){
+ function open(city,j=-1,zone){
    const idx=places.findIndex(p=>p.city.toLowerCase()===String(city||routes[ri].city).toLowerCase());
-   choice=idx<0?0:idx;const s=load(choice);panel='roam58';
+   choice=idx<0?0:idx;const s=load(choice,zone);selectedZone=s.zone;panel='roam58';
    planned=j>=0&&s.stops[j]?j:s.goal;s.goal=planned;
    const progress=s.seen.length;
    sheet('Free roam','<section class="district58 picker61"><div class="pick58">'+places.map((p,i)=>'<button data-cmd="district'+i+'" aria-pressed="'+(choice===i)+'">'+p.city+'</button>').join('')+'</div>'+
-     '<div class="header61"><div><h4>'+s.p.name+'</h4><span>'+titles[choice]+'</span></div><b>'+progress+'/9 visited</b></div>'+
+     '<div class="header61"><div><h4>'+s.p.name+'</h4><span>'+s.localName+'</span></div><b>'+progress+'/9 visited</b></div>'+
+     '<button class="swap77" data-cmd="zone77">Switch to '+s.exit.name+' ↔</button>'+
      '<div class="grid61"><div>'+plot(s,true)+'</div><div class="tools61">'+preview(s)+
      '<p>Pick a pin. Follow the blue arrows and park inside the green ring.</p>'+
      btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
@@ -4788,7 +4813,7 @@ const roam58=(()=>{
    if(j>=0)$('#modal [data-cmd="preview61-'+s.goal+'"]')?.focus?.({preventScroll:true})
  }
  function launch(fresh){
-   const s=load(choice);if(fresh)Object.assign(s,{x:-3,z:78,a:0});
+   const s=load(choice,selectedZone);if(fresh)Object.assign(s,{x:-3,z:78,a:0});
    if(s.stops[planned])s.goal=planned;planned=-1;
    if(typeof career!=='undefined')career.setBrowse(false);
    if(prefs.job)clearJob();
@@ -4803,6 +4828,9 @@ const roam58=(()=>{
    if(!s)return;
    g.roam=s;g.x=0;g.quickStart=true;g.wait=.72;
    g.mission=null;g.route.name=s.p.name;g.route.city=s.p.city;
+   populate(s)
+ }
+ function populate(s){
    const n=prefs.density==='empty'?0:prefs.density==='light'?6:prefs.density==='jam'?24:14;
    const types=['cab','auto','creta','bike','bus','van','thar','swiggy'];
    for(let i=0;i<n;i++){
@@ -4810,6 +4838,19 @@ const roam58=(()=>{
     s.fleet.push({r,t:.25+.46*(i%4)/4,dir:i%2?1:-1,v:6+i%6,speed:6+i%6,type:types[(i+s.i)%types.length],slot:i})
    }
    fleet(s,0);s.path=guide(s)
+ }
+ function transfer(g){
+   const s=g.roam,{exit}=s;
+   const over=exit.sign*(s.z-exit.z);
+   if(over<0||Math.abs(s.x)>9.4)return false;
+   // Saving either neighbourhood reopens it on the approach side of its gate.
+   s.z=exit.z-exit.sign*4;save(g);
+   const next=load(s.i,1-s.zone);
+   Object.assign(next,{x:s.x,z:next.exit.z+exit.sign*(Math.max(.05,over)),a:s.a,reverse:s.reverse});
+   g.roam=next;g.route.name=next.p.name;populate(next);save(g);
+   if(typeof $==='function')$('#trackName').textContent=next.p.name;
+   if(typeof message==='function')message(next.p.name+' · '+next.p.city,'bonus',2);
+   return true
  }
  function leave(g){save(g);$('#roamNav').hidden=true;$('#race').classList.remove('roaming')}
  function paused(g){
@@ -4819,19 +4860,21 @@ const roam58=(()=>{
  }
  function choose(g){
    const s=g.roam;panel='choose58';
-   sheet('Choose a stop','<section class="district58">'+plot(s,false)+'<div class="dest58">'+s.stops.map((d,j)=>
-    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
+   sheet('Choose a stop','<section class="district58">'+plot(s,false)+
+    btn('cross77','Drive to '+s.exit.name+' · '+Math.ceil(lengthOf(guide({...s,travelling:true})))+' m')+'<div class="dest58">'+s.stops.map((d,j)=>
+    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,travelling:false,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
    mapCanvas($('#big58'),s,true)
  }
  function action(a){
    if(a==='roam58'&&mode==='home'){open();return true}
    if(a==='continue61'&&mode==='home'){
      const info=summary(routes[ri].city);
-     if(info?.canResume){choice=info.index;planned=-1;launch(false)}else open();
+     if(info?.canResume){choice=info.index;selectedZone=undefined;planned=-1;launch(false)}else open();
      return true
    }
    if(panel==='roam58'&&mode==='home'){
-    if(/^preview61-[0-8]$/.test(a)){open(places[choice].city,+a.at(-1));return true}
+    if(a==='zone77'){open(places[choice].city,-1,1-selectedZone);return true}
+    if(/^preview61-[0-8]$/.test(a)){open(places[choice].city,+a.at(-1),selectedZone);return true}
     if(/^district[0-6]$/.test(a)){open(places[+a.at(-1)].city);return true}
     if(['explore58','reset58'].includes(a)){launch(a==='reset58');return true}
     if(a==='close'){dismiss();welcome.show(true);return true}
@@ -4845,8 +4888,11 @@ const roam58=(()=>{
     else {g.v=0;s.reverse=!s.reverse;message(s.reverse?'Reverse · hold accelerator':'Drive','bonus',1)}
     return true
    }
+   if(panel==='choose58'&&a==='cross77'){
+    s.travelling=true;s.path=guide(s);s.stamp=-1;resume();return true
+   }
    if(panel==='choose58'&&/^stop58-[0-8]$/.test(a)){
-    s.goal=+a.at(-1);s.hold=0;s.path=guide(s);s.stamp=-1;save(g);resume();return true
+    s.travelling=false;s.goal=+a.at(-1);s.hold=0;s.path=guide(s);s.stamp=-1;save(g);resume();return true
    }
    return false
  }
@@ -4953,6 +4999,7 @@ const roam58=(()=>{
    g.longG=clamp((g.v-entry)/dt/35,-1,1);g.peak=Math.max(g.v,g.peak);
    const ok=advance(s,g.v,g.steer,dt,g.chassis?.wheelbase,(prefs.rain?.84:1)*collisionDamage.grip(g),g.assist);
    if(s.scrape){g.v*=Math.exp(-dt*.82);g.bump=Math.max(g.bump||0,.14)}
+   if(transfer(g))return false;
    const hit=fleet(s,dt);
    if((!ok||hit)&&!g.inv&&g.v>10){
     const loss=g.v*.7;
@@ -4976,7 +5023,7 @@ const roam58=(()=>{
       let best=Infinity,next=-1;
       for(let k=0;k<s.stops.length;k++){
        if(s.seen.includes(k))continue;
-       const remaining=lengthOf(guide({...s,goal:k}));
+       const remaining=lengthOf(guide({...s,travelling:false,goal:k}));
        if(remaining<best){next=k;best=remaining}
       }
       s.goal=next<0?(j+1)%9:next;
@@ -4993,8 +5040,8 @@ const roam58=(()=>{
  // Report the next manoeuvre rather than the bearing of the final destination.
  // Distances include the last approach to the bay, even on the shortcut.
  function turn(s,path){
-   const goal=s.stops[s.goal],total=Math.ceil(lengthOf(path));
-   if(dist(s,goal)<6.7)return {label:'Park here',metres:0,total};
+   const goal=destination(s),total=Math.ceil(lengthOf(path));
+   if(dist(s,goal)<6.7)return {label:s.travelling?'↑ Continue':'Park here',metres:0,total};
    const link=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
    const side=t=>Math.abs(t)>2.35?'↶ U-turn':t>0?'↱ Right':'↰ Left';
    let last=s.a,along=0;
@@ -5031,6 +5078,7 @@ const roam58=(()=>{
       for(let x=cols[i]+13;x<cols[i+1]-16;x+=18)for(let z=rows[j]+13;z<rows[j+1]-17;z+=21)c.fillRect(x,z,12,13)
     }
    }
+   line([s.exit.node,s.exit],'#fac75b',large?9:6);
    for(const r of s.roads)line([r.a,r.b],r.width<6?'#506679':r.width>8?'#6a8493':'#425c72',r.width<6?3:large?10:6);
    line(path,'#052a46',large?11:9);line(path,'#5eddfd',large?6:5);
    if(!large)for(const [j,d] of s.stops.entries()){
@@ -5049,7 +5097,7 @@ const roam58=(()=>{
    const s=g.roam;
    if(!force&&s.stamp>=0&&g.time-s.stamp<.14)return;
    s.stamp=g.time;s.path=guide(s);mapCanvas($('#miniMap'),s,false,s.path);
-   const d=s.stops[s.goal],n=turn(s,s.path);
+   const d=destination(s),n=turn(s,s.path);
    const label=n.label+(n.metres?' · '+n.metres+' m':'');
    const nav=$('#nav58');nav.textContent=label;
    nav.setAttribute('aria-label',label+'. Choose a destination');
@@ -5102,7 +5150,7 @@ const roam58=(()=>{
  function overhead(g,c,w,h){
    const s=g.roam;
    c.save();c.fillStyle='#263f37';c.fillRect(0,0,w,h);c.translate(w*.5,h*.64);c.scale(h/175,h/175);c.rotate(-s.a);c.translate(-s.x,-s.z);
-   for(const r of s.roads){
+   for(const r of [...s.roads,s.link]){
     c.strokeStyle='#485262';c.lineWidth=r.width*2;c.beginPath();c.moveTo(r.a.x,r.a.z);c.lineTo(r.b.x,r.b.z);c.stroke();
     c.strokeStyle='#f9dc67';c.lineWidth=.21;c.stroke()
    }
@@ -5112,7 +5160,7 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();
 
 ;
@@ -5157,7 +5205,7 @@ const district58=(()=>{
     return {models,rail}
   }
   add(['bungalow','heritage','arcade'][k],17,25,-1.24);
-  add(['market','coffee','market'][k],13.8,43,-1.15,4.5);
+  add(['market','coffee','market'][k],13.8,s.zone&&k===0?35:43,-1.15,4.5);
   add(['office','clock','arcade'][k],-17,-13,1.06,7);
   add(['villa','block','office'][k],18,-12,-1.24,8);
   add('metro',0,rail,0,91);
@@ -5174,11 +5222,11 @@ const district58=(()=>{
  }
  // The corner shops and the pavement reuse one atlas. Paint the city
  // lettering once, including the sign facing an approaching driver.
- function neighbourhood(T,id,night){
+ function neighbourhood(T,id,night,s){
    const base=['#197570','#a53a26','#a9522e','#285e90','#5a487b','#985a1e','#91542d'][id],shop=['ಫಿಲ್ಟರ್ ಕಾಫಿ','চা ও রোল','पराठा घर','वडा पाव','ఇరానీ చాయ్','இட்லி தோசை','मिसळ पाव'][id];
-   const area=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'][id],label=['COOKE TOWN','SALT LAKE','SOUTH DELHI','BANDRA','JUBILEE HILLS','MYLAPORE','SHIVAJINAGAR'][id];
+   const area=s.localName,label=s.p.name.toUpperCase();
    const road=['#144f35','#175494','#18594b','#246193','#196753','#1a4d7b','#336738'][id],letters=' Kannada,"Noto Sans Bengali","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
-   const mat=cityScape.surface(T,'district61/'+id+'/'+night,()=>{
+   const mat=cityScape.surface(T,'district61/'+id+'/'+s.zone+'/'+night,()=>{
     const sheet=makeTile(1024,512,c=>{
      const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
      const word=(title,x,y,size,max,font=letters,col='#fff4cd')=>{
@@ -5237,8 +5285,8 @@ const district58=(()=>{
  function build(T,s,g){
    const {models,rail}=streets(s),lamps=[],lit=g.night||prefs.rain;
    const tint=[0xffc179,0x8edfff,0xffae68,0xadd8ef,0xffca89,0xffce74,0xf0aedb][s.i];
-   const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
-   const street=neighbourhood(T,s.i,!!g.night);
+   const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i+s.zone*77);
+   const street=neighbourhood(T,s.i,!!g.night,s);
    const enamel=[0x166758,0x18599a,0x18594b,0x246193,0x196753,0x1a4d7b,0x336738][s.i];
    root.name='District streets';
    function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
@@ -5287,7 +5335,21 @@ const district58=(()=>{
      box(x,3.26,rail,1.4,7.14,2.02,0x92928e);box(x,6.53,rail,3.28,.54,4.15,0xbab9a7)
     }
    }
-   for(const r of s.roads){
+   // The same portal appears on both sides of the district boundary.
+   const gate=s.exit;
+   for(const side of [-1,1]){
+    box(side*10.5,5,gate.z,.8,10,30,enamel);
+    for(let n=-12;n<=12;n+=6)box(side*10.04,2,gate.z+n,.08,.24,4,0xffc248)
+   }
+   box(0,10.1,gate.z,22,1,30,0x354148);
+   for(let n=-12;n<=12;n+=6)box(0,9.52,gate.z+n,8,.1,.25,0xd6faf9);
+   const direction=makeTile(512,128,c=>{
+    c.fillStyle='#155753';c.fillRect(0,0,512,128);c.textAlign='center';c.fillStyle='#fff';
+    c.font='bold 48px sans-serif';c.fillText('↑  '+gate.name,256,80,480)
+   });
+   signs.push({tile:direction,x:0,y:7.9,z:gate.z-gate.sign*15.1,a:s.zone?pi:0});
+   const network=[...s.roads,s.link];
+   for(const r of network){
      const {a,b,h,length,width}=r,margin=width-.2;
      function ground(u,cross,y,w,d,H,color,batch=H<.03?lines:paint){
        batch.push({x:a.x+(h?u:cross),y,z:a.z+(h?cross:u),w:h?d:w,h:H,d:h?w:d,color})
@@ -5344,7 +5406,7 @@ const district58=(()=>{
        const x=a.x+(h?j:sign*extent),z=a.z+(h?sign*extent:j);
        if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
        // Keep alleys, four-way junctions and entrances completely clear.
-       if(s.roads.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
+       if(network.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
        if(Math.abs(z-rail)<(tree?6:12))continue;
        if(models.some(b=>b.kind!=='metro'&&Math.hypot(b.x-x,b.z-z)<b.r+(tree?3.5:10)))continue;
        if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
@@ -5462,7 +5524,7 @@ const district58=(()=>{
    return {root,blocks,signs,models,rail}
  }
  function draw(T,g,get,board,shadowAt,far,dt){
-   const s=g.roam,scene=get('freeDistrict',()=>build(T,s,g));
+   const s=g.roam,scene=get('freeDistrict/'+s.zone,()=>build(T,s,g));
    const c=Math.cos(s.a),v=Math.sin(s.a);
    function relative(p){const x=p.x-s.x,z=p.z-s.z;return {x:c*x+v*z,y:0,z:-v*x+c*z,yaw:s.a,slope:0}}
    function seen(p,w=14){return p.z<w&&p.z>-far-w&&Math.abs(p.x)<w+Math.max(0,10-p.z)*1.12}

@@ -48,3 +48,21 @@ for(const [i,city] of cities.entries()){
  assert.equal(info.index,i);assert.ok(info.canResume)
 }
 console.log('PASS 7 city layouts, local signs, Three meshes, 1,764 routes and independent resume slots');
+for(const [i,city] of cities.entries()){
+ const s=r.create(i),g={roam:s,route:{city},night:false,lightAt:'day'};
+ s.travelling=true;
+ assert.equal(r.guide(s).at(-1),s.exit);
+ Object.assign(s,{x:-3,z:s.exit.z+.1,km:2,seen:[0,1]});
+ assert.ok(r.advance(s,36,0,.02));
+ assert.ok(r.transfer(g));
+ const next=g.roam;
+ assert.equal(next.zone,1);assert.equal(next.p.name,s.exit.name);assert.equal(next.x,-3);
+ assert.equal(r.summary(city).name,next.p.name);
+ assert.ok(r.onRoad(next,next.x,next.z));
+ assert.ok(!r.transfer(g));
+ assert.ok(d.build(T,next,g).root.children.length>=4);
+ Object.assign(next,{x:3,z:next.exit.z-.1,a:Math.PI,seen:[2],km:3});
+ assert.ok(r.advance(next,36,0,.02));assert.ok(r.transfer(g));
+ assert.equal(g.roam.zone,0);assert.deepEqual(g.roam.seen,[0,1]);assert.equal(g.roam.x,3)
+}
+console.log('PASS 14 neighbourhoods, linked driving, both directions, independent district history');

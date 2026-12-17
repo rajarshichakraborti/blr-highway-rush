@@ -38,7 +38,7 @@ const district58=(()=>{
     return {models,rail}
   }
   add(['bungalow','heritage','arcade'][k],17,25,-1.24);
-  add(['market','coffee','market'][k],13.8,43,-1.15,4.5);
+  add(['market','coffee','market'][k],13.8,s.zone&&k===0?35:43,-1.15,4.5);
   add(['office','clock','arcade'][k],-17,-13,1.06,7);
   add(['villa','block','office'][k],18,-12,-1.24,8);
   add('metro',0,rail,0,91);
@@ -55,11 +55,11 @@ const district58=(()=>{
  }
  // The corner shops and the pavement reuse one atlas. Paint the city
  // lettering once, including the sign facing an approaching driver.
- function neighbourhood(T,id,night){
+ function neighbourhood(T,id,night,s){
    const base=['#197570','#a53a26','#a9522e','#285e90','#5a487b','#985a1e','#91542d'][id],shop=['ಫಿಲ್ಟರ್ ಕಾಫಿ','চা ও রোল','पराठा घर','वडा पाव','ఇరానీ చాయ్','இட்லி தோசை','मिसळ पाव'][id];
-   const area=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'][id],label=['COOKE TOWN','SALT LAKE','SOUTH DELHI','BANDRA','JUBILEE HILLS','MYLAPORE','SHIVAJINAGAR'][id];
+   const area=s.localName,label=s.p.name.toUpperCase();
    const road=['#144f35','#175494','#18594b','#246193','#196753','#1a4d7b','#336738'][id],letters=' Kannada,"Noto Sans Bengali","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
-   const mat=cityScape.surface(T,'district61/'+id+'/'+night,()=>{
+   const mat=cityScape.surface(T,'district61/'+id+'/'+s.zone+'/'+night,()=>{
     const sheet=makeTile(1024,512,c=>{
      const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
      const word=(title,x,y,size,max,font=letters,col='#fff4cd')=>{
@@ -118,8 +118,8 @@ const district58=(()=>{
  function build(T,s,g){
    const {models,rail}=streets(s),lamps=[],lit=g.night||prefs.rain;
    const tint=[0xffc179,0x8edfff,0xffae68,0xadd8ef,0xffca89,0xffce74,0xf0aedb][s.i];
-   const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
-   const street=neighbourhood(T,s.i,!!g.night);
+   const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i+s.zone*77);
+   const street=neighbourhood(T,s.i,!!g.night,s);
    const enamel=[0x166758,0x18599a,0x18594b,0x246193,0x196753,0x1a4d7b,0x336738][s.i];
    root.name='District streets';
    function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
@@ -168,7 +168,21 @@ const district58=(()=>{
      box(x,3.26,rail,1.4,7.14,2.02,0x92928e);box(x,6.53,rail,3.28,.54,4.15,0xbab9a7)
     }
    }
-   for(const r of s.roads){
+   // The same portal appears on both sides of the district boundary.
+   const gate=s.exit;
+   for(const side of [-1,1]){
+    box(side*10.5,5,gate.z,.8,10,30,enamel);
+    for(let n=-12;n<=12;n+=6)box(side*10.04,2,gate.z+n,.08,.24,4,0xffc248)
+   }
+   box(0,10.1,gate.z,22,1,30,0x354148);
+   for(let n=-12;n<=12;n+=6)box(0,9.52,gate.z+n,8,.1,.25,0xd6faf9);
+   const direction=makeTile(512,128,c=>{
+    c.fillStyle='#155753';c.fillRect(0,0,512,128);c.textAlign='center';c.fillStyle='#fff';
+    c.font='bold 48px sans-serif';c.fillText('↑  '+gate.name,256,80,480)
+   });
+   signs.push({tile:direction,x:0,y:7.9,z:gate.z-gate.sign*15.1,a:s.zone?pi:0});
+   const network=[...s.roads,s.link];
+   for(const r of network){
      const {a,b,h,length,width}=r,margin=width-.2;
      function ground(u,cross,y,w,d,H,color,batch=H<.03?lines:paint){
        batch.push({x:a.x+(h?u:cross),y,z:a.z+(h?cross:u),w:h?d:w,h:H,d:h?w:d,color})
@@ -225,7 +239,7 @@ const district58=(()=>{
        const x=a.x+(h?j:sign*extent),z=a.z+(h?sign*extent:j);
        if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
        // Keep alleys, four-way junctions and entrances completely clear.
-       if(s.roads.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
+       if(network.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
        if(Math.abs(z-rail)<(tree?6:12))continue;
        if(models.some(b=>b.kind!=='metro'&&Math.hypot(b.x-x,b.z-z)<b.r+(tree?3.5:10)))continue;
        if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
@@ -343,7 +357,7 @@ const district58=(()=>{
    return {root,blocks,signs,models,rail}
  }
  function draw(T,g,get,board,shadowAt,far,dt){
-   const s=g.roam,scene=get('freeDistrict',()=>build(T,s,g));
+   const s=g.roam,scene=get('freeDistrict/'+s.zone,()=>build(T,s,g));
    const c=Math.cos(s.a),v=Math.sin(s.a);
    function relative(p){const x=p.x-s.x,z=p.z-s.z;return {x:c*x+v*z,y:0,z:-v*x+c*z,yaw:s.a,slope:0}}
    function seen(p,w=14){return p.z<w&&p.z>-far-w&&Math.abs(p.x)<w+Math.max(0,10-p.z)*1.12}

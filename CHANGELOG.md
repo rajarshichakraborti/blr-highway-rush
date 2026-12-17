@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v77 · Link fourteen neighbourhoods with signed cross-district roads, in-drive routing and separate district histories
+
 ## v76 · Add Mumbai, Hyderabad, Chennai and Pune to Free Roam with local signs, landmarks and independent saves
 
 ## v75 · Tune each exhaust by cylinder count and engine speed, with a short growl on lift
