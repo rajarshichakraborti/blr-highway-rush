@@ -987,10 +987,12 @@ function setRoute(){
  prefs.longDrive=mapLong;storage.set('prefs',prefs);showRoute(mapRoute);dismiss()
 }
 function syncMap(force=false){
+ if(g?.roam)return roam58.map(g,force);
  const now=performance.now();
  if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true,-1,g.multi?duel.mapPeers():[]);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
+ if(g?.roam)return roam58.save(g);
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
  storage.set('trip',{...(g.service?repairService.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,weather:g.weather?{base:g.weather.base}:null,id:g.route.id,ci,tune,dealerPref,prefs:g.weather?{...prefs,rain:g.weather.base}:prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
 }
@@ -1056,18 +1058,19 @@ async function copySetup(){
 // changing drive mode during the race still affects the player's advantage.
 function prepareRival(g){
   g.rival=null;g.extraRivals=[];
-  if(g.daily){
+  const office=g.daily?.weekly60&&g.daily.field===3;
+  if(g.daily&&!office){
     if(g.tape)g.rival={rival:true,ghost:true,road:true,art:g.sprite,car:g.car,w:g.car.width,x:g.x,z:0,v:0,finishTime:0};
     return
   }
-  if(g.mission||g.route.longDrive||!['club','pro'].includes(prefs.opponent))return;
-  const pro=prefs.opponent==='pro';
+  if(g.mission||g.route.longDrive||(!office&&!['club','pro'].includes(prefs.opponent)))return;
+  const pro=!office&&prefs.opponent==='pro';
   const pool=['a6','q3','bmw','q5'].filter(id=>id!==g.car.id);
   const seed=g.route.i+g.route.from+(pro?2:0);
   const edge=(g.route.lanes-1)*1.825;
   const x=g.route.lanes===2||seed%2===0?edge:-edge;
   const profile=driveModes[prefs.drive];
-  const count=clamp(Math.trunc(Number(prefs.bots))||1,1,3);
+  const count=office?3:clamp(Math.trunc(Number(prefs.bots))||1,1,3);
   // Use a staggered grid and different pace profiles. Keep the primary
   // opponent's seed and performance unchanged for existing setup links.
   const grid=g.route.lanes===2?[[x,0],[-x,8],[x,15]]:[[x,0],[-x,0],[0,10]];
@@ -1075,7 +1078,7 @@ function prepareRival(g){
     const car=cars.find(c=>c.id===pool[(seed+j)%pool.length]);
     const [lane,z]=grid[j];
     const bot={rival:true,road:true,car,art:art((car.sprite||car.id)+'-r'),w:car.width*1.03,
-      x:lane,z,v:0,vx:0,lane,edge,finishTime:0,pro,level:prefs.opponent,
+      x:lane,z,v:0,vx:0,lane,edge,finishTime:0,pro,level:office?'club':prefs.opponent,
       launch:g.stats.accel*profile.response*(pro?1.22:1.13)*[1,.95,1.025][j],
       top:g.stats.top*profile.top*[1,1.012,.955][j],phase:(seed+j)*1.7};
     if(j===0)g.rival=bot;
@@ -1702,21 +1705,26 @@ function createDriveAudio(ctx, master) {
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
     const spray=rain?1:unit(g.wetness||0)*.63;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
+    // Shape the exhaust with the same RPM source. A second audio graph
+    // would add latency to swaps and duplicate the existing recorded bank.
+    const voice=g.kit57?.voice||0;
+    const colour=voice===1?.74:voice===2?1.47:1;
+    const gainTrim=voice===1?1.16:voice===2?1.08:1;
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
-    target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
-    const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
+    target(s.motor.hz,colour*muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
+    const amount=gainTrim*(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
     const [fundamental,pressure,rise]=resonance[id]||resonance.a4;
     const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
     const highLift=id==='city'?unit((rpm-4450)/750):0;
     const cracked=unit(((g.damage?.front||0)-34)/66);
     const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift+.65*s.snap);
     target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
-    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
+    target(s.intake.gain,amount*(g.kit57?.intake?1.27:1)*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
     const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
     target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
     if(s.recorded){
       target(s.recorded.rate,Math.max(.72,Math.min(2.1,rpm/850)),.085);
-      target(s.recorded.hz,muffle*(850+load*700+rpm*.16),.08);
+      target(s.recorded.hz,colour*muffle*(850+load*700+rpm*.16),.08);
       target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
     }
     // Spool rises with manifold pressure, then hisses briefly on lift.
@@ -2023,6 +2031,9 @@ var {drawWetRoad, drawMonsoon} = (() => {
   function drawMonsoon(c,w,h,g,hor,cabin){
     const night=g.night,time=g.time,velocity=unit(g.v/235);
     const size=Math.min(w,h), end=cabin?h*.76:h;
+    // The windshield retains its beads under cover, but the rain in
+    // the air falls away through the transition into an underpass.
+    const outside=1-(g.tunnel56||0);
     const a=artwork();
     c.save();
     const mist=c.createLinearGradient(0,0,0,h);
@@ -2032,18 +2043,18 @@ var {drawWetRoad, drawMonsoon} = (() => {
     mist.addColorStop(horizon,night?'#a2c9ff31':'#d0e4ec53');
     mist.addColorStop(unit(horizon+.15),'#617d9212');
     mist.addColorStop(1,night?'#02132e2c':'#10294239');
-    c.fillStyle=mist;c.fillRect(0,0,w,end);
+    c.globalAlpha=outside;c.fillStyle=mist;c.fillRect(0,0,w,end);
 
     // Three batches of streaks. Distance advances their phase continuously
     // under acceleration. The streaks fan away from the vanishing point.
     const count=size<560?40:65;
     const drift=.027+.012*Math.sin(time*.83);
     const clock=time*1.23+g.dist*.012;
-    for(let band=0;band<3;band++){
+    for(let band=0;outside>.02&&band<3;band++){
       const length=(.013+.009*band)*(1+velocity*.82);
       c.lineWidth=Math.max(.62,size*(.00075+band*.00046));
       c.strokeStyle=night?'#daeeff':'#f1fbff';
-      c.globalAlpha=(.13+band*.063)*(cabin?.78:1);
+      c.globalAlpha=(.13+band*.063)*(cabin?.78:1)*outside;
       c.beginPath();
       for(let i=0;i<count;i++){
         const q=field[i+band*65],t=(q.start+clock*q.speed)%1;
@@ -2072,9 +2083,16 @@ var {drawWetRoad, drawMonsoon} = (() => {
         }
       }
       if(opacity<.05)continue;
-      const y=cabin?drop.y:q.y*h+age*age*size*.026;
+      // Large droplets run down slowly. Small ones cling, then the
+      // blade's swept sector clears them in the precomputed crossing order.
+      const travel=age*age*size*(cabin?q.size**3*.023:.026);
+      const y=(cabin?drop.y:q.y*h)+travel;
       const r=Math.max(1.9,size*(.0034+q.size*q.size*.012));
-      c.globalAlpha=opacity*(.32+.54*edge);
+      c.globalAlpha=Math.min(1,opacity*(.32+.54*edge)*(cabin?.48+.52*outside:.08+.92*outside));
+      if(cabin&&travel>4&&r>6){
+        c.strokeStyle=night?'#b6d3f331':'#eaf3ff47';c.lineWidth=r*.18;
+        c.beginPath();c.moveTo(x,y-r*.26);c.quadraticCurveTo(x+r*.22,y-travel*.7,x-r*.13,y-travel);c.stroke()
+      }
       c.drawImage(a.bead,x-r*.5,y-r*.65,r,r*1.26);
     }
     c.globalAlpha=1;
@@ -2347,7 +2365,7 @@ function tuningSheet(){
  '<div class="buildTable">'+choice(0)+choice(base)+choice(base+1)+'</div>'+
  '<div class="buildNote"><b>'+tuneName()+'</b><p>'+note+'</p>'+(hardware?'<p>'+hardware+'</p>':'')+'</div>'+
  btn('close','Done',true)+
- '<p class="note">Stage names differ by tuner. The game uses torque for launch and power for speed. Drive mode, grip and weight affect the result. Top speeds are simulated. '+sourceLink('Team-BHP owner comparison','https://www.team-bhp.com/forum/technical-stuff/190894-ecu-remaps-about-tools-software-tuners-26.html#post')+' informed the response curves. The comparison was on a Figo, so the two local profiles are interpretations.</p>'+btn('detail','Used car details'))
+ '<p class="note">Stage names differ by tuner. The game uses torque for launch and power for speed. Drive mode, grip and weight affect the result. Top speeds are simulated. '+sourceLink('Team-BHP owner comparison','https://www.team-bhp.com/forum/technical-stuff/190894-ecu-remaps-about-tools-software-tuners-26.html#post')+' informed the response curves. The comparison was on a Figo, so the two local profiles are interpretations.</p>'+btn('detail','Used car details')+(typeof garage57!=='undefined'?btn('g57-build','Custom garage') : ''))
 }
 function usedDetails(){
  const c=cars[ci], current=mapIndex()||2, p=specs(c,current),stock=specs(c,0),[axle,gear,count]=transmission[c.id];

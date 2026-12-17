@@ -159,7 +159,7 @@ const roadWorld=(()=>{
   const player=garage.player.build(T,g.car,artReady?g.sprite:null);scene.add(player.root);
   if(typeof driverProfile!=='undefined')driverProfile.model(player.root);
   player.root.userData.carLook=look;player.root.userData.carId=g.car.id;
-  const road=rushRoad.build(T,g,scene);
+  const road=g.roam?null:rushRoad.build(T,g,scene);
   const banks=new Map(),pictures=new Map(),tiles=new Map(),tags=[];
   let tick=0;
   const plane=new T.PlaneGeometry(1,1),surface=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -325,6 +325,7 @@ const roadWorld=(()=>{
      tags.push({o,p,width,height:kind==='thar'||kind==='creta'?2.04:1.7});
     return
    }
+   if(typeof local54!=='undefined'&&local54.reserve(g,o))return;
    const key=cityScape.key(o,g);
    const base=pos(o.z,o.x||0,o.rise||0,!o.road);
    if(key){
@@ -416,7 +417,7 @@ const roadWorld=(()=>{
     const height=(cabin?(g.car.weight>=1950?1.65:ride?1.25:1.38)+(motion?.heave||0):portrait?clamp(1.405/aspect,2.48,4.9):2.32)+feel.heave;
     const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon);
     const camX=(cabin?g.x+.29-(motion?.roll||0)*.48:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92)+feel.pan;
-    const {pos,slope,dir}=rushRoad.local(g,yaw*(cabin?.61:.13));
+    const {pos,slope,dir}=g.roam?roam58.local(g):rushRoad.local(g,yaw*(cabin?.61:.13));
     // Route heading and distance, rather than elapsed time, keep reflections
     // anchored during pause, photo orbit and rewind.
     scene.environmentRotation.y=dir*.85+Math.sin(g.dist*.048)*.21+Math.sin(g.dist*.107)*.07;
@@ -459,15 +460,22 @@ const roadWorld=(()=>{
     const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
     player.root.visible=!cabin;
     player.root.position.set(g.x,.009+lift,0);player.root.rotation.set(p.slope+rampPitch,-aim,0,'YXZ');
+    const items=g.roam?[]:visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
+    if(typeof cinema56!=='undefined')cinema56.draw(T,g,get,pos,items,dt,camera,reduced);
     player.update(g,dt,camera);
     const left=player.frontLevels?.[0]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1);
     const right=player.frontLevels?.[1]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1);
-    road.update(g,pos,far,aim,left,right);
-    const items=visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
+    if(road)road.update(g,pos,far,aim,left,right);
+
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const m of planting.values())m.count=0;
     for(const o of items)props(o,pos,dt,far);
+    if(g.roam)district58.draw(T,g,get,board,shadowAt,far,dt);
+    else{
+      if(typeof local54!=='undefined')local54.draw(T,g,get,pos,far);
+      if(typeof events60!=='undefined')events60.draw(T,g,get,pos,far)
+    }
     for(const m of planting.values()){
       m.visible=m.count>0;
       if(m.visible){

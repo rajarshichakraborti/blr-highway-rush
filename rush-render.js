@@ -2066,7 +2066,9 @@ function vehicleTag(c,g,o,x,y,sw){
    c.save();c.translate(x,y-sh-r*1.4);c.scale(r/12,r/12);
    c.fillStyle=chasing?'#ac2030f7':'#10141dec';if(c.roundRect){c.beginPath();c.roundRect(-35,-11,70,22,6);c.fill()}else c.fillRect(-35,-11,70,22);
    c.fillStyle=chasing?'#fff':'#ffcf56';c.font='700 15px Cond,Arial';c.textAlign='center';c.textBaseline='middle';
-   c.fillText(bus?(g.route.city==='Bengaluru'?'BMTC':'BUS'):thar?'THAR':'CRETA',7,1);
+   const who=bus?(g.route.city==='Bengaluru'?'BMTC':g.route.city==='Delhi'?'DTC':'BUS'):thar?'THAR':
+     ({auto:'AUTO',cab:'CAB',creta:'CRETA',truck:'TRUCK',van:'VAN',school:'BUS'})[o.type]||'BIKE';
+   c.fillText(who,7,1,51);
    if(chasing){
      c.fillText('!',-22,1);
      c.fillStyle='#ac2030';c.beginPath();c.moveTo(-6,10);c.lineTo(6,10);c.lineTo(0,16);c.fill()
@@ -2337,6 +2339,7 @@ function drawHorizon(c,g,w,h,base,angle,day){
 }
 function drawFrame(g){
  if(typeof roadWorld!=='undefined'&&roadWorld.draw(g))return;
+ if(g.roam)return roam58.overhead(g,ctx,W,H);
  drawClassic(g)
 }
 // Clip each ramp face to the near plane so the cockpit can cross the lip

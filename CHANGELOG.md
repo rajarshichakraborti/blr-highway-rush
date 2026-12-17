@@ -1,5 +1,39 @@
 # Highway Rush changelog
 
+## v60 · This week · 17 December 2026
+
+- The new home row opens Free roam, Workshop, My crew and This week. All four work with the existing account gate.
+- Eleven city runs include 9:59 AM Standup, Mira’s Airport Pickup, Silk Board Survivor, Friday Office Escape, Sunday SAPA Run, Pujo Night Out, The Last Biryani, After the Final Whistle, Baraat on Ring Road, The ₹15 Lakh Q7 and Diyas after Dark.
+- Each week features one run per city. Earn ribbons, collect roadside food stamps on eligible solo drives and follow bilingual briefings. The Pujo gates require lane changes. Friday has a three-bot race and a separate private-room option. The Q7 test drive unlocks a Story negotiation.
+- Account saves now include event progress, personal crew results and district progress. Sharing a ghost is optional. Room tokens and replay tapes stay out of the account save.
+
+## v59 · Private grids and crews
+
+- Race with 2–8 drivers, fill spare seats with bots, watch live positions, review highlights and rematch. Public race colours and stripes travel with cars. Custom plates stay private.
+- My crew shows personal route records and weekly progress. Send a compact replay link or race a saved local ghost. Replays compare driving times. Server standings include connection time. Weekly Office League standings remain separate and the knockout bracket still has four places.
+
+## v58 · Free roam
+
+- Cooke Town, Salt Lake and South Delhi each have a compact, fictional network with 28 junctions, 45 connected road sections, a narrow shortcut and nine marked stops. Drive through intersections, turn around, reverse and choose your next destination on the map.
+- Park at a café, workshop or pump. Stop in a repair bay to clear damage. This solo mode has no finish timer. It saves each district's position, visits, distance and next stop. If WebGL is unavailable the district uses an overhead map.
+
+## v57 · Workshop and market
+
+- Pick paint, stripes, alloys, fictional plates and engine sounds. The workshop preview uses a silhouette. The 3D car shows the finished build.
+- Inspect and negotiate simulated used-car offers. Compare workshop labour rates and service times, tune a Story car and fit an intake. Weekend Cars & Coffee is a solo challenge with a rotating guest line-up and Story reward. All cars remain available outside Story.
+
+## v56 · Light, rain and impacts
+
+- Brake heat, chassis movement, wet-road spray, smoke, debris and changing underpass light on route drives. Use G or the triangle for hazards, Z and T for indicators, and V for wipers. Keep one automatic graphics configuration and the drive FPS meter.
+
+## v55 · City traffic
+
+- Driver patience, three horn responses, emergency sirens and yielding, queued traffic after collisions, cautious crossings, kerbside stops, bus competition and local fleet variants. The recently struck vehicle can clear the bumper before responding to its own incident.
+
+## v54 · Local scenery
+
+- Cooke Town villas, Baguiati relief art, stadium floodlights, green shutters, local-script shop signs and festival decorations. Moving metro trains and trams are scenery on selected corridors. The new models share a bounded pool.
+
 ## v53 · Street lighting and frame rate · 17 December 2026
 
 - All 15 cars share the same filmic lighting. Bodywork picks up changing city reflections, brake glow follows each lamp, and wet road surfaces catch headlight streaks. Shop windows, illuminated entrances and dusk haze add depth.

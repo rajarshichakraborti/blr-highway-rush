@@ -294,6 +294,34 @@ async function main(){
   await frame45('SALT_LAKE');
   await key('keyUp','KeyW','w',87);
   console.log('PASS Salt Lake night drive, rain, chase camera and shared setup');
+  // Visit each new hub from the actual mobile menu. Keep real input and
+  // animation timing, and use a local synthetic account only.
+  await size(390,844);
+  for(const [name,expected] of [['garage57','garage57'],['crew59','crew59'],['events60','festival'],['roam58','roam58']]){
+   await open('menu60='+name);
+   await until(()=>evaluate("!document.querySelector('#welcome').hidden"),'menu '+name);
+   await press('[data-launch="'+name+'"]',true);
+   await until(()=>evaluate('modal.open&&panel==='+JSON.stringify(expected)),name+' on phone',12000);
+   assert.ok(await evaluate('modal.scrollWidth<=modal.clientWidth+1'),name+' horizontal overflow');
+   await frame45('MENU_'+name);
+  }
+  await press('[data-cmd=district1]',true);
+  await until(()=>evaluate("document.querySelector('.district58 h4')?.textContent==='Salt Lake'"),'district selection');
+  await press('[data-cmd=explore58]',true);
+  await until(()=>evaluate("mode==='drive'&&g?.roam?.i===1&&document.querySelector('#world').dataset.renderer==='webgl2'"),'Salt Lake free roam',45000);
+  await key('rawKeyDown','KeyW','w',87);
+  await until(()=>evaluate('g.roam.z<76&&g.v>5'),'free roam movement',40000);
+  await key('keyUp','KeyW','w',87);
+  await frame45('ROAM58');
+  await press('#nav58',true);
+  await until(()=>evaluate("panel==='choose58'&&modal.open"),'map chooser');
+  await press('[data-cmd=stop58-1]',true);
+  await until(()=>evaluate("mode==='drive'&&g.roam.goal===1"),'pump navigation');
+  await press('#race [data-cmd=pause]',true);
+  await until(()=>evaluate("panel==='pause'&&modal.open"),'pause free roam');
+  await press('#modal [data-cmd=home45]',true);
+  await until(()=>evaluate("mode==='home'&&!modal.open&&!document.querySelector('#welcome').hidden"),'leave free roam');
+  console.log('PASS V60 workshop, crew, weekly events, real WebGL district, mobile map target and save on exit');
   assert.deepEqual(errors,[],'Uncaught browser exceptions');
   console.log('PASS real Chrome WebGL 2, A4 Stage 1 cockpit/chase, 15 cars, keyboard drive, portrait/landscape, touch input, tilt settings; screenshot encoded '+carshot.data.length+' chars');
  }finally{

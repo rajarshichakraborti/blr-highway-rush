@@ -94,6 +94,7 @@ const festival=(()=>{
  }
  function select(e,k=next(e),focus=''){
    if(!e||!e.legs[k]||mode!=='home'||k>0&&!book.times[e.id][k-1])return;
+   if(typeof events60!=='undefined')events60.leave();
    current=e;index=k;
    const d=build(e,k,carChoice,week),r=d.route,car=cars[d.car],times=book.times[e.id],best=times[k];
    const featured=feature(week),season=e===featured;
@@ -123,6 +124,7 @@ const festival=(()=>{
     '<div class="festRules">'+rules(d).map(v=>'<span>'+v+'</span>').join('')+'</div>'+
     btn('festGo',icon('flag')+(best?'Replay':'Start')+(e.legs.length>1?' leg '+(k+1):' event'),true)+
     (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
+    (typeof events60==='undefined'?'':btn('events60','Weekly races & street food'))+
     (typeof cityStories==='undefined'?'':cityStories.shelf())+
     '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
     'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges are saved automatically.</p>');
@@ -151,6 +153,7 @@ const festival=(()=>{
  // A gate is crossed once, in the physics loop. The final 30 metres are
  // available to slow down, even if the device draws frames intermittently.
  function step(run,prev){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.step(run,prev)
    const d=run.daily;if(!d.gates)return;
    const passed=run.eventGates??=[];
    for(const i of d.gates){
@@ -166,6 +169,7 @@ const festival=(()=>{
    }
  }
  function hud(run){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.hud(run)
    const d=run.daily,left=d.target-jobClock();
    let status='To finish';
    if(d.gates){
@@ -195,6 +199,7 @@ const festival=(()=>{
    return issues
  }
  function finish(run){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.finish(run)
    const d=run.daily,e=current,k=d.leg;
    const cs=Math.round((run.time+run.hits*3+run.reds*5)*100);
    const issues=evaluate(run,cs),ok=!issues.length;
@@ -229,11 +234,13 @@ const festival=(()=>{
     (unsaved?'<p class="festMeta">Your browser could not save this result. Keep this tab open to keep your progress.</p>':''),false)
  }
  function home(){
+   if(typeof events60!=='undefined')events60.leave();
    if(g?.daily?.event)quit();else dismiss();
-   if(new URL(location.href).searchParams.get('play')==='events')history.replaceState(null,'',location.pathname);
+   if(['events','weekly'].includes(new URL(location.href).searchParams.get('play')))history.replaceState(null,'',location.pathname);
    welcome.show(true)
  }
  function action(cmd){
+   if(typeof events60!=='undefined'&&events60.action(cmd))return true;
    if(cmd==='events'){open();return true}
    if(cmd==='festivalExit'&&mode==='paused'&&g?.daily?.event){quit();select(current,index);return true}
    if(!current||!['festival','festivalResult'].includes(panel))return false;

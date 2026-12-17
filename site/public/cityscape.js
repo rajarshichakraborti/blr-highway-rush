@@ -632,5 +632,5 @@ const cityScape=(()=>{
  }
  // The renderer disposes the pooled meshes and their shared GPU resources.
  function clear(){models.clear();materials.clear()}
- return {key,make,clear,pier}
+ return {key,make,clear,pier,batch,surface}
 })();

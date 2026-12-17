@@ -58,7 +58,7 @@ const worker = {
         ? game.replace(entry, '<script src="account52.js"></script>') : signInPage;
       const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=highway-rush-v53-motion"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v60-streets"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
         'Cache-Control':'private, no-store',

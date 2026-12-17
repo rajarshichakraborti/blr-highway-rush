@@ -217,21 +217,26 @@ function createDriveAudio(ctx, master) {
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
     const spray=rain?1:unit(g.wetness||0)*.63;
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
+    // Shape the exhaust with the same RPM source. A second audio graph
+    // would add latency to swaps and duplicate the existing recorded bank.
+    const voice=g.kit57?.voice||0;
+    const colour=voice===1?.74:voice===2?1.47:1;
+    const gainTrim=voice===1?1.16:voice===2?1.08:1;
     target(s.motor.rate, rpm/3000,after<.14?.043:.079);
-    target(s.motor.hz,muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
-    const amount=(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
+    target(s.motor.hz,colour*muffle*(260+rev*380+drive*(load*(id==='city'?790+rev*280:id==='rapid'?610+rev*150:multiAir?920:multiJet?530:660)+boost*460)+spool*190),.06);
+    const amount=gainTrim*(.128+.174*rev+.174*load+.065*spool+.061*boost)*drive*shift*(cabin?.84:1);
     const [fundamental,pressure,rise]=resonance[id]||resonance.a4;
     const intakeRise=unit((rpm-900)/((g.car?.engineSpec?.fuel_type==='diesel'?4650:6800)-900));
     const highLift=id==='city'?unit((rpm-4450)/750):0;
     const cracked=unit(((g.damage?.front||0)-34)/66);
     const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift+.65*s.snap);
     target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
-    target(s.intake.gain,amount*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
+    target(s.intake.gain,amount*(g.kit57?.intake?1.27:1)*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
     const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
     target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
     if(s.recorded){
       target(s.recorded.rate,Math.max(.72,Math.min(2.1,rpm/850)),.085);
-      target(s.recorded.hz,muffle*(850+load*700+rpm*.16),.08);
+      target(s.recorded.hz,colour*muffle*(850+load*700+rpm*.16),.08);
       target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
     }
     // Spool rises with manifold pressure, then hisses briefly on lift.

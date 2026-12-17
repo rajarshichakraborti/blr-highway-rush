@@ -1,4 +1,4 @@
-// Private 1v1, 3–4 player individual, and 2v2 sprints. The invite can reserve an open seat, never
+// Private 1v1, 3–8 player individual, and 2v2 sprints. The invite can reserve an open seat, never
 // to update another car. Race clocks and grid release use the worker's time.
 import { gameOrigin, inBudget, readObject } from './protection';
 const idle = 15 * 60_000;
@@ -20,69 +20,82 @@ const natural = (n: unknown, max: number): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
 const bounded = (x: unknown, min: number, max: number): x is number =>
   typeof x === 'number' && x >= min && x <= max;
-const seats = ['a','b','c','d'] as const;
+const seats = ['a','b','c','d','e','f','g','h'] as const;
 type Seat = typeof seats[number];
 type Row = {setup:string, start:number} & Record<Seat,string | null>;
-const nobodyLeft = seats.map(k => `coalesce(json_extract(${k}, '$.left'),0)=0`).join(' AND ');
+// Additional seats use private JSON fields on the same D1 row. Existing
+// four-seat rooms remain valid. All SQL identifiers come from seats above.
+const extra=seats.slice(4);
+const column=(k:Seat,key=false)=>{
+  const col=k+(key?'_key':'');
+  return extra.includes(k)?`json_extract(setup,'$.${col}')`:col;
+};
+const fields='setup,start,a,b,c,d,'+extra.map(k=>column(k)+' AS '+k).join(',');
+const changeSeat=(k:Seat,value:string,pass?:string)=>extra.includes(k)?
+  `setup=json_set(setup,'$.${k}',${value}${pass?",'$."+k+"_key',"+pass:''})`:
+  k+'='+value+(pass?','+k+'_key='+pass:'');
+const nobodyLeft = seats.map(k => `coalesce(json_extract(${column(k)}, '$.left'),0)=0`).join(' AND ');
 const empty = (at:number) => JSON.stringify({at, ready:0, left:0, z:0, x:0, v:0, penalty:0, points:0, damage:0, finish:0});
 const aliasOf=(v:unknown)=>typeof v==='string'?v.replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,18):'';
 function player(data: string | null, start:number, now:number, defaultCar:number, metres:number, i:number) {
   if (!data) return null;
-  const {z,x,v,at,finish,penalty,points=0,damage=0,ready,left,pending,car=defaultCar,alias='',chat=0,chatAt=0,bot=false,seed=i,reds=0,busHit=0,impact=0,impactLoss=0} = JSON.parse(data);
+  const {paint=null,stripe=null,z,x,v,at,finish,penalty,points=0,damage=0,ready,left,pending,car=defaultCar,alias='',chat=0,chatAt=0,bot=false,seed=i,reds=0,busHit=0,impact=0,impactLoss=0} = JSON.parse(data);
   if(bot){
     const elapsed=start?Math.max(0,(now-start)/1000):0, speed=22+seed*1.7, pos=Math.min(metres,elapsed*speed);
-    return {z:pos,x:0,v:pos===metres?0:speed*3.6,at:now,finish:pos===metres?metres/speed:0,penalty:0,points:Math.floor(pos/20),car,damage:0,ready:true,left:false,done:pos===metres,bot:true,alias:'Pace bot '+seed,reds:0,chat:0,chatAt:0,impact:0,impactLoss:0};
+    return {paint:null,stripe:null,z:pos,x:0,v:pos===metres?0:speed*3.6,at:now,finish:pos===metres?metres/speed:0,penalty:0,points:Math.floor(pos/20),car,damage:0,ready:true,left:false,done:pos===metres,bot:true,alias:'Pace bot '+seed,reds:0,chat:0,chatAt:0,impact:0,impactLoss:0};
   }
   // Drop a silent seat only after the common launch. A host sharing an
   // invitation in another app is still free to return to the lobby.
   const stale = start>0 && !finish && now-Math.max(at,start)>=disconnectGrace;
-  return {z,x,v,at,finish,penalty,points,reds,busHit:!!busHit,car,alias:aliasOf(alias),chat,chatAt,impact,impactLoss,bot:false,damage:Math.max(0,Math.min(100,Number(damage)||0)),...(pending?{pending:true}:{}),ready:!!ready,left:!!left || stale,done:finish > 0};
+  return {paint,stripe,z,x,v,at,finish,penalty,points,reds,busHit:!!busHit,car,alias:aliasOf(alias),chat,chatAt,impact,impactLoss,bot:false,damage:Math.max(0,Math.min(100,Number(damage)||0)),...(pending?{pending:true}:{}),ready:!!ready,left:!!left || stale,done:finish > 0};
 }
 
 // One atomic UPDATE per tick. Each request mutates only the authenticated
 // seat. The last ready update sets the shared start time exactly once.
 function syncStatement(seat:Seat, leave:boolean) {
   const ready = seats.map((k,i) => k === seat ? '?5=1' :
-    `(json_extract(setup,'$.size')<=${i} OR json_extract(${k},'$.ready')=1)`).join(' AND ');
-  const mine = (key:string) => `json_extract(${seat}, '$.${key}')`;
+    `(json_extract(setup,'$.size')<=${i} OR json_extract(${column(k)},'$.ready')=1)`).join(' AND ');
+  const mine = (key:string) => `json_extract(${column(seat)}, '$.${key}')`;
   const change = leave
-    ? `${seat}=json_set(${seat}, '$.left', 1, '$.at', ?1)`
+    ? changeSeat(seat,`json_set(${column(seat)}, '$.left', 1, '$.at', ?1)`)
     : `start=CASE WHEN start=0 AND ${ready} AND ${nobodyLeft}
                 THEN ?1+${countdown} ELSE start END,
-       ${seat}=CASE
-         WHEN ${mine('left')} OR ${mine('finish')}>0 OR ${mine('at')}>?1 THEN ${seat}
+       ${changeSeat(seat,`CASE
+         WHEN ${mine('left')} OR ${mine('finish')}>0 OR ${mine('at')}>?1 THEN ${column(seat)}
          WHEN start=0 OR ?1<=start OR ?6<${mine('z')}
               OR ?6>json_extract(setup,'$.metres')+1
               OR ?6>(?1-start+2000)*${speedLimit}/3600.0
-           THEN json_set(${seat}, '$.at', ?1, '$.ready', max(${mine('ready')}, ?5), '$.alias', CASE WHEN start=0 AND ${mine('ready')}=0 THEN ?14 ELSE coalesce(${mine('alias')},'') END, '$.car', CASE WHEN start=0 AND ${mine('ready')}=0 THEN coalesce(nullif(?13,-1),${mine('car')},json_extract(setup,'$.car')) ELSE coalesce(${mine('car')},json_extract(setup,'$.car')) END)
-         ELSE json_set(${seat}, '$.at', ?1, '$.z', ?6, '$.x', ?7, '$.v', ?8,
+           THEN json_set(${column(seat)}, '$.at', ?1, '$.ready', max(${mine('ready')}, ?5), '$.paint', CASE WHEN start=0 AND ${mine('ready')}=0 THEN nullif(?18,-1) ELSE ${mine('paint')} END, '$.stripe', CASE WHEN start=0 AND ${mine('ready')}=0 THEN nullif(?19,-1) ELSE ${mine('stripe')} END,
+              '$.alias', CASE WHEN start=0 AND ${mine('ready')}=0 THEN ?14 ELSE coalesce(${mine('alias')},'') END, '$.car', CASE WHEN start=0 AND ${mine('ready')}=0 THEN coalesce(nullif(?13,-1),${mine('car')},json_extract(setup,'$.car')) ELSE coalesce(${mine('car')},json_extract(setup,'$.car')) END)
+         ELSE json_set(${column(seat)}, '$.at', ?1, '$.z', ?6, '$.x', ?7, '$.v', ?8,
                 '$.penalty', max(${mine('penalty')}, ?9), '$.points', ?11, '$.reds', max(coalesce(${mine('reds')},0),?16), '$.busHit', max(coalesce(${mine('busHit')},0),?17), '$.chat', CASE WHEN ?15>0 THEN ?15 ELSE coalesce(${mine('chat')},0) END, '$.chatAt', CASE WHEN ?15>0 THEN ?1 ELSE coalesce(${mine('chatAt')},0) END, '$.damage', max(coalesce(${mine('damage')},0),?12),
                 '$.finish', CASE WHEN ?10=1 AND ?6>=json_extract(setup,'$.metres')-0.5
                            THEN (?1-start)/1000.0 ELSE 0 END)
-         END`;
+         END`)}`;
   return `UPDATE race_rooms SET ${change}, expires=min(?2,coalesce(json_extract(setup,'$.until'),?2))
-          WHERE id=?3 AND ${seat}_key=?4 AND expires>?1
+          WHERE id=?3 AND ${column(seat,true)}=?4 AND expires>?1
             AND (start=0 OR ${mine('finish')}>0 OR ?1-max(start,${mine('at')})<${disconnectGrace})
-          RETURNING setup,start,a,b,c,d`;
+          RETURNING ${fields}`;
 }
 
-// Optional sample-based contact adjudication. Compare only fresh packets;
-// both seats receive the same event token and a cooldown prevents repeated damage.
-function contactStatement(){
-  const j=(k:Seat,key:string)=>`coalesce(json_extract(${k},'$.${key}'),0)`;
-  const impact=(a:Seat,b:Seat)=>`CASE WHEN ${a} IS NOT NULL AND ${b} IS NOT NULL
-     AND NOT ${j(a,'bot')} AND NOT ${j(b,'bot')}
-     AND NOT ${j(a,'left')} AND NOT ${j(b,'left')} AND NOT ${j(a,'finish')} AND NOT ${j(b,'finish')}
-     AND ${j(a,'z')}>40 AND ${j(b,'z')}>40
-     AND ?1-${j(a,'at')}<800 AND ?1-${j(b,'at')}<800 AND abs(${j(a,'at')}-${j(b,'at')})<500
-     AND ?1-${j(a,'impact')}>1450 AND ?1-${j(b,'impact')}>1450
-     AND abs(${j(a,'z')}-${j(b,'z')})<4.0 AND abs(${j(a,'x')}-${j(b,'x')})<1.15
-     AND abs(${j(a,'v')}-${j(b,'v')})>=14 THEN min(34,abs(${j(a,'v')}-${j(b,'v')})*.43) ELSE 0 END`;
-  const changes=seats.map(a=>{
-    const loss=`max(0,${seats.filter(b=>b!==a).map(b=>impact(a,b)).join(',')})`;
-    return `${a}=CASE WHEN ${loss}>0 THEN json_set(${a},'$.impact',?1,'$.impactLoss',${loss},'$.damage',min(100,${j(a,'damage')}+round(${loss}*.55))) ELSE ${a} END`;
-  });
-  return `UPDATE race_rooms SET ${changes.join(',')} WHERE id=?2 AND start>0 AND ?1>start AND json_extract(setup,'$.contact')=1 RETURNING setup,start,a,b,c,d`;
+// Compare the peers of the reporting seat only, then atomically apply a
+// single impact if neither packet changed since the comparison. Both seats
+// receive the same event and cooldown, even across columns and JSON seats.
+async function contact(db:D1Database,row:Row,seat:Seat,now:number,id:string) {
+  const p=JSON.parse(row[seat]!);
+  const eligible=(a:typeof p)=>a&&!a.bot&&!a.left&&!a.finish&&a.z>40&&now-a.at<800&&now-(a.impact||0)>1450;
+  if(!eligible(p))return row;
+  for(const k of seats){
+    if(k===seat||!row[k])continue;
+    const q=JSON.parse(row[k]!);
+    if(!eligible(q)||Math.abs(p.at-q.at)>=500||Math.abs(p.z-q.z)>=4||Math.abs(p.x-q.x)>=1.15||Math.abs(p.v-q.v)<14)continue;
+    const loss=Math.min(34,Math.abs(p.v-q.v)*.43);
+    const apply=(a:typeof p)=>JSON.stringify({...a,impact:now,impactLoss:loss,damage:Math.min(100,(a.damage||0)+Math.round(loss*.55))});
+    const set=extra.includes(k)&&extra.includes(seat)?`setup=json_set(setup,'$.${seat}',?1,'$.${k}',?2)`:changeSeat(seat,'?1')+','+changeSeat(k,'?2');
+    return await db.prepare(`UPDATE race_rooms SET ${set} WHERE id=?3 AND ${column(seat)}=?4 AND ${column(k)}=?5 RETURNING ${fields}`)
+      .bind(apply(p),apply(q),id,row[seat],row[k]).first<Row>()||row
+  }
+  return row
 }
 export async function rooms(request: Request, env: Cloudflare.Env) {
   const origin=gameOrigin(request);
@@ -118,6 +131,7 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
   const now = Date.now(), expires = now + idle;
   const respond = (row:Row, seat:Seat|null, token?:string, round=room) => {
     const {until: _limit, ...setup} = JSON.parse(row.setup), me = seat===null?-1:seats.indexOf(seat);
+    for(const k of extra){delete setup[k];delete setup[k+'_key']}
     const players = seats.slice(0,setup.size).map((k,i) => player(row[k],row.start,now,setup.car,setup.metres,i));
     const other = players.find((p,i)=>i!==me && p!==null) || null;
     return Response.json({room:round,token,now,start:row.start,joined:players.every(Boolean),
@@ -125,57 +139,58 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
   };
   try {
     if(op==='watch'){
-      const row=await db.prepare('SELECT setup,start,a,b,c,d FROM race_rooms WHERE id=? AND expires>?').bind(id,now).first<Row>();
+      const row=await db.prepare(`SELECT ${fields} FROM race_rooms WHERE id=? AND expires>?`).bind(id,now).first<Row>();
       return row?respond(row,null):fail(404,'Race ended or expired.');
     }
     if (op === 'create') {
-      if ((![2,3,4].includes(size as number) || (format!=='individual' && !((format==='team'||format==='knockout')&&size===4))) || !natural(track,distance.length-1) || !natural(car,14) || !natural(hour,23) ||
+      if ((![2,3,4,5,6,7,8].includes(size as number) || (format!=='individual' && !((format==='team'||format==='knockout')&&size===4))) || !natural(track,distance.length-1) || !natural(car,14) || !natural(hour,23) ||
           typeof reverse !== 'boolean' || typeof rain !== 'boolean') return invalid();
-      const token = 'a'+uuid(), setup = JSON.stringify({size,format,track,reverse,car,hour,rain,metres:distance[track],contact:body.contact===true&&format!=='knockout'?1:0,round:1,series:[0,0,0,0],until:now+2*60*60_000}), a = empty(now);
+      const token = 'a'+uuid(), setup = JSON.stringify({size,format,track,reverse,car,hour,rain,metres:distance[track],contact:body.contact===true&&format!=='knockout'?1:0,round:1,series:Array(size as number).fill(0),until:now+2*60*60_000}), a = empty(now);
       await db.batch([
         db.prepare('DELETE FROM race_rooms WHERE id IN (SELECT id FROM race_rooms WHERE expires<=? ORDER BY expires LIMIT 128)').bind(now),
         db.prepare('INSERT INTO race_rooms (id, expires, setup, a_key, a) VALUES (?,?,?,?,?)')
           .bind(id,expires,setup,await digest(token.slice(1)),a)
       ]);
-      return respond({setup,start:0,a,b:null,c:null,d:null},'a',token);
+      return respond({setup,start:0,a,b:null,c:null,d:null,e:null,f:null,g:null,h:null},'a',token);
     }
     if (op === 'join') {
-      // SQLite evaluates each assignment against the original row. Claim
-      // exactly one vacant seat, even when all three invitees join together.
-      const pass = uuid();
-      const row = await db.prepare(`UPDATE race_rooms SET
-          b_key=coalesce(b_key,?1), b=coalesce(b,?2),
-          c_key=CASE WHEN b IS NOT NULL THEN coalesce(c_key,?1) END,
-          c=CASE WHEN b IS NOT NULL THEN coalesce(c,?2) END,
-          d_key=CASE WHEN c IS NOT NULL THEN ?1 END,
-          d=CASE WHEN c IS NOT NULL THEN ?2 END, expires=min(?3,coalesce(json_extract(setup,'$.until'),?3))
-        WHERE id=?4 AND (b IS NULL OR (json_extract(setup,'$.size')>=3 AND c IS NULL) OR (json_extract(setup,'$.size')=4 AND d IS NULL))
-          AND expires>?5 AND ${nobodyLeft}
-        RETURNING setup,start,a,b,c,d`).bind(await digest(pass),empty(now),expires,id,now).first<Row>();
-      if (!row) return fail(409,'Room is full, closed or expired.');
-      const seat = row.d ? 'd' : row.c ? 'c' : 'b';
+      // Atomically claim exactly one vacant seat. Every assignment sees the
+      // original row, so parallel invite requests cannot overwrite a pass.
+      const pass=uuid();
+      const vacant=seats.slice(1).map((k,j)=>`(json_extract(setup,'$.size')>${j+1} AND ${column(k)} IS NULL AND ${column(seats[j])} IS NOT NULL)`);
+      const claim=(k:Seat,key:boolean)=>`CASE WHEN ${vacant[seats.indexOf(k)-1]} THEN ?${key?1:2} ELSE ${column(k,key)} END`;
+      const small=seats.slice(1,4).map(k=>changeSeat(k,claim(k,false),claim(k,true))).join(',');
+      const more=extra.map(k=>`'$.${k}',${claim(k,false)},'$.${k}_key',${claim(k,true)}`).join(',');
+      const row=await db.prepare(`UPDATE race_rooms SET ${small},setup=json_set(setup,${more}),
+        expires=min(?3,coalesce(json_extract(setup,'$.until'),?3))
+        WHERE id=?4 AND (${vacant.join(' OR ')}) AND start=0 AND expires>?5 AND ${nobodyLeft}
+        RETURNING ${fields}`).bind(await digest(pass),empty(now),expires,id,now).first<Row>();
+      if(!row)return fail(409,'Room is full, closed or expired.');
+      const seat=seats.filter(k=>row[k]).at(-1)!;
       return respond(row,seat,seat+pass);
     }
     if (op!=='sync' && op!=='leave' && op!=='rematch' && op!=='advance' && op!=='fill') return invalid();
     const {token,ready=false,done=false,z=0,x=0,v=0,penalty=0,points=0,damage=0} = body;
-    if (typeof token!=='string' || !/^[abcd][0-9a-f]{32}$/.test(token)) return fail(403,'Missing race pass.');
+    if (typeof token!=='string' || !/^[a-h][0-9a-f]{32}$/.test(token)) return fail(403,'Missing race pass.');
     const seat = token[0] as Seat;
     const args: (string|number)[] = [now,expires,id,await digest(token.slice(1))];
     if(op==='fill'){
       if(seat!=='a')return fail(403,'Only the host can add pace bots.');
-      const bots=seats.slice(1).map((k,i)=>`${k}=CASE WHEN json_extract(setup,'$.size')>${i+1} AND ${k} IS NULL THEN json_set(?5,'$.bot',1,'$.ready',1,'$.car',json_extract(setup,'$.car')) ELSE ${k} END,${k}_key=CASE WHEN json_extract(setup,'$.size')>${i+1} AND ${k} IS NULL THEN 'bot' ELSE ${k}_key END`);
-      const row=await db.prepare(`UPDATE race_rooms SET ${bots.join(',')} WHERE id=?3 AND a_key=?4 AND expires>?1 AND start=0 AND expires<=?2 RETURNING setup,start,a,b,c,d`).bind(...args,empty(now)).first<Row>();
+      const bot=(k:Seat,key:boolean)=>`CASE WHEN json_extract(setup,'$.size')>${seats.indexOf(k)} AND ${column(k)} IS NULL THEN ${key?"'bot'":"json_set(?5,'$.bot',1,'$.ready',1,'$.car',json_extract(setup,'$.car'))"} ELSE ${column(k,key)} END`;
+      const bots=seats.slice(1,4).map(k=>changeSeat(k,bot(k,false),bot(k,true))).join(',');
+      const more=extra.map(k=>`'$.${k}',${bot(k,false)},'$.${k}_key',${bot(k,true)}`).join(',');
+      const row=await db.prepare(`UPDATE race_rooms SET ${bots},setup=json_set(setup,${more}) WHERE id=?3 AND a_key=?4 AND expires>?1 AND start=0 AND expires<=?2 RETURNING ${fields}`).bind(...args,empty(now)).first<Row>();
       return row?respond(row,seat):fail(409,'The grid is already racing.');
     }
     if (op==='advance') {
       // One immutable bracket per invite. Pair seats 1/2 and 3/4 on the
       // same course. Lower starting seed wins an exact tie after penalties.
-      const round=await db.prepare(`SELECT setup,start,a,b,c,d FROM race_rooms
-        WHERE id=? AND ${seat}_key=? AND expires>? AND start>0`).bind(id,args[3],now).first<Row>();
+      const round=await db.prepare(`SELECT ${fields} FROM race_rooms
+        WHERE id=? AND ${column(seat,true)}=? AND expires>? AND start>0`).bind(id,args[3],now).first<Row>();
       if(!round)return fail(409,'This bracket is unavailable.');
       const settings=JSON.parse(round.setup);
       if(settings.format!=='knockout'||settings.size!==4)return invalid();
-      const drivers=seats.map((k,i)=>player(round[k],round.start,now,settings.car,settings.metres,i));
+      const drivers=seats.slice(0,4).map((k,i)=>player(round[k],round.start,now,settings.car,settings.metres,i));
       if(drivers.some(p=>!p||(!p.done&&!p.left)))return fail(409,'Both semi-finals must finish first.');
       const time=(i:number)=>drivers[i]?.done?drivers[i]!.finish+drivers[i]!.penalty:Infinity;
       const winners=[0,2].map(i=>time(i)<=time(i+1)?i:i+1);
@@ -185,7 +200,7 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
       const setup=JSON.stringify({...settings,size:2,format:'final',round:2,rematch:1});
       const finalists=winners.map(i=>{
         const p=drivers[i]!;
-        return JSON.stringify({...JSON.parse(empty(now)),car:p.car,alias:p.alias,
+        return JSON.stringify({...JSON.parse(empty(now)),car:p.car,alias:p.alias,paint:p.paint??null,stripe:p.stripe??null,
           ...(p.bot?{bot:1,ready:1,seed:i}:{pending:1})});
       });
       const keys=winners.map(i=>drivers[i]!.bot?'bot':'reserved');
@@ -195,13 +210,13 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
         .bind(nextId,Math.min(expires,settings.until),setup,start,...keys,...finalists).run();
       // Eliminated drivers can follow the final without receiving a pass.
       if(place<0){
-        const view=await db.prepare('SELECT setup,start,a,b,c,d FROM race_rooms WHERE id=? AND expires>?').bind(nextId,now).first<Row>();
+        const view=await db.prepare(`SELECT ${fields} FROM race_rooms WHERE id=? AND expires>?`).bind(nextId,now).first<Row>();
         return view?respond(view,null,undefined,next):fail(409,'The final has expired.');
       }
       const slot=seats[place], pass=(await digest('winner:'+room+':'+token)).slice(0,32);
       const row=await db.prepare(`UPDATE race_rooms SET ${slot}_key=?1,${slot}=json_remove(${slot},'$.pending')
         WHERE id=?2 AND expires>?3 AND (${slot}_key='reserved' OR ${slot}_key=?1)
-          AND start=0 AND ${nobodyLeft} RETURNING setup,start,a,b,c,d`)
+          AND start=0 AND ${nobodyLeft} RETURNING ${fields}`)
         .bind(await digest(pass),nextId,now).first<Row>();
       return row?respond(row,slot,slot+pass,next):fail(409,'The final has already started or closed.');
     }
@@ -211,35 +226,38 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
       // tap must preserve Ready and never reset a race that has started.
       const next=(await digest('rematch:'+room)).slice(0,32);
       const pass=(await digest('round:'+room+':'+token)).slice(0,32);
-      const keys=seats.map(k => k===seat?'?6':`CASE WHEN json_extract(${k},'$.bot')=1 THEN 'bot' WHEN ${k} IS NOT NULL THEN 'reserved' END`);
-      const grid=seats.map(k => `CASE WHEN json_extract(${k},'$.bot')=1 THEN json_set(?7,'$.bot',1,'$.ready',1,'$.car',coalesce(json_extract(${k},'$.car'),json_extract(setup,'$.car'))) WHEN ${k} IS NOT NULL THEN json_set(${k===seat?'?7':'?8'},'$.car',coalesce(json_extract(${k},'$.car'),json_extract(setup,'$.car')),'$.alias',coalesce(json_extract(${k},'$.alias'),'')) END`);
-      const elapsed=(k:Seat,i:number)=>`CASE WHEN json_extract(${k},'$.bot')=1 THEN json_extract(setup,'$.metres')/${22+i*1.7} ELSE coalesce(json_extract(${k},'$.finish'),0)+coalesce(json_extract(${k},'$.penalty'),0) END`;
-      const series=seats.map((k,i)=>`coalesce(json_extract(setup,'$.series[${i}]'),0)+CASE WHEN json_extract(setup,'$.size')>${i} THEN json_extract(setup,'$.size')-${seats.map((b,j)=>b===k?'0':`(CASE WHEN ${b} IS NOT NULL AND ${elapsed(b,j)}<${elapsed(k,i)} THEN 1 ELSE 0 END)`).join('-')} ELSE 0 END`);
-      const finished=seats.map((k,i) =>
-        `(json_extract(setup,'$.size')<=${i} OR json_extract(${k},'$.finish')>0 OR (json_extract(${k},'$.bot')=1 AND (?1-start)/1000.0>=json_extract(setup,'$.metres')/${22+i*1.7}))`).join(' AND ');
-      const row=await db.prepare(`
-        INSERT INTO race_rooms (id,expires,setup,a_key,b_key,c_key,d_key,a,b,c,d)
-        SELECT ?5, min(?2,coalesce(json_extract(setup,'$.until'),?2)),
-          json_set(setup,'$.rematch',1,'$.round',coalesce(json_extract(setup,'$.round'),1)+1,'$.series',json_array(${series.join(',')})), ${keys.join(',')}, ${grid.join(',')}
-        FROM race_rooms WHERE id=?3 AND ${seat}_key=?4 AND expires>?1 AND start>0
-          AND coalesce(json_extract(setup,'$.format'),'individual') NOT IN ('knockout','final')
-          AND ${finished} AND ${nobodyLeft}
-        ON CONFLICT(id) DO UPDATE SET ${seat}_key=?6,
-          ${seat}=CASE WHEN json_extract(${seat},'$.pending') THEN json_set(?7,'$.car',coalesce(json_extract(${seat},'$.car'),json_extract(setup,'$.car')),'$.alias',coalesce(json_extract(${seat},'$.alias'),'')) ELSE ${seat} END
-          WHERE start=0 AND expires>?1 AND ${nobodyLeft}
-        RETURNING setup,start,a,b,c,d`).bind(...args,await digest(next),await digest(pass),
-          empty(now),JSON.stringify({at:now, pending:1, ready:0, left:0, z:0,x:0,v:0,penalty:0,points:0,finish:0})).first<Row>();
+      const old=await db.prepare(`SELECT ${fields} FROM race_rooms WHERE id=? AND ${column(seat,true)}=? AND expires>? AND start>0`)
+        .bind(id,args[3],now).first<Row>();
+      if(!old)return fail(409,'Race not found.');
+      const cfg=JSON.parse(old.setup);
+      if(cfg.format==='knockout'||cfg.format==='final')return fail(409,'This is a knockout.');
+      const drivers=seats.slice(0,cfg.size).map((k,i)=>player(old[k],old.start,now,cfg.car,cfg.metres,i));
+      if(drivers.some(p=>!p?.done||p.left))return fail(409,'Finish the race before rematching.');
+      const points=drivers.map((p,i)=>(cfg.series?.[i]||0)+cfg.size-drivers.filter(q=>q!.finish+q!.penalty<p!.finish+p!.penalty).length);
+      const key=await digest(pass);
+      const grid=drivers.map((p,i)=>JSON.stringify({...JSON.parse(empty(now)),car:p!.car,alias:p!.alias,paint:p!.paint??null,stripe:p!.stripe??null,...(p!.bot?{bot:1,ready:1}:seats[i]===seat?{}:{pending:1})}));
+      const keys=drivers.map((p,i)=>p!.bot?'bot':seats[i]===seat?key:'reserved');
+      for(const k of extra){const i=seats.indexOf(k);cfg[k]=grid[i]??null;cfg[k+'_key']=keys[i]??null}
+      const setup=JSON.stringify({...cfg,rematch:1,round:(cfg.round||1)+1,series:points});
+      const current=column(seat),slot=column(seat,true);
+      const replace=changeSeat(seat,`CASE WHEN json_extract(${current},'$.pending') THEN ?12 ELSE ${current} END`,'?13');
+      const row=await db.prepare(`INSERT INTO race_rooms(id,expires,setup,a_key,b_key,c_key,d_key,a,b,c,d)
+        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+        ON CONFLICT(id) DO UPDATE SET ${replace}
+        WHERE start=0 AND expires>?14 AND (${slot}='reserved' OR ${slot}=?13) AND ${nobodyLeft}
+        RETURNING ${fields}`).bind(await digest(next),Math.min(expires,cfg.until||expires),setup,
+          ...seats.slice(0,4).map((_,i)=>keys[i]??null),...seats.slice(0,4).map((_,i)=>grid[i]??null),grid[seats.indexOf(seat)],key,now).first<Row>();
       if (!row) return fail(409,'This rematch is unavailable. Start a new invite instead.');
       return respond(row,seat,seat+pass,next);
     }
     if (op==='sync') {
       if ((car!=null&&!natural(car,14)) || !natural(damage,100) || !natural(points,1_000_000) || typeof ready!=='boolean' || typeof done!=='boolean' || !bounded(z,0,25000) ||
           !bounded(x,-8,8) || !bounded(v,0,speedLimit) || !bounded(penalty,0,7200)) return invalid();
-      args.push(+ready,z,x,v,penalty,+done,points,damage,typeof car==='number'?car:-1,aliasOf(body.alias),natural(body.chat,4)?body.chat:0,natural(body.reds,1440)?body.reds:0,body.busHit===true?1:0);
+      args.push(+ready,z,x,v,penalty,+done,points,damage,typeof car==='number'?car:-1,aliasOf(body.alias),natural(body.chat,4)?body.chat:0,natural(body.reds,1440)?body.reds:0,body.busHit===true?1:0,natural(body.paint,0xffffff)?body.paint:-1,natural(body.stripe,0xffffff)?body.stripe:-1);
     }
     let row = await db.prepare(syncStatement(seat,op==='leave')).bind(...args).first<Row>();
     if (!row) return fail(404,'Race pass invalid, expired or disconnected for 60 seconds.');
-    if(op==='sync'&&row.start>0&&JSON.parse(row.setup).contact===1){row=await db.prepare(contactStatement()).bind(now,id).first<Row>()||row}
+    if(op==='sync'&&row.start>0&&JSON.parse(row.setup).contact===1){row=await contact(db,row,seat,now,id)}
     return respond(row,seat);
   } catch { return unavailable(); }
 }

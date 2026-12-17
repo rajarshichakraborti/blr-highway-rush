@@ -1,0 +1,54 @@
+/* Compact touch targets and an inline vector colour proof. */
+#modal:is([data-panel=garage57],[data-panel=deal57]){width:min(540px,94vw);max-height:91dvh}
+#modal[data-panel=garage57] #modalInner,#modal[data-panel=deal57] #modalInner{padding:clamp(13px,2.6vmin,23px)}
+.g57{--ink57:#d9e4ee;--line57:#ffffff25;line-height:1.3;font:500 15px/1.3 Body,sans-serif;min-width:0}
+.g57 button{overflow-wrap:anywhere;letter-spacing:0;touch-action:manipulation}
+.g57 button:not(.primary,.secondary){display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:0;border:1px solid var(--line57);border-radius:9px;background:#192431;color:var(--ink57);padding:7px;font:700 14px/1.2 Body,sans-serif}
+.g57 button:not(.primary,.secondary):is(:hover,:focus-visible){border-color:#c9e7ff}
+.g57 button[aria-pressed=true]:not(.primary,.secondary){color:var(--lime);background:#222d23;border-color:var(--lime)}
+.g57 button[disabled]{opacity:.7;cursor:default}
+.g57 .secondary,.g57 .primary{min-height:46px;margin-top:9px}
+.g57 .secondary{font-size:15px}
+.g57tabs,.g57row,.g57guests{display:flex;gap:6px;margin:7px 0}
+.g57tabs>*:last-child{flex-grow:1.24}
+.g57tabs>*,.g57row>*,.g57guests>*{flex:1 1 0;min-width:0}
+.g57vehicle{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;margin:14px 0 7px;text-align:center}
+.g57vehicle b{font:700 italic clamp(19px,5vw,25px)/1.1 Cond,sans-serif}
+.g57 small{display:block;color:#bac6d4;font-weight:500;font-size:12px;margin-top:3px}
+.g57vehicle button[data-cmd]{font:400 27px/1 sans-serif}
+.g57proof{position:relative;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:linear-gradient(167deg,#26374b,transparent 55%),repeating-linear-gradient(120deg,#182433 0 8px,#152333 8px 16px);padding:5px 0 3px}
+.g57proof svg{display:block;width:auto;max-width:85%;height:clamp(86px,15dvh,143px);filter:drop-shadow(0 10px 10px #0005)}
+.g57plate{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #8692a0;border-left:7px solid #30549a;color:#19232d;background:#eceee7;font:800 13px/1.05 monospace;letter-spacing:.015em;border-radius:4px;margin-bottom:4px}
+.g57pair{display:flex;gap:10px;flex-wrap:wrap}
+.g57pair .g57sw:first-child{flex:5 1 175px}
+.g57pair .g57sw:last-child{flex:4 1 140px}
+fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border:0;flex-wrap:wrap}
+.g57sw legend,.g57label{display:block;color:var(--ink57);font:700 14px/1.35 Body,sans-serif;margin:0 0 5px;text-align:left}
+.g57label{margin-top:14px}
+.g57sw legend b,.g57card strong{color:#fff}
+.g57 .g57sw button[data-cmd]{padding:4px;flex:1 0 32px;max-width:64px}
+.g57sw i{display:block;width:23px;height:23px;box-shadow:inset 0 0 0 1px #ffffff4d,inset 0 4px 9px #fff3,inset 0 -4px 10px #0002;border-radius:99px}
+.g57factory{background:linear-gradient(135deg,#bbc6d3 46%,#f1745b 46% 54%,#222e39 54%)}
+.g57row input{font:700 16px/1.2 monospace;background:#0b131d;border:1px solid var(--line57);color:#f7fbfe;flex-grow:2.3;text-transform:uppercase;border-radius:8px;padding:9px 11px}
+.g57row input:focus{border-color:var(--lime)}
+#modal .g57fine{font-size:13px;color:#b1c0d0;line-height:1.45;margin:8px 0}
+.g57note{padding:10px 12px;margin:8px 0;color:#e6ffbc;border-radius:7px;background:#293823;border:1px solid #8cdf704f;font-size:14px}
+.g57card{background:#101a26;border:1px solid var(--line57);border-radius:11px;padding:12px;margin:9px 0}
+.g57card>button{width:100%}
+.g57rows{display:grid;gap:4px}
+.g57 .g57rows button[data-cmd]{justify-content:space-between;flex-wrap:wrap;padding:10px;text-align:left}
+.g57guests{margin-bottom:15px}
+.g57guests div{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px;gap:1px}
+.g57guests div img{width:100%;height:73px;object-fit:contain}
+.g57card .g57row button{flex-direction:column}
+@media(max-width:420px){
+ .g57 .g57tabs button[data-cmd]{font-size:13px;padding:5px}
+ .g57pair{gap:0}
+ .g57 .g57sw button[data-cmd]{flex-basis:35px}
+ .g57sw{justify-content:space-between}
+ .g57 .g57card button[data-cmd]{font-size:13px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .g57proof{float:left;width:43%;margin:0 12px 7px 0}
+ .g57row,.g57label{clear:both}
+}

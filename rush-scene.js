@@ -633,7 +633,7 @@ const cityScape=(()=>{
  }
  // The renderer disposes the pooled meshes and their shared GPU resources.
  function clear(){models.clear();materials.clear()}
- return {key,make,clear,pier}
+ return {key,make,clear,pier,batch,surface}
 })();
 
 ;
@@ -653,7 +653,11 @@ const roadCars3D=(()=>{
    glass=0x1d344a,gold=0xffc021,red=0xe11d30,darkRed=0x711124,blue=0x19549c;
  const typeOf=o=>o.type||o.calling||o.car?.sprite||o.car?.id||(o.opposing&&o.w>2.4?'truck':'car');
  const widthOf=o=>o.w||o.car?.width||(typeof widths!=='undefined'&&widths[typeOf(o)])||1.86;
- function key(o){return typeOf(o)+'/'+widthOf(o)+(o.ghost?'/ghost':'')}
+ const coat=(o,k)=>o.rival&&Number.isInteger(o[k])&&o[k]>=0&&o[k]<=0xffffff?o[k]:null;
+ function key(o){
+   return typeOf(o)+'/'+widthOf(o)+(o.ghost?'/ghost':'')+(o.special?'/'+o.special:'')+
+     (o.rival?'/crew/'+coat(o,'paint')+'/'+coat(o,'stripe'):'')
+ }
  function length(o){return lengths[typeOf(o)]||4.6}
  const sides=[-1,1],tau=Math.PI*2;
  const sat=x=>Math.max(0,Math.min(1,x));
@@ -662,6 +666,8 @@ const roadCars3D=(()=>{
    const root=new T.Group(),type=typeOf(o),W=widthOf(o),L=length(o),Z=L/2;
    root.name='Road · '+type;
    const paints={p:[],c:[],i:[]},detail={p:[],c:[],i:[],uv:[]};
+   const ambulance=o.special==='ambulance',electric=o.special==='electric',tanker=o.special==='tanker';
+   const stripe=coat(o,'stripe');
    const lamps=[],motion=[],wheelRuns=[],prints=new Map();
    let atlas,pen,line=0,routeText;
    function tint(col){
@@ -880,7 +886,7 @@ const roadCars3D=(()=>{
      const jeep=type==='thar',van=type==='van',taxi=type==='cab',creta=type==='creta';
      const yellow=taxi&&!o.police&&g.route?.city==='Kolkata';
      const suv=jeep||creta||['q3','q5','q7','q7old','compass','cayenne','macan'].includes(type);
-     const c=jeep?0x33383f:creta?0xe0e2dd:van?0xa9b2b9:yellow?0xf9b914:taxi?0xeaeae5:finish[type]||0x526a7e;
+     const c=coat(o,'paint')??(ambulance?0xf4f6f6:jeep?0x33383f:creta?0xe0e2dd:van?0xa9b2b9:yellow?0xf9b914:taxi?0xeaeae5:finish[type]||0x526a7e);
      const w=W*(o.car ? .47 : .445),r=jeep?.37:suv?.344:van?.292:taxi?.294:.314;
      const roof=jeep?1.84:van?1.875:suv?1.647:taxi?1.497:1.437;
      const belt=jeep?1.165:van?1.063:suv?1.114:taxi?.977:.95;
@@ -1002,6 +1008,32 @@ const roadCars3D=(()=>{
        [roof-.025,top-.038,a+.091,b-.099,.151,jeep?steel:c],
        [roof,top-.162,a+.27,b-.267,.139,jeep?steel:c]
      ]);
+     if(stripe!==null){
+       // Rival livery rides the roof, bonnet, tail and lower doors, leaving
+       // the glass, registration and signal faces untouched.
+       for(const s of sides){
+         const x=s*.098;
+         box(stripe,x,roof+.004,(a+b)/2,.139,.007,b-a-.555);
+         const low=belt-.041,high=low+.036;
+         const pts=[[x-.068,low,nose+.235],[x+.068,low,nose+.235],[x+.068,high,front+.238],[x-.068,high,front+.238]];
+         face(stripe,pts.reverse());
+         box(stripe,s*(w-.002),sill+.164,(frontAxle+rearAxle)*.5,.012,.074,rearAxle-frontAxle-arch*2-.14);
+         panel(stripe,x,belt-.1,rear+.015,.133,.075)
+       }
+     }
+     if(ambulance){
+       box(steel,0,roof+.042,-.634,1.13,.082,.185);
+       for(const side of sides){
+         box(0xf36e22,side*w,.851,.336,.019,.123,3.03);
+         box(blue,side*w,.758,.336,.019,.036,3.03);
+         box(white,side*(base-.019),1.325,.906,.042,.537,.581);
+         box(blue,side*(base+.005),1.325,.906,.013,.402,.122);
+         box(blue,side*(base+.005),1.325,.906,.013,.122,.402)
+       }
+       sign('AMBULANCE','#ffffff','#bd2825',0,.911,rear+.021,1.163,.159);
+       sign('108','#f3fffc','#1a4b9e',0,1.467,back+.042,.514,.237);
+       box(0xf27218,0,.791,rear+.019,1.189,.045,.026)
+     }
      for(const s of sides){
        const line=(from,to,width,paint)=>{
          const x=s*(base+.006),u=s*(top+.006);
@@ -1286,6 +1318,28 @@ const roadCars3D=(()=>{
      grille(-b-.013,1.173,1.286,.522,6);plate(-b-.016,.537,'KA 01 T 1473');
      mirrors(w,2.066,-b+.274,ink,true);
      box(ink,0,.896,(front+b)/2,w*2,.267,b-front);
+     if(tanker){
+       // Stainless tank with painted hoops, filler, rear ladder and drain.
+       const tank=0x80b7d5,trim=0x13629f,sy=2.07;
+       tube(tank,[0,sy,front+.171],[0,sy,b-.125],1.064,1.064,18);
+       for(const z of [front+.31,front+1.57,b-1.55,b-.265])
+         tube(trim,[0,sy,z-.05],[0,sy,z+.05],1.081,1.081,18,false);
+       tube(ink,[0,3.069,front+.898],[0,3.221,front+.898],.29,.28,10);
+       for(const side of sides){
+         lens('head',side*.882,.999,-b-.022,.28,.146,-1);
+         box(trim,side*(w-.055),1.09,(front+b)/2,.124,.167,b-front);
+         rearStack(side*.91,.763,b-.05,.22,.38);
+         tube(steel,[.73+side*.133,1.245,b-.063],[.73+side*.133,2.92,b-.063],.026)
+       }
+       for(let j=0;j<6;j++)box(alloy,.73,1.389+j*.264,b-.06,.26,.043,.04);
+       sign('ನೀರು','#ffffff','#1165a3',-.092,2.485,b-.092,.95,.33);
+       sign('WATER','#0e4064','#f8f2dc',-.092,2.092,b-.092,1.21,.298);
+       tube(steel,[0,1.39,b-.142],[0,1.39,b-.022],.11,.093);
+       panel(ink,0,1.39,b-.014,.14,.112);
+       box(steel,0,.49,b-.031,2.238,.127,.056);
+       for(let j=-4;j<5;j++)panel(j%2?white:red,j*.247,.491,b+.002,.241,.101);
+       plate(b-.049,.787,'KA 01 T 1473');return
+     }
      box(c,0,1.619,(front+b)/2,w*2,1.312,b-front);
      shell(0x344956,[
        [2.178,w-.021,front+.027,b-.016,.103],
@@ -1331,7 +1385,7 @@ const roadCars3D=(()=>{
      plate(b+.012,.742,'KA 01 T 1473')
    }
    function rickshaw(){
-     const w=W*.458,b=Z-.044,c=0x009b59;
+     const w=W*.458,b=Z-.044,c=electric?0x1284aa:0x009b59;
      for(const s of sides)wheel(s*(w-.071),.757,.224,.145,s);
      wheel(0,-1.027,.225,.136,0,false);
      shell(c,[
@@ -1339,6 +1393,27 @@ const roadCars3D=(()=>{
        [.31,w,-1.139,b,.128,ink],[.419,w,-1.144,b,.137,c,.7,1.06],
        [.489,w,-1.113,b,.146]
      ]);
+     if(electric){
+       const seat=0x243449;
+       for(const s of sides){
+         for(const z of [-.873,.348,b-.069])tube(alloy,[s*(w-.029),.42,z],[s*(w-.029),1.706,z],.029);
+         for(const y of [.532,.707])box(steel,s*w,y,.783,.045,.036,.996);
+         box(seat,0,.591,.235+s*.454,.997,.204,.322);
+         box(seat,0,.791,.235+s*.545,.997,.496,.085);
+         rearStack(s*(w-.097),.564,b+.005,.107,.254);
+         lens('head',s*.245,.812,-1.152,.134,.105,-1)
+       }
+       shell(0x85cad2,[[.402,.446,-1.144,-.864,.13],[.958,.484,-1.062,-.804,.071],
+         [1.638,.493,-.917,-.799,.045,glass]]);
+       box(ink,0,1.66,.133,w*2,.101,2.392);box(c,0,1.734,.131,w*2+.047,.068,2.445);
+       box(steel,0,.83,b-.043,w*2,.105,.065);
+       tube(ink,[0,.864,b-.232],[0,.864,b-.061],.251,.251,12);
+       tube(alloy,[0,.864,b-.061],[0,.864,b-.034],.156,.156,11);
+       sign('E • RICKSHAW','#d8ff8b','#114b54',0,1.516,b-.035,1.05,.17);
+       sign('DL 1ER 2841','#ffffff','#18865d',0,.47,b+.004,.43,.109);
+       pod(0xb26f3b,0,1.087,-.523,.344,.482,.283,.092);
+       pod(ink,0,1.389,-.529,.206,.259,.23,.068);return
+     }
      shell(c,[[.445,w,.236,b,.109],[.828,w,.244,b,.122],[.887,w+.018,.256,b,.125,ink]]);
      shell(gold,[[.89,w,.464,b,.116],[1.479,w,.484,b,.124,gold,.8,1.1],[1.545,w-.024,.5,b-.019,.122]]);
      shell(c,[[.429,.477,-1.243,-.813,.186],[.938,.506,-1.135,-.813,.154],
@@ -1452,6 +1527,10 @@ const roadCars3D=(()=>{
        };
        if(cycle)animate(paints,.878,.084,s*2,leg);else leg()
      }
+     if(o.special==='courier'){
+       box(ink,.319,1.192,-.413,.104,.176,.046);
+       lens('phone',.319,1.194,-.388,.087,.148)
+     }
      if(bag){
        const trim=type==='blinkit'?0x15713b:type==='zepto'?0xff5fa5:white;
        pod(c,0,1.119,.417,.562,.552,.456,.048);
@@ -1504,7 +1583,7 @@ const roadCars3D=(()=>{
      const taxi=type==='cab',jeep=type==='thar',van=type==='van',bus=type==='bus',school=type==='school',truck=type==='truck',auto=type==='auto';
      const large=bus||school||truck,suv=jeep||['creta','q3','q5','q7','q7old','compass','cayenne','macan'].includes(type);
      const slim=Z<1.18,kol=g.route?.city==='Kolkata',del=g.route?.city==='Delhi';
-     const paint=school?0xe7b433:truck?0xcb4e22:bus?(kol?0x245d92:del?0xce3128:blue):
+     const paint=tanker?0x80b7d5:ambulance?white:electric?0x1284aa:school?0xe7b433:truck?0xcb4e22:bus?(kol?0x245d92:del?0xce3128:blue):
        auto?0x009b59:jeep?0x33383f:type==='creta'?0xe0e2dd:van?0xa9b2b9:taxi?(kol?0xf9b914:0xeaeae5):finish[type]||0x526a7e;
      const w=W*(large?.462:auto?.458:.45),r=large?.45:auto?.223:jeep?.37:suv?.344:van||taxi?.293:.314;
      const top=school?3.07:truck?3.32:bus?3.13:auto?1.79:jeep?1.84:van?1.875:suv?1.647:taxi?1.497:1.437;
@@ -1555,6 +1634,13 @@ const roadCars3D=(()=>{
      case 'bike':case 'ebike':case 'scooter':case 'cycle':
      case 'swiggy':case 'zomato':case 'zepto':case 'blinkit':rider();break;
      default:passenger()
+   }
+   if(ambulance){
+     for(const side of sides){
+       const x=side*.258;
+       box(ink,x,1.99,-.634,.497,.16,.195);
+       for(const n of sides)lens(side<0?'blue':'beacon',x,1.995,-.634+n*.102,.477,.127,n)
+     }
    }
    // Shallow paint chips expose primer along a struck corner. Bake this
    // small tail of the same index buffer once, then reveal it on impact.
@@ -1694,21 +1780,28 @@ const roadCars3D=(()=>{
        let turn=0;
        if(Math.floor(now*3)%2===0){
          const b=o.boarding,m=o.pullOut||o.merge;
-         if(b&&b.q-o.q<42)turn=b.left<.65?1:-1;
+         if(o.yielding)turn=Math.sign(o.yielding.target-o.yielding.home)*(o.yielding.elapsed>(o.yielding.hold||2.2)?-1:1);
+         else if(o.overtake)turn=Math.sign(o.overtake.to-o.overtake.from);
+         else if(b&&b.q-o.q<42)turn=b.left<.65?1:-1;
          else if(o.autoMove?.to!=null&&!o.autoMove.done)turn=Math.sign(o.autoMove.to-o.autoMove.from);
          else if(m&&m.elapsed>0)turn=Math.sign(((m.home!=null&&m.elapsed>m.seconds+m.hold)?m.home:m.to)-o.x)
        }
-       const state=(stop?1:0)+(night?2:0)+(turn+1)*4+(o.damage?.rear>48?12:0);
+       const clock=g.trafficFlow?.time??now;
+       const hazard=(o.incidentUntil>clock||o.cautionUntil>clock)&&Math.floor(clock*3)%2===0;
+       const flash=o.flashUntil>clock,beacon=ambulance&&Math.floor(clock*5)%2===0,phone=o.special==='courier'&&o.boarding&&speed<.2;
+       const state=(stop?1:0)+(night?2:0)+(turn+1)*4+(o.damage?.rear>48?12:0)+
+         (hazard?32:0)+(flash?64:0)+(beacon?128:0)+(phone?256:0);
        if(lastLights!==state){
          lastLights=state;
          const attr=detail.geo.attributes.color;
          for(const lamp of lamps){
            const r=lamp.role;
            const broken=o.damage?.rear>48&&detail.geo.attributes.position.array[lamp.from]>.12;
-           const col=r==='head'?(night?0xfffcdd:0xd3d9dc):
+           const col=r==='blue'?(beacon?0x5bc7ff:0x112847):r==='beacon'?(beacon?0x470d17:0xff394a):
+             r==='phone'?(phone?0x7cfff6:0x20252d):r==='head'?(flash?0xffffff:night?0xfffcdd:0xd3d9dc):
              broken?0x3a1b25:r==='red'?(stop?0xff3025:night?0xef1525:0x961325):
              r==='stop'?(stop?0xff9884:night?0xff3538:0xd81e28):
-             turn===(r==='left'?-1:1)?0xffc131:0x82402b;
+             hazard||turn===(r==='left'?-1:1)?0xffc131:0x82402b;
            const c=tint(col);
            for(let j=lamp.from;j<lamp.from+12;j+=3)c.toArray(attr.array,j)
          }
@@ -1886,7 +1979,7 @@ const rushRoad=(()=>{
  // two-metre grid so an uphill section cannot cut through the light.
  // Each beam is clipped against the shoulder before UV interpolation.
  function lowBeams(T,g,scene){
-  if(!g.night&&!prefs.rain)return null;
+  if(!g.night&&!prefs.rain&&!g.tunnel56)return null;
   const steps=24,geo=new T.BufferGeometry(),index=[];
   function attr(size){return new T.BufferAttribute(new Float32Array((steps+1)*4*size),size).setUsage(T.DynamicDrawUsage)}
   const position=attr(3),uv=attr(2),rgba=attr(4);
@@ -1908,6 +2001,10 @@ const rushRoad=(()=>{
    toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const mesh=new T.Mesh(geo,material);mesh.name='Road low beams';mesh.frustumCulled=false;scene.add(mesh);
   return (g,pos,aim,left,right)=>{
+    const cover=g.tunnel56||0;
+    mesh.visible=!!(g.night||prefs.rain||cover);
+    if(!mesh.visible)return;
+    material.opacity=(g.night?.158:prefs.rain?.066:0)*(1-cover)+.285*cover;
     const start=Math.floor(g.dist/2)*2,half=(g.car?.width||1.8)*.345;
     for(let i=0;i<=steps;i++){
       const z=start+i*2,p=pos(z),d=Math.max(0,z-g.dist),w=1.13+d*.312;
@@ -1998,6 +2095,20 @@ const rushRoad=(()=>{
      xyz.needsUpdate=true
    }
  }
+ // Conform the tunnel to the points where the cut reaches full depth.
+ // Open ramps remain visible, with a gradual exposure and beam transition.
+ const tunnelLength=f=>Math.min(36,Math.max(4,(f.to-f.from)*.103));
+ function cover(g){
+   for(const f of g.path?.features||[]){
+     if(f.kind!=='underpass')continue;
+     const distance=Math.abs(g.dist-f.mid)-tunnelLength(f);
+     if(distance>=11)continue;
+     g.tunnelOrigin56=f.mid;
+     const x=Math.min(1,(11-distance)/15);
+     return x*x*(3-2*x)
+   }
+   return 0
+ }
  function build(T,g,scene){
   const R=g.half,n=160,span=2;
   const road=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array((n+1)*6),3).setUsage(T.DynamicDrawUsage);
@@ -2026,6 +2137,7 @@ const rushRoad=(()=>{
     if(!c){
       c=new T.Color().setHex(color);
       if(color===0xffe8ab||color===0xffefbf)c.multiplyScalar(g.night?3.6:prefs.rain?1.85:1.18);
+      if(color===0xffd385||color===0xc3efff)c.multiplyScalar(g.night?7:4);
       swatches.set(color,c)
     }
     return c
@@ -2054,8 +2166,16 @@ const rushRoad=(()=>{
     batch.setMatrixAt(batch.count,dummy.matrix);
     batch.setColorAt(batch.count++,coat(color))
   }
-  const illuminate=lowBeams(T,g,scene),pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
+  const pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
+  let illuminate=lowBeams(T,g,scene);
+  const lights=scene.children.filter(light=>light.isDirectionalLight||light.isHemisphereLight)
+    .map(light=>({light,base:light.intensity}));
   function update(g,pos,far,aim=0,left=1,right=1){
+   g.tunnel56=cover(g);
+   for(const {light,base} of lights){
+     light.intensity=base*(1-(light.isDirectionalLight?.84:.22)*g.tunnel56)
+   }
+   if(!illuminate&&g.tunnel56)illuminate=lowBeams(T,g,scene);
    illuminate?.(g,pos,aim,left,right);pools(g,pos,far);jump?.(g,pos,far);
    const current=pos.basis,photo=!!g.photo?.gl,cell=Math.floor(g.dist/8)*8;
    // Reuse one 8 m window. At 100 km/h this is about 17 display frames
@@ -2205,7 +2325,34 @@ const rushRoad=(()=>{
        }
      }
      for(const y of [12,H-1])block(bridge,p,0,y,0,R*2+1.38,1.1,1.21,0xd1cbc3)
-    }else if(['crossing','underpass','interchange'].includes(f.kind)){
+    }else if(f.kind==='underpass'){
+     // Sheared slabs follow the sampled road even on a curve. Bands,
+     // reflectors and luminaires use the same bridge instance buffer.
+     const half=tunnelLength(f),opening=5.54,units=Math.ceil(half/4);
+     const from=f.mid-half,to=f.mid+half;
+     for(let k=-units;k<units;k++){
+       const z=Math.max(from,f.mid+k*4),end=Math.min(to,f.mid+(k+1)*4);
+       if(z>endView+4||end<start-4)continue;
+       const a=pos(z),b=pos(end);
+       beam(bridge,a,b,0,[2*R+1.42,.54],opening+.27,0x484e59);
+       for(const s of [-1,1]){
+         beam(bridge,a,b,s*(R+.24),[.46,opening],opening*.5,0x788189);
+         beam(bridge,a,b,s*(R-.028),[.08,.29],1.265,k%2?0x164555:0x25738a);
+         if(k%2===0){
+           block(bridge,a,s*R*.58,opening-.065,0,.27,.12,1.97,0xc3efff);
+           block(bridge,a,s*(R-.09),.52,0,.07,.18,.35,0xffd385);
+           block(bridge,a,s*(R-.06),3.47,0,.14,3.91,.23,0x47515c)
+         }
+       }
+       if(k%2===0)block(bridge,a,0,opening-.038,0,R*2,.067,.26,0x8f9ca6)
+     }
+     for(const z of [from,to]){
+       const lip=pos(z);
+       block(bridge,lip,0,opening+.44,0,R*2+2.26,1.02,.66,0x999280);
+       block(bridge,lip,0,opening-.044,0,R*2+.19,.125,.79,0xffd385);
+       for(const s of [-1,1])block(bridge,lip,s*(R+.44),opening*.5,0,.88,opening,.72,0x887d6b)
+     }
+    }else if(['crossing','interchange'].includes(f.kind)){
      block(bridge,p,0,6.67,-2.7,2*R+49,1.58,9,0x8c8882);
      for(const sign of [-1,1])block(bridge,p,sign*(R+2.1),2.9,-2.1,1.5,6.33,2.1,0x9c9991)
     }
@@ -2223,7 +2370,7 @@ const rushRoad=(()=>{
   }
   return {update}
  }
- return {local,build}
+ return {local,build,cover}
 })();
 
 ;
@@ -2389,7 +2536,7 @@ const roadWorld=(()=>{
   const player=garage.player.build(T,g.car,artReady?g.sprite:null);scene.add(player.root);
   if(typeof driverProfile!=='undefined')driverProfile.model(player.root);
   player.root.userData.carLook=look;player.root.userData.carId=g.car.id;
-  const road=rushRoad.build(T,g,scene);
+  const road=g.roam?null:rushRoad.build(T,g,scene);
   const banks=new Map(),pictures=new Map(),tiles=new Map(),tags=[];
   let tick=0;
   const plane=new T.PlaneGeometry(1,1),surface=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -2555,6 +2702,7 @@ const roadWorld=(()=>{
      tags.push({o,p,width,height:kind==='thar'||kind==='creta'?2.04:1.7});
     return
    }
+   if(typeof local54!=='undefined'&&local54.reserve(g,o))return;
    const key=cityScape.key(o,g);
    const base=pos(o.z,o.x||0,o.rise||0,!o.road);
    if(key){
@@ -2646,7 +2794,7 @@ const roadWorld=(()=>{
     const height=(cabin?(g.car.weight>=1950?1.65:ride?1.25:1.38)+(motion?.heave||0):portrait?clamp(1.405/aspect,2.48,4.9):2.32)+feel.heave;
     const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon);
     const camX=(cabin?g.x+.29-(motion?.roll||0)*.48:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92)+feel.pan;
-    const {pos,slope,dir}=rushRoad.local(g,yaw*(cabin?.61:.13));
+    const {pos,slope,dir}=g.roam?roam58.local(g):rushRoad.local(g,yaw*(cabin?.61:.13));
     // Route heading and distance, rather than elapsed time, keep reflections
     // anchored during pause, photo orbit and rewind.
     scene.environmentRotation.y=dir*.85+Math.sin(g.dist*.048)*.21+Math.sin(g.dist*.107)*.07;
@@ -2689,15 +2837,22 @@ const roadWorld=(()=>{
     const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
     player.root.visible=!cabin;
     player.root.position.set(g.x,.009+lift,0);player.root.rotation.set(p.slope+rampPitch,-aim,0,'YXZ');
+    const items=g.roam?[]:visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
+    if(typeof cinema56!=='undefined')cinema56.draw(T,g,get,pos,items,dt,camera,reduced);
     player.update(g,dt,camera);
     const left=player.frontLevels?.[0]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1);
     const right=player.frontLevels?.[1]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1);
-    road.update(g,pos,far,aim,left,right);
-    const items=visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
+    if(road)road.update(g,pos,far,aim,left,right);
+
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const m of planting.values())m.count=0;
     for(const o of items)props(o,pos,dt,far);
+    if(g.roam)district58.draw(T,g,get,board,shadowAt,far,dt);
+    else{
+      if(typeof local54!=='undefined')local54.draw(T,g,get,pos,far);
+      if(typeof events60!=='undefined')events60.draw(T,g,get,pos,far)
+    }
     for(const m of planting.values()){
       m.visible=m.count>0;
       if(m.visible){

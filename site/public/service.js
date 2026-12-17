@@ -61,11 +61,16 @@ const repairService=(()=>{
  }
  function power(g){return g.service?.duration?0:1}
  function tone(hz){if(typeof sound!=='undefined')sound.tick(hz,.14,'sine',.13,hz*1.19)}
+ // Recovery trucks keep their own fixed dispatch charge and duration.
+ function bill(g,amount,tow=false){
+   const fee=career.repairCost(amount);
+   return tow?fee+900:Math.ceil(fee*(g.kit57?.crew?.rate||1))
+ }
  function begin(g){
   const f=g.service;
   if(!damaged(g)){f.queued=false;return}
   f.repairing=true;f.repaired=0;
-  f.duration=2.15+Math.min(3.9,damaged(g)*.045);f.elapsed=0;
+  f.duration=(2.15+Math.min(3.9,damaged(g)*.045))*(g.kit57?.crew?.time||1);f.elapsed=0;
   f.next++;f.stops++;f.queued=false;g.v=0;g.brake=true;g.boost=false;tone(520)
  }
  function use(){
@@ -83,7 +88,7 @@ const repairService=(()=>{
       f.duration=0;f.elapsed=0;f.notice=2.25;
       if(f.repairing&&typeof collisionDamage!=='undefined'){
         f.repaired=collisionDamage.repair(g);
-        f.paid=g.mission&&typeof career!=='undefined'?career.charge(career.repairCost(f.repaired)+(f.towing?900:0)):0;
+        f.paid=g.mission&&typeof career!=='undefined'?career.charge(bill(g,f.repaired,f.towing)):0;
         if(g.motorState){g.motorState.heat=0;g.motorState.hot=false}
         if(f.repaired&&typeof message==='function')message('Repaired · '+(f.paid?'₹'+f.paid+' paid':'ready to drive'),'bonus',1.8)
       }
@@ -119,8 +124,8 @@ const repairService=(()=>{
   if(!ui)mount();
   const d=gap(g),key=f.duration?'repair':f.queued?'queue':f.notice?'ready':'available';
   const can=key==='available';
-  const title=key==='repair'?(f.towing?'Recovery truck':'Repairing'):key==='queue'?'Service stop':key==='ready'?'Car repaired':'Repair available';
-  const hint=key==='repair'?Math.ceil(f.duration-f.elapsed)+' s remaining':key==='queue'?'Stop in '+distance(d-BAY):key==='ready'?(f.paid?'₹'+f.paid+' paid':'Ready to drive'):(g.mission&&typeof career!=='undefined'?career.money(career.repairCost(damaged(g)))+' game credits · ':'')+distance(d)+' ahead';
+  const title=key==='repair'?(f.towing?'Recovery truck':'Repairing'):key==='queue'?'Service stop':key==='ready'?'Car repaired':g.kit57?.crew?.name||'Repair available';
+  const hint=key==='repair'?Math.ceil(f.duration-f.elapsed)+' s remaining':key==='queue'?'Stop in '+distance(d-BAY):key==='ready'?(f.paid?'₹'+f.paid+' paid':'Ready to drive'):(g.mission&&typeof career!=='undefined'?career.money(bill(g,damaged(g)))+' game credits · ':'')+distance(d)+' ahead';
   const stamp=title+'|'+hint+'|'+key;
   if(ui.stamp===stamp&&!ui.button.hidden)return;
   ui.stamp=stamp;ui.button.hidden=false;

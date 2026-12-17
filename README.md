@@ -1,8 +1,14 @@
 # Highway Rush · Rush 2.0
 
-**v53** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
+**v60** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories + 11 city runs
 
 [Play now](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Live race](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [City Cup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cup) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league) · [Changelog](CHANGELOG.md)
+
+[Free roam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=roam) · [Workshop](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=workshop) · [My crew](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=crew) · [This week](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly)
+
+**Free roam** opens three fictional districts inspired by Cooke Town, Salt Lake and South Delhi. Use W to drive, A and D to steer and S to brake. Tap the map or press Tab to choose a stop. Slow below 7 km/h and tap R on screen or press U to engage reverse. Use the accelerator to back up. Stop inside a marked bay to check in. The workshop and pump repair damage. Use Pause to turn around or save and exit.
+
+**Workshop** changes your car's look. Story adds tuning, work orders and used-car negotiations for in-game credits. **My crew** supports live rooms for 2–8 drivers, individual records and voluntary ghost sharing. **This week** features three of eleven playable runs, including [Pujo Night Out](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=pujo) and [Friday Office Escape](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=escape).
 
 [Drive with the FPS meter](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fps=1) · In Drive settings, select **Frame rate → Show average FPS** or press F3. Pause after a run to see elapsed driving time, the average and the 95th percentile frame time. For a useful comparison, drive the same route, car, weather and view for at least 60 seconds on the same device. The renderer targets 58.2 FPS and adjusts 3D resolution automatically. Browser callbacks measure cadence and cannot confirm physical display presentation.
 

@@ -5,14 +5,14 @@ let now=1800000000000;
 const {inBudget,readObject}=Function('clock','module',code+';return module.exports')(()=>now,{});
 const req=(ip='192.0.2.3')=>new Request('https://example.test/api/room',{headers:{'CF-Connecting-IP':ip}});
 (async()=>{
- // 4 drivers, one shared IP, polling each ~280ms: about 72 calls in 5s.
- for(let i=0;i<100;i++){assert.equal(await inBudget(req(),'api'),true);assert.equal(await inBudget(req(),'roomIngress'),true);assert.equal(await inBudget(req(),'updates'),true)}
- for(let i=100;i<320;i++)assert.equal(await inBudget(req(),'updates'),true);
+ // 8 drivers, one shared IP, polling each ~280ms: about 144 calls in 5s.
+ for(let i=0;i<185;i++){assert.equal(await inBudget(req(),'api'),true);assert.equal(await inBudget(req(),'roomIngress'),true);assert.equal(await inBudget(req(),'updates'),true)}
+ for(let i=185;i<320;i++)assert.equal(await inBudget(req(),'updates'),true);
  assert.equal(await inBudget(req(),'updates'),false);assert.equal(await inBudget(req('192.0.2.4'),'updates'),true);
  now+=5001;assert.equal(await inBudget(req(),'updates'),true);
  for(let i=0;i<4;i++)assert.equal(await inBudget(req(),'directions'),true);assert.equal(await inBudget(req(),'directions'),false);
  now+=60000;assert.equal(await inBudget(req(),'directions'),true);
  assert.equal(await readObject(new Request('https://example.test',{method:'POST',body:'x'.repeat(2050)}),2048),null);
  assert.deepEqual(await readObject(new Request('https://example.test',{method:'POST',body:'{"op":"watch"}'}),2048),{op:'watch'});
- console.log('PASS four-player shared IP polling, burst ceilings, isolated budgets, other IP access, resets and bounded request bodies');
+ console.log('PASS eight-player shared IP polling, burst ceilings, isolated budgets, other IP access, resets and bounded request bodies');
 })().catch(e=>{console.error(e);process.exitCode=1})

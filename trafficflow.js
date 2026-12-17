@@ -94,7 +94,9 @@ function streetDriver(t,city){
  const delay=(rider?.08:auto?.19:heavy?.37:.21)+style*.15;
  const headway=(rider?.62:heavy?1.26:auto?.84:.94)+style*.14;
  const speedCap=auto?15.2:rider?21.5:bus?city==='Bengaluru'?22:20:Infinity;
- return {pace,launch,delay,headway,speedCap,waiting:0}
+ const patience=1.85+4.9*(.5+.5*Math.sin(t.phase*4.9+.39));
+ const aggression=clamp(.66*style+.34*Math.cos(t.phase*2.78)**2,0,1);
+ return {pace,launch,delay,headway,speedCap,waiting:0,patience,aggression,held:0}
 }
 
 // As the bay approaches, signal first and ease toward the left kerb. The
@@ -220,10 +222,119 @@ function cityPace(g,t,desired){
  return desired
 }
 
+// A few special vehicles replace ordinary through traffic. They inherit
+// the same slot and lane, so no extra cars or RNG draws enter the grid.
+function cityFleet(g,vehicles,packet,road,traffic){
+ const f=g.trafficFlow,r=g.route;
+ const through=t=>!t.merge&&!t.pullOut&&!t.boarding&&!t.rowdy&&!t.duelling&&!t.special&&t.type!=='school';
+ if(packet>0&&packet%7===2){
+   const unit=vehicles.find(through);
+   if(unit){unit.type='van';unit.special='ambulance'}
+ }
+ if(f.region==='Bengaluru'&&packet%6===3){
+   const tanker=vehicles.find(t=>through(t)&&t.type!=='bus');
+   if(tanker){tanker.type='truck';tanker.special='tanker'}
+ }
+ // A rider eases up to an address and checks the next delivery at rest.
+ // Keep shoulders clear at bridges, signals and active work sites.
+ if(!vehicles.some(t=>t.boarding)&&packet%3===1){
+   const courier=vehicles.find(t=>through(t)&&t.x<0&&widths[t.type]<1)||
+     vehicles.find(t=>through(t)&&t.x<0&&t.type==='cab');
+   if(courier){
+     const q=courier.q+59,z=road.world(q);
+     if(z<r.length-75&&!r.marks.some(m=>Math.abs(m-z)<65)&&
+        !g.path?.features?.some(a=>z>a.from-35&&z<a.to+28)&&
+        !g.works?.some(w=>z>w.start-46&&z<w.end+55)&&
+        !g.streetZones.some(s=>Math.abs(s.z-z)<46)){
+       if(widths[courier.type]>1||courier.type==='bike')courier.type=packet%2?'swiggy':'zomato';
+       courier.special='courier';courier.boarding={q,left:2.1+traffic*.85}
+     }
+   }
+ }
+ for(const t of vehicles){
+   if(t.type==='auto'){
+     if(f.region==='Delhi')t.special='electric';
+     if(t.boarding){t.boarding.fare=true;t.boarding.left+=.78+1.3*Math.abs(Math.sin(t.phase))}
+   }
+ }
+ if(f.region==='Bengaluru'){
+   const first=vehicles.find(t=>t.type==='bus'&&t.pullOut);
+   if(first&&vehicles.some(t=>t!==first&&t.type==='bus'))first.duelling=true
+ }
+}
+
+// Dispatch sound in simulation time. Per-driver patience changes when an
+// impatient driver asks for space. A city-wide cooldown stops horn storms.
+function citySignals(g,t,dt){
+ const f=g.trafficFlow,d=t.driver,gap=t.z-g.dist;
+ if(!dt||!d||Math.abs(gap)>86||t.hit)return;
+ if(t.special==='ambulance'){
+   if(!(t.sirenAt>f.time)){
+     const high=t.highTone=!t.highTone;
+     t.sirenAt=f.time+.55;t.flashUntil=f.time+.23;
+     if(typeof sound!=='undefined'&&sound.enabled&&sound.ctx)
+       sound.tick(high?732:492,.54,'triangle',.09*clamp(1-Math.abs(gap)/98,.12,1),high?503:732);
+     if(!t.announced&&Math.abs(gap)<62&&typeof message==='function'&&!(g.message>0)){
+       t.announced=true;message(gap<0?'Ambulance behind · give way':'Ambulance · leave space','hit',1.3)
+     }
+   }
+   return
+ }
+ if(t.boarding||t.rearSUV||t.pullOut||t.rowdy||t.yielding)return;
+ const tail=gap<-7&&gap>-35&&Math.abs(t.x-g.x)<1.54&&g.v/3.6<t.speed+.8;
+ d.held=tail||t.speed<1?d.held+dt:Math.max(0,d.held-3*dt);
+ if(d.held<d.patience*(tail?.48:1)||d.aggression<.3||
+    d.nextCall>f.time||f.nextCall>f.time||Math.abs(gap)>40)return;
+ d.held=0;f.nextCall=f.time+3.6;d.nextCall=f.time+10;
+ t.flashUntil=f.time+.24;t.hornUntil=f.time+.47;
+ if(typeof sound!=='undefined'&&sound.enabled&&sound.ctx){
+   const hz=t.type==='bus'||t.type==='truck'?259:t.type==='auto'?472:365;
+   sound.tick(hz,.11+d.aggression*.14,'triangle',.093,hz*.99)
+ }
+}
+
+// Keep the emergency vehicle in the ordered queue. Drivers ahead signal,
+// make lateral room and accelerate into the gap if road conditions allow.
+// They never run a red, change lanes blindly or ignore a bumper limit.
+function emergencyLane(g,t,unit,lights){
+ const gap=t.z-unit.z;
+ if(t===unit||t.hit||t.boarding||t.special==='ambulance'||t.yielding||t.deflect||
+    t.returnLane!==undefined||t.pullOut||t.merge||t.rowdy||t.autoMove||t.filterMove||
+    gap<8||gap>62||t.z-g.dist<12||Math.abs(t.x-unit.x)>2.45||
+    lights.some(l=>l.z>=t.z&&l.z-t.z<32))return;
+ if(t.clearUntil>g.trafficFlow.time)return;
+ const edge=(g.route.lanes-1)*1.825,centre=Math.round((t.x+edge)/3.65)*3.65-edge;
+ const side=Math.sign(t.x-unit.x)||Math.sign(t.x)||-1;
+ const target=centre+side*Math.min(.83,1.825-widths[t.type]*.5-.18);
+ if(side*(target-t.x)<.18||!yieldClear(g,t,target)||!mergeCorridor(g,t,target,1.3))return;
+ t.yielding={home:t.x,target,elapsed:0,delay:.32,hold:3.8};
+ t.clearUntil=g.trafficFlow.time+6.3
+}
+
+// Some left-edge riders are finishing a job before they merge. Schedule
+// the stop once the driver can watch the approach and the whole departure.
+function pickupAhead(g,t){
+ const f=g.trafficFlow,gap=t.z-g.dist;
+ if(!t.merge||t.merge.elapsed||t.packet<=0||t.x>=0||t.pickupChecked||
+    t.hit||t.boarding||g.v>115||gap>102||gap<74||f.nextPickup>f.time)return;
+ t.pickupChecked=true;
+ const q=t.q+Math.max(21,t.v*t.v/8+6),z=f.road.world(q);
+ if(z>g.route.length-98||g.route.marks.some(m=>Math.abs(z-m)<56)||
+    g.path?.features?.some(a=>z>a.from-28&&z<a.to+31)||
+    g.works?.some(w=>z>w.start-55&&z<w.end+47)||
+    g.streetZones.some(s=>Math.abs(s.z-z)<39)||
+    g.traffic.some(b=>b.boarding&&Math.abs(b.boarding.q-q)<65))return;
+ const fare=t.type==='auto';
+ t.boarding={q,left:(fare?2.62:1.89)+.81*Math.abs(Math.sin(t.phase)),fare};
+ if(!fare)t.special='courier';
+ f.nextPickup=f.time+11
+}
+
 function prepareTraffic(g,density='normal'){
   g.traffic=[];g.streetZones=[];
   g.trafficFlow=null;
   if(density==='empty')return;
+  if(g.roam&&density==='normal'&&g.roam.light) density='light';
   const r=g.route, lanes=r.lanes;
   const live=density==='live',light=density==='light';
   // Keep the replay, network, jam, and mission clocks on their original grids.
@@ -378,6 +489,7 @@ function prepareTraffic(g,density='normal'){
           auto.boarding={q,left:1.18+.6*traffic}
       }
     }
+    if(street&&f.casual&&!back&&packet>=0)cityFleet(g,vehicles,packet,road,traffic);
     if(street)for(const t of vehicles)t.driver=streetDriver(t,region);
     return vehicles
   };
@@ -456,6 +568,10 @@ function moveTraffic(g,dt){
       if(light&&light.color!=='green')lights.push(light);
     }
   }
+  const local=f.street&&f.casual;
+  const priority=local&&list.find(t=>t.special==='ambulance'&&!t.hit&&Math.abs(t.z-g.dist)<104);
+  // A walker released between queued cars keeps the gap until clear.
+  const crossing=local&&g.streetUsers?.find(u=>u.queued);
   for(let i=list.length-1;i>=0;i--){
     const t=list[i],lead=list[i+1];
     t.prevX=t.x;t.prevZ=t.z;
@@ -503,7 +619,32 @@ function moveTraffic(g,dt){
     }
     if(f.casual){
       if(t.rearSUV)rearPass(g,t,dt,lights);
-      if(t.driver)desired=cityPace(g,t,desired);
+      if(t.driver){
+        desired=cityPace(g,t,desired);
+        if(local){
+          if(t.merge&&dt)pickupAhead(g,t);
+          citySignals(g,t,dt);
+          if(priority&&dt>0)emergencyLane(g,t,priority,lights);
+          const d=t.driver;
+          if(t.special==='ambulance')desired*=1.22;
+          if(t.clearUntil>f.time)desired=Math.min(d.speedCap,desired*1.09);
+          if(t.special==='electric')desired=Math.min(desired,10);
+          // A struck vehicle lifts off and flashes hazards while the
+          // queue solver propagates braking back through the following pack.
+          if(t.incidentUntil>f.time){
+            // Let the struck vehicle clear a still-coupled front bumper
+            // before braking. Otherwise it rebounds into the same driver
+            // and charges a second hit for one collision.
+            const trapped=t.z>=g.dist&&t.z-g.dist<trafficRange(t.type)+1.5&&
+              Math.abs(t.x-g.x)<(widths[t.type]+g.car.width)*.5+.16;
+            if(!trapped)desired=Math.min(desired,2.8)
+          }
+          if(lead?.incidentUntil>f.time&&lead.z-t.z<38){
+            desired=Math.min(desired,lead.v+Math.max(0,lead.z-t.z-16)*.46);
+            t.cautionUntil=lead.incidentUntil
+          }
+        }
+      }
       if(t.type==='truck'){
         const y=g.path?.y,i=Math.floor(t.z);
         const slope=y&&i>=0&&i+16<y.length?(y[i+16]-y[i])/16:0;
@@ -547,17 +688,27 @@ function moveTraffic(g,dt){
       }
       break;
     }
+    if(crossing&&crossing.z>t.z){
+      const stop=road.coordinate(crossing.z-trafficRange(t.type)-.45);
+      if(stop<limit){limit=Math.max(t.q,stop);brakes=0}
+    }
     // Use the light/leader solver for braking. Followers see the bus slow
     // down on the same tick. Dwell starts on arrival, not in an upstream jam.
     const b=t.boarding;
     if(b){
-      if(t.hit||!['bus','cab','auto'].includes(t.type)||t.x>=0)t.boarding=null;
+      if(t.hit||(!['bus','cab','auto'].includes(t.type)&&t.special!=='courier')||t.x>=0)t.boarding=null;
       else if(b.q<=limit){
         if(t.driver)pullToKerb(g,t,b,dt);
-        if(b.q-t.q<.02&&t.v<.2)b.left=Math.max(0,b.left-dt);
+        if(b.q-t.q<.02&&t.v<.2){
+          b.left=Math.max(0,b.left-dt);
+          if(!b.announced&&local&&(b.fare||t.special==='courier')&&
+             t.z-g.dist>5&&t.z-g.dist<46&&typeof message==='function'&&!(g.message>0)){
+            b.announced=true;message(b.fare?'Auto · agreeing a fare':'Delivery rider · checking address','bonus',1)
+          }
+        }
         if(b.left>0){limit=b.q;brakes=0}
         else {
-          if(b.home!=null)t.returnLane=b.home;
+          if(b.home!=null&&!t.merge)t.returnLane=b.home;
           if(t.driver&&f.casual){
             t.departUntil=f.time+2.7;
             if(t.type==='bus'&&f.region==='Bengaluru'&&Math.abs(t.z-g.dist)<72){
@@ -594,7 +745,7 @@ function moveTraffic(g,dt){
     if(t.hit)finishInterruptedMerge(g,t,lights);
     if(t.type==='bus'||t.merge)trafficSoundCue(g,t);
 
-    if(t.merge)mergeFromKerb(g,t,dt);
+    if(t.merge&&!t.boarding)mergeFromKerb(g,t,dt);
     if(t.pullOut){
       busPullOut(g,t,dt);
       if(!g.daily&&t.pullOut?.elapsed>0&&t.z-g.dist<65&&!t.hit){
@@ -706,6 +857,7 @@ function resolveTrafficContact(g,t,dt,prev,gap,dx,width,range){
 // cosmetic only. No RNG draws, changes to positions or replay clock events.
 function trafficIntent(g,t){
  if(!t.hit&&g.trafficFlow?.casual){
+   if(t.yielding)return {dir:Math.sign(t.yielding.target-t.yielding.home)*(t.yielding.elapsed>(t.yielding.hold||2.2)?-1:1),check:1,until:0};
    if(t.overtake)return {dir:Math.sign(t.overtake.to-t.overtake.from),check:1,until:.48-t.overtake.elapsed};
    if(t.departUntil>g.trafficFlow.time)return {dir:1,check:1,until:0};
    if(t.boarding&&t.boarding.q-t.q<40)return {dir:t.boarding.left<.65?1:-1,check:1,until:0}
@@ -781,7 +933,7 @@ function rowdyCanMove(g,t,dest,lights,recovering=false){
 // Two-wheelers bias toward an available lane edge in slow city traffic.
 // Their longitudinal leader solver remains unchanged.
 function bikeFilter(g,t,dt,lights){
- if(dt<=0||t.hit||t.merge||t.pullOut||t.yielding||t.deflect)return;
+ if(dt<=0||t.hit||t.merge||t.pullOut||t.yielding||t.deflect||t.boarding)return;
  if(!t.driver&&!(g.route.urban||g.route.theme==='local'))return;
  const gap=t.z-g.dist;
  if(t.driver&&t.filterMove&&(t.passed||gap<18||gap>90||t.speed>17)){
@@ -800,7 +952,8 @@ function bikeFilter(g,t,dt,lights){
    return
  }
  f.elapsed+=dt;
- const envelope=Math.sin(Math.PI*clamp(f.elapsed/5.5,0,1)),target=f.home+f.side*1.05*envelope;
+ const packed=delivery&&t.speed<5.5&&g.traffic.some(o=>o!==t&&o.z>t.z&&o.z-t.z<23&&o.speed<6);
+ const envelope=Math.sin(Math.PI*clamp(f.elapsed/5.5,0,1)),target=f.home+f.side*(packed?1.58:1.05)*envelope;
  if(!rowdyCanMove(g,t,target,lights)||Math.abs(gap)<Math.max(12,(g.v/3.6-t.speed)*1.4)||
     t.driver&&!mergeCorridor(g,t,target,.7)){
    if(t.driver)t.lean=0;
@@ -914,7 +1067,15 @@ function hornYield(g){
    const target=t.x+side*reach;
    if(reach<.2||!yieldClear(g,t,target))return false;
    if(g.lights?.some((l,i)=>l&&l.z>=t.z&&l.z-t.z<35&&signalState(g,i)?.color!=='green'))return false;
-   t.yielding={home:t.x,target,elapsed:0};
+   if(t.special==='ambulance'||t.boarding?.fare||t.special==='courier'&&t.boarding)return false;
+   const d=t.driver,horn=typeof prefs==='undefined'?'city':prefs.hornStyle;
+   const delay=d?.aggression==null?0:.14+d.aggression*.16+(horn==='sport'?.05:horn==='truck'?-.09:0);
+   const hold=horn==='truck'?2.7:horn==='sport'?1.9:2.2;
+   t.yielding={home:t.x,target,elapsed:0,delay,hold};
+   if(d&&horn==='sport'&&d.aggression>.54){
+     t.hornUntil=g.trafficFlow.time+.47;
+     if(typeof sound!=='undefined'&&sound.enabled&&sound.ctx)sound.tick(382,.12,'triangle',.077,369)
+   }
    return true
  }
  return false
@@ -933,7 +1094,8 @@ function moveAside(g,t,dt,lights){
  if(t.hit||t.passed||t.deflect){t.yielding=null;return}
  m.elapsed+=dt;
  if(t.speed<2.5||lights.some(l=>l.z>=t.z&&l.z-t.z<35))return;
- const back=m.elapsed>2.2,target=back?m.home:m.target;
+ if(m.elapsed<m.delay)return;
+ const back=m.elapsed>(m.hold||2.2),target=back?m.home:m.target;
  // Never sweep back across an approaching car. Stop easing out, too,
  // if the driver has switched to the other side in the meantime.
  if(gap<(back?Math.max(12,(g.v/3.6-t.speed)*1.55):5)||
@@ -1057,6 +1219,10 @@ function trafficImpact(g,t,gap,dx,width,range,drift=0){
  const loss=original?Math.min(g.v,closing*(.37+.61*mass)*(1-.8*angle)+lateral*2.4)
    :Math.min(g.v,closing*(.12+mass*1.04+(bike?.08:0))*(1-.86*angle)+lateral*(.7+mass*3));
  t.hit=true;
+ if(g.trafficFlow?.street&&g.trafficFlow.casual&&loss>8){
+   t.incidentUntil=g.trafficFlow.time+clamp(.92+loss*.043,1.45,4.4);
+   t.hornUntil=0
+ }
  const speed=g.v;
  impact(1-loss/Math.max(.1,speed),!original);
  g.v=Math.max(0,speed-loss);

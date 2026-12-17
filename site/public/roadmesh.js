@@ -138,7 +138,7 @@ const rushRoad=(()=>{
  // two-metre grid so an uphill section cannot cut through the light.
  // Each beam is clipped against the shoulder before UV interpolation.
  function lowBeams(T,g,scene){
-  if(!g.night&&!prefs.rain)return null;
+  if(!g.night&&!prefs.rain&&!g.tunnel56)return null;
   const steps=24,geo=new T.BufferGeometry(),index=[];
   function attr(size){return new T.BufferAttribute(new Float32Array((steps+1)*4*size),size).setUsage(T.DynamicDrawUsage)}
   const position=attr(3),uv=attr(2),rgba=attr(4);
@@ -160,6 +160,10 @@ const rushRoad=(()=>{
    toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const mesh=new T.Mesh(geo,material);mesh.name='Road low beams';mesh.frustumCulled=false;scene.add(mesh);
   return (g,pos,aim,left,right)=>{
+    const cover=g.tunnel56||0;
+    mesh.visible=!!(g.night||prefs.rain||cover);
+    if(!mesh.visible)return;
+    material.opacity=(g.night?.158:prefs.rain?.066:0)*(1-cover)+.285*cover;
     const start=Math.floor(g.dist/2)*2,half=(g.car?.width||1.8)*.345;
     for(let i=0;i<=steps;i++){
       const z=start+i*2,p=pos(z),d=Math.max(0,z-g.dist),w=1.13+d*.312;
@@ -250,6 +254,20 @@ const rushRoad=(()=>{
      xyz.needsUpdate=true
    }
  }
+ // Conform the tunnel to the points where the cut reaches full depth.
+ // Open ramps remain visible, with a gradual exposure and beam transition.
+ const tunnelLength=f=>Math.min(36,Math.max(4,(f.to-f.from)*.103));
+ function cover(g){
+   for(const f of g.path?.features||[]){
+     if(f.kind!=='underpass')continue;
+     const distance=Math.abs(g.dist-f.mid)-tunnelLength(f);
+     if(distance>=11)continue;
+     g.tunnelOrigin56=f.mid;
+     const x=Math.min(1,(11-distance)/15);
+     return x*x*(3-2*x)
+   }
+   return 0
+ }
  function build(T,g,scene){
   const R=g.half,n=160,span=2;
   const road=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array((n+1)*6),3).setUsage(T.DynamicDrawUsage);
@@ -278,6 +296,7 @@ const rushRoad=(()=>{
     if(!c){
       c=new T.Color().setHex(color);
       if(color===0xffe8ab||color===0xffefbf)c.multiplyScalar(g.night?3.6:prefs.rain?1.85:1.18);
+      if(color===0xffd385||color===0xc3efff)c.multiplyScalar(g.night?7:4);
       swatches.set(color,c)
     }
     return c
@@ -306,8 +325,16 @@ const rushRoad=(()=>{
     batch.setMatrixAt(batch.count,dummy.matrix);
     batch.setColorAt(batch.count++,coat(color))
   }
-  const illuminate=lowBeams(T,g,scene),pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
+  const pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
+  let illuminate=lowBeams(T,g,scene);
+  const lights=scene.children.filter(light=>light.isDirectionalLight||light.isHemisphereLight)
+    .map(light=>({light,base:light.intensity}));
   function update(g,pos,far,aim=0,left=1,right=1){
+   g.tunnel56=cover(g);
+   for(const {light,base} of lights){
+     light.intensity=base*(1-(light.isDirectionalLight?.84:.22)*g.tunnel56)
+   }
+   if(!illuminate&&g.tunnel56)illuminate=lowBeams(T,g,scene);
    illuminate?.(g,pos,aim,left,right);pools(g,pos,far);jump?.(g,pos,far);
    const current=pos.basis,photo=!!g.photo?.gl,cell=Math.floor(g.dist/8)*8;
    // Reuse one 8 m window. At 100 km/h this is about 17 display frames
@@ -457,7 +484,34 @@ const rushRoad=(()=>{
        }
      }
      for(const y of [12,H-1])block(bridge,p,0,y,0,R*2+1.38,1.1,1.21,0xd1cbc3)
-    }else if(['crossing','underpass','interchange'].includes(f.kind)){
+    }else if(f.kind==='underpass'){
+     // Sheared slabs follow the sampled road even on a curve. Bands,
+     // reflectors and luminaires use the same bridge instance buffer.
+     const half=tunnelLength(f),opening=5.54,units=Math.ceil(half/4);
+     const from=f.mid-half,to=f.mid+half;
+     for(let k=-units;k<units;k++){
+       const z=Math.max(from,f.mid+k*4),end=Math.min(to,f.mid+(k+1)*4);
+       if(z>endView+4||end<start-4)continue;
+       const a=pos(z),b=pos(end);
+       beam(bridge,a,b,0,[2*R+1.42,.54],opening+.27,0x484e59);
+       for(const s of [-1,1]){
+         beam(bridge,a,b,s*(R+.24),[.46,opening],opening*.5,0x788189);
+         beam(bridge,a,b,s*(R-.028),[.08,.29],1.265,k%2?0x164555:0x25738a);
+         if(k%2===0){
+           block(bridge,a,s*R*.58,opening-.065,0,.27,.12,1.97,0xc3efff);
+           block(bridge,a,s*(R-.09),.52,0,.07,.18,.35,0xffd385);
+           block(bridge,a,s*(R-.06),3.47,0,.14,3.91,.23,0x47515c)
+         }
+       }
+       if(k%2===0)block(bridge,a,0,opening-.038,0,R*2,.067,.26,0x8f9ca6)
+     }
+     for(const z of [from,to]){
+       const lip=pos(z);
+       block(bridge,lip,0,opening+.44,0,R*2+2.26,1.02,.66,0x999280);
+       block(bridge,lip,0,opening-.044,0,R*2+.19,.125,.79,0xffd385);
+       for(const s of [-1,1])block(bridge,lip,s*(R+.44),opening*.5,0,.88,opening,.72,0x887d6b)
+     }
+    }else if(['crossing','interchange'].includes(f.kind)){
      block(bridge,p,0,6.67,-2.7,2*R+49,1.58,9,0x8c8882);
      for(const sign of [-1,1])block(bridge,p,sign*(R+2.1),2.9,-2.1,1.5,6.33,2.1,0x9c9991)
     }
@@ -475,5 +529,5 @@ const rushRoad=(()=>{
   }
   return {update}
  }
- return {local,build}
+ return {local,build,cover}
 })();

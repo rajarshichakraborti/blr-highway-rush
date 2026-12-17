@@ -898,9 +898,28 @@ function localTrafficSide(c,g,o,x,y,w,h,project){
 function localTrafficDetail(c,g,o,x,y,w,h,img){
  const bus=o.type==='bus',auto=o.type==='auto',cab=o.type==='cab';
  const cue=typeof trafficIntent==='function'&&trafficIntent(g,o);
- if(!(bus||cab||auto||cue))return;
+ const clock=g.trafficFlow?.time??g.time;
+ const hazard=o.incidentUntil>clock||o.cautionUntil>clock;
+ if(!(bus||cab||auto||cue||o.special||hazard))return;
  c.save();c.translate(x,y);c.transform(1,0,-(o.lean||0),1,0,0);
  c.scale(w/400,w/400);c.translate(-200,-img.height*200/img.width);
+ if(o.special==='ambulance'){
+   const pulse=Math.floor(clock*5)%2===0;
+   c.fillStyle=pulse?'#5acaff':'#223256';c.fillRect(133,-15,66,17);
+   c.fillStyle=pulse?'#532227':'#ff394a';c.fillRect(201,-15,66,17);
+   c.fillStyle='#b11830';c.fillRect(83,113,234,33);
+   c.fillStyle='white';c.font='900 22px Cond, sans-serif';c.textAlign='center';c.fillText('AMBULANCE',200,138);
+ }else if(o.special==='electric'){
+   c.fillStyle='#157e99';c.fillRect(124,96,152,32);
+   c.fillStyle='white';c.font='bold 20px Cond, sans-serif';c.textAlign='center';c.fillText('E-RICKSHAW',200,119)
+ }else if(o.special==='tanker'){
+   c.fillStyle='#1874a8';c.fillRect(48,95,304,159);
+   c.fillStyle='white';c.font='900 54px Cond, sans-serif';c.textAlign='center';c.fillText('WATER',200,195)
+ }
+ if(hazard&&Math.floor(clock*3)%2===0){
+   const sy=img.height*298/img.width;
+   c.fillStyle='#ffb933';c.fillRect(48,sy,33,17);c.fillRect(319,sy,33,17)
+ }
  if((bus||auto||cab)&&w>45){
    c.save();c.globalAlpha*=Math.min((w-45)/16,1);
    const a=bus?42:auto?118:108,b=bus?82:auto?98:31;

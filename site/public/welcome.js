@@ -55,7 +55,7 @@ const welcome=(()=>{
      '<section class="startRun" aria-label="Start a drive">'+
        '<p id="welcomeTip"></p>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
-       tile('online',friends,'Multiplayer','2–4 players')+'</div>'+
+       tile('online',friends,'Multiplayer','2–8 players')+'</div>'+
      '</section>'+
    '</div>'+
    '<section class="driveBar" aria-label="Drive setup">'+
@@ -64,6 +64,11 @@ const welcome=(()=>{
       '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">'+icon('gamepad')+'Tilt steering</button>'+
       '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
    '</section>'+
+   (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
+       '<button data-launch="roam58">'+icon('pin')+'<span>Free roam</span></button>'+
+       '<button data-launch="garage57">'+icon('dial')+'<span>Workshop</span></button>'+
+       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew</span></button>'+
+       '<button data-launch="events60">'+icon('eventIcon')+'<span>This week</span></button></nav>')+
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
@@ -140,7 +145,7 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
-  if(['cup','events','league','arcade'].includes(action)){command(action);return}
+  if(['cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}
   if(action==='nextCar'||action==='prevCar'){
     showCar(ci+(action==='nextCar'?1:-1));show();return
   }

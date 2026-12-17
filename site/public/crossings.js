@@ -111,6 +111,29 @@ var {streetTick,streetItems,roadSUV}=(()=>{
      items.push({x:-g.route.lanes*1.825-1.28,z,w:2.22,road:true,art:cache.get(key)})
    }
  }
+ // In stop-and-go traffic, a pedestrian steps between two stationary
+ // vehicles. Pick a real, open interval and hold the queue until clear.
+ function queueWalk(g,dt){
+   const f=g.trafficFlow,r=g.route;
+   if(!dt||!f?.street||!f.casual||r.deck||!(r.urban||r.theme==='local'||r.city==='Delhi')||
+      g.v>35||g.streetUsers.length||f.nextWalk>f.time)return;
+   f.nextWalk=f.time+.28;
+   for(let i=1;i<g.traffic.length;i++){
+     const a=g.traffic[i-1],b=g.traffic[i];
+     if(b.z-g.dist>71)break;
+     if(a.z-g.dist<10||a.speed>.35||b.speed>.35||a.hit||b.hit||b.z-a.z>22||
+        b.z-a.z<12||a.special==='ambulance'||b.special==='ambulance')continue;
+     const z=(a.z+b.z)*.5;
+     if(g.path?.features?.some(p=>z>p.from-17&&z<p.to+17)||
+        g.works?.some(w=>z>w.start-16&&z<w.end+16)||
+        g.streetZones?.some(s=>Math.abs(z-s.z)<15)||
+        g.traffic.some(t=>Math.abs(t.z-z)<trafficRange(t.type)+.45))continue;
+     const side=a.x>0?1:-1,edge=r.lanes*1.825+.61;
+     const user={type:'person',kind:'person',queued:true,z,x:edge*side,side,w:widths.person,
+       elapsed:0,edge,origin:z,speed:2.26,wait:.68};
+     g.streetUsers.push(user);f.nextWalk=f.time+29;alert(g,user);break
+   }
+ }
  function streetTick(g,dt){
    if(!g.crossings)g.crossings=plan(g);
    if(g.streetZones?.length)zoneTick(g,dt);
@@ -119,10 +142,13 @@ var {streetTick,streetItems,roadSUV}=(()=>{
      const u=slots.shift();
      if(u.z-g.dist>34)users.push(u)
    }
+   queueWalk(g,dt);
    for(let i=users.length-1;i>=0;i--){
      const u=users[i],suv=u.kind==='suv',wrong=u.type==='ebike',gap=u.z-g.dist;
      if(gap<-.5){users.splice(i,1);continue}
-     if(!u.elapsed){
+     if(u.queued){
+       if(u.wait>0){u.wait=Math.max(0,u.wait-dt);continue}
+     }else if(!u.elapsed){
        // Wait at the kerb until there's time to react. If a queue hides
        // the approach or the player comes alongside, skip this crossing.
        const closing=Math.max(0,g.v/3.6-(wrong?u.speed:0));
@@ -177,6 +203,17 @@ var {streetTick,streetItems,roadSUV}=(()=>{
  function streetItems(g,near,far,items){
    const r=g.route;
    if(g.streetZones?.length)zoneItems(g,near,far,items);
+   // Waiting passenger is pavement scenery, anchored to the pickup.
+   for(const t of g.traffic||[]){
+     const b=t.boarding;
+     if(!b?.fare||b.left<.45||b.q-t.q>35)continue;
+     const z=t.z+(b.q-t.q)*(g.trafficFlow?.road?.scale(t.q)??1)+.24;
+     if(z<=near||z>=far)continue;
+     const u={type:'person',kind:'person',z,x:-(r.lanes*1.825+.51),w:widths.person,elapsed:0,speed:0,side:-1};
+     const key='passenger.'+!!g.night;
+     if(!cache.has(key))cache.set(key,paint(u,0,g.night));
+     items.push({streetUser:u,x:u.x,z,w:u.w,art:cache.get(key),road:true})
+   }
    // Sidewalk walkers are scenery only. Parallel walking is separate from
    // the crossing collision solver and is also visible in multiplayer.
    if((r.urban||r.theme==='local')&&!r.deck){

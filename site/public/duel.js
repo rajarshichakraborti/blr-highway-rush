@@ -5,7 +5,7 @@ const duel=(()=>{
  const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/room';
  const team=d=>d.format==='team'||(!d.format&&d.size===4);
  const name=(i,d)=>d.players[i]?.alias|| (team(d)?(i%2?'Red ':'Blue ')+(1+(i>>1)):'Driver '+(i+1));
- const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff'];
+ const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff','#ffdc62','#78ffde','#ffa1cd','#b1b9ff'];
  const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
  const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
  const semi=d=>d.format==='knockout',final=d=>d.format==='final';
@@ -27,7 +27,12 @@ const duel=(()=>{
  function clockShort(seconds){const n=Math.max(0,Math.floor(seconds));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
  function elapsed(d,p,now){return Math.max(0,(now-d.start)/1000)+(Number(p.penalty)||0)}
  function compactBoard(d,state,now){
-   return '<div class="liveBoardHeading"><b>Live standings</b><span>Time incl. penalties</span></div>'+ranked(d,state).map(({p,i},k)=>{
+   // For a crowded mobile HUD pin the leader and the cars either side
+   // of you. All eight positions are still available on the live map.
+   const compact=d.size>4&&typeof innerHeight==='number'&&(innerHeight<850||innerWidth<650);
+   const order=ranked(d,state),self=order.findIndex(row=>row.i===d.me);
+   return '<div class="liveBoardHeading"><b>Live standings</b><span>Time incl. penalties</span></div>'+order.map(({p,i},k)=>{
+     if(compact&&k&&Math.abs(k-self)>1)return '';
      if(!p)return '';
      const t=p.left&&!p.done?'DNF':p.done?raceTime(total(p)):clockShort(d.start?elapsed(d,p,now):0);
      return '<div class="liveBoardRow '+(i===d.me?'isMe':'')+'" style="--driver:'+(team(d)?i%2?'#ff7781':'#5aeaff':colours[i])+'"><b>'+ (k+1)+'</b><i></i><span>'+esc(name(i,d))+(i===d.me?' · You':'')+'</span><em>'+t+'</em></div>'
@@ -66,10 +71,11 @@ const duel=(()=>{
    if(reds.p.reds>0)add('Signal jumper',reds);
    return list
  }
- function socialHTML(board){
+ function socialHTML(board,replay){
    if(!board)return '';
    return '<div class="rushAwards">'+board.awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.name)+'</b></div>').join('')+'</div>'+
      (board.highlights.length?'<details class="raceMoments"><summary>Your race highlights</summary>'+board.highlights.map(h=>'<p>'+esc(h)+'</p>').join('')+'</details>':'')+
+     (replay?btn('crewShare','Share my ghost race')+'<p class="note">Friends can race a replay of your driving line. Names, plates and private invites stay out of the link.</p>':'')+
      btn('shareBoard','Share result')+'<textarea id="boardCopy" class="roomLink" rows="6" aria-label="Race result" hidden readonly></textarea>'
  }
  function summaryText(b){
@@ -89,7 +95,7 @@ const duel=(()=>{
      const me=r.results.find(p=>p.me);
      if(!Number.isFinite(me?.seconds)||r.setup?.format==='team')continue;
      for(const p of r.results){
-       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver [1-4]$/.test(p.name)||p.name===me.name)continue;
+       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver [1-8]$/.test(p.name)||p.name===me.name)continue;
        if(semi(r.setup||{})&&p.slot!==(me.slot^1))continue;
        const q=rivals.get(p.name)||{wins:0,losses:0,ties:0};
        q[me.seconds===p.seconds?'ties':me.seconds<p.seconds?'wins':'losses']++;
@@ -113,7 +119,7 @@ const duel=(()=>{
  }
  function validSetup(t){
    return t&&Number.isInteger(t.track)&&routes[t.track]&&Number.isInteger(t.car)&&cars[t.car]&&Number.isInteger(t.hour)&&t.hour>=0&&t.hour<24&&
-     [2,3,4].includes(t.size)&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
+     Number.isInteger(t.size)&&t.size>=2&&t.size<=8&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
  }
  function bestTime(setup,records){
    const times=records.filter(r=>r.setup&&Object.keys(setup).every(k=>r.setup[k]===setup[k])).map(r=>r.results.find(p=>p.me)?.seconds).filter(t=>Number.isFinite(t)&&t>0);
@@ -139,7 +145,8 @@ const duel=(()=>{
      return t+' '+(pair.every(p=>Number.isFinite(p.seconds))?raceTime(pair[0].seconds+pair[1].seconds):'DNF')
    }).join(' / '):'Round '+(d.round||1);
    s.board={id,highlights,outcome,awards:awards(d),date:Date.now(),route:routes[d.track]?.name||'Race',city:routes[d.track]?.city||'',round:d.round||1,setup,results,comparison};
-   storage.set(historyKey,[s.board,...records].slice(0,12))
+   storage.set(historyKey,[s.board,...records].slice(0,12));
+   if(typeof crew59!=='undefined')crew59.save(s.board,s.replay)
  }
  function lastSetup(){
    const t=recent().find(r=>validSetup(r.setup))?.setup;
@@ -178,7 +185,7 @@ const duel=(()=>{
  function boot(id){
    if(!/^[a-f0-9]{32}$/.test(id))return failed('This invite looks incomplete.');
    invite=id;panel='invite';
-   sheet('Race your friends','<div class="region">Invite only · Live multiplayer</div><p>Join to see the route, team and car. The countdown starts when everyone taps Ready.</p><p class="note">Your game position, score and race time are shared with this room. No account or GPS required.</p>'+btn('joinRace','Join race',true)+btn('watchRace','Watch live · spectator')+btn('close','Back to garage'))
+   sheet('Race your friends','<div class="region">Invite only · Live multiplayer</div><p>Join to see the route, team and car. The countdown starts when everyone taps Ready.</p><p class="note">Your game position, score and race time are shared with this room. Your car colours and nickname are visible. Your account and number plate stay private.</p>'+btn('joinRace','Join race',true)+btn('watchRace','Watch live · spectator')+btn('close','Back to garage'))
  }
  function clearURL(){
    if(new URL(location.href).searchParams.has('room'))window.history.replaceState(null,'',location.pathname)
@@ -232,7 +239,7 @@ const duel=(()=>{
  }
  function seats(d,finish=false){
    const list=finish?ranked(d):d.players.map((p,i)=>({p,i}));
-   return list.map(({p,i},k)=>'<div class="pitRow '+(team(d)?i%2?'red':'blue':'individual')+'"><em>'+(finish?(k+1)+'. ':'')+esc(name(i,d))+(i===d.me?' · You':'')+'</em><span>'+
+   return list.map(({p,i},k)=>'<div class="pitRow '+(team(d)?i%2?'red':'blue':'individual')+'"><em>'+(finish?(k+1)+'. ':'')+(Number.isInteger(p?.paint)?'<i class="crewSwatch" style="background:#'+p.paint.toString(16).padStart(6,'0')+'"></i>':'')+esc(name(i,d))+(i===d.me?' · You':'')+'</em><span>'+
     (!p?'Open seat':p.pending?'Awaiting reply':p.left&&!p.done?'Left':finish?esc(carOf(p,d).name)+' · +'+p.penalty+'s · '+(p.damage||0)+'% damage':esc(carOf(p,d).name)+' · '+(p.ready?'Ready':'Joined'))+'</span><b>'+
     (finish?(p?.done?raceTime(total(p)):p?.left?'DNF':p?clockShort(elapsed(d,p,d.now))+' · '+Math.floor(100*p.z/d.metres)+'%':'–'):(p?.ready?'✓':'–'))+'</b></div>').join('')
  }
@@ -260,7 +267,9 @@ const duel=(()=>{
    s.busy=true;
    const at=clock(),go=s.started&&g?.multi,done=!!s.done,chat=s.chat||0;
    try{
-     const d=await call({op:'sync',room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
+     // Paint and stripe are the only cosmetic data shared with the grid.
+     const look=!go&&typeof garage57!=='undefined'?garage57.look(cars[s.carChoice]):null;
+     const d=await call({op:'sync',...(look?{paint:look.paint,stripe:look.stripe}:{}),room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
        z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),reds:g.reds,busHit:!!s.busHit,points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
      }:{})});
      if(session!==s)return;
@@ -308,11 +317,13 @@ const duel=(()=>{
    const s=session,d=s.d;
    state.multi=true;state.contactMode=!!d.contact;state.x=lane(state,d.me);$('#quickChat').hidden=false;$('#roomChat').hidden=true;state.wait=Math.max(.01,delay());
    $('#driveMode').hidden=true;
-   s.peers=d.players.map((_,i)=>i===d.me?null:{i,tag:name(i,d).toUpperCase()+' · '+carOf(d.players[i],d).name.toUpperCase(),colour:team(d)?(i%2?'#ff7781':'#5aeaff'):colours[i],rival:true,road:true,car:carOf(d.players[i],d),art:art((carOf(d.players[i],d).sprite||carOf(d.players[i],d).id)+'-r'),w:carOf(d.players[i],d).width,x:lane(state,i),z:4.9+i*.9,v:0,finishTime:0,hidden:false}).filter(Boolean);
+   s.peers=d.players.map((_,i)=>i===d.me?null:{i,tag:name(i,d).toUpperCase()+' · '+carOf(d.players[i],d).name.toUpperCase(),paint:d.players[i].paint??null,stripe:d.players[i].stripe??null,colour:team(d)?(i%2?'#ff7781':'#5aeaff'):colours[i],rival:true,road:true,car:carOf(d.players[i],d),art:art((carOf(d.players[i],d).sprite||carOf(d.players[i],d).id)+'-r'),w:carOf(d.players[i],d).width,x:lane(state,i),z:4.9+i*.9,v:0,finishTime:0,hidden:false}).filter(Boolean);
+   if(typeof ghostTape!=='undefined')ghostTape.record(state);
    state.rival=s.peers[0];state.extraRivals=s.peers.slice(1);$('#liveRivals').hidden=false;$('#race').classList.add('multiRace')
  }
  function delay(){return (session.d.start-clock()-session.offset)/1000}
  function step(state,dt){
+   if(typeof ghostTape!=='undefined'&&!state.awaitThrottle)ghostTape.record(state);
    const s=session;
    const note=text=>{
      s.moments.push(clockShort(state.time)+' · '+text);
@@ -388,7 +399,7 @@ const duel=(()=>{
    if(final(d)&&s.complete)title=winner(d,0)===d.me?'Knockout champion!':name(winner(d,0),d)+' wins the cup!';
    const rematch=s.complete&&(semi(d)?through:!d.left&&!final(d));
    const comparison=s.board?.comparison||'';
-   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d)+socialHTML(s.board);
+   const standings=seats(d,true)+(comparison?'<p class="recentGap">'+esc(comparison)+'</p>':'')+seriesHTML(d)+socialHTML(s.board,s.replay);
    if(s.resultShown){
      $('#rematchPanel').hidden=!rematch;
      $('#modalTitle').textContent=title;$('#roomInfo').textContent=summary;$('#standings').innerHTML=standings;return
@@ -400,6 +411,7 @@ const duel=(()=>{
      btn('quit','Back to garage'),false)
  }
  function finish(){
+   if(typeof crew59!=='undefined')session.replay=crew59.capture(g,session.d);
    session.done=true;panel='result';
    sheet('Finish line','<p id="roomInfo">Checking race times…</p>'+btn('quit','Back to garage'),false);
    schedule(session,0)
@@ -460,6 +472,7 @@ const duel=(()=>{
    }
  }
  function action(cmd){
+   if(cmd==='crewShare'&&session?.replay&&typeof crew59!=='undefined'){void crew59.share(session.replay);return true}
    if(cmd==='multiHistory'){pastRaces();return true}
    if(cmd==='pasteRoom'&&panel==='online'){pasteInvite();return true}
    if(cmd==='openInvite'&&panel==='invite'){

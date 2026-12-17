@@ -56,7 +56,7 @@ const welcome=(()=>{
      '<section class="startRun" aria-label="Start a drive">'+
        '<p id="welcomeTip"></p>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
-       tile('online',friends,'Multiplayer','2–4 players')+'</div>'+
+       tile('online',friends,'Multiplayer','2–8 players')+'</div>'+
      '</section>'+
    '</div>'+
    '<section class="driveBar" aria-label="Drive setup">'+
@@ -65,6 +65,11 @@ const welcome=(()=>{
       '<button type="button" class="quickGyro" id="quickGyro" data-cmd="gyroToggle" aria-pressed="false">'+icon('gamepad')+'Tilt steering</button>'+
       '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
    '</section>'+
+   (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
+       '<button data-launch="roam58">'+icon('pin')+'<span>Free roam</span></button>'+
+       '<button data-launch="garage57">'+icon('dial')+'<span>Workshop</span></button>'+
+       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew</span></button>'+
+       '<button data-launch="events60">'+icon('eventIcon')+'<span>This week</span></button></nav>')+
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
@@ -141,7 +146,7 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
-  if(['cup','events','league','arcade'].includes(action)){command(action);return}
+  if(['cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}
   if(action==='nextCar'||action==='prevCar'){
     showCar(ci+(action==='nextCar'?1:-1));show();return
   }
@@ -264,9 +269,11 @@ const driveMemory=(()=>{
    v:o.v,vx:o.vx,speed:o.speed,lean:o.lean,yaw:o.yaw,brake:o.brake,
    side:o.side,elapsed:o.elapsed,phase:o.phase,passed:o.passed,hit:o.hit,
    hidden:o.hidden,hornUntil:o.hornUntil,slot:o.slot,q:o.q,
+   special:o.special,flashUntil:o.flashUntil,incidentUntil:o.incidentUntil,cautionUntil:o.cautionUntil,
+   paint:o.paint,stripe:o.stripe,queued:o.queued,
    rival:o.rival,ghost:o.ghost,car:o.car,art:o.art,road:o.road,finishTime:o.finishTime,
    damage:damage(o.damage),merge:turn(o.merge),pullOut:turn(o.pullOut),
-   boarding:o.boarding&&{q:o.boarding.q,left:o.boarding.left}
+   boarding:o.boarding&&{q:o.boarding.q,left:o.boarding.left,fare:o.boarding.fare}
   }
  }
  function traffic(list,dist){
@@ -1038,7 +1045,8 @@ const career=(()=>{
  function read(){
    const d=storage.get('careerV1',null)||{};
    const valid=new Set(cars.map(c=>c.id));
-   return {cash:Number.isFinite(d.cash)?Math.max(0,Math.floor(d.cash)):2500,
+   return {custom:d.custom&&typeof d.custom==='object'&&!Array.isArray(d.custom)?{...d.custom}:{},
+    cash:Number.isFinite(d.cash)?Math.max(0,Math.floor(d.cash)):2500,
     owned:[...new Set([...starters.filter(id=>valid.has(id)),...(Array.isArray(d.owned)?d.owned.filter(id=>valid.has(id)):[])])],
     jobs:d.jobs&&typeof d.jobs==='object'&&!Array.isArray(d.jobs)?d.jobs:{},
     upgrades:d.upgrades&&typeof d.upgrades==='object'&&!Array.isArray(d.upgrades)?d.upgrades:{},
@@ -1102,7 +1110,7 @@ const career=(()=>{
    setBrowse(false);clearJob();
    panel='careerRace';
    sheet('Race Mode','<p>Choose a race type. All '+cars.length+' cars are free to select. Career money and unlocks stay in Story Mode.</p>'+
-      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–4 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
+      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–8 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
  }
  const parts={tyres:['Sport tyres',2200],brakes:['Performance brakes',1800],suspension:['Suspension kit',2400]};
  function upgrades(c){const u=read().upgrades[c.id]||{};return Object.fromEntries(Object.keys(parts).map(k=>[k,Math.max(0,Math.min(2,Math.floor(Number(u[k])||0)))]))}
@@ -1112,6 +1120,7 @@ const career=(()=>{
    const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
    panel='workshop';sheet(c.name+' · Workshop',banner()+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
      Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
+     (typeof garage57!=='undefined'?btn('g57-build','Tune, intake & repair crew')+btn('garage57','Paint, alloys & plate'):'')+
      (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('market','Used-car market')+btn('close','Back to garage',true));
  }
  // The four tiers change on the same calendar as the daily challenge.
@@ -1156,6 +1165,7 @@ const career=(()=>{
    sheet(c.name,banner()+'<div class="mkReview"><img src="art/'+(c.sprite||c.id)+'.webp" alt="'+c.name+'">'+
      '<b>'+c.year+' · '+c.engine+'</b><span>'+c.km.toLocaleString('en-IN')+' km · '+c.hp[0]+' hp</span></div>'+
      '<div class="mkBill"><span>Story price <s>'+money(price(c))+'</s></span><strong>'+money(ask)+'</strong></div>'+
+     (typeof garage57!=='undefined'?btn('g57-deal-'+c.id+'-'+quote.day+'-'+ask,'Inspect & negotiate'):'')+
      (ask<=d.cash?'<p class="dpCopy">You’ll have '+money(d.cash-ask)+' in game credits left. You can sell this car in the Story workshop.</p>'+btn('marketBuy','Buy for '+money(ask),true):
       '<p class="dpCopy">Earn another '+money(ask-d.cash)+' in Story missions to buy this car.</p>'+btn('jobs','Find a mission',true))+
      btn('market','Back to offers'))
@@ -1188,7 +1198,7 @@ const career=(()=>{
    }
    if(cmd==='sellConfirm'&&panel==='sellConfirm'){
      const c=cars[ci],d=read();if(!starters.includes(c.id)&&d.owned.includes(c.id)){
-       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];d.cash+=Math.floor(price(c)*.65);save(d);
+       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];delete d.custom[c.id+'-intake'];d.cash+=Math.floor(price(c)*.65);save(d);
        dismiss();showCar(cars.findIndex(c=>c.id==='a4'));showRoute(ri);refresh()
      }return true
    }
@@ -2330,6 +2340,7 @@ const festival=(()=>{
  }
  function select(e,k=next(e),focus=''){
    if(!e||!e.legs[k]||mode!=='home'||k>0&&!book.times[e.id][k-1])return;
+   if(typeof events60!=='undefined')events60.leave();
    current=e;index=k;
    const d=build(e,k,carChoice,week),r=d.route,car=cars[d.car],times=book.times[e.id],best=times[k];
    const featured=feature(week),season=e===featured;
@@ -2359,6 +2370,7 @@ const festival=(()=>{
     '<div class="festRules">'+rules(d).map(v=>'<span>'+v+'</span>').join('')+'</div>'+
     btn('festGo',icon('flag')+(best?'Replay':'Start')+(e.legs.length>1?' leg '+(k+1):' event'),true)+
     (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
+    (typeof events60==='undefined'?'':btn('events60','Weekly races & street food'))+
     (typeof cityStories==='undefined'?'':cityStories.shelf())+
     '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
     'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges are saved automatically.</p>');
@@ -2387,6 +2399,7 @@ const festival=(()=>{
  // A gate is crossed once, in the physics loop. The final 30 metres are
  // available to slow down, even if the device draws frames intermittently.
  function step(run,prev){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.step(run,prev)
    const d=run.daily;if(!d.gates)return;
    const passed=run.eventGates??=[];
    for(const i of d.gates){
@@ -2402,6 +2415,7 @@ const festival=(()=>{
    }
  }
  function hud(run){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.hud(run)
    const d=run.daily,left=d.target-jobClock();
    let status='To finish';
    if(d.gates){
@@ -2431,6 +2445,7 @@ const festival=(()=>{
    return issues
  }
  function finish(run){
+   if(run.daily?.weekly60&&typeof events60!=='undefined')return events60.finish(run)
    const d=run.daily,e=current,k=d.leg;
    const cs=Math.round((run.time+run.hits*3+run.reds*5)*100);
    const issues=evaluate(run,cs),ok=!issues.length;
@@ -2465,11 +2480,13 @@ const festival=(()=>{
     (unsaved?'<p class="festMeta">Your browser could not save this result. Keep this tab open to keep your progress.</p>':''),false)
  }
  function home(){
+   if(typeof events60!=='undefined')events60.leave();
    if(g?.daily?.event)quit();else dismiss();
-   if(new URL(location.href).searchParams.get('play')==='events')history.replaceState(null,'',location.pathname);
+   if(['events','weekly'].includes(new URL(location.href).searchParams.get('play')))history.replaceState(null,'',location.pathname);
    welcome.show(true)
  }
  function action(cmd){
+   if(typeof events60!=='undefined'&&events60.action(cmd))return true;
    if(cmd==='events'){open();return true}
    if(cmd==='festivalExit'&&mode==='paused'&&g?.daily?.event){quit();select(current,index);return true}
    if(!current||!['festival','festivalResult'].includes(panel))return false;
@@ -3591,4 +3608,1705 @@ const framePace=(()=>{
    '<p class="note">Target '+target+' FPS. Resolution adjusts automatically. Pause to see your average since you started driving.</p>'
  }
  return {resume,sample,read,set,settings,summary,enabled,target}
+})();
+
+;
+/* local54.js */
+'use strict';
+// Original street vignettes, measured from the named stops of the selected
+// section. Transit is scenery on a segregated track, never a collision object.
+const local54=(()=>{
+ const pi=Math.PI,plans=new WeakMap(),white=0xffffff;
+ const legends={
+  Bengaluru:[
+   ['ದರ್ಶಿನಿ','DARSHINI'],['ಫಿಲ್ಟರ್ ಕಾಫಿ','FILTER COFFEE'],['ಕುಕ್ ಟೌನ್','COOKE TOWN'],['ಹೂವಿನ ಮಾರುಕಟ್ಟೆ','FLOWER MARKET'],
+   ['ತಂತ್ರಜ್ಞಾನ ಉದ್ಯಾನ','TECH PARK'],['ನಮ್ಮ ಮೆಟ್ರೋ','NAMMA METRO'],['ವಿಮಾನ ನಿಲ್ದಾಣ','AIRPORT'],['ದೀಪೋತ್ಸವ','FESTIVAL OF LIGHTS']],
+  Kolkata:[
+   ['ফুচকা','PHUCHKA'],['ভাঁড়ের চা','CHA  •  MISHTI'],['বাগুইআটি','BAGUIATI'],['সল্ট লেক','SALT LAKE'],
+   ['বিধাননগর','BIDHANNAGAR'],['মেট্রো','KOLKATA METRO'],['এসপ্ল্যানেড','ESPLANADE'],['শুভ শারদীয়া','SHUBHO SHARODIYA']],
+  Delhi:[
+   ['ढाबा','PUNJABI DHABA'],['कुल्हड़ चाय','KULHAD CHAI'],['बाज़ार','BAZAAR'],['फूल मंडी','FLOWER MARKET'],
+   ['नई दिल्ली','NEW DELHI'],['दिल्ली मेट्रो','DELHI METRO'],['सफ़र','SOUTH DELHI'],['शुभ विवाह','SHAADI MUBARAK']]
+ };
+ function atlas(T,city,night){
+  return cityScape.surface(T,'streets54/'+city+'/'+night,()=>{
+   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+   const c=canvas.getContext('2d'),r=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)};
+   const ink=['#c53318','#12665c','#316587','#d84a38','#28475a','#16427d','#3d5153','#ad2434'];
+   c.textAlign='center';
+   legends[city].forEach(([a,b],i)=>{
+    const x=i%4*256,y=16+Math.floor(i/4)*98;
+    r(x,y,256,98,'#f5deb2');r(x+3,y+3,250,92,ink[i]);
+    c.fillStyle='#fff6d0';c.font='bold 39px Kannada, "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif';
+    c.fillText(a,x+128,y+47,236);
+    c.fillStyle='#fff';c.font='bold 30px Cond, sans-serif';c.fillText(b,x+128,y+83,234)
+   });
+   // The dark aluminium frames, passenger silhouettes and warm interior
+   // belong to the same atlas as the enamel destination plates.
+   for(let i=0;i<4;i++){
+    const x=i*256,g=c.createLinearGradient(0,216,0,351);
+    g.addColorStop(0,night?'#fffad7':'#92c9d5');g.addColorStop(.22,night?'#ffcb86':'#577987');
+    g.addColorStop(.9,night?'#775442':'#132832');g.addColorStop(1,'#1e3549');
+    r(x,216,256,140,'#0b1720');r(x+5,221,246,130,g);r(x+8,226,240,4,'#eefbff');
+    for(let j=0;j<3+(i%2);j++){
+     const px=x+35+j*54,py=275+Math.sin(j*7+i)*14;
+     c.beginPath();c.ellipse(px,py,13,16,0,0,2*pi);c.fillStyle='#202937';c.fill();
+     r(px-19,py+16,38,334-py,'#273242')
+    }
+    r(x+123,216,6,140,'#0f2330');r(x,241,256,5,'#1d3548')
+   }
+   r(0,360,1024,152,'#ead1b4');
+   // Terracotta dancers on the Baguiati underpass relief.
+   for(let i=0;i<9;i++){
+    c.save();c.translate(61+i*111,414+Math.cos(i)*5);c.rotate(.18*Math.sin(i*1.5));
+    c.fillStyle='#775444';c.strokeStyle='#634741';c.lineWidth=8;c.lineJoin='round';
+    c.beginPath();c.arc(0,-22,10,0,pi*2);c.fill();
+    c.beginPath();c.moveTo(-8,-10);c.lineTo(8,-10);c.lineTo(22,38);c.lineTo(-25,38);c.closePath();c.fill();
+    for(const s of [-1,1]){
+     c.beginPath();c.moveTo(3*s,-7);c.lineTo(s*25,6);c.lineTo(19*s,-22);c.stroke();
+     c.beginPath();c.moveTo(s*6,35);c.lineTo(s*(i%2?18:10),53);c.lineTo(6*s,70);c.stroke()
+    }
+    r(-10,8,20,3,'#e1ba7c');r(-18,30,37,3,'#e1ba7c');c.restore()
+   }
+   return c
+  },night)
+ }
+ function plate(i){return [i%4*256+1,17+Math.floor(i/4)*98,254,96]}
+ function pane(i){return [1+256*(i%4),217,254,138]}
+ const icons={
+  'Cooke Town':'bungalow','Frazer Town':'coffee','Trinity Circle':'metro','Koramangala 5th Block':'market',
+  'Salt Lake Stadium':'stadium','Salt Lake Sector V':'office','Broadway':'block','Lake Town Clock Tower':'clock',
+  'Karunamoyee':'metro','City Centre Salt Lake':'block','Baguiati':'relief','Gariahat':'market',
+  'Shobhabazar':'heritage','Girish Park':'heritage','Burrabazar':'market','Howrah Station':'clock',
+  'Electronic City':'office','Silk Board':'metro','KR Puram':'metro','Manyata Tech Park':'office',
+  'KIA Terminal 2':'terminal','AIIMS':'metro','IIT Delhi':'metro','Munirka':'arcade','Ashram':'arcade'
+ };
+ const occasions={pujo:'pandal',baraat:'wedding',lights:'lights',market:'market',office:'office',coffee:'coffee',terminal:'terminal'};
+ function schedule(g){
+  const route=g.route,festival=g.daily?.festive||g.localFestival||(g.daily?.eventId==='puja'?'pujo':'');
+  const existing=plans.get(route);
+  if(existing&&existing.path===g.path&&existing.festival===festival)return existing;
+  const city=route.city,L=route.length,slots=[],cells=new Map();
+  const info={slots,cells,festival,path:g.path};plans.set(route,info);
+  if(!legends[city]||!route.marks||!route.stops||!g.path?.elev)return info;
+  const near=z=>Math.abs(g.path.elev[Math.floor(z)]||0);
+  function theme(z){
+   const marks=route.marks;
+   let i=0;while(i+1<marks.length&&z>(marks[i]+marks[i+1])*.5)i++;
+   return g.path.landscape?.[i]?.theme||route.theme
+  }
+  function put(kind,z,side){
+   if(z<11||z>L-27)return;
+   if(side<0&&theme(z)==='lake')side=1;
+   if(kind==='metro'&&slots.some(s=>s.kind==='metro'&&Math.abs(s.z-z)<360))return;
+   if(kind==='tram'&&(z<61||z>L-61||side>0))return;
+   // Keep all kiosks away from ramps, bridge decks and depressed tunnels.
+   if(kind!=='metro'&&(near(z)>.22||near(z+6)>.22||near(z-6)>.22))return;
+   if(kind==='metro'&&(near(z)>.4||route.deck==='double'||route.id==='bridge'))return;
+   if(kind==='tram'&&Array.from({length:13},(_,i)=>near(z-60+i*10)).some(v=>v>.22))return;
+   const r=kind==='tram'?62:kind==='stadium'?19:kind==='metro'?5:kind==='market'||kind==='coffee'?4:10;
+   if(slots.some(a=>Math.abs(a.z-z)<a.r+r+5&&(side===a.side||!side||!a.side)))return;
+   // Cross above an existing lengthwise tech-corridor viaduct. Its roof
+   // and guard walls sit at 11.48 m, above an ordinary street crossing.
+   const high=kind==='metro'&&!route.urban&&theme(z)==='tech'&&z%740<403;
+   const slot={kind,z,side,r,high};slots.push(slot);
+   for(let i=Math.floor((z-r-12)/32);i<=Math.floor((z+r+12)/32);i++){
+    if(!cells.has(i))cells.set(i,[]);
+    cells.get(i).push(slot)
+   }
+  }
+  const n=route.marks.length,del=city==='Delhi',kol=city==='Kolkata';
+  const tram=route.id==='kol-north'||route.id==='kol-howrah';
+  if(tram)for(let i=0;i<n;i++){
+   if(/Central Avenue|Esplanade|Girish Park|Bowbazar|Burrabazar|Allen Kitchen|B.B.D. Bagh/.test(route.stops[i]))
+     put('tram',route.marks[i]+(i===n-1?-105:95),-1)
+  }
+  for(let i=0;i<n;i++){
+   const name=route.stops[i],kind=icons[name],m=route.marks[i];
+   let side=i%2?1:-1;
+   if(kind==='stadium'||kind==='office'||kind==='relief')side=1;
+   if(kind==='bungalow')side=-1;
+   if(kind){
+    const z=m+(i===n-1?-82:i===0?54:35);
+    put(kind,z,kind==='metro'?0:side)
+   }
+   if(i===n-1)continue;
+   const length=route.marks[i+1]-m;
+   if(festival&&length>=118)put(occasions[festival]||'lights',m+Math.min(109,Math.round(length*.58)),1);
+   if((route.id==='east'&&i===0||del&&i%3===0||route.id==='kol-newtown'&&i===0)&&length>155)
+     put('metro',m+120,0);
+   if(near(m+62)<.2&&kind!=='metro'&&length>135&&route.theme!=='country'&&route.theme!=='airport')
+    put(i%2?'market':'coffee',m+62,-side);
+   if(route.deck||route.theme==='country')continue;
+   const mix=kol?(route.id==='kol-saltlake'?['block','coffee','market']:['heritage','market','coffee']):
+    del?['arcade','market','coffee']:['coffee','market','office','villa'];
+   const spacing=route.longDrive?410:199;
+   for(let z=m+165,k=i;z<m+length-55;z+=spacing,k++){
+    const kind=mix[k%mix.length];
+    put(kind,z,route.id==='hosur'||route.id==='east'?-1:k%2?-1:1)
+   }
+  }
+  slots.sort((a,b)=>a.z-b.z);
+  return info
+ }
+ function reserve(g,o){
+  if(!o.art||o.landmark||o.banner||o.restaurant||o.streetUser||o.opposing||o.rival||o.type||!o.x||!Number.isFinite(o.z))return false;
+  const slots=schedule(g).cells.get(Math.floor(o.z/32));
+  if(!slots)return false;
+  const side=Math.sign(o.x),edge=Math.abs(o.x)-g.half;
+  for(const s of slots){
+   if(s.side&&s.side!==side||Math.abs(s.z-o.z)>s.r+Math.min(11,(o.w||2)*.45))continue;
+   if(s.kind==='tram'){if(edge<5.5)return true;continue}
+   if(s.kind==='metro'){if(edge<5)return true;continue}
+   if(edge>1.2&&edge<=(s.r<=4?5.1:17))return true
+  }
+  return false
+ }
+ function build(T,city,night,kind,half){
+  const mat=atlas(T,city,night),{box,pole,quad,build}=cityScape.batch(T,mat);
+  const kol=city==='Kolkata',del=city==='Delhi';
+  const wall=night?0x494e63:0xe0caab,slate=night?0x1e2438:0x45576a,ink=night?0x101928:0x292f3a;
+  const steel=night?0x626273:0xa4a5a2,brick=night?0x743f3b:0xb95941,trim=night?0x9c978d:0xf0ead3;
+  const gold=0xffbd53,cool=0xaff4ff,lit=night?0xffdc8a:0xb5d6e8;
+  const sign=(i,x,y,z,w,h)=>box(x,y,z,w,h,.13,white,plate(i));
+  function person(x,y,z,tint,height=1.63){
+   pole([x,y,z],[x,y+height*.5,z],.135,.105,ink,5);
+   pole([x,y+height*.35,z],[x,y+height*.83,z],.15,.21,tint,6,true);
+   pole([x,y+height*.82,z],[x,y+height*.96,z],.12,.136,0x925440,6,true);
+   pole([x,y+height*.94,z],[x,y+height,z],.146,.097,ink,6,true)
+  }
+  function canopy(x,y,z,r){
+   for(let i=0;i<10;i++){
+    const point=k=>[x+Math.cos(k*pi/5)*r,y-.42,z+Math.sin(k*pi/5)*r],tip=[x,y,z];
+    quad(point(i+1),point(i),tip,tip,i%2?trim:0xe74931)
+   }
+   pole([x,0,z],[x,y,z],.046,.036,steel,5,true)
+  }
+  function shop(){
+   const tea=kind==='coffee',red=tea?0x05716b:0xb83024;
+   box(0,-.15,-.5,3.65,2.92,1.8,slate);
+   box(0,.8,.45,3.46,1.6,.1,white,pane(0));
+   for(const s of [-1,1]){
+    box(1.79*s,0,.54,.14,2.76,.28,trim);
+    box(1.4*s,2.31,.86,.45,.065,.2,lit)
+   }
+   box(0,2.41,.51,4.25,.22,1.56,red);
+   sign(tea?1:0,0,2.58,1.2,3.96,1.19);
+   box(0,.08,1.21,3.8,.85,.66,red);
+   box(0,.93,1.21,4,.096,.8,steel);
+   person(-.38,.13,.83,0xecd46c);person(1.91,.12,1.68,0x4793b6,1.77);
+   if(tea){
+    for(const x of [-1.41,-.91])pole([x,1,x+2.68],[x,1.58,x+2.68],.2,.185,trim,8,true);
+    for(let j=0;j<6;j++)pole([.09+j*.21,1,1.39],[.09+j*.21,1.16,1.39],.048,.079,brick,5,true);
+    box(-2,.15,2.21,1.65,.41,.58,0x764732)
+   }else{
+    canopy(-1.98,2.79,1.38,1.42);
+    for(let i=0;i<5;i++)pole([i*.65-1.37,1.01,1.39],[i*.65-1.37,1.37,1.39],.29,.095,[gold,0xc73e20,0xe7c474,0xab6e2d,0x9ab844][i],7,true)
+   }
+  }
+  function home(){
+   const green=night?0x15413b:0x276647,heritage=kind==='heritage',villa=kind==='bungalow'||kind==='villa';
+   const levels=villa?2:heritage?3:4;
+   const body=heritage?(night?0x705445:0xebc57e):villa?wall:night?0x664e47:0xd7a275;
+   box(0,-.87,-1,10.2,levels*3+.87,5.5,body);
+   for(let j=0;j<levels;j++){
+    const y=j*3;
+    box(0,y+2.8,-1,10.84,.25,6.41,trim);
+    for(let k=-1;k<=1;k++){
+     const x=3.34*k,pale=heritage?green:slate;
+     box(x,y+.38,1.78,2.24,2.22,.16,pale);
+     box(x,y+.58,1.88,1.94,1.88,.12,white,pane(j+1+k));
+     if(heritage)for(const s of [-1,1]){
+      box(x+s*.86,y+.42,1.99,.52,2,.21,green);
+      for(let q=0;q<5;q++)box(x+s*.86,y+.57+q*.34,2.13,.49,.07,.06,0x42937a)
+     }
+     if(!villa&&j===0)continue;
+     box(x,y+.09,2.28,3.26,.17,1.29,trim);box(x,y+1.02,2.85,3.26,.077,.08,pale);
+     for(let q=-2;q<=2;q++)box(x+q*.707,y+.26,2.85,.064,.76,.065,pale)
+    }
+   }
+   if(villa){
+    for(const s of [-1,1]){
+     const a=[-5.6,6,3.14*s],b=[5.6,6,3.14*s],c=[5.6,8.17,0],d=[-5.6,8.17,0];
+     quad(...(s===1?[a,b,c,d]:[b,a,d,c]),brick);
+     const end=[s*5.1,8.17,0];
+     quad([s*5.1,6,3.14*s],[s*5.1,6,-3.14*s],end,end,wall);
+     for(let i=-4;i<=4;i++)pole([i*1.2,6.06,3.13*s],[i*1.2,8.2,0],.047,.043,0x773729,4)
+    }
+    if(kind==='bungalow')sign(2,-2.72,.51,3.1,3.55,1.04)
+   }else{
+    pole([2,levels*3,-1],[2,levels*3+1.81,-1],1.15,1.15,ink,10,true);
+    sign(heritage?1:3,0,1.39,2.06,5.4,1.23)
+   }
+  }
+  function portico(){
+   const red=del?brick:steel,pier=kind==='arcade',h=pier?8:6;
+   box(0,-.83,-1.57,13,h+1.06,2.79,slate);
+   for(let j=0;j<4;j++)box(3*j-4.5,.22,-.14,2.88,h-.42,.11,white,pane(j));
+   for(let j=-2;j<=2;j++){
+    const x=j*3.39;
+    box(x,-.6,1,.55,h+.5,.64,red);
+    box(x,-.46,1,.94,1.5,.94,red);box(x,h-1.66,1,.76,.27,.84,trim);
+    if(pier&&j<2)for(let k=0;k<9;k++){
+     const p=t=>[x+1.695-1.695*Math.cos(pi*t/9),h-2.02+1.58*Math.sin(pi*t/9),1];
+     pole(p(k),p(k+1),.24,.24,red,4)
+    }
+   }
+   box(0,h-.52,0,15,.48,4.8,red);box(0,h,.11,15.38,.16,4.93,trim);
+   sign(kind==='terminal'?6:4,0,h-1.12,2.55,7.91,1.68);
+   for(const s of [-1,1])box(s*5,h-.6,2.43,2,.14,.16,lit);
+   box(-4,.26,2,3,1.9,1.5,wall);box(-4,1.17,2,3.1,1.04,1.57,white,pane(2));
+   box(-4,2.21,2,3.2,.13,1.7,slate);person(-2,.14,2.22,0x578cce)
+  }
+  function stadium(){
+   // Floodlit oval and the cantilevered outer lip of the canopy.
+   for(let i=0;i<32;i++){
+    const p=(k,r,h)=>[Math.cos(k*pi/16)*r*1.48,h,Math.sin(k*pi/16)*r];
+    const span=(a,b,y,t,col,tex)=>quad(p(i+1,a,y),p(i,a,y),p(i,b,t),p(i+1,b,t),col,tex);
+    span(8.2,9.9,-.8,6.6,i%2?slate:steel);
+    span(9.92,10,6.6,9.1,white,pane(i));
+    span(11,11,9.1,10.05,night?lit:trim);
+    span(11,7,10.05,10.6,trim);
+    span(9.9,11,9.1,9.1,steel);
+    if(i%2===0)pole(p(i,8.7,0),p(i,11.1,9.6),.22,.22,trim,5)
+   }
+   for(const s of [-1,1]){
+    box(8*s,0,-4,.24,21,.24,steel);box(8*s,20,-4,4.8,2,.3,slate);
+    for(let row=0;row<2;row++)for(let i=-2;i<=2;i++)box(8*s+i*.92,20.17+row*.93,-3.78,.79,.65,.18,night?0xf9ffff:trim)
+   }
+   sign(3,0,2,10.5,6.2,1.77)
+  }
+  function clock(){
+   box(0,-1,0,4.1,13,4.1,brick);
+   for(const y of [1,6,10.5,12,16])box(0,y,0,4.65,.33,4.65,trim);
+   for(const s of [-1,1])box(s*1.34,2,2.09,.34,9,.09,trim);
+   box(0,12.3,0,4,3.7,4,slate);
+   for(const x of [-1,1])pole([x*1.97,12,2],[x*1.97,16,2],.15,.15,trim,5);
+   pole([0,14.23,2],[0,14.23,2.2],1.53,1.53,lit,24,true);
+   for(let i=0;i<12;i++){
+    const a=i*pi/6;box(1.26*Math.cos(a),14.19+1.26*Math.sin(a),2.25,.12,.13,.08,ink)
+   }
+   pole([0,14.23,2.28],[.84,14.78,2.28],.082,.059,ink,5);
+   pole([0,14.23,2.28],[-.68,14.57,2.28],.086,.081,ink,5);
+   pole([0,16.32,0],[0,21,0],3.02,.25,slate,4,true)
+  }
+  function celebration(){
+   const wedding=kind==='wedding';
+   box(0,-.67,0,11,1,.99,brick);
+   for(let k=-2;k<=2;k++){
+    const x=2*k,h=6-Math.abs(k)*1.24;
+    if(!wedding){
+     pole([x,.26,0],[x,h,0],1.36,.68,k%2?gold:brick,8,true);
+     pole([x,h,0],[x,h+2.17,0],1.36,.055,0xc54128,8,true);
+     pole([x,h+1.88,0],[x,h+2.49,0],.18,.18,gold,8,true)
+    }
+    for(let n=0;n<7;n++)box(x-1+n*.29,4.43+.79*Math.cos(n*pi/3),1.1,.159,.16,.16,n%2?gold:cool);
+    box(x,.2,1,.08,5.4,.08,steel);
+    if(wedding)canopy(x,3.4,1.62,.87);
+    person(x,.12,1.85,[0xfda538,0xffffff,0xdf343a,0x11aaac,0xfcca87][k+2]);
+    if(wedding)pole([x,1.04,2.02],[x,1.04,2.38],.29,.31,trim,8,true)
+   }
+   box(0,5.46,1,10.3,.18,.23,gold);sign(7,0,3.08,1.26,6.4,1.24)
+  }
+  function rail(){
+   if(kind==='metro'||kind==='upper'){
+    const extra=kind==='upper'?5.7:0;
+    box(0,6.8,0,182,.81,4.67,steel);box(0,7.49,0,182,.31,4.83,trim);
+    box(0,7.78,0,182,.11,2.8,slate);
+    for(const s of [-1,1]){
+     for(const x of [s*(half+2.14),s*32,s*58,s*82]){
+      box(x,-1.8-extra,0,1.42,8.22+extra,2.02,steel);box(x,5.81,0,2.22,.99,3.03,steel);box(x,6.51,0,4.14,.3,4.1,trim)
+     }
+     box(0,7.88,s*.7,182,.11,.14,steel);
+     for(let i=0;i<6;i++)box(s*(i*4+2),6.99,2.35,1.8,.22,.06,lit)
+    }
+    sign(5,0,6.64,2.53,5.9,1.38);
+    return
+   }
+   const tram=kind==='tram',color=tram?0x248876:kol?0x2474b0:del?0xbe3436:0xa355c7;
+   for(let j=0;j<(tram?1:3);j++){
+    const x=tram?0:(j-1)*12.84,w=tram?10.2:12.54;
+    box(x,.31,0,w,.37,2.06,ink);
+    box(x,.6,0,w,2.68,2.48,tram?0xffcc79:trim);
+    box(x,.66,0,w+.04,.33,2.52,color);
+    box(x,2.96,0,w+.04,.22,2.52,color);
+    box(x,3.26,0,w-.25,.13,2.47,steel);
+    box(x,3.36,0,3.95,.29,1.71,slate);
+    for(let k=-2;k<=2;k++)box(x+k*w*.19,1.5,0,w*.173,1.34,2.51,white,pane(k+2));
+    for(const s of [-1,1]){
+     box(x+s*(w*.5-.19),1.38,0,.5,1.49,2.19,ink);
+     box(x+s*(w*.5+.04),.93,0,.16,.19,1.72,lit);
+     box(x+s*w*.31,.01,0,1.75,.48,2.24,ink)
+    }
+    if(tram){
+     sign(6,0,.78,1.31,3.1,.74);
+     pole([0,3.55,0],[-2.66,4.58,0],.037,.036,ink,4)
+    }
+   }
+  }
+  if(kind==='metro'||kind==='upper'||kind==='train'||kind==='tram')rail();
+  else if(kind==='bungalow'||kind==='villa'||kind==='heritage'||kind==='block')home();
+  else if(kind==='coffee'||kind==='market')shop();
+  else if(kind==='office'||kind==='terminal'||kind==='arcade')portico();
+  else if(kind==='relief'){
+   box(0,-.51,0,15,4,2.5,wall);box(0,3.49,0,15.6,.18,2.8,trim);
+   box(0,.35,1.26,14.7,2.3,.16,white,[4,362,1016,146]);
+   sign(2,3,3.21,1.12,5.4,1.29)
+  }else if(kind==='stadium')stadium();
+  else if(kind==='clock')clock();
+  else celebration();
+  const root=build();root.name='City · '+kind;root.castShadow=kind==='train'||kind==='tram'||kind==='metro'||kind==='upper';
+  return {root}
+ }
+ // One rigid draw for both rails and the tram's contact wire. Samples are
+ // fixed in path space. Apply the same frame transform as the road surface.
+ function track(T,g,z){
+  const {quad,pole,build}=cityScape.batch(T,new T.MeshBasicMaterial({vertexColors:true}));
+  const x=-g.half-2.37;
+  const p=(d,dx,h)=>[g.path.x[d]+x+dx,g.path.y[d]+h,-d];
+  for(let i=z-60;i<z+60;i+=3){
+   for(const s of [-.74,.74])quad(p(i,s-.081,.185),p(i,s+.081,.185),p(i+3,s+.081,.185),p(i+3,s-.081,.185),0x41404a);
+   pole(p(i,0,4.58),p(i+3,0,4.58),.027,.026,0x25262b,4);
+   if((i-z)%15===0){
+    pole(p(i,-1.55,0),p(i,-1.55,4.77),.087,.061,0x38333b,5);
+    pole(p(i,-1.55,4.59),p(i,0,4.59),.046,.046,0x38333b,4)
+   }
+  }
+  const root=build();root.matrixAutoUpdate=false;root.name='City · tram rails';root.castShadow=false;
+  return {root}
+ }
+ function draw(T,g,get,pos,far){
+  const {slots}=schedule(g);
+  const model=kind=>get('local54/'+kind,()=>build(T,g.route.city,!!g.night,kind,g.half)).root;
+  for(const o of slots){
+   const {kind,z,r,side}=o,m=z-g.dist;
+   if(m-r>far)break;
+   if(m+r<(g.photo?-115:-14))continue;
+   if(kind==='tram'){
+    if(!pos.basis)continue;
+    const rails=get('local54/track/'+z,()=>track(T,g,z)).root;
+    const {d,dir,slope,X,Y}=pos.basis;
+    rails.matrix.set(1,0,dir,dir*d-X,0,1,slope,slope*d-Y,0,0,1,d,0,0,0,1);
+    rails.matrixWorldNeedsUpdate=true;
+    const t=z+53*Math.sin(g.time*.139+z*.013);
+    const p=pos(t,-g.half-2.37,.18),tram=model('tram');
+    tram.position.set(p.x,p.y,p.z);tram.rotation.set(0,p.yaw+pi/2,p.slope,'YZX');
+    continue
+   }
+   const gap=kind==='stadium'?18.45:kind==='relief'?7.2:r<=4?4.99:9.05;
+   const p=pos(z,side*(g.half+gap),o.high?5.7:0),root=model(o.high?'upper':kind);
+   root.position.set(p.x,p.y,p.z);
+   root.rotation.set(0,p.yaw-side*(kind==='stadium'?.86:r<=4?.6:1.08),0);
+   if(kind==='metro'){
+    const train=model('train');
+    train.position.copy(root.position);train.rotation.copy(root.rotation);
+    const phase=z<135?-35:z*.23;
+    train.translateY(7.99);train.translateX((g.time*12.4+phase+68)%136-68)
+   }
+  }
+ }
+ return {draw,reserve,schedule}
+})();
+
+;
+/* cinema56.js */
+'use strict';
+// V56. All effects use the game's metre scale, the current road tangent and
+// drive time. Nothing here advances game physics, traffic or the race clock.
+const cinema56=(()=>{
+ const sat=x=>Math.min(1,Math.max(0,x));
+ function hazards(g){
+   if(!g)return false;
+   g.hazards56=!g.hazards56;
+   if(g.hazards56){g.indicator=0;g.indicatorUntil=0}
+   g.repaint=true;
+   signals(g);
+   return true
+ }
+ let lit=null;
+ function signals(g){
+   // A deliberate turn cancels the warning. Preserve the existing automatic
+   // turn timeout. Never retain a drive object after leaving a session.
+   if(g.hazards56&&g.indicator)g.hazards56=false;
+   if(lit!==!!g.hazards56){
+     lit=!!g.hazards56;
+     const b=document.getElementById?.('hazard56');
+     b?.setAttribute?.('aria-pressed',String(lit))
+   }
+ }
+ // A procedural plume, long at the tyre contact and diffuse at its crown.
+ // Data texture generation and GPU upload happen once per wet scene.
+ function mist(T){
+   const n=64,data=new Uint8Array(n*n*4);
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+     const v=y/n,u=(x-n/2)/(n*(.165+.395*v)),h=v*.96;
+     const noise=Math.sin(x*85+y*21)*342.76,j=noise-Math.floor(noise);
+     const edge=sat(1-u*u-h*h);
+     const opacity=edge*edge*sat(y*.45)*(.6+j*.6);
+     const i=(y*n+x)*4;
+     data[i]=data[i+1]=data[i+2]=255;
+     data[i+3]=Math.round(255*(Math.min(1,opacity+(j>.965?edge*.49:0))))
+   }
+   const t=new T.DataTexture(data,n,n);t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;
+   return t
+ }
+ function batch(T,spray){
+   const mat=spray?new T.MeshBasicMaterial({map:mist(T),transparent:true,depthWrite:false,
+     opacity:.5,blending:T.AdditiveBlending,toneMapped:false}):new T.MeshBasicMaterial({toneMapped:false});
+   const root=new T.InstancedMesh(spray?new T.PlaneGeometry():new T.BoxGeometry(),mat,spray?56:23);
+   root.name=spray?'Road spray':'Impact fragments';root.count=0;
+   root.instanceMatrix.setUsage(T.DynamicDrawUsage);root.frustumCulled=false;
+   const node=new T.Object3D(),tint=new T.Color();
+   function put(color,k){
+     const i=root.count;if(i>=root.instanceMatrix.count)return;
+     node.updateMatrix();
+     root.setMatrixAt(i,node.matrix);root.setColorAt(i,tint.setHex(color).multiplyScalar(k));root.count++
+   }
+   function end(){
+     root.visible=root.count>0;
+     if(!root.visible)return;
+     for(const attr of [root.instanceMatrix,root.instanceColor]){
+       attr.clearUpdateRanges();attr.addUpdateRange(0,root.count*attr.itemSize);attr.needsUpdate=true
+     }
+   }
+   return {root,node,put,end}
+ }
+ function spray(T,g,get,pos,items,camera,reduced){
+   const wet=!!prefs.rain&&g.tunnel56<.75,drift=sat(Math.abs(g.drift||0)*1.45);
+   const leaving=g.onShoulder&&g.v>32&&!g.rushRide?.airborne;
+   if(!wet&&!drift&&!leaving)return;
+   const b=get('v56/spray',()=>batch(T,true)),node=b.node;
+   b.root.count=0;
+   const time=g.time||0,nearLimit=reduced?3:7;
+   let seen=0;
+   function tail(x,z,speed,width,player,braking=false){
+     const strength=sat((Math.abs(speed)-15)/68);
+     if(!strength)return;
+     const tint=!wet?(leaving?0xd7a674:0xcad0d5):braking?0xf2c7bc:g.night?0x9cb6d2:0xbccfdf;
+     const amount=wet?strength:leaving?.81*strength:drift*.85;
+     // The player plume sits low and spreads outwards below the bumper,
+     // leaving the glass, instrument overlay and chase view unobscured.
+     for(const side of [-1,1])for(let j=0;j<(reduced?1:3);j++){
+       const age=(time*(1.42+strength*1.37)+side*.2+j/3+1)%1;
+       const length=(player?1.8:3.6)*age*strength;
+       const span=(.25+age*.67)*(.68+amount*.59);
+       const p=pos(z-length,x+side*(width*.392+age*.39*strength));
+       const height=(player?.78:1.34)*span;
+       node.position.set(p.x,p.y+height*.45+.03,p.z);
+       node.scale.set(span*.93,height,1);
+       node.quaternion.copy(camera.quaternion);
+       node.rotateZ(-side*.24);
+       b.put(tint,(player?.41:.52)*Math.sqrt(amount)*(1-age)*(reduced?1.36:1))
+     }
+   }
+   if(wet)for(const o of items){
+     if(seen>=nearLimit)break;
+     const m=o.z-g.dist;
+     if(m<4||m>58||o.rival&&o.ghost||o.hidden||o.parked||o.opposing||o.streetUser||
+        !o.type||o.type==='person'||!Number.isFinite(o.x))continue;
+     // AI speeds use m/s. Opposing spray would be hidden behind the body.
+     if(!((o.v??o.speed)>4.3))continue;
+     const length=typeof roadCars3D!=='undefined'?roadCars3D.length(o):4.6;
+     tail(o.x,o.z-length*.48,3.6*(o.v??o.speed),o.w||1.84,false,o.brake);
+     seen++
+   }
+   if(!g.rushRide?.airborne&&(g.photo||prefs.view!=='cockpit')){
+     const rear=g.dist-(g.car?.length||4.7)*.47;
+     tail(g.x-2.2*(g.yaw||0),rear,g.v,g.car?.width||1.84,true,g.brake)
+   }
+   b.end()
+ }
+ // Record the initial impact once. Fragments move in road space even when
+ // the camera continues past them. The second arc simulates a damped bounce.
+ const impacts=new WeakMap();
+ function fragments(T,g,get,pos,reduced){
+   const fx=g.crashFX,age=(g.time||0)-(fx?.t??-3);
+   if(!fx?.metal||fx.force<.2||age<0||age>1.05)return;
+   const side=fx.zone==='left'?-1:fx.zone==='right'?1:0,force=fx.force;
+   let origin=impacts.get(fx);
+   if(!origin){
+     origin={x:g.x+side*(g.car?.width||1.8)*.5,z:g.dist+(fx.zone==='rear'?-2.23:fx.zone==='front'?2.23:0),v:g.v/3.6};
+     impacts.set(fx,origin)
+   }
+   const b=get('v56/fragments',()=>batch(T,false)),node=b.node;
+   b.root.count=0;
+   const colors=[0xaec5d0,0x283039,0xff5e2b,0x9299a3,0x4a4e53];
+   for(let i=0;i<(reduced?7:9+force*13);i++){
+     const velocity=(.24+Math.abs(Math.sin(i*1.007))*2.34)*force;
+     const hit=(velocity+Math.sqrt(velocity**2+11.38))/9.81,dt=age-hit;
+     const y=dt<0?.58+age*(velocity-age*4.905):Math.max(0,dt*(1.45-dt*4.905));
+     const x=origin.x+(side*(1.23+force)+Math.sin(i*3.72)*4.16*force)*age;
+     const z=origin.z+age*(origin.v*(.43+.36*Math.sin(i*1.6))+Math.cos(i*5.1)*3.5);
+     const p=pos(z,x),size=(.014+.059*force)*sat((1.05-age)*6.3);
+     node.position.set(p.x,p.y+.042+y,p.z);
+     node.rotation.set(i+age*11,i*.3+age*13,i*2+age*7);
+     node.scale.set(size,.28*size,size*(i%3+1));
+     b.put(colors[i%5],1)
+   }
+   b.end()
+ }
+ function draw(T,g,get,pos,items,dt,camera,reduced){
+   signals(g);
+   if(g.roam)return;
+   g.tunnel56=typeof rushRoad!=='undefined'?rushRoad.cover?.(g)||0:0;
+   spray(T,g,get,pos,items,camera,reduced);
+   fragments(T,g,get,pos,reduced)
+ }
+ return {draw,hazards}
+})();
+
+;
+/* garage57.js */
+'use strict';
+// Custom builds live in the driver's existing career save. Keep race physics
+// independent from cosmetic choices and send only public colours to rivals.
+const garage57=(()=>{
+ const paints=[['Factory',null],['Ibis white',0xf5f1e9],['Rental yellow',0xffb605],['Lake blue',0x1660ac],['Chilli red',0xbc202b],['Tea green',0x075948],['Graphite',0x323745],['Copper',0xb05832]];
+ const accents=[['None',null],['Ice',0xeceff6],['Black',0x0c121d],['Saffron',0xff8a21],['Lime',0xbaff27]];
+ const alloys=[['Stock',null],['Bronze',0xc68f57],['Silver',0xd4e5ed],['Black',0x282a33]];
+ const notes=['Factory','Deep','Sport'];
+ const crews=[{name:'Standard bay',rate:1,time:1},{name:'Local mechanic',rate:.75,time:1.3},{name:'Express bay',rate:1.2,time:.65}];
+ const filterCost=1450;
+ const index=(n,list)=>Number.isInteger(n)&&n>=0&&n<list.length?n:0;
+ const money=n=>career.money(n);
+ const day=()=>Math.floor((Date.now()+19800000)/86400000);
+ const color=n=>'#'+n.toString(16).padStart(6,'0');
+ const notice=msg=>msg?'<div class="g57note" role="status">'+msg+'</div>':'';
+ const fine=msg=>'<p class="g57fine">'+msg+'</p>';
+ let offer=null;
+ // A workshop trades a longer service slot for cheaper labour. An existing
+ // customer can secure a larger reduction. Never discount the towing fee.
+ function negotiated(d){
+   const chosen=index(d.custom.crew,crews),base=crews[chosen];
+   const discount=chosen&&[5,10,15].includes(d.custom.discount)?d.custom.discount:0;
+   return {...base,rate:base.rate*(100-discount)/100,time:base.time*(1+discount*.02),discount}
+ }
+ function bargain(cut){
+   const d=career.read(),crew=index(d.custom.crew,crews);
+   if(!crew||![5,10,15].includes(cut))return;
+   if(cut===15&&Object.keys(d.jobs).length<3)return build('The mechanic wants three different Story jobs on your record for 15% off. Try 10%.','ask-15');
+   d.custom.discount=cut;
+   build(store(d)?'Deal agreed. The new labour rate applies on your next Story drive.':'Could not save your quote.','ask-'+cut)
+ }
+ function plate(s){
+  if(typeof s!=='string')return '';
+  const match=/^([A-Z]{2})([0-9]{1,2})([A-Z]{1,2})([0-9]{4})$/.exec(s.toUpperCase().replace(/[ -]/g,''));
+  return match?match.slice(1).join(' '):''
+ }
+ function style(id,d){
+  const s=d.custom[id]||{};
+  return {paint:index(s.paint,paints),stripe:index(s.stripe,accents),rims:index(s.rims,alloys),plate:plate(s.plate),voice:index(s.voice,notes)}
+ }
+ function look(car,d=career.read()){
+  const s=style(car?.id||car,d);
+  return {paint:paints[s.paint][1],stripe:accents[s.stripe][1],rims:alloys[s.rims][1],plate:s.plate,voice:s.voice}
+ }
+ function store(d){
+   storage.set('careerV1',d);
+   const verify=career.read();
+   return verify.cash===d.cash&&JSON.stringify(verify.custom)===JSON.stringify(d.custom)&&verify.owned.join()===d.owned.join()
+ }
+ function setup(g){
+   if(g.kit57)return;
+   const d=career.read(),id=g.car.id;
+   const k=g.kit57=look(id,d);
+   if(!g.mission||g.daily||g.multi||g.tharRun||!d.owned.includes(id))return;
+   k.crew=negotiated(d);
+   k.drop=.015*career.upgrades(g.car).suspension;
+   k.intake=d.custom[id+'-intake']===true;
+   // Simulated intake response. Never mutate a catalogue map or shared stats.
+   if(k.intake)g.stats={...g.stats,accel:g.stats.accel*1.025}
+ }
+ function option(cmd,label,on,extra=''){
+  return '<button type="button" data-cmd="g57-'+cmd+'" aria-pressed="'+!!on+'" '+extra+'>'+label+'</button>'
+ }
+ function swatches(k,label,list,n){
+   return '<fieldset class="g57sw"><legend>'+label+' · <b>'+list[n][0]+'</b></legend>'+
+    list.map(([name,tint],i)=>option(k+'-'+i,'<i class="'+(tint?'':'g57factory')+'"'+
+      (tint?' style="background:'+color(tint)+'"':'')+'></i>',n===i,'aria-label="'+label+' · '+name+'" title="'+name+'"')).join('')+'</fieldset>'
+ }
+ // A tiny vector colour proof. No extra WebGL context in the garage.
+ function proof(c,k){
+   const body=color(k.paint??0x9eadbf),rim=color(k.rims??0xa6b0bc),suv=c.weight>1850||c.id.startsWith('compass');
+   const wheel=x=>'<g transform="translate('+x+',113)"><circle r="29" fill="#0c1018" stroke="#424d5b" stroke-width="2"/><circle r="20" stroke="'+rim+'" stroke-width="3" fill="#141823"/>'+
+     Array.from({length:10},(_,i)=>'<path d="M-3 0 L-1 -20 H3 L2 0" fill="'+rim+'" transform="rotate('+i*36+')"/>').join('')+
+     '<circle r="5" stroke="#1f2932" fill="'+rim+'"/></g>';
+   const shell=suv?'M17 101L24 70 42 31Q68 18 201 25L277 64 336 76 353 100 349 117H21Z':'M17 101L19 75 69 64Q129 22 204 36L267 71 336 80 353 102 349 117H21Z';
+   return '<div class="g57proof"><svg viewBox="0 0 370 150" role="img" aria-label="Paint and alloy preview">'+
+     '<defs><linearGradient id="sheen57" x2="0" y2="1"><stop stop-color="white" stop-opacity=".35"/><stop offset=".58" stop-color="white" stop-opacity="0"/><stop offset=".61" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>'+
+     '<ellipse cx="183" cy="131" rx="178" ry="11" fill="#000" opacity=".45"/>'+
+     '<path d="'+shell+'" fill="'+body+'"/><path d="'+shell+'" fill="url(#sheen57)"/>'+
+     '<path d="'+(suv?'M39 62L49 36Q115 26 199 31L261 63Z':'M84 65Q143 29 201 42L253 69Z')+'" fill="#112334"/>'+
+     '<path stroke="'+body+'" stroke-width="6" d="M162 28L161 68"/>'+
+     (k.stripe?'<rect x="21" y="91" width="316" height="6" fill="'+color(k.stripe)+'"/>':'')+
+     '<path d="M29 81L72 80M299 87L336 91" stroke="#d8efff" stroke-width="4"/><path d="M21 81L63 80" stroke="#ff2533" stroke-width="6"/>'+
+     '<path d="M106 105H256" stroke="#0d1825" stroke-opacity=".65" stroke-width="2"/>'+wheel(74)+wheel(289)+'</svg>'+
+     '<span class="g57plate">'+(k.plate||'IND · RUSH')+'</span></div>'
+ }
+ function chassis(c,d){
+  return '<div class="g57vehicle"><button data-cmd="g57-prev" aria-label="Previous car">‹</button><div><b>'+c.name+'</b><small>'+c.year+' · '+c.engine+' · '+(d.owned.includes(c.id)?'Story owned':'Free outside Story')+'</small></div><button data-cmd="g57-next" aria-label="Next car">›</button></div>'
+ }
+ function page(tab,title,body,msg='',keep=''){
+   const scroll=keep&&typeof modal!=='undefined'?modal.scrollTop:0;
+   panel='garage57';
+   sheet(title,'<div class="g57"><div class="g57tabs">'+[['style','Style'],['build','Tuning'],['meet','Weekend meet']].map(([k,label])=>option(k,label,tab===k)).join('')+'</div>'+notice(msg)+body+'</div>');
+   if(keep&&typeof modal!=='undefined'){
+     const button=modal.querySelector?.('[data-cmd="g57-'+keep+'"]');
+     button?.focus?.({preventScroll:true});modal.scrollTop=scroll
+   }
+ }
+ function open(msg='',keep=''){
+   if(mode!=='home')return;
+   const d=career.read(),c=cars[ci],s=style(c.id,d),k=look(c,d);
+   page('style','Custom garage',chassis(c,d)+proof(c,k)+swatches('paint','Paint',paints,s.paint)+
+     '<div class="g57pair">'+swatches('stripe','Stripe',accents,s.stripe)+swatches('rims','Alloys',alloys,s.rims)+'</div>'+
+     '<label class="g57label" for="plate57">Fictional registration</label><div class="g57row"><input id="plate57" type="text" maxlength="13" autocapitalize="characters" autocomplete="off" placeholder="KA 01 HR 2014" value="'+s.plate+'"><button data-cmd="g57-plate">Apply</button></div>'+
+     fine('Leave blank to restore the factory plate. Your plate stays private. Rivals see paint and stripes.')+
+     '<button class="secondary" data-cmd="g57-reset">Restore factory look</button>'+btn('close','Done',true),msg,keep)
+ }
+ function build(msg='',keep=''){
+   if(mode!=='home')return;
+   const d=career.read(),c=cars[ci],s=style(c.id,d),installed=d.custom[c.id+'-intake']===true,crew=index(d.custom.crew,crews);
+   const tuneGroup=typeof mapIndex==='function'?mapIndex():0;
+   const map=c.builds[tuneGroup],base=map.kind==='code6'?4:map.kind==='wolf'?6:2;
+   const modes=[0,base,base+1];
+   const engine='<div class="g57label">'+tuneName()+' · '+map.hp+' '+map.unit+' · '+map.nm+' Nm</div><div class="g57row">'+
+     modes.map(i=>option('map-'+i,i?'Stage '+c.builds[i].stage:'Stock',tuneGroup===i)).join('')+'</div>'+
+     fine('Change your default map. Competitive events can supply a fixed setup.')+
+     '<div class="g57label">Exhaust sound</div><div class="g57row">'+notes.map((n,i)=>option('voice-'+i,n,s.voice===i)).join('')+'</div>';
+   const fee=negotiated(d);
+   const quotes=crew?'<section class="g57card"><strong>'+fee.name+' · negotiate labour</strong>'+
+    fine('A 40% repair would cost '+money(Math.ceil(career.repairCost(40)*fee.rate))+' credits and take '+(3.95*fee.time).toFixed(1)+' s.'+
+       (fee.discount?' Agreed discount of '+fee.discount+'%.':' Trade a longer stop for a discount.'))+
+    '<div class="g57row">'+[5,10,15].map(n=>option('ask-'+n,'Ask '+n+'% off',fee.discount===n)).join('')+'</div></section>':'';
+   const upgrade=d.owned.includes(c.id)?
+     '<section class="g57card"><strong>High-flow panel filter</strong>'+fine('Simulated cotton intake · 2.5% stronger acceleration in Story with a stronger intake note.')+
+     '<button data-cmd="g57-filter-'+c.id+'" '+(installed||d.cash<filterCost?'disabled':'')+'>'+(installed?'Installed':(d.cash<filterCost?'Need '+money(filterCost-d.cash)+' more':'Install for '+money(filterCost)))+'</button></section>'+
+     btn('g57-shop','Tyres, brakes & suspension'):
+     fine('Trade for this car or unlock it in Story to install permanent upgrades.')+btn('market','Browse used cars');
+   page('build','Custom garage',chassis(c,d)+engine+'<div class="g57label">Story wallet · '+money(d.cash)+' credits</div>'+upgrade+
+    '<div class="g57label">Story service crew</div><div class="g57rows">'+crews.map((x,i)=>option('crew-'+i,'<b>'+x.name+'</b><small>'+['Standard time and cost','25% cheaper · 30% slower','20% extra · 35% faster'][i]+'</small>',crew===i)).join('')+'</div>'+
+    quotes+fine('Choose one crew for all roadside repairs. Recovery trucks have fixed rates.')+
+    btn('tuning','Compare all engine maps')+btn('close','Done',true),msg,keep)
+ }
+ // Pick a new meet every Monday in India. The same guest cars stay for
+ // Saturday and Sunday, and only the first successful setup awards credits.
+ function programme(today=day()){
+  const week=Math.floor((today+3)/7),slot=week%3;
+  const city=['Bengaluru · Cooke Town','Kolkata · Salt Lake','Delhi · South Ring'][slot];
+  const guest=['Asha','Arjun','Meher'][slot],driver=cars[(week*7)%cars.length];
+  const target=[0,4,5][(week*13+driver.year)%3];
+  return {week,city,guest,driver,target,weekend:(today+3)%7>=5}
+ }
+ function meet(msg=''){
+   const d=career.read(),event=programme(),{week,guest,driver,target,weekend}=event;
+   const claimed=d.custom.meet>=week;
+   const stage=i=>driver.builds[i].stage?'Stage '+driver.builds[i].stage:'Factory';
+   const guests=[driver,cars[(week*7+4)%cars.length],cars[(week*7+8)%cars.length]];
+   const challenge=claimed?notice('Weekend tune complete · 1,000 Story credits collected'):
+    '<section class="g57card"><strong>'+guest+'’s dyno challenge</strong>'+
+    fine('Set up the '+driver.name+' for '+driver.builds[target].nm+' Nm of torque. Pick a map to match the number.')+
+    '<div class="g57row">'+[0,4,5].map(i=>option('answer-'+week+'-'+i,stage(i)+'<small>'+driver.builds[i].nm+' Nm</small>',false)).join('')+'</div></section>';
+   page('meet','Cars & Coffee','<div class="g57label">'+event.city+'</div>'+
+    fine(weekend?'Weekend meet · Win 1,000 Story credits once this weekend.':'Practice open · Come back Saturday or Sunday IST to win 1,000 Story credits.')+
+    '<div class="g57guests">'+guests.map(c=>'<div><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><b>'+c.name+'</b><small>'+c.year+'</small></div>').join('')+'</div>'+
+    challenge+btn('g57-copy','Apply this week’s club colours')+
+    (typeof events60!=='undefined'?btn('g57-sapa','Sunday SAPA Run',true):'')+
+    (typeof foodTrail!=='undefined'?btn('g57-coffee','Bengaluru coffee guide'):'')+btn('close','Back'),msg)
+ }
+ function answer(week,i){
+   const e=programme(),d=career.read();
+   if(e.week!==week)return meet('New guest drivers have arrived.');
+   if(d.custom.meet>=week)return meet();
+   if(i!==e.target)return meet('Torque missed the target. Try another map.');
+   if(!e.weekend)return meet('Matched! Saturday and Sunday runs earn credits.');
+   d.custom.meet=week;d.cash+=1000;
+   if(!store(d))return meet('Check your save before retrying.');
+   career.refresh();meet()
+ }
+ // These condition reports describe fictional Story stock. A quote is bound
+ // to the car, the local calendar day and the original reputation discount.
+ function inspect(c,ask,special=false){
+   if(mode!=='home'||!c)return;
+   if(career.owns(c))return build('You already own this car.');
+   const seed=day()+c.year+Math.floor(c.km/1000);
+   const owners=1+seed%3,record=['Complete','One missing invoice','Two missing invoices'][owners-1];
+   const tyre=38+seed%54;
+   const discount=special?9:2+owners*2+(tyre<55?2:0);
+   const floor=Math.max(Math.ceil(career.price(c)*.67),Math.round(ask*(1-discount/100)));
+   offer={id:c.id,day:day(),special,owners,tyre,record,ask,floor,balance:career.read().cash};
+   review()
+ }
+ function q7(){
+   const c=cars.find(c=>c.id==='q7old');
+   if(c)inspect(c,Math.round(career.price(c)*.79),true)
+ }
+ function review(msg=''){
+   const o=offer,c=cars.find(c=>c.id===o.id);
+   panel='deal57';
+   const tag=o.special?fine('Event challenge · The fictional seller asks ₹16.4 lakh. Bring the price down to ₹15 lakh. Payment uses Story credits only.'):'';
+   const bid=[5,10,15].map(n=>Math.round(o.ask*(1-n/100)));
+   const label=b=>o.special?'₹'+(16.4*b/o.ask).toFixed(1)+' L':money(b);
+   const bill=o.price?'<div class="g57label">Final offer · '+money(o.price)+' credits</div>'+
+    (o.balance<o.price?fine('Earn '+money(o.price-o.balance)+' more to close this deal.')+btn('jobs','Earn Story credits',true):btn('g57-buy','Buy for '+money(o.price)+' credits',true)):
+    '<div class="g57label">Counter the seller</div><div class="g57row">'+bid.map((b,i)=>option('bid-'+i,label(b),false)).join('')+'</div>';
+   sheet(c.name+' · Inspection','<div class="g57">'+tag+notice(msg)+
+    '<div class="mkReview"><img src="art/'+(c.sprite||c.id)+'.webp" alt=""><b>'+c.year+' · '+c.engine+'</b><span>'+c.km.toLocaleString('en-IN')+' km · '+o.owners+' prior owner'+(o.owners===1?'':'s')+'</span></div>'+
+    '<div class="g57card"><strong>Service history · '+o.record+'</strong>'+
+     fine('Tyre life '+o.tyre+'% · '+(o.owners===1?'Original panels':'Repainted rear door')+'. '+(o.tyre<55?'Worn tyres give you bargaining power.':'Gaps in the history can lower the price.'))+
+     '<strong>Asking '+money(o.ask)+' · Wallet '+money(o.balance)+'</strong></div>'+
+     bill+fine('Simulated inspection and Story credits. No real vehicle is for sale.')+
+     btn('g57-back',o.special?'Leave deal':'Back to offers')+'</div>')
+ }
+ function trade(cmd){
+   if(panel!=='deal57'||!offer)return;
+   const o=offer,c=cars.find(c=>c.id===o.id),d=career.read();
+   if(cmd==='back'){offer=null;if(o.special)dismiss();else career.market();return}
+   if(o.day!==day()||d.cash!==o.balance||d.owned.includes(c.id)||
+      (!o.special&&!career.offers().some(row=>row.c.id===o.id&&row.ask===o.ask))){
+     offer=null;return career.market('The offer, garage or wallet changed. Inspect the car again.')
+   }
+   if(cmd.startsWith('bid-')){
+     if(o.price)return;
+     const amount=Math.round(o.ask*(1-[.05,.10,.15][Number(cmd.slice(-1))]));
+     if(o.special&&amount>o.floor)return review('That bid exceeds the ₹15 lakh budget. Try a lower offer.');
+     o.price=Math.max(amount,o.floor);
+     const label=o.special?'₹'+(16.4*o.price/o.ask).toFixed(1)+' lakh':money(o.price)+' credits';
+     return review((amount<o.floor?'Seller counters at ':'Seller accepts ')+label+'. You save '+money(o.ask-o.price)+' credits.')
+   }
+   if(!o.price||o.price>d.cash||o.price<o.floor||cmd!=='buy')return;
+   offer=null;d.owned.push(c.id);d.cash-=o.price;
+   if(!store(d))return career.market('Unable to save your purchase. Check your connection.');
+   career.setBrowse(true);selectCar(cars.indexOf(c));showRoute(ri);
+   panel='careerBought';sheet('Deal closed',career.banner()+'<p>'+c.name+' joined your Story garage. You saved '+money(o.ask-o.price)+' credits.</p>'+
+     btn('jobs','Choose a mission',true)+btn('g57-build','Tune this car')+btn('market','Back to offers'))
+ }
+ function selectCar(i){
+   const onWelcome=typeof welcome!=='undefined'&&$('#welcome')?.hidden===false;
+   dismiss();showCar(i,true);if(onWelcome)welcome.show()
+ }
+ function action(cmd){
+   if(cmd!=='garage57'&&!cmd.startsWith('g57-'))return false;
+   if(mode!=='home')return true;
+   const a=cmd.slice(4),c=cars[ci],d=career.read();
+   if(cmd==='garage57'||a==='style'){open();return true}
+   if(a==='build'){build();return true}
+   if(a==='meet'){meet();return true}
+   if(/^deal-[a-z0-9]+-\d+-\d+$/.test(a)&&panel==='marketReview'){
+     const [,id,date,ask]=a.split('-'),o=career.offers().find(x=>x.c.id===id&&x.day===+date&&x.ask===+ask);
+     if(o)inspect(o.c,o.ask);else career.market('The offers changed. Review today’s prices.');
+     return true
+   }
+   if(/^(?:back|buy|bid-[012])$/.test(a)){trade(a);return true}
+   if(panel!=='garage57')return true;
+   const styleKey=style(c.id,d);
+   const failure='Save failed. Check storage and try again.';
+   const [,value]=a.split('-'),n=Number(value);
+   if(a==='prev'||a==='next'){
+    const tuning=!!$('#modal [data-cmd="g57-voice-0"]');selectCar(ci+(a==='prev'?-1:1));tuning?build():open()
+   }else if(a==='shop'){career.setBrowse(true);career.action('careerWorkshop')}
+   else if(a==='coffee'&&typeof foodTrail!=='undefined')foodTrail.openCoffee();
+   else if(a==='sapa'&&typeof events60!=='undefined')events60.open('sapa');
+   else if(/^answer-\d+-[045]$/.test(a))answer(n,Number(a.slice(-1)));
+   else if(a==='copy'){
+      const k=programme().week%3;d.custom[c.id]={...styleKey,paint:[3,2,6][k],stripe:[1,2,3][k],rims:[2,3,1][k]};
+      open(store(d)?'Club colours saved for '+c.name+'.':failure)
+   }else if(/^map-[0234567]$/.test(a)){selectMap(n);build('Map saved.',a)}
+   else if(/^crew-[012]$/.test(a)){
+      d.custom.crew=n;d.custom.discount=0;build(store(d)?'Story crew selected.':failure,a)
+   }else if(/^ask-(5|10|15)$/.test(a))bargain(n);
+   else if(a==='filter-'+c.id){
+      const key=c.id+'-intake';
+      if(!d.owned.includes(c.id)||d.cash<filterCost||d.custom[key]===true){build();return true}
+      d.custom[key]=true;d.cash-=filterCost;
+      const ok=store(d);career.refresh();build(ok?'Intake fitted for Story missions.':failure,a)
+   }else if(a==='plate'||a==='reset'||/^(?:paint-[0-7]|stripe-[0-4]|rims-[0-3]|voice-[0-2])$/.test(a)){
+      const field=$('#plate57'),draft=field?.value||'';
+      if(a==='plate'){
+         if(draft.trim()&&!plate(draft)){open('Use a fictional plate like WB 02 HR 1234.');const field=$('#plate57');if(field){field.value=draft;field.focus?.()}return true}
+         styleKey.plate=plate(draft)
+      }else if(a!=='reset')styleKey[a.split('-')[0]]=n;
+      d.custom[c.id]=a==='reset'?{voice:styleKey.voice}:styleKey;
+      const ok=store(d);
+      if(a.startsWith('voice-'))build(ok?'Exhaust note saved.':failure,a);
+      else{
+        open(ok?(a==='plate'?'Plate saved.':''):failure,a);
+        if(field&&a!=='plate'&&a!=='reset'&&$('#plate57'))$('#plate57').value=draft
+      }
+   }
+   return true
+ }
+ return {open,setup,action,look,q7,programme}
+})();
+
+;
+/* roam58.js */
+'use strict';
+// Independent street graph in metres. These small, playable districts are
+// fictional compressions of each city, never geographic navigation data.
+const roam58=(()=>{
+ const places=[
+  {city:'Bengaluru',name:'Cooke Town',id:'cooke',stops:['Bakery lane','Hutchins Road','Frazer Town','Wheeler Road','Ulsoor Lake','Market cross'],x:[-254,-116,0,108,262],z:[-216,-92,0,117,218],cut:1},
+  {city:'Kolkata',name:'Salt Lake',id:'kol-saltlake',stops:['Broadway','Sector V','City Centre','Stadium gate','Karunamoyee','Central Park'],x:[-246,-111,0,138,249],z:[-259,-129,0,122,245],cut:2},
+  {city:'Delhi',name:'South Delhi',id:'outer-del',stops:['Munirka','Hauz Khas','Panchsheel','Nehru Place','JNU Road','Outer Ring Road'],x:[-325,-145,0,155,321],z:[-198,-98,0,99,219],cut:3}
+ ];
+ const PI=Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const slot='district58';
+ let pending=null,choice=0;
+ function create(i){
+  const p=places[i],x=p.x,z=p.z,roads=[],nodes=[],crossings=[];
+  // A narrower continuous shortcut crosses the middle three blocks.
+  const cut=(z[p.cut]+z[p.cut+1])/2;
+  const rows=[...z,cut].sort((a,b)=>a-b);
+  const at=(a,b)=>nodes.find(t=>t.x===a&&t.z===b);
+  function link(a,b,width){
+    if(!a||!b)return;
+    const length=dist(a,b);
+    a.edges.push([b,length]);b.edges.push([a,length]);
+    roads.push({a,b,width,length,h:a.z===b.z})
+  }
+  for(const v of rows)for(const u of x){
+    if(v===cut&&(u===x[0]||u===x[4]))continue;
+    const n={x:u,z:v,edges:[]};nodes.push(n);crossings.push(n);
+    const left=x.indexOf(u)-1,up=rows.indexOf(v)-1;
+    link(at(x[left],v),n,v===cut?4.5:v===0?10:8);
+    link(at(u,rows[up])||(rows[up]===cut?at(u,rows[up-1]):null),n,u===0?10:8)
+  }
+  const stop=(name,u,v,type='visit')=>({name,x:x[u]-9,z:z[v]+25,type,node:at(x[u],z[v])});
+  const stops=[stop(['Filter coffee','Chai & rolls','Paratha stop'][i],2,2,'cafe'),stop('Petrol pump',1,1,'pump'),
+   stop('Workshop',3,3,'work'),...[[1,3],[4,1],[0,2],[3,0],[4,3],[1,0]].map(([u,v],j)=>stop(p.stops[j],u,v))];
+  return {p,i,roads,nodes,crossings,stops,cut,x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
+ }
+ function onRoad(s,x,z){
+   for(const r of s.roads){
+     const h=r.width-.6;
+     if(x>=r.a.x-h&&x<=r.b.x+h&&z>=r.a.z-h&&z<=r.b.z+h)return true
+   }
+   return s.stops.some(p=>Math.abs(p.x-x)<4.8&&Math.abs(p.z-z)<12)
+ }
+ // Recalculate a path from either end of the nearest road rather than
+ // prescribing turns. Miss a junction and the next one becomes usable.
+ function guide(s){
+   const dest=s.stops[s.goal],apron={x:dest.node.x,z:dest.z};let nearest,score=Infinity;
+   for(const r of s.roads){
+    const d=Math.hypot(s.x-clamp(s.x,r.a.x,r.b.x),s.z-clamp(s.z,r.a.z,r.b.z));
+    if(d<score){score=d;nearest=r}
+   }
+   if(!nearest.h&&nearest.a.x===dest.node.x&&dest.z>=nearest.a.z&&dest.z<=nearest.b.z)return [s,...(dist(s,dest)<13?[]:[apron]),dest];
+   const open=new Set(s.nodes),cost=new Map(),parent=new Map();
+   for(const n of [nearest.a,nearest.b])cost.set(n,dist(s,n));
+   while(open.size){
+    let n,low=Infinity;
+    for(const v of open)if(cost.get(v)<low){n=v;low=cost.get(v)}
+    if(!n)break;
+    open.delete(n);
+    for(const [v,d] of n.edges)if(open.has(v)&&low+d<(cost.get(v)??Infinity)){cost.set(v,low+d);parent.set(v,n)}
+   }
+   let n=dest.node;
+   for(const [v] of n.edges)if(v.x===n.x&&v.z>dest.z&&cost.get(v)+dist(v,dest)<cost.get(n)+dist(n,dest))n=v;
+   const path=[apron,dest];while(n){path.unshift(n);n=parent.get(n)}
+   return [s,...path]
+ }
+ function load(i){
+   const s=create(i),d=storage.get(slot,{})?.[i];
+   if(Array.isArray(d?.seen))s.seen=[...new Set(d.seen.filter(k=>Number.isInteger(k)&&s.stops[k]))];
+   if(Number.isFinite(d?.km)&&d.km>0)s.km=d.km;
+   if(Number.isInteger(d?.goal)&&s.stops[d.goal])s.goal=d.goal;
+   if([d?.x,d?.z,d?.a].every(Number.isFinite)&&onRoad(s,d.x,d.z))Object.assign(s,{x:d.x,z:d.z,a:wrap(d.a)});
+   return s
+ }
+ function save(g){
+  const s=g.roam,data=storage.get(slot,{})||{};
+  data[s.i]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen};
+  storage.set(slot,data)
+ }
+ function open(city){
+   const idx=places.findIndex(p=>p.city.toLowerCase()===String(city||routes[ri].city).toLowerCase());
+   choice=idx<0?0:idx;const s=load(choice);panel='roam58';
+   sheet('Free roam','<section class="district58"><div class="pick58">'+places.map((p,i)=>'<button data-cmd="district'+i+'" aria-pressed="'+(choice===i)+'">'+p.city+'</button>').join('')+'</div>'+
+    '<h4>'+s.p.name+'</h4><p>'+s.seen.length+' of 9 stops visited · '+s.km.toFixed(1)+' km · '+cars[ci].name+'</p>'+
+    '<canvas id="big58" width="720" height="364" aria-label="District street map"></canvas>'+
+    '<p>Take any turn. Stop in a marked bay to check in or repair. Tap the map to change destination. Slow down and press U or tap R to reverse.</p>'+
+    btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
+    (s.km>0?btn('reset58','Start at the central junction'):'')+
+    '<p class="note">Solo · Fictional street layouts inspired by each city. No race clock or entry cost.</p></section>');
+   mapCanvas($('#big58'),s,true)
+ }
+ function launch(fresh){
+   const s=load(choice);if(fresh)Object.assign(s,{x:-3,z:78,a:0,goal:0});
+   if(typeof career!=='undefined')career.setBrowse(false);
+   if(prefs.job)clearJob();
+   Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
+   dismiss();welcome.garage();showRoute(routes.findIndex(r=>r.id===s.p.id));
+   pending=s;try{start()}finally{pending=null}
+ }
+ function bind(g){
+   const s=pending,nav=$('#roamNav');
+   if(nav)nav.hidden=!s;
+   $('#race')?.classList?.toggle('roaming',!!s);
+   if(!s)return;
+   g.roam=s;g.x=0;g.quickStart=true;g.wait=.72;
+   g.mission=null;g.route.name=s.p.name;
+   const n=prefs.density==='empty'?0:prefs.density==='light'?6:prefs.density==='jam'?24:14;
+   const types=['cab','auto','creta','bike','bus','van','thar','swiggy'];
+   for(let i=0;i<n;i++){
+    const r=s.roads[(i*7+4)%s.roads.length];if(r.width<5)continue;
+    s.fleet.push({r,t:.25+.46*(i%4)/4,dir:i%2?1:-1,v:6+i%6,speed:6+i%6,type:types[(i+s.i)%types.length],slot:i})
+   }
+   fleet(s,0);s.path=guide(s)
+ }
+ function leave(g){save(g);$('#roamNav').hidden=true;$('#race').classList.remove('roaming')}
+ function paused(g){
+   const s=g.roam;panel='pause';
+   sheet('Free roam',framePace.summary(g)+'<section class="district58"><p>'+s.p.name+' · '+s.km.toFixed(1)+' km · '+s.seen.length+'/9 visited</p>'+
+    btn('resume','Continue',true)+btn('map','Choose a stop')+btn('turn58','Turn car around')+btn('settings','Drive settings')+btn('home45','Save and return home')+'</section>')
+ }
+ function choose(g){
+   const s=g.roam;panel='choose58';
+   sheet('Choose a stop','<section class="district58"><canvas id="big58" width="720" height="364" aria-label="Streets and stops"></canvas><div class="dest58">'+s.stops.map((d,j)=>
+    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">'+(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.round(dist(d,s))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
+   mapCanvas($('#big58'),s,true)
+ }
+ function action(a){
+   if(a==='roam58'&&mode==='home'){open();return true}
+   if(panel==='roam58'&&mode==='home'){
+    if(/^district[0-2]$/.test(a)){open(places[+a.at(-1)].city);return true}
+    if(['explore58','reset58'].includes(a)){launch(a==='reset58');return true}
+    if(a==='close'){dismiss();welcome.show(true);return true}
+   }
+   if(!g?.roam)return false;
+   const s=g.roam;
+   if(a==='map'){if(mode==='drive'||mode==='count')pause();choose(g);return true}
+   if(a==='turn58'&&mode==='paused'){s.a=wrap(s.a+PI);s.reverse=false;g.v=0;g.steer=0;resume();return true}
+   if(a==='reverse58'){
+    if(g.v>7)message('Slow below 7 km/h','bonus',1.1);
+    else {g.v=0;s.reverse=!s.reverse;message(s.reverse?'Reverse · hold accelerator':'Drive','bonus',1)}
+    return true
+   }
+   if(panel==='choose58'&&/^stop58-[0-8]$/.test(a)){
+    s.goal=+a.at(-1);s.hold=0;s.path=guide(s);s.stamp=-1;save(g);resume();return true
+   }
+   return false
+ }
+ function fleet(s,dt){
+   let contact=null;
+   for(const t of s.fleet){
+     const {r}=t,near=dist(s,t)<12;
+     t.brake=near;t.v+=(near?0-t.v:t.speed-t.v)*Math.min(1,dt*4);
+     t.t+=t.v*t.dir*dt/r.length;
+     if(t.t>1||t.t<0){
+      const node=t.t>1?r.b:r.a,next=s.roads.filter(k=>k!==r&&k.width>=6&&(k.a===node||k.b===node));
+      t.turn=(t.turn||0)+1;t.r=next[(t.slot+t.turn)%next.length]||r;
+      t.dir=t.r.a===node?1:-1;t.t=t.dir===1?0:1
+     }
+     const road=t.r;
+     t.x=road.a.x+((road.b.x-road.a.x)*t.t)+(road.h?0:t.dir*3.35);
+     t.z=road.a.z+((road.b.z-road.a.z)*t.t)-(road.h?t.dir*3.35:0);
+     t.heading=road.h?PI*.5*t.dir:t.dir<0?0:PI;
+     if(Math.hypot(t.x-s.x,t.z-s.z)<(t.type==='bus'?4.5:2.7))contact=t
+   }
+   return contact
+ }
+ function advance(s,speed,steer,dt,wheel=2.72,grip=1,assist=false){
+   const v=(s.reverse?-1:1)*speed/3.6;
+   const rack=.62/(1+speed*speed*.00044);
+   const turn=clamp(v*Math.tan(steer*rack)/wheel,-1.94*grip,1.94*grip);
+   s.a=wrap(s.a+turn*dt);
+   const snap=wrap(Math.round(s.a/(PI/2))*PI/2-s.a);
+   if(assist&&Math.abs(steer)<.09&&Math.abs(snap)<.23&&speed>4)s.a+=snap*Math.min(1,dt*3.6);
+   const dx=Math.sin(s.a)*v*dt,dz=-Math.cos(s.a)*v*dt;
+   if(!onRoad(s,s.x+dx,s.z+dz))return false;
+   s.x+=dx;s.z+=dz;s.km+=Math.abs(v)*dt*.001;return true
+ }
+ function step(g,dt,input,entry){
+   const s=g.roam;
+   if(!g.counted&&g.v>0){g.counted=true;activity.send('plays',g.car.id)}
+   g.steer+=(input-g.steer)*(1-Math.exp(-dt*10));
+   g.v=Math.min(g.v,s.reverse?24:g.boost?137:102);
+   g.longG=clamp((g.v-entry)/dt/35,-1,1);g.peak=Math.max(g.v,g.peak);
+   const ok=advance(s,g.v,g.steer,dt,g.chassis?.wheelbase,(prefs.rain?.84:1)*collisionDamage.grip(g),g.assist);
+   const hit=fleet(s,dt);
+   if((!ok||hit)&&!g.inv&&g.v>10){
+    const loss=g.v*.7;
+    collisionDamage.add(g,{zone:s.reverse?'rear':'front',loss,mass:hit?1650:4200});
+    if(hit)collisionDamage.vehicle(hit,'rear',loss,0,1700);
+    impact(.26)
+   }
+   if(!ok){g.v=0;if(!s.blocked){message('Kerb · tap '+(s.reverse?'D':'R')+' to pull away','bonus',1.3);s.blocked=true}}
+   else if(g.v>4)s.blocked=false;
+   g.dist=(g.dist+g.v*dt/3.6)%Math.max(200,g.route.length-45);
+   g.yaw=0;g.vx=0;g.bump=0;
+   const j=s.stops.findIndex(d=>dist(s,d)<6.7);
+   if(j<0||g.v>=4){s.hold=0;s.docked=-1}
+   else if(j!==s.docked&&(s.hold+=dt)>.55){
+    s.docked=j;const d=s.stops[j];
+    if(!s.seen.includes(j))s.seen.push(j);
+    if(['work','pump'].includes(d.type))collisionDamage.repair(g);
+    g.charge=1;
+    message(d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9','bonus',2.4);
+    if(j===s.goal){const n=s.stops.findIndex((d,k)=>!s.seen.includes(k));s.goal=n<0?(j+1)%9:n}
+    save(g)
+   }
+   if(g.time-s.savedAt>=12||s.savedAt==null){s.savedAt=g.time;save(g)}
+   return false
+ }
+ function local(g){
+   return {pos:(z,x=0,y=0)=>({x,y,z:g.dist-z,slope:0,yaw:0,elev:0}),dir:g.roam.a,slope:0}
+ }
+ function mapCanvas(el,s,large){
+   if(!el)return;
+   const w=el.width=large?720:260,h=el.height=large?364:230,c=el.getContext('2d');
+   const scale=Math.min(w/(s.p.x[4]-s.p.x[0]+100),h/(s.p.z[4]-s.p.z[0]+90));
+   c.fillStyle='#091625';c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(scale,scale);c.lineCap='round';c.lineJoin='round';
+   function line(points,color,width){
+    c.strokeStyle=color;c.lineWidth=width/scale;c.beginPath();for(const p of points)c.lineTo(p.x,p.z);c.stroke()
+   }
+   for(const r of s.roads)line([r.a,r.b],r.width<6?'#55778c':'#39586e',r.width<6?2:large?8:5);
+   line(guide(s),'#70e0fc',large?4:3);
+   for(const [j,d] of s.stops.entries()){
+    c.fillStyle=j===s.goal?'#d1ff30':s.seen.includes(j)?'#72dfb1':'#e6edf5';c.beginPath();c.arc(d.x,d.z,(large?13:j===s.goal?7:4)/scale,0,2*PI);c.fill();
+    if(large){c.fillStyle='#152332';c.font='bold '+15/scale+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(j+1,d.x,d.z)}
+   }
+   c.translate(s.x,s.z);c.rotate(s.a);c.fillStyle='#ff8145';c.strokeStyle='#fff';c.lineWidth=2/scale;
+   c.beginPath();c.moveTo(0,-13/scale);c.lineTo(9/scale,10/scale);c.lineTo(0,6/scale);c.lineTo(-9/scale,10/scale);c.closePath();c.fill();c.stroke()
+ }
+ function map(g,force){
+   const s=g.roam;
+   if(!force&&s.stamp>=0&&g.time-s.stamp<.15)return;
+   s.stamp=g.time;mapCanvas($('#miniMap'),s,false);s.path=guide(s);
+   const d=s.stops[s.goal],near=dist(s,d)<11;
+   let n=s.path[1];if(dist(s,n)<10)n=s.path[2]||d;
+   const a=wrap(Math.atan2(n.x-s.x,s.z-n.z)-s.a);
+   const cue=Math.abs(a)>2.39?'↶':a>.49?'→':a<-.49?'←':'↑';
+   const length=s.path.slice(1).reduce((v,n,i)=>v+dist(s.path[i],n),0);
+   $('#nav58').textContent=near?'Stop in bay':cue+'  '+Math.ceil(length)+' m';
+   $('#nextStop').textContent=(s.goal+1)+' · '+d.name;
+   $('#left').textContent=s.seen.length+'/9 stops';
+   $('#clock').textContent=s.km.toFixed(1)+' km'
+ }
+ function hud(g){
+   const s=g.roam;
+   if(Math.round(steeringInput()*100)!==lastStickPercent)paintStick();
+   driveConditions(g);roadSim.hud(g);if(g.motorState)powertrain.hud(g);collisionDamage.hud(g);
+   $('#speed').textContent=Math.round(g.v);$('#charge').style.width=g.charge*100+'%';
+   $('#gear58').textContent=s.reverse?'D':'R';$('#gear58').setAttribute('aria-pressed',String(s.reverse));
+   $('#driveFeedback').textContent=s.reverse?'Reverse':g.brake?'Braking':'Free roam';
+   if(boostLabel)boostLabel.textContent='Boost';
+   map(g,false)
+ }
+ function overhead(g,c,w,h){
+   const s=g.roam;
+   c.save();c.fillStyle='#263f37';c.fillRect(0,0,w,h);c.translate(w*.5,h*.64);c.scale(h/175,h/175);c.rotate(-s.a);c.translate(-s.x,-s.z);
+   for(const r of s.roads){
+    c.strokeStyle='#485262';c.lineWidth=r.width*2;c.beginPath();c.moveTo(r.a.x,r.a.z);c.lineTo(r.b.x,r.b.z);c.stroke();
+    c.strokeStyle='#f9dc67';c.lineWidth=.21;c.stroke()
+   }
+   for(const d of s.stops){c.fillStyle=d===s.stops[s.goal]?'#ceff39':'#fabb43';c.fillRect(d.x-3,d.z-4,6,8)}
+   for(const t of [...s.fleet,s]){
+    c.save();c.translate(t.x,t.z);c.rotate(t===s?s.a:t.heading);c.fillStyle=t===s?'#fff':'#eca038';c.fillRect(-1.25,-2.55,2.5,5.1);c.fillStyle='#122233';c.fillRect(-1,-1,2,1);c.restore()
+   }
+   c.restore()
+ }
+ return {open,bind,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+})();
+
+;
+/* district58.js */
+'use strict';
+// Draw the neighbourhood in the driver's local coordinate system. Road
+// surfaces, crossing paint and kerbs are immutable after creation.
+const district58=(()=>{
+ const pi=Math.PI;
+ function build(T,s,g){
+   const root=new T.Group(),paint=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
+   root.name='District streets';
+   function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
+   box(0,-.33,0,1400,.45,1300,g.night?0x182229:0x777963);
+   for(const r of s.roads){
+     const {a,b,h,length,width}=r,margin=width-.2;
+     function ground(u,cross,y,w,d,H,color,batch=paint){
+       batch.push({x:a.x+(h?u:cross),y,z:a.z+(h?cross:u),w:h?d:w,h:H,d:h?w:d,color})
+     }
+     ground(length/2,0,-.06+(h?.001:0),width*2,length+width*2,.12,0xffffff,asphalt);
+     // Break both kerbs at intersections and leave the service apron open.
+     for(const side of [-1,1]){
+       for(let j=11;j<length-10;j+=2){
+         if(side<0&&!h&&s.stops.some(p=>Math.abs(p.x+9-a.x)<1&&Math.abs(p.z-a.z-j)<14))continue;
+         const tint=(j%4===1)?0xf1efdf:s.i===1?0x3273b0:0x313539;
+         ground(j,side*(width+.22),.065,.5,1.99,.21,tint)
+       }
+       if(width>=6){
+         ground(length*.5,side*margin,.009,.105,length-21,.012,0xc8c8bf);
+         for(let j=16;j<length-13;j+=7)ground(j,side*width*.49,.01,.105,3.1,.014,0xebebdf)
+       }
+     }
+     ground(length/2,0,.008,.135,length-21,.012,0xe9bb44);
+     if(width>6)for(const u of [12,length-12]){
+       for(let v=-width+1;v<width-.5;v+=1.25)ground(u,v,.012,.62,2.5,.008,0xd3d5c7);
+       ground(u===12?14.2:u-2.2,u===12?width/2:-width/2,.008,width-.8,.32,.011,0xe1e2d6)
+     }
+     if(width<6)continue;
+     for(let j=16;j<length-12;j+=17)for(const sign of [-1,1]){
+       const tree=random()<.4,extent=tree?width+2.8:width+13;
+       const x=a.x+(h?j:sign*extent),z=a.z+(h?sign*extent:j);
+       if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
+       // Keep alleys, four-way junctions and entrances completely clear.
+       if(s.roads.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
+       if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
+       const kind=tree?'trees':j<28?'shops':random()<.47?'housing':'tech',list=scenery[kind];
+       const art=list[Math.floor(random()*list.length)],o={art,w:tree?10:18,x,z};
+       const id=cityScape.key(o,g);if(id)blocks.push({o,id,tree,x,z,yaw:h?(sign===1?pi:0):-sign*pi/2})
+     }
+   }
+   for(let j=0;j<s.stops.length;j++){
+     const d=s.stops[j],pump=d.type==='pump',x=d.x,z=d.z;
+     box(x-1,-.015,z,9.9,.068,23,0x666a65);
+     box(x-1,.038,z-8,9.9,.065,.19,0xf0de77);
+     box(x-1,.038,z+8,9.9,.065,.19,0xf0de77);
+     box(x-11,2.95,z,10,6,18,pump?0xd9e0df:0xb68e6e);
+     for(let k=-1;k<=1;k++){
+       box(x-5.92,1.75,z+k*5.05,.18,3.5,4.7,g.night?0xe6b865:0x304a54);
+       box(x-5.63,3.5,z+k*5.05,1.1,.22,5.08,pump?0x197eb4:0x295a57)
+     }
+     if(pump){
+      box(x-1,5.35,z,10.6,.39,18,0xebc337);
+      box(x-1,5.04,z,10.6,.23,18,0x2673a4);
+      for(const k of [-6,6]){box(x-4,2.55,z+k,.38,5.1,.38,0xe3e3ee);box(x-4,.83,z+k,1.25,1.6,1.28,0x247995)}
+     }
+     const tile=makeTile(512,128,c=>{
+       c.fillStyle=pump?'#15417c':'#123d3e';c.fillRect(0,0,512,128);
+       c.fillStyle='#cefc45';c.fillRect(0,0,92,128);c.fillStyle='#102134';c.font='bold 61px sans-serif';c.textAlign='center';c.fillText(j+1,46,83);
+       c.fillStyle='#fffcf1';c.font='bold 42px sans-serif';c.fillText(d.name,303,62,384);
+       c.fillStyle='#b4d5d2';c.font='bold 23px sans-serif';c.fillText(pump||d.type==='work'?'SERVICE  /  REPAIR':'PARK TO CHECK IN',303,101,380)
+     });
+     signs.push({tile,x:x-5.75,z,y:3.68,a:pi/2});
+     for(const k of [-1,1]){
+       box(x-3.3,1.7,z+k*9,.13,3.4,.13,0x4d5354);
+       signs.push({tile,x:x-3.3,z:z+k*9,y:2.7,a:k>0?0:pi})
+     }
+   }
+   function batch(items,material){
+     const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,items.length),mat=new T.Matrix4();
+     for(const [i,b] of items.entries()){
+      mat.makeScale(b.w,b.h,b.d);mat.setPosition(b.x,b.y,b.z);mesh.setMatrixAt(i,mat);mesh.setColorAt(i,new T.Color(b.color))
+     }
+     mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh)
+   }
+   const tile=makeTile(256,256,c=>{
+    c.fillStyle=g.night?'#555b67':'#717372';c.fillRect(0,0,256,256);
+    const img=c.getImageData(0,0,256,256);
+    for(let i=0;i<img.data.length;i+=4){const v=(random()-.5)*31;for(let j=0;j<3;j++)img.data[i+j]+=v}
+    c.putImageData(img,0,0)
+   });
+   const texture=new T.CanvasTexture(tile);texture.colorSpace=T.SRGBColorSpace;
+   texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(3,4);texture.anisotropy=2;
+   batch(asphalt,new T.MeshStandardMaterial({map:texture,roughness:prefs.rain?.37:.88,metalness:prefs.rain?.24:.025}));
+   batch(paint,new T.MeshLambertMaterial());
+   return {root,blocks,signs}
+ }
+ function draw(T,g,get,board,shadowAt,far,dt){
+   const s=g.roam,scene=get('freeDistrict',()=>build(T,s,g));
+   const c=Math.cos(s.a),v=Math.sin(s.a);
+   function relative(p){const x=p.x-s.x,z=p.z-s.z;return {x:c*x+v*z,y:0,z:-v*x+c*z,yaw:s.a,slope:0}}
+   function seen(p,w=14){return p.z<w&&p.z>-far-w&&Math.abs(p.x)<w+Math.max(0,10-p.z)*1.12}
+   scene.root.rotation.y=s.a;scene.root.position.set(-c*s.x-v*s.z,0,v*s.x-c*s.z);
+   for(const b of scene.blocks){
+    const p=relative(b);
+    if(!seen(p,22))continue;
+    const m=get('district/'+b.id,()=>({root:cityScape.make(T,b.o,g)})).root;
+    m.position.set(p.x,0,p.z);m.rotation.y=b.yaw+s.a
+   }
+   for(const t of scene.signs){
+    const p=relative(t);if(!seen(p)||p.z<-107)continue;
+    p.y=t.y;const w=t.a===pi/2?8.3:4.9;
+    board(t.tile,p,w,w/4,t.a)
+   }
+   const d=s.stops[s.goal],p=relative(d);
+   if(seen(p)){
+    const h=get('bay',()=>{
+     const root=new T.Group(),mat=new T.MeshBasicMaterial({color:0xbdff32,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
+     const ring=new T.Mesh(new T.RingGeometry(2.95,3.35,48),mat);ring.rotation.x=-pi/2;ring.position.y=.12;
+     const pin=new T.Mesh(new T.ConeGeometry(.82,1.35,6),mat);pin.rotation.z=pi;
+     root.add(ring,pin);return {root,pin}
+    });h.root.position.set(p.x,0,p.z);h.pin.position.y=3.5+.23*Math.sin(g.time*2.6)
+   }
+   for(const t of s.fleet){
+    const p=relative(t);if(!seen(p))continue;
+    const distant=p.z<-64;
+    const m=get('cross/'+t.type+'/'+distant,()=>roadCars3D.create(T,t,g,distant));
+    p.yaw=s.a-t.heading;m.root.position.set(p.x,.013,p.z);m.root.rotation.y=p.yaw;m.update(t,g,dt);
+    shadowAt(p,t.type==='bus'?2.6:t.type==='bike'||t.type==='swiggy'?.84:1.86,roadCars3D.length(t))
+   }
+ }
+ return {draw,build}
+})();
+
+;
+/* crew59.js */
+'use strict';
+// Ghost links contain the driving line only. Live room credentials and player
+// names never enter a ghost or the synced personal racing record.
+const crew59=(()=>{
+ const key='crew59v1',local='crew59Tapes',week=()=>Math.floor((Date.now()-Date.UTC(2026,11,13,18,30))/604800000);
+ let selected='',latest='',shelf=[];
+ const records=()=>{
+   const list=storage.get(key,{})?.records;
+   return Array.isArray(list)?list.filter(r=>r&&Number.isInteger(r.i)&&routes[r.i]&&Number.isInteger(r.car)&&cars[r.car]&&
+     Number.isInteger(r.w)&&Number.isInteger(r.rank)&&r.rank>0&&r.rank<=8&&Number.isFinite(r.time)&&r.time>0).slice(0,64):[]
+ };
+ function library(){
+   const entries=storage.get(local,[]);
+   return Array.isArray(entries)?entries.slice(0,8).map(code=>({code,run:ghostTape.decodeCrew(code)})).filter(r=>r.run):[]
+ }
+ function keep(code){
+   const lap=ghostTape.decodeCrew(code);if(!lap)return;
+   const other=library(),same=a=>['track','car','hour','rain','reverse'].every(k=>a.run[k]===lap[k]);
+   const best=other.find(same);
+   if(best&&best.run.tape.total<=lap.tape.total)return;
+   storage.set(local,[code,...other.filter(a=>!same(a)).map(a=>a.code)].slice(0,8))
+ }
+ function capture(state,d){
+   ghostTape.record(state);
+   const code=ghostTape.encodeCrew(state,{track:d.track,car:d.self.car??d.car,hour:d.hour,rain:d.rain,reverse:d.reverse});
+   return ghostTape.decodeCrew(code)?code:''
+ }
+ function save(board,code){
+   const rank=board.results.findIndex(p=>p.me)+1,me=board.results[rank-1];
+   if(!me||!Number.isFinite(me.seconds))return;
+   const entry={w:week(),i:board.setup.track,car:board.setup.car,rank,time:Math.round(me.seconds*100)/100};
+   storage.set(key,{records:[entry,...records()].slice(0,64)});if(code)keep(code)
+ }
+ function open(road){
+   if(mode!=='home')return;
+   if(road){
+     const idx=routes.findIndex(r=>r.id===road);
+     if(idx!==-1){if(prefs.job)clearJob();showRoute(idx)}
+     grid.show(true);return
+   }
+   panel='crew59';shelf=library();
+   const all=records(),current=all.filter(r=>r.w===week()),cities=new Set(current.map(r=>routes[r.i].city));
+   const leads=new Map();
+   for(const r of all)if(!leads.has(r.i)||leads.get(r.i).time>r.time)leads.set(r.i,r);
+   const laps=shelf.map(({run},j)=>'<button data-cmd="crewLap'+j+'" class="crewLap"><span>'+run.route.name+'<small>'+cars[run.car].name+' · '+(run.reverse?'Reverse':'Forward')+' · '+(run.rain?'Rain':'Dry')+'</small></span><b>'+raceTime(run.tape.total)+'</b>'+icon('next')+'</button>').join('');
+   sheet('Racing crew',
+     '<div class="crew59hero"><small>WEEKLY CHALLENGE · MONDAY RESET</small><b>'+(cities.size===3?'Three cities complete':cities.size+' / 3 cities')+'</b><p>Finish a live race in Bengaluru, Kolkata and Delhi. Pick a city below to host.</p><div class="crewCities">'+
+     ['Bengaluru','Kolkata','Delhi'].map((city,j)=>btn('crewCity'+j,(cities.has(city)?'✓ ':'')+city)).join('')+'</div></div>'+
+     '<div class="crewStats"><span><b>'+current.length+'</b>Finishes</span><span><b>'+current.filter(r=>r.rank===1).length+'</b>First places</span><span><b>'+current.filter(r=>r.rank<=3).length+'</b>Top three</span></div>'+
+     btn('league','Office league · Weekly standings',true)+
+     '<div class="region">Your best ghosts</div>'+(laps||'<p>Finish a multiplayer race to record your first ghost. Send it to a friend or race it here.</p>')+
+     '<p class="note">Up to eight recent setups on this device. Ghost times use driving time plus penalties. Live standings use the server clock.</p>'+
+     '<label class="roomCarSelect">Race a friend’s ghost<input type="text" id="crewPaste" autocomplete="off" maxlength="1800" placeholder="Paste a shared ghost link"></label>'+
+     '<p id="crewError" class="note" role="alert"></p>'+btn('crewLoad','Preview ghost')+
+     (leads.size?'<details class="raceMoments"><summary>Personal route records · Last 64 finishes</summary>'+Array.from(leads.values(),r=>'<div class="lineItem"><span>'+routes[r.i].name+'<small>'+cars[r.car].name+'</small></span><b>'+raceTime(r.time)+'</b></div>').join('')+'</details>':'')+
+     btn('multiHistory','Race results and rivalries')+btn('online','Back to multiplayer'))
+ }
+ function unpack(input){
+   try{return new URLSearchParams(new URL(input).hash.slice(1)).get('lap')||''}catch{return ''}
+ }
+ function boot(){
+   const code=unpack(location.href);
+   if(!code)open();else preview(code)
+ }
+ function preview(code){
+   const r=ghostTape.decodeCrew(code);
+   if(!r){
+     if(!$('#crewError'))open();
+     $('#crewError').textContent='This replay is incomplete. Copy the full link and try again.';return
+   }
+   panel='crewGhost';selected=code;
+   const route=r.route,tape=r.tape,peak=tape.frames.reduce((a,f)=>Math.max(a,f.v),0);
+   sheet('Ghost challenge',
+     '<div class="region">'+route.city+' · '+route.name+'</div><div class="bigtime">'+raceTime(tape.total)+'</div>'+
+     '<div class="routeDiagram"><canvas data-live="true" id="crewMap" aria-label="Drive replay"></canvas></div>'+
+     '<div class="crewProgress"><strong id="crewClock"></strong><span id="crewSpeed"></span></div>'+
+     '<input id="crewSeek" type="range" aria-label="Replay position" min="0" max="1000" value="0">'+
+     '<div class="crewStats"><span><b>'+peak+'</b>Peak km/h</span><span><b>'+tape.hits+'</b>Hits</span><span><b>'+tape.reds+'</b>Red lights</span></div>'+
+     '<p>'+route.stops[0]+' → '+route.stops.at(-1)+'<br>'+cars[r.car].name+' · '+fmt(r.hour)+':00 · '+(r.rain?'Monsoon':'Dry')+'</p>'+
+     '<p class="note">Unranked replay. Same car, route and weather. Contact with the ghost is off. Hits add 3s and red lights add 5s.</p>'+
+     btn('crewGo','Race this ghost',true)+btn('crewRelay','Share this replay')+btn('crew59','Back to racing crew'));
+   const map=$('#crewMap'),seek=$('#crewSeek'),start=performance.now();
+   let scrub=false;
+   const paint=f=>{
+     const seconds=f*tape.time,p=ghostTape.pose(tape,seconds);
+     $('#crewClock').textContent=raceTime(seconds)+' / '+raceTime(tape.time);
+     $('#crewSpeed').textContent=Math.round(p.v)+' km/h';
+     drawRouteMap(map,route,p.z/route.length,false,-1)
+   };
+   seek.oninput=()=>{scrub=true;paint(+seek.value/1000)};
+   const tick=()=>{
+     if(scrub||panel!=='crewGhost'||map!==$('#crewMap'))return;
+     const f=Math.min(1,(performance.now()-start)/10000);
+     seek.value=String(Math.round(1000*f));paint(f);
+     if(f<1&&!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches)setTimeout(tick,75)
+   };
+   tick()
+ }
+ function race(){
+   const d=ghostTape.decodeCrew(selected);if(!d||mode!=='home')return;
+   $('#welcome').hidden=true;sound.init();
+   commute.goCup({...d,crew:true,i:d.track,map:0,section:null,label:'Ghost',key:'crew59',target:d.tape.total})
+ }
+ function finish(state){
+   latest=capture(state,{track:state.daily.i,self:{car:state.daily.car},...state.daily});
+   if(latest)keep(latest);
+   const total=jobClock(),delta=total-state.daily.target;
+   sheet(Math.abs(delta)<.005?'Dead heat':delta<0?'Ghost beaten':'Try again',
+     '<div class="region">'+state.route.name+'</div><div class="bigtime">'+raceTime(total)+'</div><p>'+Math.abs(delta).toFixed(2)+'s '+(delta>0?'behind':'ahead')+' · '+state.hits+' hits · '+state.reds+' red lights</p>'+
+     btn('start','Race again',true)+(latest?btn('crewSend','Share my ghost'):'')+btn('quit','Back to garage'),false)
+ }
+ async function share(code){
+   const d=ghostTape.decodeCrew(code);if(!d)return;
+   const url=new URL(location.href);url.search='?play=crew';url.hash='lap='+code;
+   const text='Highway Rush · '+d.route.name+' · Beat my '+raceTime(d.tape.total)+' in the '+cars[d.car].name+'.';
+   if(navigator.share)try{await navigator.share({title:'Highway Rush',text,url:url.href});return}catch(e){if(e.name==='AbortError')return}
+   const b=$('[data-cmd="crewRelay"],[data-cmd="crewSend"],[data-cmd="crewShare"]');
+   try{await navigator.clipboard.writeText(url.href);if(b)b.textContent='Ghost link copied ✓'}
+   catch{if(!b)return;let el=$('#crewCopy');if(!el){el=document.createElement('textarea');el.id='crewCopy';el.className='roomLink';el.readOnly=true;b.after(el)}el.value=url.href;el.focus();el.select()}
+ }
+ function action(cmd){
+   if(cmd==='crew59')open();
+   else if(cmd==='crewSend'&&mode==='done'&&g?.daily?.crew)void share(latest);
+   else if(cmd==='crewRelay'&&panel==='crewGhost')void share(selected);
+   else if(cmd==='crewGo'&&panel==='crewGhost')race();
+   else if(cmd==='crewLoad'&&panel==='crew59')preview(unpack($('#crewPaste').value));
+   else if(/^crewLap[0-7]$/.test(cmd)&&panel==='crew59')preview(shelf[+cmd.at(-1)]?.code);
+   else if(/^crewCity[0-2]$/.test(cmd)&&panel==='crew59')open(['east','kol-saltlake','outer-del'][+cmd.at(-1)]);
+   else return false;
+   return true
+ }
+ return {action,open,boot,save,share,capture,finish}
+})();
+
+;
+/* events60.js */
+'use strict';
+// Weekly runs use event loaners. No shared ghosts, currency or changes to
+// daily times. A local date is chosen at launch and stays fixed until finish.
+const events60=(()=>{
+ const day=86400000,base=Date.UTC(2026,11,14),key='rush-weekly-v60';
+ const weekAt=(ms=Date.now())=>Math.floor((ms+19800000-base)/(7*day));
+ const stamp=(week,i)=>new Date(base+(7*week+i)*day).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+ const cities=['Bengaluru','Kolkata','Delhi'];
+ const order=(id,name,city,road,from,to,model,hour,target,festive,art,story,extra)=>({
+   id,name,city,road,from,to,model,hour,target,festive,art,story,gates:[],...extra});
+ // Gate positions are relative to the custom section, including the first
+ // route point. Each handoff gets a 40 m window before its marker.
+ const gate=(i,label,limit,side=0)=>({i,label,limit,side});
+ const runs=[
+   order('standup','9:59 AM Standup',0,'east',1,7,'octavia',9,132,'office','spot',
+    'The team is waiting in Bellandur. Grab a visitor pass at Ecospace, then roll through the office gate before the call starts.',
+    {gates:[gate(5,'Visitor pass',32)],arrival:28,clear:true}),
+   order('pickup','Mira’s Airport Pickup',0,'airport',7,14,'compass',6,171,'terminal','arrivals',
+    'Mira lands at Terminal 2. Collect the pickup slip before the toll, then reach arrivals at walking pace.',
+    {gates:[gate(4,'Pickup slip',32)],arrival:15,density:'light'}),
+   order('silk','Silk Board Survivor',0,'double',0,3,'a4',18,152,'office','monsoon',
+    'The rain starts at Jayadeva. Get through the double decker without touching traffic or the barriers.',
+    {rain:1,clean:true}),
+   order('escape','Friday Office Escape',0,'east',0,11,'a4',17,221,'office','blr',
+    'Beat three colleagues to Silk Board in a four-car sprint. Take the wheel yourself or set up a private race with friends.',
+    {field:3,density:'light'}),
+   order('sapa','Sunday SAPA Run',0,'sapa',0,13,'macan',6,460,'coffee','mysuru',
+    'Coffee in Bidadi, a breakfast parcel in Maddur and a slow finish outside SAPA in Mysuru. This is the full sprint route.',
+    {gates:[gate(4,'Filter coffee',40),gate(7,'Maddur vada',40)],arrival:34,density:'light',weekday:6}),
+   order('pujo','Pujo Night Out',1,'kol-north',0,6,'octavia',20,246,'pujo','night',
+    'Follow the illuminated diversions. Keep left at Shobhabazar and right at Bowbazar to visit both pandals.',
+    {gates:[gate(1,'First pandal',36,-1),gate(4,'Second pandal',36,1)]}),
+   order('biryani','The Last Biryani',1,'kol-south',1,6,'city',22,247,'market','kolkata-city',
+    'Pick up the last takeaway at Gariahat. Keep the parcel intact on the way to Deshapriya Park.',
+    {gates:[gate(3,'Biryani pickup',22)],clean:true,arrival:32,density:'light'}),
+   order('stadium','After the Final Whistle',1,'kol-saltlake',0,5,'rapid',21,220,'lights','nightsky',
+    'The stadium empties into Salt Lake. Meet the supporters at City Centre, then drop off the scarves at Sector V.',
+    {gates:[gate(2,'Pick up scarves',25)],arrival:25,rain:1}),
+   order('baraat','Baraat on Ring Road',2,'ring-del',1,8,'merc',19,230,'baraat','del',
+    'The wedding party needs the garlands. Collect them at South Extension, then join the procession near Ashram.',
+    {gates:[gate(2,'Garlands',28),gate(5,'Join the baraat',24)],arrival:25}),
+   order('q7','The ₹15 Lakh Q7',2,'outer-del',0,6,'q7old',14,240,'market','delsky',
+    'Take a used Q7 on a test drive. Stop for an inspection at Panchsheel Park and return it without a scratch to unlock a private negotiation.',
+    {gates:[gate(3,'Inspection',12)],clean:true,density:'light',arrival:24}),
+   order('diya','Diyas after Dark',2,'outer-del',2,8,'a6',20,236,'lights','night',
+    'Deliver lamps along the Outer Ring Road. Cross both lit checkpoints with the lamps intact and wait at every red light.',
+    {gates:[gate(2,'Diya drop',34),gate(4,'Lantern drop',34)],clear:true})
+ ];
+ // Short passenger and dispatcher lines appear on the briefing only.
+ // Keep directions readable without expecting the driver to read at speed.
+ const voices={
+   standup:['ಬೇಗ ಬನ್ನಿ!','Hurry, the team is waiting!'],
+   pickup:['ನಾನು ಹೊರಗೆ ಕಾಯುತ್ತಿದ್ದೇನೆ.','I’m waiting outside.'],
+   silk:['ಮಳೆ ಜೋರು, ಹುಷಾರು!','Heavy rain, take care!'],
+   escape:['ಇವತ್ತು ಬೇಗ ಹೋಗೋಣ!','Let’s leave early today!'],
+   sapa:['ಒಂದು ಕಾಫಿ ಬೇಕು.','One coffee, please.'],
+   pujo:['চলো, ঠাকুর দেখতে যাই!','Let’s go pandal hopping!'],
+   biryani:['শেষ প্যাকেটটা তোমার!','The last parcel is yours!'],
+   stadium:['ম্যাচ শেষ, কোথায় তুমি?','The match is over. Where are you?'],
+   baraat:['बारात आ गई!','The wedding party is here!'],
+   q7:['गाड़ी ध्यान से देख लेना।','Give the car a proper look.'],
+   diya:['दीये संभालकर रखना।','Take care of the lamps.']
+ };
+ const find=id=>runs.find(e=>e.id===id);
+ function weekly(w){
+   return cities.map((_,i)=>{
+     const pool=runs.filter(e=>e.city===i);
+     return pool[((w%pool.length)+pool.length)%pool.length]
+   })
+ }
+ function build(e,w){
+   const i=routes.findIndex(r=>r.id===e.road),car=cars.findIndex(c=>c.id===e.model);
+   if(i<0||car<0)return null;
+   const section={route:i,from:e.from,to:e.to},route=runRoute(i,false,section);
+   const date=new Date(base+(7*w+(e.weekday??(e.id==='escape'?4:2)))*day).toISOString().slice(0,10);
+   return {week:w,key:date,event:true,weekly60:true,eventId:e.id,label:e.name,hour:e.hour,target:e.target,
+    rain:e.rain||0,density:e.density||'normal',festive:e.festive,field:e.field||0,car,map:0,i,section,route,tape:null}
+ }
+ function read(){
+   const raw=storage.get(key,{}),s={times:{},wins:{},stamps:{}};
+   for(const e of runs){
+    const v=raw?.times?.[e.id];
+    if(Number.isSafeInteger(v)&&v>0&&v<=100*e.target)s.times[e.id]=v
+   }
+   for(const n of ['wins','stamps']){
+    for(const w of Object.keys(raw?.[n]||{}).filter(v=>/^-?\d{1,6}$/.test(v)).sort((a,b)=>+a-+b).slice(-52)){
+     const v=raw[n][w];if(Number.isInteger(v)&&v>0&&v<=7)s[n][w]=v
+    }
+   }
+   return s
+ }
+ function save(s){
+   for(const field of ['wins','stamps']){
+    const keys=Object.keys(s[field]).sort((a,b)=>+a-+b);
+    for(const w of keys.slice(0,-52))delete s[field][w]
+   }
+   storage.set(key,s);
+   return JSON.stringify(storage.get(key,null))===JSON.stringify(s)
+ }
+ const count=bits=>Number(!!(bits&1))+Number(!!(bits&2))+Number(!!(bits&4));
+ const time=cs=>raceTime(cs/100+.00001);
+ const lane=q=>q.side<0?'Left · ':q.side>0?'Right · ':'';
+ const direction=q=>lane(q)+'≤ '+q.limit+' km/h';
+ const inLane=(run,q)=>!q.side||run.x*q.side>.35;
+ let selected=null;
+ const leave=()=>{selected=null};
+ function entry(e,s,w){
+   const winner=s.wins[w]&(1<<e.city),feature=weekly(w).includes(e);
+   return '<button type="button" data-cmd="ev60-'+e.id+'" aria-pressed="'+(selected===e)+'"><span>'+
+    (feature?(winner?'✓ ':'★ '):s.times[e.id]?'✓ ':'')+cities[e.city]+'</span>'+e.name+'</button>'
+ }
+ function open(id){
+   if(mode!=='home')return;
+   const w=weekAt(),s=read(),list=weekly(w);
+   const e=find(id)||list.find(c=>!(s.wins[w]&(1<<c.city)))||list[0],d=build(e,w);
+   if(!d)return;
+   selected=e;panel='festival';
+   const r=d.route,best=s.times[e.id],active=list.includes(e);
+   const goals=e.gates.map(q=>'<li><b>'+r.stops[q.i]+'</b> · '+q.label+' · '+direction(q)+'</li>');
+   if(e.field)goals.push('<li>Finish first against three AI drivers</li>');
+   if(e.clean)goals.push('<li>No collisions</li>');
+   if(e.clear)goals.push('<li>No red lights</li>');
+   if(e.arrival)goals.push('<li>Finish at '+e.arrival+' km/h or less</li>');
+   const tag=active?(s.wins[w]&(1<<e.city)?'★ Won this week':'★ Weekly race'):'City run';
+   sheet('City nights & weekends',
+    '<section class="runs60"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
+    '<div class="picks60">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
+    '<div class="hero60" style="background-image:linear-gradient(0deg,#060e19 0%,#0e172478 80%),url(art/'+e.art+'.webp)">'+
+    '<span>'+tag+' · '+cities[e.city]+' · '+fmt(e.hour)+':00 '+(d.rain?'· Rain':'')+'</span>'+
+    '<strong>'+e.name+'</strong><small>'+cars[d.car].name+' · '+kmLabel(r.length/1000)+' · '+time(e.target*100)+'</small></div>'+
+    '<p class="trail60">'+r.stops[0]+' → '+r.stops.at(-1)+'</p><p>'+e.story+'</p><ul>'+goals.join('')+'</ul>'+
+    btn('ev60Go',icon('flag')+(best?'Race again':'Start run'),true)+
+    (e.field&&typeof crew59!=='undefined'?btn('ev60Crew','Race friends on ORR East'):'')+
+    (e.id==='q7'&&best&&typeof garage57!=='undefined'?btn('ev60Dealer','Negotiate for the Q7'):'')+
+    (best?'<p class="trail60">Personal best · '+time(best)+'</p>':'')+
+    '<p class="voice60"><span lang="'+['kn','bn','hi'][e.city]+'">'+voices[e.id][0]+'</span> '+voices[e.id][1]+'</p>'+
+    '<small>Each hit adds 3s. Each red adds 5s. Loaners are free.</small>'+
+    '<h4>More city runs · '+Object.keys(s.times).length+'/'+runs.length+' won</h4>'+
+    '<div class="other60">'+runs.filter(c=>!list.includes(c)).map(c=>entry(c,s,w)).join('')+'</div>'+
+    '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
+    '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
+    '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
+    btn('events','Festival calendar')+'</section>');
+ }
+ function race(e){
+   if(!e||mode!=='home')return;
+   const d=build(e,weekAt());if(!d)return;
+   selected=e;$('#welcome').hidden=true;sound.init();commute.goCup(d)
+ }
+ function action(cmd){
+   if(cmd==='events60'){open();return true}
+   if(cmd==='festivalExit'&&mode==='paused'&&g?.daily?.weekly60){
+     const id=g.daily.eventId;quit();open(id);return true
+   }
+   const result=panel==='festivalResult'&&g?.daily?.weekly60;
+   if(!selected||(!result&&panel!=='festival'))return false;
+   const e=selected;
+   if(cmd==='close'||cmd==='festHome')festival.home();
+   else if(cmd==='ev60Dealer'&&e.id==='q7'&&read().times.q7&&typeof garage57!=='undefined'){
+     if(result)quit();else dismiss();leave();garage57.q7()
+   }else if(result){
+     if(!['ev60Retry','ev60Browse','ev60Next'].includes(cmd))return false;
+     quit();
+     if(cmd==='ev60Retry')race(e);
+     else open(cmd==='ev60Next'?null:e.id)
+   }else if(cmd==='ev60Go')race(e);
+   else if(cmd==='ev60Crew'&&e.field&&typeof crew59!=='undefined'){dismiss();leave();crew59.open('east')}
+   else if(cmd.startsWith('ev60-'))open(cmd.slice(5));
+   else return false;
+   return true
+ }
+ function init(run){
+   return run.city60??={e:find(run.daily.eventId),passed:0,called:-1,missed:null,spark:-40}
+ }
+ function chime(e,n){
+   if(typeof sound==='undefined'||!sound.tick)return;
+   const low=['pujo','baraat'].includes(e.festive);
+   if(low)sound.tick(n%2?158:212,.18,'triangle',.29,69);
+   else sound.tick(455+n*66,.18,'sine',.21,815)
+ }
+ function step(run,prev){
+   const s=init(run),e=s.e;
+   if(s.missed)return;
+   const q=e.gates[s.passed];if(!q)return;
+   const z=run.route.marks[q.i],left=z-run.dist;
+   if(left<=180&&left>40&&s.called!==q.i){
+     s.called=q.i;chime(e,s.passed);message(q.label+' · '+direction(q),'bonus',1.6)
+   }
+   if(left>40||prev>=z)return;
+   if(run.v<=q.limit&&inLane(run,q)){
+     s.passed++;s.spark=run.time;
+     message(q.label+' ✓  '+s.passed+'/'+e.gates.length,'bonus',1.25);chime(e,s.passed)
+   }else if(left<=0){
+     s.missed=q;message('Missed · '+q.label,'hit',1.4)
+   }
+ }
+ function place(run){
+   return 1+[run.rival,...(run.extraRivals||[])].filter(b=>b&&(b.finishTime||b.z>run.dist)).length
+ }
+ function problems(run,cs){
+   const {e,passed}=init(run),reasons=[];
+   if(cs>e.target*100)reasons.push('Over time by '+((cs-e.target*100)/100).toFixed(2)+'s.');
+   if(e.gates[passed]){
+     const q=e.gates[passed];
+     reasons.push('At '+run.route.stops[q.i]+', '+(q.side<0?'keep left and ':q.side>0?'keep right and ':'')+'slow to '+q.limit+' km/h in the last 40 metres.')
+   }
+   if(e.arrival&&run.v>e.arrival)reasons.push('Brake to '+e.arrival+' km/h before the finish.');
+   if(e.clean&&run.hits)reasons.push('Keep the car clear of traffic and barriers.');
+   if(e.clear&&run.reds)reasons.push('Stop for red signals.');
+   if(e.field&&(!run.rival||place(run)!==1))reasons.push('Finish ahead of all three colleagues.');
+   return reasons
+ }
+ function hud(run){
+   const s=init(run),e=s.e,q=e.gates[s.passed],left=e.target-jobClock();
+   const missed=s.missed||(e.clean&&run.hits)||(e.clear&&run.reds);
+   const gap=q?Math.ceil(run.route.marks[q.i]-run.dist):0;
+   const status=missed?'Retry for win':q?(gap>40?gap+' m · ':'')+direction(q):e.field?'Place '+place(run)+'/4':
+    e.arrival&&run.route.length-run.dist<340?'Finish ≤ '+e.arrival+' km/h':e.clean?'No hits':e.clear?'No reds':'To finish';
+   $('#position strong').textContent=left<=0?'Time up':time(Math.ceil(left)*100).slice(0,5);
+   $('#position span').textContent='Time left';
+   $('#position b').textContent=status;
+   $('#position').classList.toggle('leading',left>0&&!missed);
+   $('#trackName').textContent=e.name
+ }
+ function finish(run){
+   const e=init(run).e,w=run.daily.week,s=read(),bit=1<<e.city;
+   selected=e;
+   const cs=Math.max(1,Math.round((run.time+run.reds*5+run.hits*3)*100)),issues=problems(run,cs),ok=!issues.length;
+   const best=s.times[e.id],personal=ok&&(!best||cs<best),newWin=ok&&weekly(w).includes(e)&&!(s.wins[w]&bit);
+   if(personal)s.times[e.id]=cs;
+   if(newWin)s.wins[w]=(s.wins[w]||0)|bit;
+   const saved=!(personal||newWin)||save(s);
+   panel='festivalResult';
+   const title=!ok?'Try again':newWin&&s.wins[w]===7?'Weekly ribbon earned':newWin?'Weekly win':personal?'New best':'Run complete';
+   sheet(title,'<section class="runs60"><div class="wk60"><b>'+cities[e.city]+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
+    '<div class="finish60"><small>'+e.name+'</small><strong>'+time(cs)+'</strong>Target '+time(e.target*100)+'</div>'+
+    '<p>Driving '+time(Math.round(run.time*100))+' · Hits +'+run.hits*3+'s · Reds +'+run.reds*5+'s</p>'+
+    '<p>'+(ok?(e.field?'You beat all three colleagues. ':e.gates.length?e.gates.length+' stops cleared. ':'')+'Personal best '+time(s.times[e.id])+'.':issues.join(' '))+'</p>'+
+    (!saved?'<p>Save failed. Please check your connection and try again.</p>':'')+
+    (ok&&saved&&e.id==='q7'&&typeof garage57!=='undefined'?btn('ev60Dealer','Inspect & negotiate',true):'')+
+    (ok&&s.wins[w]!==7?btn('ev60Next','Next weekly race',true):'')+
+    btn('ev60Retry','Race again',!ok)+btn('ev60Browse','City runs')+btn('festHome','Main menu')+'</section>',false)
+ }
+ // Optional roadside discoveries only in ordinary solo. No simulation or
+ // leaderboard advantage, no preparation allocations in competitive modes.
+ const dishes=[
+   ['Filter coffee','Benne dose','Maddur vada'],
+   ['Phuchka','Kathi roll','Mishti doi'],
+   ['Matar kulcha','Aloo tikki','Chole bhature']
+ ];
+ function ambient(run,prev){
+   if(run.daily||run.multi||run.roam||run.mission||run.rival||run.jam||run.tharRun||run.arcade||run.photo||run.awaitThrottle)return;
+   if(run.food60===undefined){
+     const city=cities.indexOf(run.route.city),w=weekAt(),marks=run.route.marks;
+     if(city<0||!marks||marks.length<3||read().stamps[w]&(1<<city)){run.food60=null;return}
+     const i=1+Math.abs(w+(run.route.i||0))%(marks.length-2);
+     const hour=typeof gameHour==='function'?gameHour():12;
+     const dailyMenu=hour<11?0:hour<17?1:2;
+     const z=marks[i]-95;
+     run.food60=z<200||run.dist>=z?null:{city,w,z,label:dishes[city][dailyMenu],spark:-40}
+   }
+   const f=run.food60;
+   if(!f||f.done)return;
+   if(run.dist>=f.z-155&&!f.warned){
+     f.warned=true;message(f.label+' · Slow below 30 for a stamp','bonus',1.8)
+   }
+   if(prev<f.z&&run.dist>=f.z-40&&run.v<30){
+     f.done=true;const s=read();s.stamps[f.w]=(s.stamps[f.w]||0)|(1<<f.city);
+     if(save(s)){f.spark=run.time;message('Street food · '+count(s.stamps[f.w])+'/3 cities','bonus',1.8);chime(f,f.city)}
+     else message('Stamp could not be saved','hit',1.4)
+   }else if(run.dist>=f.z)f.done=true
+ }
+ function banner(T,q,colour){
+   const tile=makeTile(512,192,c=>{
+     c.fillStyle='#071225';c.fillRect(0,0,512,192);
+     c.lineWidth=9;c.strokeStyle=colour;c.strokeRect(6,6,500,180);
+     c.fillStyle=colour;c.fillRect(8,10,496,76);c.fillStyle='#020c1d';
+     c.textAlign='center';c.font='bold 45px sans-serif';c.fillText(q.label.toUpperCase(),256,64,450);
+     c.fillStyle='#fff';c.font='bold 56px sans-serif';
+     c.fillText((q.side<0?'← ':q.side>0?'→ ':'')+q.limit+' km/h',256,157)
+   });
+   const texture=new T.CanvasTexture(tile);texture.colorSpace=T.SRGBColorSpace;
+   const root=new T.Group(),mat=new T.MeshBasicMaterial({map:texture,toneMapped:false});
+   const sign=new T.Mesh(new T.PlaneGeometry(3.4,1.275),mat);sign.position.y=2.65;
+   const pole=new T.Mesh(new T.BoxGeometry(.12,2.1,.12),new T.MeshStandardMaterial({color:0x687585}));pole.position.y=1.05;
+   root.add(sign,pole);return {root}
+ }
+ // One pooled draw for a strip of road paint and one for the petals.
+ function petals(T){
+   const geo=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(3*60),3);
+   const rgb=[];
+   const colours=[0xffc051,0xff7047,0xfe2f81,0x77edff,0xffedbc];
+   for(let i=0;i<60;i++)rgb.push(...new T.Color(colours[i%5]).toArray());
+   geo.setAttribute('position',xyz);geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   const root=new T.Points(geo,new T.PointsMaterial({size:.16,vertexColors:true,toneMapped:false,depthWrite:false}));
+   root.frustumCulled=false;
+   return {root,xyz}
+ }
+ function draw(T,run,get,pos,far){
+   if(run.photo)return;
+   const event=run.daily?.weekly60;
+   const s=event?init(run):run.food60;
+   if(!s)return;
+   const age=run.time-s.spark;
+   if(age>=0&&age<1.25){
+     const {root,xyz}=get('week60/petals',()=>petals(T));root.position.set(run.x,0,0);
+     for(let i=0;i<60;i++)xyz.setXYZ(i,Math.cos(i*3.4)*(1.5+4*age),
+      1.2+(i%9)*.3+age*2.6-3.7*age*age,-6+(i%8)+age*5);
+     xyz.needsUpdate=true
+   }
+   if(s.done||s.missed)return;
+   const q=event?s.e.gates[s.passed]:{label:s.label,limit:29,side:0};
+   if(!q)return;
+   const z=event?run.route.marks[q.i]:s.z;
+   if(z-run.dist>Math.min(far,155)||z<run.dist)return;
+   const colour=event?'#ffbf54':'#9bf1ed',edge=run.half||run.route.lanes*1.825;
+   const p=pos(z-15,(q.side||-1)*(edge+.55));
+   const sign=get('week60/sign/'+q.label,()=>banner(T,q,colour)).root;
+   sign.position.set(p.x,p.y,p.z);sign.rotation.y=p.yaw-(q.side||-1)*.18;
+   const centre=q.side*(edge*.5+.16);
+   for(const dz of [7,38]){
+     const r=pos(z-dz,centre),line=get('week60/stripe',()=>({root:new T.Mesh(
+       new T.PlaneGeometry(1,.38).rotateX(-Math.PI/2),
+       new T.MeshBasicMaterial({color:colour,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}))})).root;
+     line.position.set(r.x,r.y+.053,r.z);line.rotation.set(r.slope,r.yaw,0,'YXZ');
+     line.scale.x=edge*(q.side?.89:1.88)
+   }
+ }
+ return {open,leave,action,build,weekly,weekAt,runs,read,step,ambient,draw,hud,finish,problems}
 })();

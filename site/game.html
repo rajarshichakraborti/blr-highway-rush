@@ -53,6 +53,10 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image:alt" content="A white Audi A4 on a Bengaluru highway at sunset in Highway Rush.">
+<link rel="stylesheet" href="garage57.css">
+<link rel="stylesheet" href="crew59.css">
+<link rel="stylesheet" href="events60.css">
+<link rel="stylesheet" href="roam58.css">
 </head>
 <body>
 <div id="ignition"><div role="status"><strong>HIGHWAY <em>RUSH</em></strong><i></i>Loading road network…</div><a href="./">Reload game</a></div>
@@ -148,10 +152,11 @@
       <button data-cmd="pause" aria-label="Pause"><svg><use href="#pause"/></svg></button>
     </nav>
   </div>
+  <div id="roamNav" hidden><button data-cmd="map" id="nav58" aria-label="Choose a destination"></button><button data-cmd="reverse58" id="gear58" aria-label="Toggle reverse at low speed (U)" aria-pressed="false">R</button></div>
   <div id="liveRivals" hidden aria-label="Live multiplayer standings"></div>
   <button id="mini" data-cmd="map" aria-label="Open route map" title="Open route map (Tab)"><canvas id="flowMap" aria-label="Upcoming traffic"></canvas><canvas id="miniMap"></canvas><svg><use href="#expand"/></svg></button>
   <div id="rush"><span id="pace53" hidden></span><div id="potholePoints" hidden></div><span id="speed">0</span> <small>km/h</small><div id="powerInfo"><span id="tach"></span><b id="temperature"></b><i id="heatLine"></i></div><span id="driveFeedback" data-state="stopped">Stopped</span><div class="gauge" aria-label="Braking and acceleration"><i id="motion"></i></div><div class="boost"><svg><use href="#bolt"/></svg><div><div id="charge"></div></div></div><div id="damage" hidden></div></div>
-  <div id="simControls" aria-label="Cockpit controls"><button data-cmd="gearDown" title="Downshift (Q)">−</button><button data-cmd="gearAuto" id="gearState">AUTO</button><button data-cmd="gearUp" title="Upshift (E)">+</button><button data-cmd="wipers" id="wiperState" title="Wipers (V)">WIPER</button><button data-cmd="turnL" aria-label="Left turn indicator">◀</button><button data-cmd="turnR" aria-label="Right turn indicator">▶</button></div><div id="quickChat" hidden><button data-cmd="toggleChat" aria-label="Quick chat">Chat</button><div id="chatMenu" hidden><button data-cmd="say1">Nice pass!</button><button data-cmd="say2">Sorry!</button><button data-cmd="say3">Good race!</button><button data-cmd="say4">On your left!</button></div></div><div id="roomChat" hidden role="status"></div><div id="policeStatus" hidden role="status"></div><div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
+  <div id="simControls" aria-label="Cockpit controls"><button data-cmd="gearDown" title="Downshift (Q)">−</button><button data-cmd="gearAuto" id="gearState">AUTO</button><button data-cmd="gearUp" title="Upshift (E)">+</button><button data-cmd="wipers" id="wiperState" title="Wipers (V)">WIPER</button><button data-cmd="turnL" aria-label="Left turn indicator">◀</button><button data-cmd="turnR" aria-label="Right turn indicator">▶</button><button data-cmd="hazards" id="hazard56" aria-label="Hazard lights (G)" aria-pressed="false">△</button></div><div id="quickChat" hidden><button data-cmd="toggleChat" aria-label="Quick chat">Chat</button><div id="chatMenu" hidden><button data-cmd="say1">Nice pass!</button><button data-cmd="say2">Sorry!</button><button data-cmd="say3">Good race!</button><button data-cmd="say4">On your left!</button></div></div><div id="roomChat" hidden role="status"></div><div id="policeStatus" hidden role="status"></div><div id="warnings"><span id="jamCue" hidden></span><span id="signalCue" hidden></span><span id="gripCue" hidden></span><span id="damageCue" hidden></span>
     <div id="driverTalk" role="status" aria-atomic="true" hidden>
       <p><b id="speakerOne"></b><i id="lineOne"></i></p>
       <p><b id="speakerTwo"></b><i id="lineTwo"></i></p>
@@ -269,5 +274,12 @@
 <script src="rushRide.js"></script>
 <script src="jump51.js"></script>
 <script src="pace53.js"></script>
+<script src="local54.js"></script>
+<script src="cinema56.js"></script>
+<script src="garage57.js"></script>
+<script src="roam58.js"></script>
+<script src="district58.js"></script>
+<script src="crew59.js"></script>
+<script src="events60.js"></script>
 <script src="game.js"></script>
 </body></html>

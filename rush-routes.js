@@ -2059,7 +2059,7 @@ const ghostTape=(()=>{
     const ms=g.time*1000,z=g.dist,x=g.x,v=g.v;
     let r=recordings.get(g);
     if(!Number.isFinite(ms)||ms<0||ms>limit||!Number.isFinite(z)||z<0||z>400000||
-       !Number.isFinite(x)||Math.abs(x)>5||!Number.isFinite(v)||v<0||v>382.5){
+       !Number.isFinite(x)||Math.abs(x)>(g.multi||g.daily?.crew?8:5)||!Number.isFinite(v)||v<0||v>382.5){
       recordings.delete(g);return
     }
     if(ms===0){
@@ -2125,10 +2125,54 @@ const ghostTape=(()=>{
     }
     return {time:ms/1000,hits,reds,total:ms/1000+hits*3+reds*5,frames}
   }
+  // G2 is a compact driving-line challenge. Keep under 1,250 characters,
+  // including long courses. No identity, plate, room or credential fields.
+  // 12 bits of decimetres, 6 bits of lane position and 6 bits of speed.
+  function encodeCrew(g,d){
+    const r=recordings.get(g);if(!r||Math.abs(r.z-g.route.length)>.001)return '';
+    const ms=Math.round(r.ms),hits=g.hits||0,reds=g.reds||0;
+    if(!validScore(ms,hits,reds))return '';
+    const stride=Math.ceil(ms/(period*300)),last=Math.ceil(ms/(period*stride));
+    let body='G2'+word(ms)+word((hits<<12)|reds)+word((d.track<<16)|(d.car<<8)|(d.hour<<2)|(+!!d.rain<<1)|+!!d.reverse);
+    let before=0;
+    for(let i=0;i<=last;i++){
+      const f=i===last?sample(r.z,r.x,r.v):r.frames[i*stride];
+      if(!f)return '';
+      const next=i===last?f.d:Math.min(f.d,Math.round(r.z*10)-1);
+      const delta=next-before;
+      if(delta<0||delta>4095)return '';
+      const lane=Math.min(63,Math.max(0,Math.round((f.lane-64)*.32)+32));
+      body+=word((delta<<12)|(lane<<6)|Math.min(63,Math.round(f.speed/4)));
+      before=next
+    }
+    return body+checksum(body)
+  }
+  function decodeCrew(code){
+    if(typeof code!=='string'||code.length<26||code.length>1222||!/^G2[A-Za-z0-9_-]+$/.test(code)||
+       checksum(code.slice(0,-4))!==code.slice(-4))return null;
+    const ms=read(code,2),score=read(code,6),hits=score>>>12,reds=score&4095;
+    const meta=read(code,10),track=meta>>>16,car=meta>>>8&255,hour=meta>>>2&63;
+    const rain=!!(meta&2),reverse=!!(meta&1);
+    if(!validScore(ms,hits,reds)||!routes[track]||!cars[car]||hour>23)return null;
+    const spacing=period*Math.ceil(ms/(period*300)),last=Math.ceil(ms/spacing);
+    if(code.length!==22+4*last)return null;
+    const route=runRoute(track,false,null,reverse),frames=[];
+    let z=0;
+    for(let i=0;i<=last;i++){
+      const w=read(code,14+i*4),delta=w>>>12,x=((w>>>6&63)-32)*.25,v=(w&63)*6;
+      const t=i===last?ms:i*spacing;
+      const elapsed=i?t-(i-1)*spacing:0;
+      z+=delta;
+      if((!i&&z!==0)||delta>elapsed*1.07+2||(i===last?z!==route.length*10:z>=route.length*10))return null;
+      frames.push({t:t/1000,z:z/10,x,v})
+    }
+    const tape={period:spacing,time:ms/1000,hits,reds,total:ms/1000+hits*3+reds*5,frames};
+    return {track,car,hour,rain,reverse,route,tape}
+  }
   function pose(tape,time){
     if(!tape?.frames?.length||!Number.isFinite(time))return null;
     const frames=tape.frames,t=Math.min(tape.time,Math.max(0,time));
-    const i=Math.min(frames.length-2,Math.floor(t*1000/period));
+    const i=Math.min(frames.length-2,Math.floor(t*1000/(tape.period||period)));
     const a=frames[i],b=frames[i+1];
     if(!a||!b)return null;
     const f=(t-a.t)/(b.t-a.t);
@@ -2142,7 +2186,7 @@ const ghostTape=(()=>{
     if(!p)return;
     o.x=p.x;o.z=p.z;o.v=done?0:p.v;o.finishTime=done?tape.time:0
   }
-  return {record,encode,decode,pose,step}
+  return {record,encode,decode,pose,step,encodeCrew,decodeCrew}
 })();
 
 ;
@@ -2352,9 +2396,9 @@ const commute=(()=>{
    const d=active;
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
-     longDrive:false,reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+     longDrive:false,reverse:d.crew?d.reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
    if(d.event)prefs.density=d.density||'normal';
-   if(d.cup||d.event||d.arcade)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
+   if(d.cup||d.event||d.arcade||d.crew)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
    start()
  }
  function bind(g){
@@ -2367,7 +2411,7 @@ const commute=(()=>{
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
-   if(active?.cup||active?.event||active?.arcade)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
+   if(active?.cup||active?.event||active?.arcade||active?.crew)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
    delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
    storage.set('welcomed',true);
@@ -2382,9 +2426,10 @@ const commute=(()=>{
    const gap=g.rival?g.dist-g.rival.z:0;
    $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
    if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
-   $('#trackName').textContent=d.cup?'City Cup · '+d.route.city:'Daily challenge'
+   $('#trackName').textContent=d.crew?'Ghost · '+d.route.name:d.cup?'City Cup · '+d.route.city:'Daily challenge'
  }
  function finish(g){
+   if(g.daily?.crew)return crew59.finish(g);
    if(g.daily?.arcade)return gateRush.finish(g);
    if(g.daily?.event)return festival.finish(g);
    if(g.daily?.cup)return cityCup.finish(g);

@@ -84,9 +84,9 @@ const commute=(()=>{
    const d=active;
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
-     longDrive:false,reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+     longDrive:false,reverse:d.crew?d.reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
    if(d.event)prefs.density=d.density||'normal';
-   if(d.cup||d.event||d.arcade)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
+   if(d.cup||d.event||d.arcade||d.crew)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
    start()
  }
  function bind(g){
@@ -99,7 +99,7 @@ const commute=(()=>{
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
-   if(active?.cup||active?.event||active?.arcade)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
+   if(active?.cup||active?.event||active?.arcade||active?.crew)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
    delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
    storage.set('welcomed',true);
@@ -114,9 +114,10 @@ const commute=(()=>{
    const gap=g.rival?g.dist-g.rival.z:0;
    $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
    if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
-   $('#trackName').textContent=d.cup?'City Cup · '+d.route.city:'Daily challenge'
+   $('#trackName').textContent=d.crew?'Ghost · '+d.route.name:d.cup?'City Cup · '+d.route.city:'Daily challenge'
  }
  function finish(g){
+   if(g.daily?.crew)return crew59.finish(g);
    if(g.daily?.arcade)return gateRush.finish(g);
    if(g.daily?.event)return festival.finish(g);
    if(g.daily?.cup)return cityCup.finish(g);

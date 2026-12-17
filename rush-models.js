@@ -1531,6 +1531,10 @@ const rushCar = (() => {
   function build(T,car={},reference=null) {
     const id=Object.hasOwn(spec,car.id)?car.id:'a4';
     const [length,height,paint,model,spokes]=spec[id];
+    const kit=typeof garage57!=='undefined'?garage57.look(car):{};
+    // The numbered paint reference is an optional legacy skin. A custom
+    // livery always uses the real panel, glass and registration meshes.
+    if(kit.paint!=null||kit.plate||kit.stripe!=null)reference=null;
     const jeep=id.startsWith('compass'), bmw=id==='bmw', benz=id==='merc',
       audi=/^[aq]/.test(id), porsche=id==='macan'||id==='cayenne',
       skoda=id==='rapid'||id==='octavia', suv=height>1.55;
@@ -1663,7 +1667,7 @@ const rushCar = (() => {
       new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide,...options});
     const lit=(color,extra={})=>new T.MeshBasicMaterial({color,side:T.DoubleSide,...extra});
     const pearl=a4||id==='rapid'||id==='q7', dark=jeep||id==='q7old'||id==='octavia';
-    const coat=new T.MeshPhysicalMaterial({color:reference?.naturalWidth&&jeep?spec.compass[2]:paint,side:T.DoubleSide,vertexColors:true,
+    const coat=new T.MeshPhysicalMaterial({color:kit.paint??(reference?.naturalWidth&&jeep?spec.compass[2]:paint),side:T.DoubleSide,vertexColors:true,
       name:'Pearl lacquer',roughness:pearl?.253:dark?.201:.228,metalness:pearl?.265:benz?.54:.39,
       clearcoat:dark?1:.96,clearcoatRoughness:dark?.092:.112});
     const chrome=frontMat(0xdde3ea,.152,.76,{name:'Polished aluminium',emissive:0x181b1d});
@@ -1751,7 +1755,11 @@ const rushCar = (() => {
       // Modulate the same environment map, avoiding per-lamp shadow passes.
       const sweep=sin(dist*.193+(g.x||0)*.12);
       const arc=sat(sweep)**4;
-      const glint=g.night?1.09+.33*arc:1+.1*arc;
+      // Repeating overhead lamps sweep the bonnet in the same 8 m
+      // rhythm as the tunnel fixtures. No per-lamp shadow cameras.
+      const cover=g.tunnel56||0;
+      const strip=sat(Math.cos((dist-(g.tunnelOrigin56||0))*pi/4))**5;
+      const glint=mix(g.night?1.09+.33*arc:1+.1*arc,.71+strip*.87,cover);
       const tilt=body.rotation.x*1.7,lean=body.rotation.z*1.7;
       for(const m of reflective){
         if(m.envMap!==env){m.envMap=env;m.needsUpdate=true}
@@ -1984,8 +1992,19 @@ const rushCar = (() => {
       return [w*f,y+(.036+.014*sin(pi*u))*(1-f*f)+d,z+.045*(2*u-1)*(1-f*f)];
     };
     patch(jeep?black:coat,22,10,(u,v)=>roof(u*2-1,v));
-    if(jeep||suv||bmw||benz)
-      patch(windowGlass,18,10,(u,v)=>roof((u*2-1)*.843,mix(.08,.79,v),.003));
+    const sunroof=jeep||suv||bmw||benz;
+    if(sunroof)patch(windowGlass,18,10,(u,v)=>roof((u*2-1)*.843,mix(.08,.79,v),.003));
+    if(kit.stripe!=null){
+      // Two lacquered ribbons share a single batch. Follow the same
+      // curvatures as the pressed body panels, leaving the glass clear.
+      const stripe=frontMat(kit.stripe,.245,.24,{name:'Touring stripes'});
+      for(const s of [-1,1]){
+        const lane=u=>s*(.022+.094*u);
+        patch(stripe,2,12,(u,v)=>deck(lane(u),mix(-2.31,-1.16,v),.005));
+        if(!sunroof)patch(stripe,2,10,(u,v)=>roof(lane(u)*1.36,v,.005));
+        if(!suv||tail<2.09)patch(stripe,2,8,(u,v)=>deck(lane(u),mix(tail+.09,2.311,v),.004))
+      }
+    }
     for(const s of [-1,1]){
       patch(coat,22,12,(u,v)=>shield(s,u*2-1,v));
       patch(black,22,12,(u,v)=>shield(s,(2*u-1)*(.917+.047*(1-v)),mix(.016,.963,v),.003));
@@ -2058,7 +2077,7 @@ const rushCar = (() => {
       return [x+.03*cos(tau*u)*(1-v),y+v*.064,z+.078*sin(tau*u)*(1-v)+.055*v];
     });
 
-    // Fictional registrations use a Karnataka-style arrangement. The
+    // Default registrations use a Karnataka-style arrangement. The
     // pressed strip, steel fixings and frame sit on a rigid backing plate.
     const code=['BR','HR','QR','QF','QT','QG','MS','CB','PM','PC','JD','JP','SO','SR','HC'][Object.keys(spec).indexOf(id)];
     const tag=frontMat(0xffffff,.41,.08,{name:'Registration',map:canvasMap(720,154,(c,w,h)=>{
@@ -2069,11 +2088,12 @@ const rushCar = (() => {
       c.textAlign='center';c.fillStyle='#285485'; c.font='bold 19px Body,sans-serif';c.fillText('IND',35,113);
       c.fillStyle='#5598c6'; c.fillRect(23,29,24,23);
       c.fillStyle='#11212b';c.font='bold 116px Cond, sans-serif';
-      const reg='KA03'+code+(car.year||2014);
+      const reg=(kit.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,13)||'KA03'+code+(car.year||2014);
+      const pitch=590/reg.length;
       for(let i=0;i<reg.length;i++){
-        const x=88+59*i+(i>1?17:0)+(i>3?19:0)+(i>5?19:0);
-        c.fillStyle='#ffffff';c.fillText(reg[i],x+2,121,56);
-        c.fillStyle='#111317';c.fillText(reg[i],x,119,56);
+        const x=58+(i+.5)*pitch+(i>1?17:0)+(i>3?19:0)+(i>5?19:0);
+        c.fillStyle='#ffffff';c.fillText(reg[i],x+2,121,pitch*.95);
+        c.fillStyle='#111317';c.fillText(reg[i],x,119,pitch*.95);
       }
       for(const x of [185,456]){
         c.beginPath();c.arc(x,76,6,0,tau);c.fillStyle='#676871';c.fill();
@@ -2598,12 +2618,18 @@ const rushCar = (() => {
     // Bake rolling parts into one vertex-coloured surface for all four corners.
     const rolling=frontMat(0xffffff,.403,.241,{vertexColors:true,name:'Rolling assembly'});
     const combined={v:[],i:[],uv:[],rgb:[]};
+    const rimTint=kit.rims!=null?new T.Color(kit.rims):null;
     for(const [mat,chunk] of bins){
       const index=combined.v.length/3;
       combined.v.push(...chunk.v);
       combined.uv.push(...chunk.uv);
       for(const i of chunk.i)combined.i.push(index+i);
-      for(let i=0;i<chunk.v.length;i+=3)combined.rgb.push(mat.color.r,mat.color.g,mat.color.b);
+      // Tint the polished spokes without colouring the rubber or discs.
+      const tint=mat===chrome&&rimTint?rimTint:mat.color;
+      for(let i=0;i<chunk.v.length;i+=3){
+        const c=chunk.v[i]<.085?mat.color:tint;
+        combined.rgb.push(c.r,c.g,c.b)
+      }
     }
     bins.clear(); bins.set(rolling,combined);
     flush(wheel);
@@ -2611,6 +2637,12 @@ const rushCar = (() => {
       const a=mix(-.436,.436,u);
       return radial(a,.15+.028*cos(tau*v),.084+.012*sin(tau*v));
     });
+    // The friction ring is inboard of the spokes. It uses no draw calls
+    // until sustained braking builds enough heat to see it.
+    const rotor=lit(0xff3d0e,{name:'Hot rotor',toneMapped:false,visible:false,
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+    rotor.forceSinglePass=true;
+    profileBand(rotor,[[.163,.081],[.111,.081]],24);
     flush(caliper);
     const wheels=[];
     for(const s of [-1,1])for(const e of [-1,1]){
@@ -2625,7 +2657,7 @@ const rushCar = (() => {
       knuckle.add(spin,caliper.clone()); shell.add(knuckle);
       wheels.push({s,e,knuckle,spin,track:track*sx,angle:0});
     }
-    const phase={roll:0,pitch:0};
+    const phase={roll:0,pitch:0,heat:0,rebound:0,rate:0};
     let concealed=false;
     function update(g={},dt=0,camera){
       const v=g.v||0, steer=max(-1,min(1,g.steer||0));
@@ -2634,7 +2666,26 @@ const rushCar = (() => {
       phase.roll=mix(phase.roll,(suv?.034:.023)*steer*sat(v/71),weight);
       // A road disturbance reaches the rear axle one wheelbase later.
       // Keep the tyres in contact and move the sprung body independently.
-      const ride=a4&&g.a4Sim&&!g.photo?g.a4Ride:null;
+      const ride=(g.a4Sim||g.roadSim)&&!g.photo?g.a4Ride:null;
+      // Visual temperature is a bounded function of braking power, with
+      // gradual heat loss under airflow, wet conditions and lifted throttle.
+      if(!g.photo){
+        const load=brake?sat((abs(v)-16)/104)*(.59+.41*sat(-(g.longG||0)*1.7)):0;
+        const cooling=.117+sat(abs(v)/220)*.066+(g.wetness||0)*.11;
+        phase.heat=sat(phase.heat*Math.exp(-delta*cooling)+load*delta*.67);
+        // Damped chassis rebound when the wheel meets an uneven surface.
+        // Fixed-size substeps prevent large timestamp gaps from overshooting.
+        const target=sat(g.bump||0)*.039+(g.onShoulder?.011:0)*sin((g.dist||0)*1.46);
+        const spring=g.kit57?.drop?162:suv?93:128;
+        for(let left=delta;left>0;left-=.01){
+          const h=min(.01,left);
+          phase.rate+=h*(spring*(target-phase.rebound)-11.5*phase.rate);
+          phase.rebound+=h*phase.rate
+        }
+      }
+      const redHot=sat((phase.heat-.36)/.57);
+      rotor.visible=redHot>.02;rotor.opacity=redHot;
+      rotor.color.setRGB(1,.038+.29*redHot**3,.006+.035*redHot);
       const halfBase=axle*sz,dist=g.dist||0,rate=tire*sy;
       const rough=(g.rough?.017:.002)*sat(abs(v)/28);
       const frontHop=rough*sin((dist+halfBase)*1.34),rearHop=rough*sin((dist-halfBase)*1.34);
@@ -2642,7 +2693,8 @@ const rushCar = (() => {
       const roll=g.photo?(suv?.034:.023)*steer*sat(v/71):phase.roll;
       body.rotation.x=ride?ride.pitch:pitch+(frontHop-rearHop)/(2*halfBase);
       body.rotation.z=ride?ride.roll:roll;
-      body.position.y=ride?ride.heave:(frontHop+rearHop)*.5/sy;
+      body.position.y=(ride?ride.heave:(frontHop+rearHop)*.5/sy)
+        +(phase.rebound-min(.03,max(0,g.kit57?.drop||0)))/sy;
       // Ackermann angles, with the outer wheels following a longer arc.
       const turn=Math.tan(steer*.435/(1+abs(v)*.022)),curvature=turn/(2*halfBase);
       // Coordinates in the car's reference frame. Keep both sides on
@@ -2678,7 +2730,8 @@ const rushCar = (() => {
       frame.color.setHex(colour);
       frame.emissive.copy(frame.color).multiplyScalar(colour===0x414750?.05:.26);
       const time=g.time||0,impact=g.crashFX,age=time-(impact?.t??-10);
-      const hazard=impact?.force>.45&&age>=0&&age<2.5;
+      const hazard=g.hazards56||impact?.force>.45&&age>=0&&age<2.5;
+      const lights=g.night||g.tunnel56>.075;
       const on=Math.floor(time*2)%2===0;
       centreStop.color.setHex(brake?0xff5945:0x370709);
       reflections(g);
@@ -2690,15 +2743,15 @@ const rushCar = (() => {
         cracks[i].visible=light<.6;headCracks[i].visible=head<.6;
         signals[i].visible=on&&(hazard||g.indicator===(i?1:-1));
         signals[i].color.setHex(0xffac18).multiplyScalar(Math.sqrt(head*light));
-        beams[i].color.setHex(g.night?0xf3faff:0xd4efff).multiplyScalar(head);
-        tails[i].color.setHex(brake?0xffb98d:g.night?0xff4431:0xf91929).multiplyScalar(light);
+        beams[i].color.setHex(lights?0xf3faff:0xd4efff).multiplyScalar(head);
+        tails[i].color.setHex(brake?0xffb98d:lights?0xff4431:0xf91929).multiplyScalar(light);
         if(halo){
           const bloom=haze[i],flash=signals[i].visible;
           bloom.color.setHex(flash?0xff760b:brake?0xff3017:0xff1222);
-          bloom.opacity=(brake?.66:flash?.51:g.night?.36:.093)*light*light;
+          bloom.opacity=(brake?.66:flash?.51:lights?.36:.093)*light*light;
           bloom.visible=bloom.opacity>.03
         }
-        prisms[i].emissive.setHex(brake?0xf61a0d:g.night?0x73030a:0x420108).multiplyScalar(light);
+        prisms[i].emissive.setHex(brake?0xf61a0d:lights?0x73030a:0x420108).multiplyScalar(light);
       }
       red.emissive.setHex(brake?0x850009:g.night?0x290007:0x140007);
       finish?.illuminate(g,brake);

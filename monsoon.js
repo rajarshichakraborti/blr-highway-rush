@@ -225,6 +225,9 @@ var {drawWetRoad, drawMonsoon} = (() => {
   function drawMonsoon(c,w,h,g,hor,cabin){
     const night=g.night,time=g.time,velocity=unit(g.v/235);
     const size=Math.min(w,h), end=cabin?h*.76:h;
+    // The windshield retains its beads under cover, but the rain in
+    // the air falls away through the transition into an underpass.
+    const outside=1-(g.tunnel56||0);
     const a=artwork();
     c.save();
     const mist=c.createLinearGradient(0,0,0,h);
@@ -234,18 +237,18 @@ var {drawWetRoad, drawMonsoon} = (() => {
     mist.addColorStop(horizon,night?'#a2c9ff31':'#d0e4ec53');
     mist.addColorStop(unit(horizon+.15),'#617d9212');
     mist.addColorStop(1,night?'#02132e2c':'#10294239');
-    c.fillStyle=mist;c.fillRect(0,0,w,end);
+    c.globalAlpha=outside;c.fillStyle=mist;c.fillRect(0,0,w,end);
 
     // Three batches of streaks. Distance advances their phase continuously
     // under acceleration. The streaks fan away from the vanishing point.
     const count=size<560?40:65;
     const drift=.027+.012*Math.sin(time*.83);
     const clock=time*1.23+g.dist*.012;
-    for(let band=0;band<3;band++){
+    for(let band=0;outside>.02&&band<3;band++){
       const length=(.013+.009*band)*(1+velocity*.82);
       c.lineWidth=Math.max(.62,size*(.00075+band*.00046));
       c.strokeStyle=night?'#daeeff':'#f1fbff';
-      c.globalAlpha=(.13+band*.063)*(cabin?.78:1);
+      c.globalAlpha=(.13+band*.063)*(cabin?.78:1)*outside;
       c.beginPath();
       for(let i=0;i<count;i++){
         const q=field[i+band*65],t=(q.start+clock*q.speed)%1;
@@ -274,9 +277,16 @@ var {drawWetRoad, drawMonsoon} = (() => {
         }
       }
       if(opacity<.05)continue;
-      const y=cabin?drop.y:q.y*h+age*age*size*.026;
+      // Large droplets run down slowly. Small ones cling, then the
+      // blade's swept sector clears them in the precomputed crossing order.
+      const travel=age*age*size*(cabin?q.size**3*.023:.026);
+      const y=(cabin?drop.y:q.y*h)+travel;
       const r=Math.max(1.9,size*(.0034+q.size*q.size*.012));
-      c.globalAlpha=opacity*(.32+.54*edge);
+      c.globalAlpha=Math.min(1,opacity*(.32+.54*edge)*(cabin?.48+.52*outside:.08+.92*outside));
+      if(cabin&&travel>4&&r>6){
+        c.strokeStyle=night?'#b6d3f331':'#eaf3ff47';c.lineWidth=r*.18;
+        c.beginPath();c.moveTo(x,y-r*.26);c.quadraticCurveTo(x+r*.22,y-travel*.7,x-r*.13,y-travel);c.stroke()
+      }
       c.drawImage(a.bead,x-r*.5,y-r*.65,r,r*1.26);
     }
     c.globalAlpha=1;

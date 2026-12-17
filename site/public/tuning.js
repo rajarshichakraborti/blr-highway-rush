@@ -101,7 +101,7 @@ function tuningSheet(){
  '<div class="buildTable">'+choice(0)+choice(base)+choice(base+1)+'</div>'+
  '<div class="buildNote"><b>'+tuneName()+'</b><p>'+note+'</p>'+(hardware?'<p>'+hardware+'</p>':'')+'</div>'+
  btn('close','Done',true)+
- '<p class="note">Stage names differ by tuner. The game uses torque for launch and power for speed. Drive mode, grip and weight affect the result. Top speeds are simulated. '+sourceLink('Team-BHP owner comparison','https://www.team-bhp.com/forum/technical-stuff/190894-ecu-remaps-about-tools-software-tuners-26.html#post')+' informed the response curves. The comparison was on a Figo, so the two local profiles are interpretations.</p>'+btn('detail','Used car details'))
+ '<p class="note">Stage names differ by tuner. The game uses torque for launch and power for speed. Drive mode, grip and weight affect the result. Top speeds are simulated. '+sourceLink('Team-BHP owner comparison','https://www.team-bhp.com/forum/technical-stuff/190894-ecu-remaps-about-tools-software-tuners-26.html#post')+' informed the response curves. The comparison was on a Figo, so the two local profiles are interpretations.</p>'+btn('detail','Used car details')+(typeof garage57!=='undefined'?btn('g57-build','Custom garage') : ''))
 }
 function usedDetails(){
  const c=cars[ci], current=mapIndex()||2, p=specs(c,current),stock=specs(c,0),[axle,gear,count]=transmission[c.id];

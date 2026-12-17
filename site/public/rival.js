@@ -3,18 +3,19 @@
 // changing drive mode during the race still affects the player's advantage.
 function prepareRival(g){
   g.rival=null;g.extraRivals=[];
-  if(g.daily){
+  const office=g.daily?.weekly60&&g.daily.field===3;
+  if(g.daily&&!office){
     if(g.tape)g.rival={rival:true,ghost:true,road:true,art:g.sprite,car:g.car,w:g.car.width,x:g.x,z:0,v:0,finishTime:0};
     return
   }
-  if(g.mission||g.route.longDrive||!['club','pro'].includes(prefs.opponent))return;
-  const pro=prefs.opponent==='pro';
+  if(g.mission||g.route.longDrive||(!office&&!['club','pro'].includes(prefs.opponent)))return;
+  const pro=!office&&prefs.opponent==='pro';
   const pool=['a6','q3','bmw','q5'].filter(id=>id!==g.car.id);
   const seed=g.route.i+g.route.from+(pro?2:0);
   const edge=(g.route.lanes-1)*1.825;
   const x=g.route.lanes===2||seed%2===0?edge:-edge;
   const profile=driveModes[prefs.drive];
-  const count=clamp(Math.trunc(Number(prefs.bots))||1,1,3);
+  const count=office?3:clamp(Math.trunc(Number(prefs.bots))||1,1,3);
   // Use a staggered grid and different pace profiles. Keep the primary
   // opponent's seed and performance unchanged for existing setup links.
   const grid=g.route.lanes===2?[[x,0],[-x,8],[x,15]]:[[x,0],[-x,0],[0,10]];
@@ -22,7 +23,7 @@ function prepareRival(g){
     const car=cars.find(c=>c.id===pool[(seed+j)%pool.length]);
     const [lane,z]=grid[j];
     const bot={rival:true,road:true,car,art:art((car.sprite||car.id)+'-r'),w:car.width*1.03,
-      x:lane,z,v:0,vx:0,lane,edge,finishTime:0,pro,level:prefs.opponent,
+      x:lane,z,v:0,vx:0,lane,edge,finishTime:0,pro,level:office?'club':prefs.opponent,
       launch:g.stats.accel*profile.response*(pro?1.22:1.13)*[1,.95,1.025][j],
       top:g.stats.top*profile.top*[1,1.012,.955][j],phase:(seed+j)*1.7};
     if(j===0)g.rival=bot;

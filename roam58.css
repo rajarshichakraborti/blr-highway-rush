@@ -1,0 +1,36 @@
+/* The four new actions share a single row and wrap on compact phones. */
+#welcome .streets60{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;min-width:0}
+#welcome .streets60 button{display:flex;align-items:center;justify-content:center;gap:9px;font:700 19px/1 Cond,sans-serif;letter-spacing:.02em;text-transform:uppercase;min-height:46px;padding:8px;color:#f4f7fa;background:#142132e8;border:1px solid #8aa3bd5c;border-radius:8px}
+#welcome .streets60 svg{width:19px;height:19px;color:var(--lime);flex:none}
+#welcome .streets60 button:first-child{border-color:#c7fa4199;background:#1a291d}
+#welcome .streets60 button:hover,#welcome .streets60 button:focus-visible{border-color:var(--lime);background:#2c3b49}
+.district58 canvas{display:block;width:100%;max-height:38dvh;border-radius:10px;object-fit:contain;background:#091625;margin:12px auto}
+.district58 h4{font:700 30px/1 Race,Impact,sans-serif;text-transform:uppercase;margin:18px 0 4px}
+.district58 p{line-height:1.45;margin:8px 0 14px}
+.pick58,.dest58{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+#modal .district58 .pick58 button,#modal .district58 .dest58 button{border:1px solid #6a849b80;border-radius:7px;color:#eef4ff;background:#152334;min-height:44px;padding:8px;font:700 18px/1.1 Cond,sans-serif;text-align:center;overflow-wrap:anywhere}
+#modal .district58 button[aria-pressed=true]{color:#12202b;background:var(--lime);border-color:var(--lime)}
+.dest58 small{display:block;font:13px/1.2 Cond,sans-serif;margin-top:5px}
+#roamNav[hidden],#race.roaming :is(#rearGlass,#line,#flowMap,#signalCue,#gripCue,#jamCue,#liveRivals,#potholePoints,#policeStatus,#firstHint,#missionHUD,#cleanHud,#mirror47){display:none!important}
+#race.roaming #miniMap{display:block;width:100%;height:100%}
+#race.roaming #mini{overflow:hidden}
+#roamNav{position:absolute;z-index:6;display:flex;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));gap:5px}
+#roamNav button{font:700 19px/1 Cond,sans-serif;background:#081624e8;min-width:44px;min-height:44px;white-space:nowrap;color:var(--lime);border:1px solid #d8edff66;border-radius:10px;padding:6px 10px}
+#roamNav button[aria-pressed=true]{color:#081624;background:#ffbe62}
+#race #hazard56{color:#ff8e7d;font:700 17px/1 sans-serif;min-width:27px;min-height:26px}
+#race #hazard56[aria-pressed=true]{color:white;background:#d73b37}
+@media(max-width:700px){
+ #welcome .streets60{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #welcome .streets60 button{font-size:16px}
+ #modal .district58 .dest58 button,#modal .district58 .pick58 button{font-size:16px;padding:7px 3px}
+}
+@media(orientation:portrait){
+ #race.roaming #mini{width:26vw;height:23vw;max-height:15dvh;max-width:152px}
+ #roamNav{top:calc(max(3dvh,env(safe-area-inset-top)) + 7.5dvh + 41px);flex-direction:column;align-items:center}
+ #roamNav button{font-size:16px;min-height:39px;padding:5px 7px;max-width:32vw;overflow:hidden}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #roamNav{top:calc(32px + env(safe-area-inset-top))}
+ #roamNav button{font-size:15px;min-height:36px}
+ #welcome .streets60{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

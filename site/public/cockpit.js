@@ -796,7 +796,7 @@ var drawCockpit = (() => {
         for(const side of [-1,1])circle(c,.42*side,-.56,.11,'#fff4c2');
         c.restore();continue
       }
-      const col=t.police?'#eeeeee':t.rival?(t.colour||'#31849a'):t.type==='thar'?'#ca2f27':t.type==='creta'?'#fdfaf3':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
+      const col=t.police||t.special==='ambulance'?'#eeeeee':t.rival?(t.colour||'#31849a'):t.type==='thar'?'#ca2f27':t.type==='creta'?'#fdfaf3':t.type==='school'?'#f4c220':t.type==='bus'?'#1464ec':tall?'#435664':'#8c9297';
       rect(c,-.93,tall?-2.7:-1.44,1.86,tall?2.68:1.44,.24,col);
       rect(c,-.78,tall?-2.52:-1.34,1.56,tall?1.45:.52,.1,'#0d1c28');
       if(t.type==='bus')line(c,-.91,-.95,.91,-.95,'#f2f8ff',.09);
@@ -806,7 +806,7 @@ var drawCockpit = (() => {
         line(c,side*.94,-.55,side*1.76,-.58,'#ffeec696',.052);
         circle(c,.67*side,-.57,.25,'#fffef9')
       }
-      if(t.police){rect(c,-.45,-1.66,.9,.18,.03,Math.floor(g.time*6)%2?'#ff3040':'#288fff')}
+      if(t.police||t.special==='ambulance'){rect(c,-.45,-1.66,.9,.18,.03,Math.floor(g.time*6)%2?'#ff3040':'#288fff')}
       if(t.rival)paint(c,'M-.37 -1.94L.37 -1.94L0 -1.62Z','#57eaff');
       c.restore();
     }
@@ -841,7 +841,12 @@ var drawCockpit = (() => {
     mirror(ctx,s,g);
     ctx.drawImage(s.dash,0,660,s.span,340);
     readouts(ctx,s,g);
-    if(g.indicator&&Math.floor(g.time*2)%2===0){const x=s.cx+g.indicator*110*s.scl;ctx.fillStyle='#5dff81';ctx.font='bold 31px Arial';ctx.fillText(g.indicator<0?'◀':'▶',x,715)}
+    const hazards=g.hazards56||g.crashFX?.force>.45&&g.time>=g.crashFX.t&&g.time-g.crashFX.t<2.5;
+    if((g.indicator||hazards)&&Math.floor(g.time*2)%2===0){
+      ctx.fillStyle='#5dff81';ctx.font='bold 31px Arial';
+      if(hazards||g.indicator<0)ctx.fillText('◀',s.cx-110*s.scl,715);
+      if(hazards||g.indicator>0)ctx.fillText('▶',s.cx+110*s.scl,715)
+    }
     if(s.nav)guidance(ctx,s.nav,g);
     ctx.translate(s.cx,s.cy+(s.porsche?127:111)*s.scl);ctx.scale(s.scl,.84*s.scl);
     ctx.rotate(limit(g.steer||0,-1,1)*.515);

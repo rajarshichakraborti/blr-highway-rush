@@ -13,7 +13,8 @@ const career=(()=>{
  function read(){
    const d=storage.get('careerV1',null)||{};
    const valid=new Set(cars.map(c=>c.id));
-   return {cash:Number.isFinite(d.cash)?Math.max(0,Math.floor(d.cash)):2500,
+   return {custom:d.custom&&typeof d.custom==='object'&&!Array.isArray(d.custom)?{...d.custom}:{},
+    cash:Number.isFinite(d.cash)?Math.max(0,Math.floor(d.cash)):2500,
     owned:[...new Set([...starters.filter(id=>valid.has(id)),...(Array.isArray(d.owned)?d.owned.filter(id=>valid.has(id)):[])])],
     jobs:d.jobs&&typeof d.jobs==='object'&&!Array.isArray(d.jobs)?d.jobs:{},
     upgrades:d.upgrades&&typeof d.upgrades==='object'&&!Array.isArray(d.upgrades)?d.upgrades:{},
@@ -77,7 +78,7 @@ const career=(()=>{
    setBrowse(false);clearJob();
    panel='careerRace';
    sheet('Race Mode','<p>Choose a race type. All '+cars.length+' cars are free to select. Career money and unlocks stay in Story Mode.</p>'+
-      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–4 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
+      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–8 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
  }
  const parts={tyres:['Sport tyres',2200],brakes:['Performance brakes',1800],suspension:['Suspension kit',2400]};
  function upgrades(c){const u=read().upgrades[c.id]||{};return Object.fromEntries(Object.keys(parts).map(k=>[k,Math.max(0,Math.min(2,Math.floor(Number(u[k])||0)))]))}
@@ -87,6 +88,7 @@ const career=(()=>{
    const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
    panel='workshop';sheet(c.name+' · Workshop',banner()+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
      Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
+     (typeof garage57!=='undefined'?btn('g57-build','Tune, intake & repair crew')+btn('garage57','Paint, alloys & plate'):'')+
      (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('market','Used-car market')+btn('close','Back to garage',true));
  }
  // The four tiers change on the same calendar as the daily challenge.
@@ -131,6 +133,7 @@ const career=(()=>{
    sheet(c.name,banner()+'<div class="mkReview"><img src="art/'+(c.sprite||c.id)+'.webp" alt="'+c.name+'">'+
      '<b>'+c.year+' · '+c.engine+'</b><span>'+c.km.toLocaleString('en-IN')+' km · '+c.hp[0]+' hp</span></div>'+
      '<div class="mkBill"><span>Story price <s>'+money(price(c))+'</s></span><strong>'+money(ask)+'</strong></div>'+
+     (typeof garage57!=='undefined'?btn('g57-deal-'+c.id+'-'+quote.day+'-'+ask,'Inspect & negotiate'):'')+
      (ask<=d.cash?'<p class="dpCopy">You’ll have '+money(d.cash-ask)+' in game credits left. You can sell this car in the Story workshop.</p>'+btn('marketBuy','Buy for '+money(ask),true):
       '<p class="dpCopy">Earn another '+money(ask-d.cash)+' in Story missions to buy this car.</p>'+btn('jobs','Find a mission',true))+
      btn('market','Back to offers'))
@@ -163,7 +166,7 @@ const career=(()=>{
    }
    if(cmd==='sellConfirm'&&panel==='sellConfirm'){
      const c=cars[ci],d=read();if(!starters.includes(c.id)&&d.owned.includes(c.id)){
-       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];d.cash+=Math.floor(price(c)*.65);save(d);
+       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];delete d.custom[c.id+'-intake'];d.cash+=Math.floor(price(c)*.65);save(d);
        dismiss();showCar(cars.findIndex(c=>c.id==='a4'));showRoute(ri);refresh()
      }return true
    }

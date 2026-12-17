@@ -17,9 +17,11 @@ const driveMemory=(()=>{
    v:o.v,vx:o.vx,speed:o.speed,lean:o.lean,yaw:o.yaw,brake:o.brake,
    side:o.side,elapsed:o.elapsed,phase:o.phase,passed:o.passed,hit:o.hit,
    hidden:o.hidden,hornUntil:o.hornUntil,slot:o.slot,q:o.q,
+   special:o.special,flashUntil:o.flashUntil,incidentUntil:o.incidentUntil,cautionUntil:o.cautionUntil,
+   paint:o.paint,stripe:o.stripe,queued:o.queued,
    rival:o.rival,ghost:o.ghost,car:o.car,art:o.art,road:o.road,finishTime:o.finishTime,
    damage:damage(o.damage),merge:turn(o.merge),pullOut:turn(o.pullOut),
-   boarding:o.boarding&&{q:o.boarding.q,left:o.boarding.left}
+   boarding:o.boarding&&{q:o.boarding.q,left:o.boarding.left,fare:o.boarding.fare}
   }
  }
  function traffic(list,dist){
