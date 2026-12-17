@@ -31,6 +31,12 @@ const district58=(()=>{
  function streets(s){
   const k=s.i,models=[],rail=-26;
   function add(kind,x,z,yaw=0,r=8){models.push({kind,x,z,yaw,r})}
+  if(k>2){
+    add('metro',0,rail,0,91);
+    // Reserve room for a landmark visible from the first parking bay.
+    add('landmark',26,28,0,15);
+    return {models,rail}
+  }
   add(['bungalow','heritage','arcade'][k],17,25,-1.24);
   add(['market','coffee','market'][k],13.8,43,-1.15,4.5);
   add(['office','clock','arcade'][k],-17,-13,1.06,7);
@@ -50,9 +56,9 @@ const district58=(()=>{
  // The corner shops and the pavement reuse one atlas. Paint the city
  // lettering once, including the sign facing an approaching driver.
  function neighbourhood(T,id,night){
-   const base=['#197570','#a53a26','#a9522e'][id],shop=['ಫಿಲ್ಟರ್ ಕಾಫಿ','চা ও রোল','पराठा घर'][id];
-   const area=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली'][id],label=['COOKE TOWN','SALT LAKE','SOUTH DELHI'][id];
-   const road=['#144f35','#175494','#18594b'][id],letters=' Kannada,"Noto Sans Bengali","Noto Sans Devanagari",sans-serif';
+   const base=['#197570','#a53a26','#a9522e','#285e90','#5a487b','#985a1e','#91542d'][id],shop=['ಫಿಲ್ಟರ್ ಕಾಫಿ','চা ও রোল','पराठा घर','वडा पाव','ఇరానీ చాయ్','இட்லி தோசை','मिसळ पाव'][id];
+   const area=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'][id],label=['COOKE TOWN','SALT LAKE','SOUTH DELHI','BANDRA','JUBILEE HILLS','MYLAPORE','SHIVAJINAGAR'][id];
+   const road=['#144f35','#175494','#18594b','#246193','#196753','#1a4d7b','#336738'][id],letters=' Kannada,"Noto Sans Bengali","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
    const mat=cityScape.surface(T,'district61/'+id+'/'+night,()=>{
     const sheet=makeTile(1024,512,c=>{
      const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
@@ -86,7 +92,7 @@ const district58=(()=>{
      }
      r(10,475,492,9,'#f6c37e');r(10,484,492,19,base);
      // Shaded verandas with striped blinds, arched windows and railings.
-     const wall=night?'#805443':['#e9bf89','#dfa566','#cb7856'][id];
+     const wall=night?'#805443':['#e9bf89','#dfa566','#cb7856','#f2ddc1','#efbf92','#f2c26f','#bd745a'][id];
      r(520,0,504,320,wall);
      for(let x=585;x<1010;x+=126){
        r(x-54,101,108,164,base);r(x-39,101,78,164,'#382d36');
@@ -111,13 +117,46 @@ const district58=(()=>{
  }
  function build(T,s,g){
    const {models,rail}=streets(s),lamps=[],lit=g.night||prefs.rain;
-   const tint=[0xffc179,0x8edfff,0xffae68][s.i];
+   const tint=[0xffc179,0x8edfff,0xffae68,0xadd8ef,0xffca89,0xffce74,0xf0aedb][s.i];
    const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
    const street=neighbourhood(T,s.i,!!g.night);
-   const enamel=[0x166758,0x18599a,0x18594b][s.i];
+   const enamel=[0x166758,0x18599a,0x18594b,0x246193,0x196753,0x1a4d7b,0x336738][s.i];
    root.name='District streets';
    function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
    box(0,-.33,0,1400,.45,1300,g.night?0x182229:0x777963);
+   // Compact visual cues made from shared street geometry. Each stands
+   // beside the road, clear of the parking apron and the moving train.
+   if(s.i===3){
+     // Twin cable fans above the neighbourhood viaduct.
+     for(const x of [31,67]){
+       for(const z of [rail-3,rail+3]){
+         box(x,15,z,1.35,30,.96,0xf4eee0);
+         for(const side of [-1,1])for(let n=1;n<=5;n++)
+           street.pole([x,24+n,z],[x+side*n*3.5,7.74,z],.065,.065,0xece8d7,4,true)
+       }
+       box(x,26,rail,1.8,1.5,7,0xf4eee0)
+     }
+   }else if(s.i===4){
+     // Arched ochre pavilion, minarets and contrasting stone bands.
+     for(const x of [20,32])for(const z of [22,34]){
+       box(x,7,z,3,14,3,0xe4b47d);
+       for(const y of [6,10,14])box(x,y,z,3.8,.55,3.8,0xffe4b8);
+       street.pole([x,14.2,z],[x,17,z],1.7,.15,0x508c87,10,true)
+     }
+     box(26,8,28,12,3,12,0xe4b47d);box(26,10,28,12,.57,12,0xffe4b8)
+   }else if(s.i===5){
+     // A striped tower inspired by the city's seafront lighthouse.
+     for(let n=0;n<7;n++)box(26,2+n*4,28,6-n*.36,4,6-n*.36,n%2?0xfff6df:0xc53722);
+     box(26,28,28,7,.6,7,0x484e59);box(26,29.6,28,4,2.6,4,0xffe498);box(26,31,28,5,.42,5,0x444b55)
+   }else if(s.i===6){
+     // A fortified gateway with drum towers and brick battlements.
+     for(const x of [19,33]){
+       street.pole([x,0,28],[x,11,28],4.2,3.6,0xa85d40,12,true);
+       street.pole([x,10,28],[x,10.6,28],3.84,3.84,0xefc899,12,true)
+     }
+     box(26,8,28,13,5,5,0xad6248);
+     for(let n=0;n<12;n++)box(15+n*2,11,28,1.25,1.5,3,0xc67a55)
+   }
    // Carry the central viaduct on through the view beyond the cross streets.
    // Outer spans clear every approach to the ring road.
    for(const side of [-1,1]){
@@ -230,7 +269,7 @@ const district58=(()=>{
        }else street.box(x-11,.06,z,9.92,3.85,18.21,face,front)
      }
      if(cafe){
-       const colors=[0x198176,0xc53629,0xd97919];
+       const colors=[0x198176,0xc53629,0xd97919,0x185697,0x56477a,0xb46312,0x993f29];
        for(let i=-8;i<=8;i++){
         box(x-5.03,3.42,z+i,2.04,.21,1,i%2?colors[s.i]:0xf7d397);
         box(x-4.12,3.21,z+i,.17,.27,1,i%2?colors[s.i]:0xf7d397)
@@ -311,10 +350,11 @@ const district58=(()=>{
    scene.root.rotation.y=s.a;scene.root.position.set(-c*s.x-v*s.z,0,v*s.x-c*s.z);
    if(typeof local54!=='undefined'&&local54.build){
      const place=(kind,p,y,yaw)=>{
-       const m=get('borough/'+kind,()=>local54.build(T,s.p.city,!!g.night,kind,10)).root;
+       const m=get('borough/'+kind,()=>local54.build(T,['Bengaluru','Kolkata','Delhi','Kolkata','Delhi','Bengaluru','Bengaluru'][s.i],!!g.night,kind,10)).root;
        m.position.set(p.x,y,p.z);m.rotation.y=yaw+s.a
      };
      for(const b of scene.models){
+       if(b.kind==='landmark')continue;
        const p=relative(b);
        if(seen(p,b.r+9))place(b.kind,p,0,b.yaw)
      }

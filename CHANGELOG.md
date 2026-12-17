@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v76 · Add Mumbai, Hyderabad, Chennai and Pune to Free Roam with local signs, landmarks and independent saves
+
 ## v75 · Tune each exhaust by cylinder count and engine speed, with a short growl on lift
 
 ## v74 · Keep the turbine spinning across gear changes and short lifts for quicker throttle response

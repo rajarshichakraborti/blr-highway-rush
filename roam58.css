@@ -81,3 +81,8 @@
  #welcome .streets60 button small{display:none}
  #welcome #continue61{font-size:14px;padding:2px 0;min-height:26px}
 }
+
+/* The seven cities fit in two touch-friendly rows on compact screens. */
+.district58 .pick58{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:790px){.district58 .pick58{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:410px){#modal .district58 .pick58 button{font-size:14px;padding:6px 1px;letter-spacing:0}}

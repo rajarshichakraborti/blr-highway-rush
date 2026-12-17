@@ -1,7 +1,7 @@
 // City centres only; no player location is collected. One cached model sample per city.
 import { inBudget } from "./protection";
 const cities:Record<string,[number,number]> = {
- Bengaluru:[12.9716,77.5946], Kolkata:[22.5726,88.3639], Delhi:[28.6139,77.2090]
+ Bengaluru:[12.9716,77.5946], Kolkata:[22.5726,88.3639], Delhi:[28.6139,77.2090],Mumbai:[19.076,72.8777],Hyderabad:[17.385,78.4867],Chennai:[13.0827,80.2707],Pune:[18.5204,73.8567]
 };
 type Sample={city:string,observed:string,fetched:number,temperature:number,code:number,rain:number,cloud:number,day:boolean,sunrise:string,sunset:string};
 const cache=new Map<string,Sample>(),pending=new Map<string,Promise<Sample>>();

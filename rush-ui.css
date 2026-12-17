@@ -2918,6 +2918,11 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
  #welcome #continue61{font-size:14px;padding:2px 0;min-height:26px}
 }
 
+/* The seven cities fit in two touch-friendly rows on compact screens. */
+.district58 .pick58{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:790px){.district58 .pick58{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:410px){#modal .district58 .pick58 button{font-size:14px;padding:6px 1px;letter-spacing:0}}
+
 /* afterhours.css */
 .stats62>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 20px}
 .stats62 span{color:#c4d2de;font-size:14px;background:#182536;padding:10px;border-radius:8px}

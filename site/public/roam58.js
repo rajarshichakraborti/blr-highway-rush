@@ -5,7 +5,11 @@ const roam58=(()=>{
  const places=[
   {city:'Bengaluru',name:'Cooke Town',id:'cooke',stops:['Bakery lane','Hutchins Road','Frazer Town','Wheeler Road','Ulsoor Lake','Market cross'],x:[-254,-116,0,108,262],z:[-216,-92,0,117,218],cut:1},
   {city:'Kolkata',name:'Salt Lake',id:'kol-saltlake',stops:['Broadway','Sector V','City Centre','Stadium gate','Karunamoyee','Central Park'],x:[-246,-111,0,138,249],z:[-259,-129,0,122,245],cut:2},
-  {city:'Delhi',name:'South Delhi',id:'outer-del',stops:['Munirka','Hauz Khas','Panchsheel','Nehru Place','JNU Road','Outer Ring Road'],x:[-325,-145,0,155,321],z:[-198,-98,0,99,219],cut:3}
+  {city:'Delhi',name:'South Delhi',id:'outer-del',stops:['Munirka','Hauz Khas','Panchsheel','Nehru Place','JNU Road','Outer Ring Road'],x:[-325,-145,0,155,321],z:[-198,-98,0,99,219],cut:3},
+  {city:'Mumbai',name:'Bandra',id:'kol-saltlake',stops:['Carter Road','Bandra Fort','Hill Road','Linking Road','Bandstand','Pali Hill'],x:[-311,-167,0,95,223],z:[-208,-98,0,141,252],cut:0},
+  {city:'Hyderabad',name:'Jubilee Hills',id:'outer-del',stops:['KBR Park','Film Nagar','Jubilee Check Post','Road No. 36','Durgam Cheruvu','Madhapur'],x:[-286,-101,0,133,290],z:[-250,-148,0,93,199],cut:2},
+  {city:'Chennai',name:'Mylapore',id:'cooke',stops:['Luz Corner','Marina Beach','Santhome','Temple tank','Foreshore Estate','Music Academy'],x:[-218,-124,0,101,251],z:[-311,-152,0,110,289],cut:3},
+  {city:'Pune',name:'Shivajinagar',id:'cooke',stops:['FC Road','JM Road','Model Colony','Deccan Gymkhana','University Road','Pataleshwar'],x:[-272,-152,0,156,251],z:[-222,-124,0,156,260],cut:1}
  ];
  const PI=Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -31,7 +35,7 @@ const roam58=(()=>{
     link(at(u,rows[up])||(rows[up]===cut?at(u,rows[up-1]):null),n,u===0?10:8)
   }
   const stop=(name,u,v,type='visit')=>({name,x:x[u]-9,z:z[v]+25,type,node:at(x[u],z[v])});
-  const stops=[stop(['Filter coffee','Chai & rolls','Paratha stop'][i],2,2,'cafe'),stop('Petrol pump',1,1,'pump'),
+  const stops=[stop(['Filter coffee','Chai & rolls','Paratha stop','Vada pav stall','Irani chai','Tiffin house','Misal corner'][i],2,2,'cafe'),stop('Petrol pump',1,1,'pump'),
    stop('Workshop',3,3,'work'),...[[1,3],[4,1],[0,2],[3,0],[4,3],[1,0]].map(([u,v],j)=>stop(p.stops[j],u,v))];
   return {p,i,roads,nodes,crossings,stops,cut,x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
  }
@@ -80,14 +84,19 @@ const roam58=(()=>{
  }
  // The street plan and buttons share a single coordinate transform. Use a
  // real button for every stop so that touch and keyboard give the same route.
- const titles=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली'];
+ const titles=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'];
  let planned=-1;
  const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(path[i],p),0);
  function summary(city){
    const i=places.findIndex(p=>p.city===city);
    if(i<0)return;
    const s=load(i);
-   return {name:s.p.name,index:i,goal:s.stops[s.goal].name,seen:s.seen.length,canResume:s.km>.005}
+   return {city:s.p.city,name:s.p.name,index:i,goal:s.stops[s.goal].name,seen:s.seen.length,canResume:s.km>.005}
+ }
+ function resumeCity(city){
+   const info=summary(city);
+   if(!info||mode!=='home')return false;
+   choice=info.index;planned=-1;launch(false);return true
  }
  function projection(s,large){
    const w=large?768:286,h=large?502:244;
@@ -137,7 +146,7 @@ const roam58=(()=>{
    $('#race')?.classList?.toggle('roaming',!!s);
    if(!s)return;
    g.roam=s;g.x=0;g.quickStart=true;g.wait=.72;
-   g.mission=null;g.route.name=s.p.name;
+   g.mission=null;g.route.name=s.p.name;g.route.city=s.p.city;
    const n=prefs.density==='empty'?0:prefs.density==='light'?6:prefs.density==='jam'?24:14;
    const types=['cab','auto','creta','bike','bus','van','thar','swiggy'];
    for(let i=0;i<n;i++){
@@ -167,7 +176,7 @@ const roam58=(()=>{
    }
    if(panel==='roam58'&&mode==='home'){
     if(/^preview61-[0-8]$/.test(a)){open(places[choice].city,+a.at(-1));return true}
-    if(/^district[0-2]$/.test(a)){open(places[+a.at(-1)].city);return true}
+    if(/^district[0-6]$/.test(a)){open(places[+a.at(-1)].city);return true}
     if(['explore58','reset58'].includes(a)){launch(a==='reset58');return true}
     if(a==='close'){dismiss();welcome.show(true);return true}
    }
@@ -447,5 +456,5 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();

@@ -2,7 +2,7 @@
 // Live city weather is a forecast-model observation, not a street-level sensor.
 // City samples are cached and refreshed; multiplayer/ranked use a fixed snapshot.
 const cityWeather=(()=>{
- const coordinates={Bengaluru:[12.9716,77.5946],Kolkata:[22.5726,88.3639],Delhi:[28.6139,77.2090]},cities=new Set(Object.keys(coordinates)),samples=new Map(),pending=new Map(),attempts=new Map();
+ const coordinates={Bengaluru:[12.9716,77.5946],Kolkata:[22.5726,88.3639],Delhi:[28.6139,77.2090],Mumbai:[19.076,72.8777],Hyderabad:[17.385,78.4867],Chennai:[13.0827,80.2707],Pune:[18.5204,73.8567]},cities=new Set(Object.keys(coordinates)),samples=new Map(),pending=new Map(),attempts=new Map();
  let activeGame=null;
  const refreshMs=10*60*1000,staleMs=90*60*1000;
  const cityOf=r=>cities.has(r?.city)?r.city:'Bengaluru';
