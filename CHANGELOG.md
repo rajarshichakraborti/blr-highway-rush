@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v92 · Add short gearing, impact protection and paid servicing for engine, brake and tyre wear in Story
+
 ## v91 · Compare daily used stock and keep each vehicle’s inspection, purchase price and Story mileage
 
 ## v90 · Launch weekly City Wars with opt-in Bengaluru, Kolkata and Delhi teams, private personal bests and each team’s top 12 scores

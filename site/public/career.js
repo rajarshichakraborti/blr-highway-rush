@@ -27,12 +27,53 @@ const career=(()=>{
  }
  function book(c,d=read()){
    const row=d.custom['book-'+c.id]||{};
-   return {owners:number(row.owners,3),paid:number(row.paid),drive:number(row.drive??100,100),
+   return {gears:row.gears===true,guard:row.guard===true,owners:number(row.owners,3),paid:number(row.paid),drive:number(row.drive??100,100),
      brake:number(row.brake??100,100),tyre:number(row.tyre??100,100),metres:number(row.metres),services:number(row.services)}
  }
  function report(b){
    return '<div class="stock91">'+[['Engine',b.drive],['Brakes',b.brake],['Tyres',b.tyre]].map(([part,v])=>
      '<div><span>'+part+'</span><strong>'+v+'%</strong><meter aria-label="'+part+' life" max="100" low="60" high="82" optimum="100" value="'+v+'"></meter></div>').join('')+'</div>'
+ }
+ // Health never disables a car. Even an empty wallet can recover on an
+ // easier contract. Only the private per-run copy receives the modifiers.
+ const careParts={drive:['Engine service',13],brake:['Brake overhaul',9],tyre:['New tyres',8]};
+ const hardware={gears:['Short gearing',2900,'+5% acceleration · −2% top speed'],guard:['Heavy-duty liners',2100,'Halve wear from impacts and distance']};
+ function mechanical(g,d){
+   const b=book(g.car,d),u=upgrades(g.car);
+   const hp=(1-(100-b.drive)*.0008)*(b.gears?1.05:1);
+   g.stats={...g.stats,accel:g.stats.accel*hp,top:g.stats.top*(b.gears?.98:1)};
+   g.upgrades={...u,tyres:u.tyres-(100-b.tyre)*.02,brakes:u.brakes-(100-b.brake)*.02}
+ }
+ function wear(g,d){
+   const b=book(g.car,d),distance=number(g.dist);
+   b.metres+=distance;
+   const loss=(km,hits)=>Math.ceil((distance/km+number(g.hits,12)*hits)*(b.guard?.5:1));
+   if(distance){
+     b.drive=Math.max(0,b.drive-loss(6500,1.5));b.tyre=Math.max(0,b.tyre-loss(2700,1));
+     b.brake=Math.max(0,b.brake-loss(4000,1.25))
+   }
+   d.custom['book-'+g.car.id]=b;
+   return Math.min(b.drive,b.brake,b.tyre)<50?'<p class="note">Parts below 50% · Visit the Story workshop to restore performance.</p>':''
+ }
+ const rate=(b,key)=>careParts[key]?(100-b[key])*careParts[key][1]:b[key]?0:hardware[key][1];
+ function serviceItems(b,d){
+   return '<p class="note">Engine, brakes and tyres wear with distance and contact. Servicing restores acceleration, braking and grip. No automatic charges.</p>'+
+    Object.entries({...careParts,...hardware}).map(([k,[label,,effect]])=>{
+      const cost=rate(b,k);
+      return '<div class="lineItem"><span>'+label+'<small>'+(effect||b[k]+'% life')+'</small></span>'+
+       '<button class="secondary" data-cmd="fit92-'+k+'" '+(!cost||d.cash<cost?'disabled':'')+'>'+
+       (cost?money(cost):effect?'Installed':'Healthy')+'</button></div>'
+    }).join('')+'<small>'+b.services+' services completed</small>'
+ }
+ function fit(key){
+   const d=read(),c=cars[ci],b=book(c,d);
+   if(!d.owned.includes(c.id)||!Object.hasOwn({...careParts,...hardware},key))return;
+   const cost=rate(b,key);
+   if(cost>0&&cost<=d.cash){
+     if(careParts[key]){b[key]=100;b.services++}else b[key]=true;
+     d.custom['book-'+c.id]=b;d.cash-=cost;save(d);refresh()
+   }
+   workshop()
  }
  function history(c,d){
    const b=book(c,d);
@@ -102,15 +143,16 @@ const career=(()=>{
  function award(g,m,success){
    if(g.careerPaid)return g.careerReward||'';
    g.careerPaid=true;
-   if(!m||!success||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
+   if(!m||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
    const d=read();
+   const status=wear(g,d);
+   if(!success){if(g.dist)save(d);return g.careerReward=status}
    let pay=0,bonus=0;
    if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}
    else return '';
-   const b=book(g.car,d);b.metres+=number(g.dist);d.custom['book-'+g.car.id]=b;
    d.cash+=pay+bonus;save(d);
    if(typeof driverProfile!=='undefined')driverProfile.delivered(g);
-   g.careerReward='<div class="careerReward"><span>'+(m?'Delivery payment':'Race prize')+(bonus?' + '+(m?'first completion':'clean driving')+' bonus':'')+'</span><strong>+'+money(pay+bonus)+'</strong><small>Wallet '+money(d.cash)+'</small></div>';
+   g.careerReward='<div class="careerReward"><span>'+(m?'Delivery payment':'Race prize')+(bonus?' + '+(m?'first completion':'clean driving')+' bonus':'')+'</span><strong>+'+money(pay+bonus)+'</strong><small>Wallet '+money(d.cash)+'</small></div>'+status;
    return g.careerReward
  }
  function raceMode(){
@@ -126,7 +168,7 @@ const career=(()=>{
  function charge(cost){const d=read(),paid=Math.min(d.cash,Math.max(0,Math.round(cost)));d.cash-=paid;save(d);return paid}
  function workshop(){
    const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
-   panel='workshop';sheet(c.name+' · Workshop',banner()+history(c,d)+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
+   panel='workshop';sheet(c.name+' · Workshop',banner()+history(c,d)+serviceItems(book(c,d),d)+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
      Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
      (typeof garage57!=='undefined'?btn('g57-build','Tune, intake & repair crew')+btn('garage57','Paint, alloys & plate'):'')+
      (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('market','Used-car market')+btn('close','Back to garage',true));
@@ -191,6 +233,7 @@ const career=(()=>{
      '<p>'+c.name+' is ready for your next Story mission.</p>'+btn('jobs','Choose a mission',true)+btn('careerWorkshop','Open workshop')+btn('market','Back to offers'))
  }
  function action(cmd){
+   if(cmd.startsWith('fit92-')&&mode==='home'&&panel==='workshop'){fit(cmd.slice(6));return true}
    if(cmd==='compare91'){compare();return true}
    if(cmd==='market'){market();return true}
    if(cmd.startsWith('offer-')){inspect(cmd.slice(6));return true}
@@ -225,5 +268,5 @@ const career=(()=>{
    }
    return false
  }
- return {book,inspectStock,acquire,report,offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
+ return {mechanical,book,inspectStock,acquire,report,offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
 })();

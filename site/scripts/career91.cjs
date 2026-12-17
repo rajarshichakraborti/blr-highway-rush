@@ -31,7 +31,7 @@ if(require.main===module){
  cmd('marketBuy');cmd('marketBuy');assert.equal(career.read().cash,100000-ask);
  const run=setup({mission:{id:'courier'},dist:1540});career.award(run,run.mission,true);career.award(run,run.mission,true);
  ctx.time+=86400000;
- assert.deepEqual(career.book(c),{metres:1540,services:0,paid:ask,owners:b.owners,drive:b.drive,tyre:b.tyre,brake:b.brake});
+ assert.deepEqual(career.book(c),{guard:false,gears:false,metres:1540,services:0,paid:ask,owners:b.owners,drive:b.drive-1,tyre:b.tyre-1,brake:b.brake-1});
  cmd('careerWorkshop');assert.match(ctx.html,/1.5 km with you/);cmd('resell');cmd('sellConfirm');
  assert.ok(!career.owns(c));assert.equal(career.book(c).metres,0);
  console.log('PASS V91 stock comparison, daily inspection, ownership history, one payment, resale');
