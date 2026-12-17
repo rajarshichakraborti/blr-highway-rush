@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v69 · Turn shadows with route heading and city time, and soften lighting with live cloud, fog and underpass cover
+
 ## v68 · Sweep water into blade trails, let road spray refill cleared glass and refract nearby braking lights at night
 
 ## v67 · Reflect adjacent traffic and braking lamps across paint, chrome and glass in a single vehicle pass

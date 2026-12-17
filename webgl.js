@@ -37,6 +37,41 @@ const routeChase61=(()=>{
  }
  return {follow,frame}
 })();
+// Keep the world light anchored when the camera rotates with the road.
+// Calculate the daylight arc once per scene so a paused drive stays still.
+function daylight69(g,day,wet,hour,scene,sun,rim,ao,underbody,driver){
+ const minutes=value=>{
+   const t=/T([01]\d|2[0-3]):([0-5]\d)/.exec(value);
+   return t?Number(t[1])+Number(t[2])/60:null
+ };
+ const night=g.night,weather=g.cityWeather;
+ const rise=minutes(weather?.sunrise)??6,set=minutes(weather?.sunset)??18;
+ const clock=hour??(day?11:17.6);
+ const arc=night?.31:Math.max(.035,Math.min(.965,(clock-rise)/Math.max(1,set-rise)));
+ const altitude=night?.65:Math.sin(Math.PI*arc);
+ const azimuth=Math.PI*(arc-.5)*.91+(g.route.reverse?Math.PI:0);
+ const radius=night?31:42-altitude*21;
+ const baseSun=sun.intensity,baseRim=rim.intensity;
+ const exposure=driver.toneMappingExposure,probe=scene.environmentIntensity;
+ const warm=sun.color.clone().setHex(0xffad6a),baseColor=sun.color.clone();
+ return function light(dir,foggy){
+   const shade=Math.max(foggy?.93:wet?.74:0,Math.min(1,Math.max(0,(g.cityWeather?.cloud||0)/100)));
+   const cover=g.tunnel56||0,angle=azimuth-dir;
+   const x=Math.sin(angle),z=Math.cos(angle);
+   sun.position.set(-radius*x,14+altitude*31,-14-radius*z);
+   rim.position.set(17*x,5,13*z);
+   sun.color.copy(baseColor).lerp(warm,night?0:(1-altitude)*.61*(1-shade));
+   sun.intensity=baseSun*(1-cover*.84)*(1-shade*(wet?.19:.44));
+   rim.intensity=baseRim*(1-cover*.84)*(1+shade*.25);
+   // Keep tyre contact even with cast shadows off on lower power devices.
+   const strength=(1-shade*.64)*(1-cover*.79);
+   sun.shadow.intensity=(night?.49:.91)*strength;
+   sun.shadow.radius=1.1+shade*2.4+(1-altitude)*.78;
+   underbody.opacity=.78+.2*strength;ao.opacity=.68+.27*strength;
+   scene.environmentIntensity=probe*(1-.22*shade)*(1-.34*cover);
+   driver.toneMappingExposure=exposure*(1+.06*shade+.12*cover);
+ }
+}
 // This renderer consumes the same road, traffic and timing objects as the
 // simulation. A lost GPU context never interrupts a race or resets a trip.
 const roadWorld=(()=>{
@@ -240,6 +275,8 @@ const roadWorld=(()=>{
     c.putImageData(pixels,0,0)
   });
   const underbody=new T.MeshBasicMaterial({map:picture(footprint).map,color:0x020304,transparent:true,opacity:.98,depthWrite:false});
+  const hour=prefs.light==='clock'&&typeof gameHour==='function'?gameHour():null;
+  const daylight=daylight69(g,day,wet,hour,scene,sun,rim,ao,underbody,driver);
   function mark(p,width,length,mat,rise=.034){
     const m=get('mark',()=>({root:new T.Mesh(surface,mat)})).root;
     m.material=mat;m.position.set(p.x,p.y+rise,p.z);
@@ -508,6 +545,7 @@ const roadWorld=(()=>{
     const left=player.frontLevels?.[0]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1);
     const right=player.frontLevels?.[1]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1);
     if(road)road.update(g,pos,far,aim,left,right);
+    daylight(dir,foggy);
 
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
