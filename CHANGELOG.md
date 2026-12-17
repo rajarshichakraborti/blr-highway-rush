@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v70 · Add Kolkata ironwork, Delhi lattice screens, Bengaluru balcony gardens and striped market canopies with fewer triangles
+
 ## v69 · Turn shadows with route heading and city time, and soften lighting with live cloud, fog and underpass cover
 
 ## v68 · Sweep water into blade trails, let road spray refill cleared glass and refract nearby braking lights at night

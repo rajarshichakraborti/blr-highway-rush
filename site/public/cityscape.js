@@ -288,6 +288,48 @@ const cityScape=(()=>{
    return build()
  }
 
+ // One strip in the housing atlas doubles as front and side balcony
+ // fascias. The trim stays readable from the street without extra meshes.
+ function balconyArt(c,x,y,city,night){
+   c.save();c.translate(x,y);
+   const kol=city==='Kolkata',del=city==='Delhi';
+   const wall=night?'#222e41':kol?'#13423e':del?'#873c30':'#505e69';
+   const light=night?'#dfb37b':kol?'#e9dca9':del?'#ffc089':'#e3ded0';
+   c.fillStyle=wall;c.fillRect(0,0,96,28);
+   c.strokeStyle=light;c.lineWidth=1.6;
+   if(kol){
+     // Paired scrolls and rings inspired by old ironwork.
+     for(let i=0;i<6;i++){
+       const mid=8+i*16;
+       c.beginPath();c.arc(mid,13,5.4,0,tau);c.stroke();
+       c.beginPath();c.moveTo(mid-7,24);c.bezierCurveTo(mid-2,19,mid-13,8,mid,4);
+       c.bezierCurveTo(mid+13,8,mid+2,19,mid+7,24);c.stroke();
+       c.fillStyle=light;c.fillRect(mid-1,11,2,4)
+     }
+   }else if(del){
+     // Red sandstone diamond screens.
+     c.beginPath();
+     for(let i=0;i<6;i++){
+       const x=16*i;
+       c.moveTo(x,14);c.lineTo(x+8,4);c.lineTo(x+16,14);c.lineTo(x+8,24);c.closePath()
+     }
+     c.stroke();c.fillStyle=light;
+     for(let i=0;i<6;i++)c.fillRect(16*i+6,11,4,6)
+   }else{
+     // Planted ledges on Bengaluru apartment blocks.
+     c.fillStyle=light;
+     for(let x=4;x<96;x+=6)c.fillRect(x,4,1,21);
+     c.fillRect(0,14,96,1.6);
+     for(let x=10;x<96;x+=24){
+       c.fillStyle=night?'#814833':'#c07148';c.fillRect(x-6,14,12,9);
+       for(let j=0;j<6;j++){
+         c.fillStyle=j%2?(night?'#638767':'#9ebd58'):(night?'#2d5441':'#4d863e');
+         c.fillRect(x-9+j*3,6+(j*5)%7,5,7)
+       }
+     }
+   }
+   c.fillStyle=light;c.fillRect(0,1,96,2);c.fillRect(0,24,96,2);c.restore()
+ }
  function neighbourhood(T,i,w,night,shop,city){
    const art=(shop?scenery.shops:scenery.housing)[i];
    const offset=art.width+30,levels=shop?2:[4,7,3][i],base=shop?80:24;
@@ -298,6 +340,7 @@ const cityScape=(()=>{
      c.drawImage(art,20,0);
      facades.streetWall(c,offset,night,city,i,levels,shop?art:null);
      if(shop)frontage(c,offset,fresh,night,i);
+     else balconyArt(c,offset+64,fresh+4,city,night);
      // The moulded bands on distant rooftop tanks are narrow enough to
      // use a swatch beside the AC unit instead of two intersecting tubes.
      c.fillStyle='#eaeaf4';c.fillRect(offset+164,fresh+3,30,30);
@@ -307,7 +350,8 @@ const cityScape=(()=>{
      }
      return c
    },night);
-   const {box,pole,build}=batch(T,m);
+   const {box,pole,quad,build}=batch(T,m);
+   const balcony=[offset+65,fresh+5,94,26];
    const d=.83*w,cream=night?0x414657:0xe1d7c2,concrete=night?0x232736:0xa29380;
    const kol=city==='Kolkata',del=city==='Delhi';
    const trim=night?(kol?0x214d4f:del?0x713e33:0x52404a):kol?0x286758:del?0xb35b38:[0xb56846,0x77958c,0xd7904c][i];
@@ -317,7 +361,7 @@ const cityScape=(()=>{
      const span=d*.31;
      box(wall+sign*.54,y,z,1.14,.16,span+.16,cream);
      if(kol){
-       box(wall+sign*1.02,y+.16,z,.12,.77,span,trim);
+       box(wall+sign*1.02,y+.16,z,.12,.77,span,0xffffff,undefined,balcony);
        for(const end of [-1,1])box(wall+sign*.98,y+.18,z+end*span*.48,.13,2.29,.14,trim);
        box(wall+sign*.55,y+2.47,z,1.29,.15,span+.31,cream)
      }else if(del){
@@ -382,8 +426,28 @@ const cityScape=(()=>{
        box(x,h-.12,dz,span+.13,.26,d+.3,cream);
        box(x,shopH+.37,dz,span+.08,.19,d+.39,cream);
        box(x,2.63,z+.2,span-.09,1.88,.45,0xffffff,[left+24,187,src-8,43]);
-       box(x,2.55,z+.55,span,.11,1.2,night?0x715742:0x9f603b);
-       if(j===1)for(let k=0;k<9;k++)box(x+span*(k-4)/9,2.53,z+1.12,span/9,.29,.16,k%2?cream:trim);
+       // Sloping striped canvas and a scalloped hem seen from the road.
+       // Share the atlas with each bay. There are no hidden box faces
+       // between fabric strips.
+       const stripes=j===1?9:3,out=z+(j===1?1.58:1.25);
+       const fabric=kol?(night?0x305e5c:0x218b79):del?(night?0x883426:0xbd3c29):trim;
+       for(let k=0;k<stripes;k++){
+         const a=x-span*.5+k*span/stripes,b=a+span/stripes;
+         const tint=k%2?cream:fabric;
+         const topA=[a,2.69,z+.03],topB=[b,2.69,z+.03];
+         const lipA=[a,2.43,out],lipB=[b,2.43,out];
+         quad(lipA,lipB,topB,topA,tint);
+         if(!k){
+           const end=x+span*.5;
+           quad(topA,[end,2.69,z+.03],[end,2.43,out],lipA,night?0xffca80:0x634539);
+         }
+         const left=[a,2.26,out],right=[b,2.26,out];
+         quad(left,right,lipB,lipA,tint,undefined,.84);
+         const edge=[(a+b)*.5,2.16,out];
+         quad(left,edge,right,right,tint,undefined,.76);
+         if(!k)quad(lipA,topA,[a,2.43,z+.03],[a,2.43,z+.03],fabric);
+         if(k===stripes-1)quad(topB,lipB,[b,2.43,z+.03],[b,2.43,z+.03],fabric)
+       }
        if(j!==1)tank(x,h+.14,.13,Math.min(.89,span*.14));
        left+=src
      }
@@ -403,7 +467,7 @@ const cityScape=(()=>{
          if((k+i)%3!==0&&!(i===0&&k===1))continue;
          const x=(k-1.5)*w/4;
          box(x,y,q+.4,w*.25,.22,1.06,cream);
-         box(x,y+.21,q+.88,w*.245,.66,.12,concrete);
+         box(x,y+.21,q+.88,w*.245,.66,.12,0xffffff,balcony);
          box(x,y+.84,q+.88,w*.25,.11,.2,trim);
          for(const end of [-1,1])box(x+end*w*.119,y+.21,q+.4,.14,.65,.88,concrete)
        }
