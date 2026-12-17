@@ -2555,7 +2555,12 @@ function rack(g,dt,input,response){
  const unwind=opposite?1.72:turn<.001?1.93:1;
  // Mass and wheelbase affect turn-in, never delay a corrective input.
  const inertia=turn>.001&&!opposite&&input*g.vx>=0?(s.inertia||1):1;
- const rate=response*unwind*(1+.135*city+.10*feel*(1-turn))/inertia;
+ // Let a short analogue correction take up steering slack sooner. This
+ // changes response time only. Leave full lock, classic controls, high
+ // speeds and competitively timed challenges on their established rack.
+ // rushRide is assigned only to eligible casual solo sprints.
+ const takeup=g.rushRide&&turn>.001?Math.min(1,feel)*(1-turn)*(opposite?.32:.19):0;
+ const rate=response*unwind*(1+.135*city+.10*feel*(1-turn)+takeup)/inertia;
  g.steer+=(target-g.steer)*(1-Math.exp(-rate*dt));
  if(!turn&&Math.abs(g.steer)<.0003)g.steer=0;
  // Acceleration moves weight off the front wheels, braking loads them.

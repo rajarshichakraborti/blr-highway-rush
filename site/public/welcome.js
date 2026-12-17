@@ -9,7 +9,20 @@ const welcome=(()=>{
  let screen,backButton,assist,quickPending=false;
  const cityStart={Bengaluru:'east',Delhi:'ring-del',Kolkata:'kol-howrah'};
  const quickRoad=city=>routes.find(r=>r.id===cityStart[city])||routes.find(r=>r.city===city)||routes[0];
- function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
+ function syncCityActions(city){
+   if(typeof roam58==='undefined'||!roam58.summary)return;
+   const d=roam58.summary(city);if(!d)return;
+   const quick=screen.querySelector('#continue61');
+   if(quick){
+     quick.hidden=!d.canResume;
+     quick.textContent='↗ Resume '+d.name+' · '+d.goal;
+     screen.querySelector('#welcomeTip').hidden=!!d.canResume
+   }
+   const fill=(action,t)=>{const label=screen.querySelector('[data-launch="'+action+'"] small');if(label)label.textContent=t};
+   fill('roam58',d.name+' · '+d.seen+'/9');fill('garage57',cars[ci].name);
+   if(typeof events60!=='undefined')fill('events60',events60.weekly(events60.weekAt())[d.index].name)
+ }
+ function paintCity(){if(!screen)return;const city=routes[ri]?.city||'Bengaluru',r=quickRoad(city);screen.dataset.city=city;syncCityActions(city);screen.querySelector('#rushCity').value=city;screen.querySelector('#quickRoute').textContent=r.stops[0]+' → '+r.stops.at(-1)+' · '+kmLabel(r.km).replace(/ /g,' ');}
  const preferences={
   handling:[['easy','Easy'],['standard','Standard']],
   traffic:[['empty','Clear'],['light','Light'],['normal','Regular'],['live','Adaptive'],['jam','Jam']],
@@ -53,7 +66,7 @@ const welcome=(()=>{
        '<button class="openGarage" data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'<span><strong id="heroCarName"></strong><small id="heroCarVariant"></small></span><b>Garage</b></button>'+
        '<button data-launch="nextCar" aria-label="Next car">'+icon('next')+'</button></div>'+
      '<section class="startRun" aria-label="Start a drive">'+
-       '<p id="welcomeTip"></p>'+
+       '<p id="welcomeTip"></p><button type="button" id="continue61" data-launch="continue61" hidden></button>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
        tile('online',friends,'Multiplayer','2–8 players')+'</div>'+
      '</section>'+
@@ -65,10 +78,10 @@ const welcome=(()=>{
       '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
    '</section>'+
    (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
-       '<button data-launch="roam58">'+icon('pin')+'<span>Free roam</span></button>'+
-       '<button data-launch="garage57">'+icon('dial')+'<span>Workshop</span></button>'+
-       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew</span></button>'+
-       '<button data-launch="events60">'+icon('eventIcon')+'<span>This week</span></button></nav>')+
+       '<button data-launch="roam58">'+icon('pin')+'<span>Free roam<small>Choose a stop</small></span></button>'+
+       '<button data-launch="garage57">'+icon('dial')+'<span>Workshop<small>Customise car</small></span></button>'+
+       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–8 players</small></span></button>'+
+       '<button data-launch="events60">'+icon('eventIcon')+'<span>This week<small>City challenges</small></span></button></nav>')+
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
       tile('raceMode',icon('flag'),'Race Mode','Solo or AI rivals')+
@@ -145,6 +158,11 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
+  if(action==='events60'&&typeof events60!=='undefined'&&typeof roam58!=='undefined'){
+   const place=roam58.summary(routes[ri].city);
+   if(place){events60.open(events60.weekly(events60.weekAt())[place.index].id);return}
+  }
+  if(action==='continue61'){command(action);return}
   if(['cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}
   if(action==='nextCar'||action==='prevCar'){
     showCar(ci+(action==='nextCar'?1:-1));show();return

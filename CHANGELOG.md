@@ -1,5 +1,12 @@
 # Highway Rush changelog
 
+## v61 · Drive the neighbourhood · 18 December 2026
+
+- Choose a stop by tapping a numbered pin before leaving. Free Roam gives advance turn cues, blue road arrows and distance along the streets. The map shows nearby traffic. After a check-in, directions switch to the closest unvisited stop by road. Resume from the home screen with the same account.
+- The full width of each city shortcut is now tappable. The home screen shows the district count and the weekly challenge for the selected city.
+- Steering settles on straight roads in Easy mode. Glancing kerb contact scrubs speed, vehicles indicate and turn in arcs, and traffic checks lanes when braking. A chase camera on route drives looks into bends and responds to braking, speed and boost. Competitive steering stays unchanged.
+- The three districts have illuminated signs, upper-storey details, pavement textures and road wear. Rebuilding the static street surfaces cut their triangle count by about 76% in all three districts. This figure excludes vehicles and the rest of the scene.
+
 ## v60 · City visuals and sign-in · 17 December 2026
 
 - Skyline art changes by city and lighting. See the fan of bridge cables in Kolkata, glass towers in Bengaluru and a fluted minaret in Delhi. In Free Roam, look for a moving metro, striped café awnings, neighbourhood façades and streetlights reflected in the wet road.

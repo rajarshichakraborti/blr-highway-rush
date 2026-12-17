@@ -1,4 +1,42 @@
 'use strict';
+// A chase boom that follows the road roughly half a second ahead. Sample
+// the same path as the road mesh so a paused or replayed pose frames identically.
+// Camera offsets are in metres. The road basis takes a gradient, not degrees.
+const routeChase61=(()=>{
+ const still={look:0,sway:0,rise:0,pull:0};
+ function follow(g,cabin,feel,portrait,surge){
+   if(!feel.gain||g.roam||g.photo||cabin||!(g.v>0))return still;
+   const rolling=clamp(g.v/55,0,1),fast=clamp((g.v-32)/158,0,1);
+   const load=clamp((g.feel?.load??g.longG)||0,-1,1)*rolling;
+   const track=g.path,at=Math.floor(g.dist),span=13+fast*19;
+   let arc=0;
+   if(track?.x&&track.heading&&at>=0&&at+span+2<track.x.length){
+     const ahead=g.dist+span,k=Math.floor(ahead);
+     const end=track.x[k]+(track.x[k+1]-track.x[k])*(ahead-k);
+     const here=track.x[at]+(track.x[at+1]-track.x[at])*(g.dist-at);
+     arc=clamp((end-here)/span-track.heading[at],-.105,.105)
+   }
+   // Use actual side velocity rather than raw stick direction. A correction
+   // eases the view back as the tyres grip, without a snap on stick release.
+   const side=clamp((g.vx||0)/6,-1,1),lean=clamp((g.bodyRoll||0)/.044,-1,1);
+   const look=rolling*clamp(arc*(portrait?.59:.47)+side*.016+lean*.009,-.073,.073);
+   const sway=rolling*(portrait?.74:1)*(lean*.105+side*.055);
+   // The boom lifts on deceleration to reveal the gap to the next car.
+   // A fast cruise lowers it slightly, and a burst pulls it further back.
+   const rise=-.12*fast-.12*load;
+   const pull=(portrait?.8:1)*(.20*fast+.29*surge*rolling+.14*load);
+   return {look,sway,rise,pull}
+ }
+ function frame(x,target,limit){
+   // Damp only the outer part of the swing on a narrow screen. The near
+   // bumper cannot follow the lagging camera off screen in opposite lock.
+   const delta=x-target,d=Math.abs(delta),edge=limit*.7;
+   if(d<=edge)return x;
+   const span=limit-edge;
+   return target+Math.sign(delta)*(edge+span*Math.tanh((d-edge)/span))
+ }
+ return {follow,frame}
+})();
 // This renderer consumes the same road, traffic and timing objects as the
 // simulation. A lost GPU context never interrupts a race or resets a trip.
 const roadWorld=(()=>{
@@ -409,15 +447,19 @@ const roadWorld=(()=>{
     const motion=ride&&!calm?ride:null;
     const jolt=calm?0:h*(g.flash*Math.sin(g.time*149)*.009+g.bump*Math.sin(g.time*65)*.004+collisionDamage.cameraJolt(g));
     const surge=g.surge=(g.surge||0)+((g.boost?1:0)-(g.surge||0))*(1-Math.exp(-10*dt));
-    // Maintain the driver's normal framing when coasting. Only the lens
-    // changes under load; the car model is rendered at its original scale.
+    const chase=routeChase61.follow(g,cabin,feel,portrait,surge);
+    const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54);
     const length=player.length||4.7,tail=length*.498;
     const F=Math.min(w*(cabin?.89:1.06),h*(cabin?1:1.21))*(1-feel.gain*(.086*speed+.05*surge)-feel.zoom);
     const horizon=h*((cabin?.397:portrait?.375:.354)+feel.gain*.014*pitch+feel.pitch*.54+(motion?motion.pitch*.24:0))+jolt;
-    const height=(cabin?(g.car.weight>=1950?1.65:ride?1.25:1.38)+(motion?.heave||0):portrait?clamp(1.405/aspect,2.48,4.9):2.32)+feel.heave;
-    const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon);
-    const camX=(cabin?g.x+.29-(motion?.roll||0)*.48:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92)+feel.pan;
-    const {pos,slope,dir}=g.roam?roam58.local(g):rushRoad.local(g,yaw*(cabin?.61:.13));
+    const height=(cabin?(g.car.weight>=1950?1.65:ride?1.25:1.38)+(motion?.heave||0):portrait?clamp(1.405/aspect,2.48,4.9):2.32)+feel.heave+chase.rise;
+    const back=cabin?.28:2.32+F*height/(h*(portrait?.735:.822)-horizon)+chase.pull;
+    let camX=(cabin?g.x+.29-(motion?.roll||0)*.48:g.x*(portrait?.9:.77)-g.vx*.059-yaw*.92-chase.sway)+feel.pan;
+    if(!calm&&!photo&&!cabin&&!g.roam&&portrait){
+      const space=Math.max(.16,.44*w*(back-tail)/F-g.car.width*.5);
+      camX=routeChase61.frame(camX,g.x-tail*Math.sin(aim),space)
+    }
+    const {pos,slope,dir}=g.roam?roam58.local(g):rushRoad.local(g,yaw*(cabin?.61:.13)+chase.look);
     // Route heading and distance, rather than elapsed time, keep reflections
     // anchored during pause, photo orbit and rewind.
     scene.environmentRotation.y=dir*.85+Math.sin(g.dist*.048)*.21+Math.sin(g.dist*.107)*.07;
@@ -457,7 +499,7 @@ const roadWorld=(()=>{
     sky.restore()
     }
     const far=photo?175:Math.min(Math.ceil(1.94/scene.fog.density),foggy?139:reduced?146:mobile?166:quality>1?244:191);
-    const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
+    const p=pos(g.dist,g.x);
     player.root.visible=!cabin;
     player.root.position.set(g.x,.009+lift,0);player.root.rotation.set(p.slope+rampPitch,-aim,0,'YXZ');
     const items=g.roam?[]:visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
@@ -471,7 +513,7 @@ const roadWorld=(()=>{
     frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const m of planting.values())m.count=0;
     for(const o of items)props(o,pos,dt,far);
-    if(g.roam)district58.draw(T,g,get,board,shadowAt,far,dt);
+    if(g.roam){district58.draw(T,g,get,board,shadowAt,far,dt);roam58.arrows(T,g,get)}
     else{
       if(typeof local54!=='undefined')local54.draw(T,g,get,pos,far);
       if(typeof events60!=='undefined')events60.draw(T,g,get,pos,far)

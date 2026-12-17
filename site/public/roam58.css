@@ -34,3 +34,50 @@
  #roamNav button{font-size:15px;min-height:36px}
  #welcome .streets60{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* Keep the four shortcuts at full column width on phones and wide screens. */
+#welcome .streets60 button{width:100%;min-width:0;aspect-ratio:auto;box-sizing:border-box;box-shadow:none;justify-content:flex-start;text-align:left;gap:clamp(7px,1vw,15px);padding:9px clamp(10px,1.3vw,24px);min-height:54px;background:linear-gradient(110deg,#1c2d40ee,#0b1523e8)}
+#welcome .streets60 button:first-child{background:linear-gradient(110deg,#263723ee,#102024ee)}
+#welcome .streets60 button:is(:hover,:focus-visible){background:#253449;border-color:var(--lime)}
+#welcome .streets60 button span,#welcome .streets60 button small{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#welcome .streets60 button small{font:400 13px/1.25 Body,Arial,sans-serif;color:#c5d4e5;margin-top:3px;text-transform:none;letter-spacing:0}
+#welcome .streets60 button svg{width:22px;height:22px;display:block}
+#welcome #continue61{display:flex;justify-content:flex-start;text-align:left;min-width:0;max-width:100%;font:700 18px/1.2 Cond,Arial,sans-serif;white-space:normal;color:#d6fa86;padding:7px 0;min-height:38px;margin:0;border:0;background:transparent}
+#welcome #continue61[hidden],#welcome #welcomeTip[hidden]{display:none}
+#modal .district58 .pick58 button[aria-pressed=true],#modal .district58 .dest58 button[aria-pressed=true]{color:#131b21;background:var(--lime)}
+.header61,.next61{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.header61{margin:12px 0}
+.header61 span{font:400 15px/1.5 Body,Kannada,sans-serif;color:#b8cfdf}
+.header61>b{font:700 17px Cond,sans-serif;color:var(--lime)}
+#modal .header61 h4{margin:0 0 4px}
+.plan61{position:relative;width:100%;aspect-ratio:768/502;background:#091925;border-radius:12px;overflow:hidden}
+#modal .plan61 canvas{position:absolute;inset:0;margin:0;width:100%;height:100%;max-height:none;border-radius:0}
+.north61{position:absolute;right:3%;top:4%;font:700 14px Cond,sans-serif;color:#aac0d2}
+#modal .plan61 button.marker61{position:absolute;transform:translate(-50%,-50%);width:clamp(26px,6.2vw,36px);height:auto;aspect-ratio:1;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #10202d;color:#122432;background:#e2ebf5;box-shadow:0 2px 3px #0006;font:700 17px/1 Cond,Arial,sans-serif;touch-action:manipulation}
+#modal .plan61 button[data-seen=true]{background:#71e2b5}
+#modal .plan61 button.marker61:is([aria-pressed=true],:hover,:focus-visible){background:var(--lime);border-color:#192f10;box-shadow:0 0 0 4px #b9ff3440;z-index:1}
+.next61{margin:12px 0 6px}
+.next61 small,.tools61>small{display:block;color:#b2cadb;font:400 14px/1.4 Body,Arial,sans-serif}
+.next61 b,.next61 strong{font:700 23px/1.2 Cond,sans-serif}
+.next61 strong{color:#7de6ff;white-space:nowrap}
+#modal .tools61 p{font-size:15px;line-height:1.45}
+#modal .tools61>small{text-align:center;margin-top:8px}
+#modal .picker61 .note{font-size:14px;line-height:1.45;margin:12px 0 0}
+#race.roaming #nav58{font-variant-numeric:tabular-nums}
+@media(min-width:780px){
+ #modal[data-panel=roam58]{width:min(92vw,850px)}
+ .grid61{display:grid;grid-template-columns:1.45fr minmax(0,1fr);gap:20px;align-items:center}
+ .grid61>div{min-width:0}
+ .tools61 .next61{margin-top:0}
+}
+@media(max-width:769px){
+ #welcome .streets60 button{padding:8px;min-height:54px}
+ #welcome .streets60 button small{font-size:12px}
+ #welcome .streets60 button svg{width:18px;height:18px}
+ #welcome #continue61{justify-content:center;font-size:16px}
+ #race.roaming #nav58{font-size:clamp(13px,3.95vw,16px);padding-inline:4px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #welcome .streets60 button{min-height:38px;justify-content:center;padding:6px}
+ #welcome .streets60 button small{display:none}
+ #welcome #continue61{font-size:14px;padding:2px 0;min-height:26px}
+}

@@ -78,20 +78,53 @@ const roam58=(()=>{
   data[s.i]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen};
   storage.set(slot,data)
  }
- function open(city){
+ // The street plan and buttons share a single coordinate transform. Use a
+ // real button for every stop so that touch and keyboard give the same route.
+ const titles=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली'];
+ let planned=-1;
+ const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(path[i],p),0);
+ function summary(city){
+   const i=places.findIndex(p=>p.city===city);
+   if(i<0)return;
+   const s=load(i);
+   return {name:s.p.name,index:i,goal:s.stops[s.goal].name,seen:s.seen.length,canResume:s.km>.005}
+ }
+ function projection(s,large){
+   const w=large?768:286,h=large?502:244;
+   const scale=Math.min(w/(s.p.x[4]-s.p.x[0]+100),h/(s.p.z[4]-s.p.z[0]+105));
+   const cx=w*.5-(s.p.x[0]+s.p.x[4]-9)*.5*scale,cy=h*.5-(s.p.z[0]+s.p.z[4]+16)*.5*scale;
+   return {w,h,cx,cy,scale}
+ }
+ function plot(s,atHome){
+   const {w,h,cx,cy,scale}=projection(s,true);
+   const visited=s.seen,tag=atHome?'preview61-':'stop58-';
+   return '<div class="plan61"><canvas id="big58" width="'+w+'" height="'+h+'" aria-label="District roads and selected route"></canvas>'+
+     '<span class="north61" aria-hidden="true">↑ N</span>'+
+     s.stops.map((d,j)=>'<button type="button" class="marker61" data-cmd="'+tag+j+'" aria-pressed="'+(s.goal===j)+'" data-seen="'+visited.includes(j)+'" aria-label="'+(j+1)+' · '+d.name+(visited.includes(j)?' · Visited':'')+'" title="'+d.name+'" style="left:'+100*(cx+d.x*scale)/w+'%;top:'+100*(cy+d.z*scale)/h+'%">'+(j+1)+'</button>').join('')+'</div>'
+ }
+ function preview(s){
+   const d=s.stops[s.goal],m=Math.ceil(lengthOf(guide(s)));
+   return '<div class="next61" role="status"><span><small>'+(s.seen.includes(s.goal)?'Visited':d.type==='pump'||d.type==='work'?'Repair stop':'Next stop')+'</small><b>'+(s.goal+1)+' · '+d.name+'</b></span><strong>'+m+' m</strong></div>'
+ }
+ function open(city,j=-1){
    const idx=places.findIndex(p=>p.city.toLowerCase()===String(city||routes[ri].city).toLowerCase());
    choice=idx<0?0:idx;const s=load(choice);panel='roam58';
-   sheet('Free roam','<section class="district58"><div class="pick58">'+places.map((p,i)=>'<button data-cmd="district'+i+'" aria-pressed="'+(choice===i)+'">'+p.city+'</button>').join('')+'</div>'+
-    '<h4>'+s.p.name+'</h4><p>'+s.seen.length+' of 9 stops visited · '+s.km.toFixed(1)+' km · '+cars[ci].name+'</p>'+
-    '<canvas id="big58" width="720" height="364" aria-label="District street map"></canvas>'+
-    '<p>Take any turn. Stop in a marked bay to check in or repair. Tap the map to change destination. Slow down and press U or tap R to reverse.</p>'+
-    btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
-    (s.km>0?btn('reset58','Start at the central junction'):'')+
-    '<p class="note">Solo · Fictional street layouts inspired by each city. No race clock or entry cost.</p></section>');
-   mapCanvas($('#big58'),s,true)
+   planned=j>=0&&s.stops[j]?j:s.goal;s.goal=planned;
+   const progress=s.seen.length;
+   sheet('Free roam','<section class="district58 picker61"><div class="pick58">'+places.map((p,i)=>'<button data-cmd="district'+i+'" aria-pressed="'+(choice===i)+'">'+p.city+'</button>').join('')+'</div>'+
+     '<div class="header61"><div><h4>'+s.p.name+'</h4><span>'+titles[choice]+'</span></div><b>'+progress+'/9 visited</b></div>'+
+     '<div class="grid61"><div>'+plot(s,true)+'</div><div class="tools61">'+preview(s)+
+     '<p>Pick a pin. Follow the blue arrows and park inside the green ring.</p>'+
+     btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
+     (s.km>0?btn('reset58','Start at the central junction'):'')+
+     '<small>'+cars[ci].name+' · '+s.km.toFixed(1)+' km · Solo</small></div></div>'+
+     '<p class="note">These streets are fictional. Stop at the pump or workshop for repairs. To reverse, slow below 7 km/h and tap R or press U.</p></section>');
+   mapCanvas($('#big58'),s,true);
+   if(j>=0)$('#modal [data-cmd="preview61-'+s.goal+'"]')?.focus?.({preventScroll:true})
  }
  function launch(fresh){
-   const s=load(choice);if(fresh)Object.assign(s,{x:-3,z:78,a:0,goal:0});
+   const s=load(choice);if(fresh)Object.assign(s,{x:-3,z:78,a:0});
+   if(s.stops[planned])s.goal=planned;planned=-1;
    if(typeof career!=='undefined')career.setBrowse(false);
    if(prefs.job)clearJob();
    Object.assign(prefs,{job:null,section:null,longDrive:false,reverse:false,opponent:'solo'});
@@ -121,13 +154,19 @@ const roam58=(()=>{
  }
  function choose(g){
    const s=g.roam;panel='choose58';
-   sheet('Choose a stop','<section class="district58"><canvas id="big58" width="720" height="364" aria-label="Streets and stops"></canvas><div class="dest58">'+s.stops.map((d,j)=>
-    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">'+(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.round(dist(d,s))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
+   sheet('Choose a stop','<section class="district58">'+plot(s,false)+'<div class="dest58">'+s.stops.map((d,j)=>
+    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
    mapCanvas($('#big58'),s,true)
  }
  function action(a){
    if(a==='roam58'&&mode==='home'){open();return true}
+   if(a==='continue61'&&mode==='home'){
+     const info=summary(routes[ri].city);
+     if(info?.canResume){choice=info.index;planned=-1;launch(false)}else open();
+     return true
+   }
    if(panel==='roam58'&&mode==='home'){
+    if(/^preview61-[0-8]$/.test(a)){open(places[choice].city,+a.at(-1));return true}
     if(/^district[0-2]$/.test(a)){open(places[+a.at(-1)].city);return true}
     if(['explore58','reset58'].includes(a)){launch(a==='reset58');return true}
     if(a==='close'){dismiss();welcome.show(true);return true}
@@ -146,43 +185,109 @@ const roam58=(()=>{
    }
    return false
  }
+ // Follow the left lane into a tangent quarter-circle through a junction.
+ // All offsets and arc lengths are in metres. Carry extra travel over the seam.
+ const lane=3.35;
+ function courseAhead(s,t){
+   const {r,dir}=t,node=dir>0?r.b:r.a;
+   const exits=s.roads.filter(k=>k!==r&&k.width>=6&&(k.a===node||k.b===node));
+   const next=exits[((t.slot||0)+(t.turn||0)+1)%exits.length];
+   const out=next.a===node?1:-1;
+   const bend=next.h===r.h?0:(r.h?1:-1)*dir*out;
+   const approach=bend?(t.type==='bus'?12:10):0;
+   const radius=approach+bend*lane;
+   const ax=r.h?dir:0,az=r.h?0:dir;
+   return {next,out,bend,approach,radius,length:radius*PI/2,
+     x:node.x-ax*approach+az*lane,z:node.z-az*approach-ax*lane,
+     heading:Math.atan2(ax,-az),limit:bend?Math.sqrt(radius*3.5):t.speed}
+ }
+ function cruise(s,t,ds){
+   const c=t.corner||(t.corner=courseAhead(s,t));
+   const remaining=t.r.length*(t.dir>0?1-t.t:t.t)-c.approach;
+   const arc=ds-remaining;
+   if(arc>=c.length){
+    t.turn=(t.turn||0)+1;t.r=c.next;t.dir=c.out;t.corner=null;
+    const part=(c.approach+arc-c.length)/t.r.length;
+    t.t=t.dir>0?part:1-part
+   }else{
+    t.t+=ds*t.dir/t.r.length;
+    if(arc>=0){
+     const signed=c.radius*c.bend;
+     t.heading=c.heading+arc/signed;
+     t.x=c.x+signed*(Math.cos(c.heading)-Math.cos(t.heading));
+     t.z=c.z+signed*(Math.sin(c.heading)-Math.sin(t.heading));
+     return
+    }
+   }
+   const {r,dir}=t;
+   t.x=r.a.x+(r.h?r.length*t.t:dir*lane);
+   t.z=r.a.z+(r.h?-dir*lane:r.length*t.t);
+   t.heading=r.h?PI*.5*dir:dir<0?0:PI
+ }
  function fleet(s,dt){
    let contact=null;
+   for(const t of s.fleet)if(!t.corner)cruise(s,t,0);
    for(const t of s.fleet){
-     const {r}=t,near=dist(s,t)<12;
-     t.brake=near;t.v+=(near?0-t.v:t.speed-t.v)*Math.min(1,dt*4);
-     t.t+=t.v*t.dir*dt/r.length;
-     if(t.t>1||t.t<0){
-      const node=t.t>1?r.b:r.a,next=s.roads.filter(k=>k!==r&&k.width>=6&&(k.a===node||k.b===node));
-      t.turn=(t.turn||0)+1;t.r=next[(t.slot+t.turn)%next.length]||r;
-      t.dir=t.r.a===node?1:-1;t.t=t.dir===1?0:1
+     const c=t.corner,r=t.r.length*(t.dir>0?1-t.t:t.t)-c.approach;
+     const gap=t.type==='bus'?6.8:4.9;
+     let target=Math.min(t.speed,Math.sqrt(c.limit*c.limit+8*Math.max(0,r)));
+     // Only yield to a car ahead in this lane. A car parked beside the road
+     // or already behind must never stop an entire block of traffic.
+     const dx=s.x-t.x,dz=s.z-t.z,ax=Math.sin(t.heading),az=-Math.cos(t.heading);
+     const ahead=dx*ax+dz*az;
+     if(ahead>0&&ahead<24&&Math.abs(dx*az-dz*ax)<2.25)
+       target=Math.min(target,Math.sqrt(10*Math.max(0,ahead-gap)));
+     for(const u of s.fleet){
+       if(t===u||u.r!==t.r||u.dir!==t.dir)continue;
+       const d=(u.t-t.t)*t.dir*t.r.length;
+       if(d>0&&d<27)target=Math.min(target,Math.sqrt(u.v*u.v+9*Math.max(0,d-gap-(u.type==='bus'?2.3:0))))
      }
-     const road=t.r;
-     t.x=road.a.x+((road.b.x-road.a.x)*t.t)+(road.h?0:t.dir*3.35);
-     t.z=road.a.z+((road.b.z-road.a.z)*t.t)-(road.h?t.dir*3.35:0);
-     t.heading=road.h?PI*.5*t.dir:t.dir<0?0:PI;
-     if(Math.hypot(t.x-s.x,t.z-s.z)<(t.type==='bus'?4.5:2.7))contact=t
+     t.brake=target<t.v-.12||target<.5;
+     t.v+=clamp(target-t.v,-6*dt,2.5*dt);
+     const signal=c.bend&&(r<19)?c.bend:0;
+     if(signal!==t.blink){
+       t.blink=signal;t.autoMove=signal?{from:0,to:signal}:null
+     }
+   }
+   for(const t of s.fleet){
+     cruise(s,t,t.v*dt);
+     if(dist(t,s)<(t.type==='bus'?4.5:2.7))contact=t
    }
    return contact
  }
  function advance(s,speed,steer,dt,wheel=2.72,grip=1,assist=false){
    const v=(s.reverse?-1:1)*speed/3.6;
-   const rack=.62/(1+speed*speed*.00044);
+   const rack=(.63+.07*clamp(1-speed/24,0,1))/(1+speed*speed*(assist?.00057:.00044));
    const turn=clamp(v*Math.tan(steer*rack)/wheel,-1.94*grip,1.94*grip);
+   const prev=s.a;
    s.a=wrap(s.a+turn*dt);
    const snap=wrap(Math.round(s.a/(PI/2))*PI/2-s.a);
-   if(assist&&Math.abs(steer)<.09&&Math.abs(snap)<.23&&speed>4)s.a+=snap*Math.min(1,dt*3.6);
-   const dx=Math.sin(s.a)*v*dt,dz=-Math.cos(s.a)*v*dt;
-   if(!onRoad(s,s.x+dx,s.z+dz))return false;
-   s.x+=dx;s.z+=dz;s.km+=Math.abs(v)*dt*.001;return true
+   if(assist&&Math.abs(steer)<.12&&Math.abs(snap)<.32&&speed>4)
+    s.a=wrap(s.a+snap*(1-Math.exp(-dt*5.6)));
+   const mid=prev+wrap(s.a-prev)*.5;
+   let dx=Math.sin(mid)*v*dt,dz=-Math.cos(mid)*v*dt;
+   s.scrape=false;
+   if(!onRoad(s,s.x+dx,s.z+dz)){
+    // A shallow scrape takes away the outward velocity only. A square
+    // impact still stops and damages the vehicle, requiring reverse.
+    const alongX=Math.abs(dx)>Math.abs(dz);
+    if(Math.abs(snap)>(assist?.64:.46))return false;
+    if(alongX)dz=0;else dx=0;
+    if(!onRoad(s,s.x+dx,s.z+dz))return false;
+    s.a=wrap(s.a+snap*(1-Math.exp(-dt*12)));
+    s.scrape=true
+   }
+   s.x+=dx;s.z+=dz;s.km+=Math.hypot(dx,dz)*.001;return true
  }
  function step(g,dt,input,entry){
    const s=g.roam;
    if(!g.counted&&g.v>0){g.counted=true;activity.send('plays',g.car.id)}
-   g.steer+=(input-g.steer)*(1-Math.exp(-dt*10));
+   const rate=Math.abs(input)<.04?18:input*g.steer<0?16:14-5*clamp(g.v/90,0,1);
+   g.steer+=(input-g.steer)*(1-Math.exp(-dt*rate));
    g.v=Math.min(g.v,s.reverse?24:g.boost?137:102);
    g.longG=clamp((g.v-entry)/dt/35,-1,1);g.peak=Math.max(g.v,g.peak);
    const ok=advance(s,g.v,g.steer,dt,g.chassis?.wheelbase,(prefs.rain?.84:1)*collisionDamage.grip(g),g.assist);
+   if(s.scrape){g.v*=Math.exp(-dt*.82);g.bump=Math.max(g.bump||0,.14)}
    const hit=fleet(s,dt);
    if((!ok||hit)&&!g.inv&&g.v>10){
     const loss=g.v*.7;
@@ -193,7 +298,7 @@ const roam58=(()=>{
    if(!ok){g.v=0;if(!s.blocked){message('Kerb · tap '+(s.reverse?'D':'R')+' to pull away','bonus',1.3);s.blocked=true}}
    else if(g.v>4)s.blocked=false;
    g.dist=(g.dist+g.v*dt/3.6)%Math.max(200,g.route.length-45);
-   g.yaw=0;g.vx=0;g.bump=0;
+   g.yaw=0;g.vx=0;g.bump=Math.max(0,(g.bump||0)-dt*2);
    const j=s.stops.findIndex(d=>dist(s,d)<6.7);
    if(j<0||g.v>=4){s.hold=0;s.docked=-1}
    else if(j!==s.docked&&(s.hold+=dt)>.55){
@@ -202,7 +307,16 @@ const roam58=(()=>{
     if(['work','pump'].includes(d.type))collisionDamage.repair(g);
     g.charge=1;
     message(d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9','bonus',2.4);
-    if(j===s.goal){const n=s.stops.findIndex((d,k)=>!s.seen.includes(k));s.goal=n<0?(j+1)%9:n}
+    if(j===s.goal){
+      let best=Infinity,next=-1;
+      for(let k=0;k<s.stops.length;k++){
+       if(s.seen.includes(k))continue;
+       const remaining=lengthOf(guide({...s,goal:k}));
+       if(remaining<best){next=k;best=remaining}
+      }
+      s.goal=next<0?(j+1)%9:next;
+      s.stamp=-1;s.path=guide(s)
+    }
     save(g)
    }
    if(g.time-s.savedAt>=12||s.savedAt==null){s.savedAt=g.time;save(g)}
@@ -211,36 +325,104 @@ const roam58=(()=>{
  function local(g){
    return {pos:(z,x=0,y=0)=>({x,y,z:g.dist-z,slope:0,yaw:0,elev:0}),dir:g.roam.a,slope:0}
  }
- function mapCanvas(el,s,large){
+ // Report the next manoeuvre rather than the bearing of the final destination.
+ // Distances include the last approach to the bay, even on the shortcut.
+ function turn(s,path){
+   const goal=s.stops[s.goal],total=Math.ceil(lengthOf(path));
+   if(dist(s,goal)<6.7)return {label:'Park here',metres:0,total};
+   const link=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
+   const side=t=>Math.abs(t)>2.35?'↶ U-turn':t>0?'↱ Right':'↰ Left';
+   let last=s.a,along=0;
+   for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],d=dist(a,b);
+    if(d<.001)continue;
+    if(i===1&&d<5&&i+1<path.length){along+=d;continue}
+    const heading=link(a,b),delta=wrap(heading-last);
+    if(Math.abs(delta)>.92&&(along>0||d>7)){
+      const metres=along<9?0:Math.round(along);
+      return {label:side(delta),metres,total}
+    }
+    along+=d;last=heading
+   }
+   return {label:'↑ Ahead',metres:total,total}
+ }
+ function mapCanvas(el,s,large,path=guide(s)){
    if(!el)return;
-   const w=el.width=large?720:260,h=el.height=large?364:230,c=el.getContext('2d');
-   const scale=Math.min(w/(s.p.x[4]-s.p.x[0]+100),h/(s.p.z[4]-s.p.z[0]+90));
-   c.fillStyle='#091625';c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(scale,scale);c.lineCap='round';c.lineJoin='round';
+   const {w,h,cx,cy,scale}=projection(s,large);
+   if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+   const c=el.getContext('2d');
+   c.save();c.fillStyle='#091925';c.fillRect(0,0,w,h);c.translate(cx,cy);c.scale(scale,scale);c.lineCap='round';c.lineJoin='round';
    function line(points,color,width){
     c.strokeStyle=color;c.lineWidth=width/scale;c.beginPath();for(const p of points)c.lineTo(p.x,p.z);c.stroke()
    }
-   for(const r of s.roads)line([r.a,r.b],r.width<6?'#55778c':'#39586e',r.width<6?2:large?8:5);
-   line(guide(s),'#70e0fc',large?4:3);
-   for(const [j,d] of s.stops.entries()){
-    c.fillStyle=j===s.goal?'#d1ff30':s.seen.includes(j)?'#72dfb1':'#e6edf5';c.beginPath();c.arc(d.x,d.z,(large?13:j===s.goal?7:4)/scale,0,2*PI);c.fill();
-    if(large){c.fillStyle='#152332';c.font='bold '+15/scale+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(j+1,d.x,d.z)}
+   function disc(x,z,r,color){c.fillStyle=color;c.beginPath();c.arc(x,z,r/scale,0,Math.PI*2);c.fill()}
+   const grid=s.p,cols=grid.x,rows=grid.z;
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const style=(i+j*3+s.i*4)%9;
+    c.fillStyle=style===2?'#15443b':style===6?'#123a52':'#152a38';
+    c.fillRect(cols[i]+6,rows[j]+6,cols[i+1]-cols[i]-12,rows[j+1]-rows[j]-12);
+    if(large&&style!==2&&style!==6){
+      c.fillStyle='#203646';
+      for(let x=cols[i]+13;x<cols[i+1]-16;x+=18)for(let z=rows[j]+13;z<rows[j+1]-17;z+=21)c.fillRect(x,z,12,13)
+    }
    }
-   c.translate(s.x,s.z);c.rotate(s.a);c.fillStyle='#ff8145';c.strokeStyle='#fff';c.lineWidth=2/scale;
-   c.beginPath();c.moveTo(0,-13/scale);c.lineTo(9/scale,10/scale);c.lineTo(0,6/scale);c.lineTo(-9/scale,10/scale);c.closePath();c.fill();c.stroke()
+   for(const r of s.roads)line([r.a,r.b],r.width<6?'#506679':r.width>8?'#6a8493':'#425c72',r.width<6?3:large?10:6);
+   line(path,'#052a46',large?11:9);line(path,'#5eddfd',large?6:5);
+   if(!large)for(const [j,d] of s.stops.entries()){
+    const goal=j===s.goal;
+    if(goal)disc(d.x,d.z,14,'#b7ff3f44');
+    disc(d.x,d.z,goal?8:4,goal?'#d1ff30':s.seen.includes(j)?'#6cdcb0':'#cadce6')
+   }
+   for(const t of s.fleet)if(Number.isFinite(t.x)&&Number.isFinite(t.z)){
+    disc(t.x,t.z,large?4.7:3.5,t.brake?'#ff635b':'#ffb774')
+   }
+   c.translate(s.x,s.z);c.rotate(s.a);c.fillStyle='#ff733d';c.strokeStyle='#fff';c.lineWidth=2/scale;
+   c.beginPath();c.moveTo(0,-14/scale);c.lineTo(9/scale,10/scale);c.lineTo(0,6/scale);c.lineTo(-9/scale,10/scale);c.closePath();c.fill();c.stroke();
+   c.restore()
  }
  function map(g,force){
    const s=g.roam;
-   if(!force&&s.stamp>=0&&g.time-s.stamp<.15)return;
-   s.stamp=g.time;mapCanvas($('#miniMap'),s,false);s.path=guide(s);
-   const d=s.stops[s.goal],near=dist(s,d)<11;
-   let n=s.path[1];if(dist(s,n)<10)n=s.path[2]||d;
-   const a=wrap(Math.atan2(n.x-s.x,s.z-n.z)-s.a);
-   const cue=Math.abs(a)>2.39?'↶':a>.49?'→':a<-.49?'←':'↑';
-   const length=s.path.slice(1).reduce((v,n,i)=>v+dist(s.path[i],n),0);
-   $('#nav58').textContent=near?'Stop in bay':cue+'  '+Math.ceil(length)+' m';
-   $('#nextStop').textContent=(s.goal+1)+' · '+d.name;
+   if(!force&&s.stamp>=0&&g.time-s.stamp<.14)return;
+   s.stamp=g.time;s.path=guide(s);mapCanvas($('#miniMap'),s,false,s.path);
+   const d=s.stops[s.goal],n=turn(s,s.path);
+   const label=n.label+(n.metres?' · '+n.metres+' m':'');
+   const nav=$('#nav58');nav.textContent=label;
+   nav.setAttribute('aria-label',label+'. Choose a destination');
+   $('#nextStop').textContent=d.name+' · '+n.total+' m';
    $('#left').textContent=s.seen.length+'/9 stops';
    $('#clock').textContent=s.km.toFixed(1)+' km'
+ }
+ // Keep the directional chevrons pinned to the street, 8 m apart, with
+ // the final chevron pointing into the bay. No physics or extra lights.
+ function arrows(T,g,get){
+  const s=g.roam,path=s.path;
+  if(!path||dist(s,s.stops[s.goal])<6.7||s.reverse||g.photo)return;
+  const mesh=get('laneArrows61',()=>{
+   const shape=new T.BufferGeometry();
+   shape.setAttribute('position',new T.Float32BufferAttribute([-.92,0,.6,0,0,-.68,.92,0,.6,.92,0,1.22,0,0,-.06,-.92,0,1.22],3));
+   shape.setIndex([0,1,4,0,4,5,1,2,3,1,3,4]);
+   const mat=new T.MeshBasicMaterial({color:0x43daff,side:T.DoubleSide,transparent:true,opacity:.78,toneMapped:false,depthWrite:false});
+   const root=new T.InstancedMesh(shape,mat,12);root.frustumCulled=false;root.name='City directions';
+   root.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   return {root,pose:new T.Matrix4()}
+  });
+  const {root,pose}=mesh,c=Math.cos(s.a),v=Math.sin(s.a);
+  let along=0,count=0;
+  for(let i=1;i<path.length&&along<90&&count<12;i++){
+    const a=path[i-1],b=path[i],d=dist(a,b);
+    if(d<.001)continue;
+    const heading=Math.atan2(b.x-a.x,a.z-b.z);
+    for(let k=d-4;k>0&&count<12;k-=8){
+      if(k+along<7||k+along>90)continue;
+      const dx=a.x+(b.x-a.x)*k/d-s.x,dz=a.z+(b.z-a.z)*k/d-s.z;
+      const x=c*dx+v*dz,z=-v*dx+c*dz;
+      if(z>-.5)continue;
+      pose.makeRotationY(s.a-heading);pose.setPosition(x,.087,z);
+      root.setMatrixAt(count++,pose)
+    }
+    along+=d
+  }
+  root.count=count;root.visible=count>0;root.instanceMatrix.needsUpdate=true
  }
  function hud(g){
    const s=g.roam;
@@ -265,5 +447,5 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();

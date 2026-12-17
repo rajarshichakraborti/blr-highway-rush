@@ -309,10 +309,15 @@ async function main(){
   }
   await press('[data-cmd=district1]',true);
   await until(()=>evaluate("document.querySelector('.district58 h4')?.textContent==='Salt Lake'"),'district selection');
+  await press('[data-cmd=preview61-3]',true);
+  await until(()=>evaluate("document.querySelector('[data-cmd=preview61-3]')?.getAttribute('aria-pressed')==='true'"),'touch a destination pin');
+  await frame45('PLAN61');
+  await press('[data-cmd=preview61-0]',true);
+  await until(()=>evaluate("document.querySelector('.next61 b')?.textContent.includes('Chai')"),'preview a different stop');
   await press('[data-cmd=explore58]',true);
   await until(()=>evaluate("mode==='drive'&&g?.roam?.i===1&&document.querySelector('#world').dataset.renderer==='webgl2'"),'Salt Lake free roam',45000);
   await key('rawKeyDown','KeyW','w',87);
-  await until(()=>evaluate('g.roam.z<76&&g.v>5'),'free roam movement',40000);
+  await until(()=>evaluate('g.roam.z<72&&g.v>5'),'free roam movement',40000);
   await key('keyUp','KeyW','w',87);
   await frame45('ROAM58');
   await press('#nav58',true);
@@ -323,6 +328,12 @@ async function main(){
   await until(()=>evaluate("panel==='pause'&&modal.open"),'pause free roam');
   await press('#modal [data-cmd=home45]',true);
   await until(()=>evaluate("mode==='home'&&!modal.open&&!document.querySelector('#welcome').hidden"),'leave free roam');
+  await until(()=>evaluate("!document.querySelector('#continue61')?.hidden&&document.querySelector('#continue61')?.textContent.includes('Petrol pump')"),'saved destination shortcut');
+  const previous=await evaluate("storage.get('district58')[1].km");
+  await press('#continue61',true);
+  await until(()=>evaluate("mode==='drive'&&g?.roam?.i===1&&g.roam.goal===1"),'one tap resume',45000);
+  assert.ok(await evaluate('g.roam.km')>=previous,'resume lost mileage');
+  console.log('PASS V61 map pin preview, direct routing, resume at saved stop and restored distance');
   console.log('PASS V60 workshop, crew, weekly events, real WebGL district, mobile map target and save on exit');
   assert.deepEqual(errors,[],'Uncaught browser exceptions');
   console.log('PASS real Chrome WebGL 2, A4 Stage 1 cockpit/chase, 15 cars, keyboard drive, portrait/landscape, touch input, tilt settings; screenshot encoded '+carshot.data.length+' chars');

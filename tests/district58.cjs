@@ -18,6 +18,24 @@ for(const [i,id] of ['cooke','kol-saltlake','outer-del'].entries()){
  assert.ok(area.models.every(b=>b.kind==='metro'||!roam58.onRoad(s,b.x,b.z)),'clear lane');
  assert.ok(area.models.every(b=>b.kind==='metro'||s.stops.every(d=>Math.hypot(d.x-b.x,d.z-b.z)>8)),'clear bays');
  assert.ok(area.root.children.some(m=>m.name==='Streetlight pools')===!!(g.night||prefs.rain));
+ const paving=area.root.getObjectByName('District shops and paving');
+ assert.ok(paving.material.map.image.width===1024&&paving.material.map.image.height===512);
+ assert.ok(paving.geometry.attributes.uv.array.every(n=>n>=0&&n<=1),'atlas coordinates');
+ const stripes=area.root.getObjectByName('Painted road stripes');
+ assert.ok(stripes.isInstancedMesh&&stripes.geometry.index.count===6&&stripes.count>1000);
+ const triangles=area.root.children.reduce((n,b)=>n+(b.isInstancedMesh?b.count:1)*b.geometry.index.count/3,0);
+ assert.ok(triangles<26000,'static district geometry budget');
+ const pos=paving.geometry.attributes.position,norm=paving.geometry.attributes.normal;
+ let tops=0;
+ for(let k=0;k<pos.count;k+=4){
+   if(Math.abs(pos.getY(k)-.16)>.0001)continue;
+   assert.ok(norm.getY(k)>.99,'paving faces the camera from above');
+   const x=(pos.getX(k)+pos.getX(k+2))/2,z=(pos.getZ(k)+pos.getZ(k+2))/2;
+   assert.ok(!roam58.onRoad(s,x,z),'no paving through entrances or streets');
+   tops++;
+ }
+ assert.ok(tops>500,'missing pavement strips');
+ console.log(id,triangles,'static triangles across',area.root.children.length,'mesh batches');
  for(let j=0;j<10;j++){
    if(j>0){const d=s.stops[j-1];s.x=d.x;s.z=d.z;s.a=j*1.073}
    g.time+=.2;g.dist+=3;

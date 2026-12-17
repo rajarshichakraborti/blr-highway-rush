@@ -47,10 +47,74 @@ const district58=(()=>{
   add(['market','heritage','arcade'][k],s.p.x[0]+15,22,-1.2);
   return {models,rail}
  }
+ // The corner shops and the pavement reuse one atlas. Paint the city
+ // lettering once, including the sign facing an approaching driver.
+ function neighbourhood(T,id,night){
+   const base=['#197570','#a53a26','#a9522e'][id],shop=['ಫಿಲ್ಟರ್ ಕಾಫಿ','চা ও রোল','पराठा घर'][id];
+   const area=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली'][id],label=['COOKE TOWN','SALT LAKE','SOUTH DELHI'][id];
+   const road=['#144f35','#175494','#18594b'][id],letters=' Kannada,"Noto Sans Bengali","Noto Sans Devanagari",sans-serif';
+   const mat=cityScape.surface(T,'district61/'+id+'/'+night,()=>{
+    const sheet=makeTile(1024,512,c=>{
+     const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+     const word=(title,x,y,size,max,font=letters,col='#fff4cd')=>{
+       c.font='bold '+size+'px '+font;c.fillStyle=col;c.textAlign='center';c.fillText(title,x,y,max)
+     };
+     // Eight metres of sidewalk, including joints, a tactile strip and
+     // the alternating painted edge visible obliquely through the windscreen.
+     const joint=night?'#282b3a':'#76716b',edge=id===1?'#2f77bd':'#333a40';
+     const blocks=night?['#49434b','#484450','#524e55']:['#beac94','#a99b8a','#c4b194'];
+     r(0,16,512,210,joint);
+     for(let i=0;i<16;i++)for(let j=0;j<7;j++)r(i*32,17+j*24,31,23,blocks[(i*5+j+i*j)%3]);
+     r(0,130,512,11,night?'#816035':'#d4ac4b');
+     for(let i=0;i<128;i++)r(i*4,131,1,9,night?'#ac7f46':'#ebc567');
+     for(let i=0;i<4;i++){
+       r(i*128,187,128,38,i%2?edge:night?'#bcbdd1':'#f9f2df');
+       r(i*128,187,128,2,'#ffffff65');r(i*128,188,1,37,'#11172766')
+     }
+     // Ground-floor shutters, tea glasses, menu and a warm service hatch.
+     r(0,234,512,278,'#4a3229');r(5,239,502,268,base);
+     r(9,243,494,260,'#ffcb79');r(13,247,486,252,'#271c29');
+     r(17,251,478,76,base);word(shop,256,308,53,440);
+     r(25,334,462,140,'#fdba58');r(30,339,452,129,'#624130');
+     for(let i=0;i<5;i++){
+       r(34+i*90,342,82,121,i===4?'#143b37':i%2?'#ffc468':'#ffdf91');
+       r(34+i*90,343,82,7,'#fff8c3');
+       if(i<4){
+        r(34+i*90,405,82,6,'#a2512e');
+        for(let k=0;k<5;k++)r(40+i*90+k*15,386+k%2*4,11,19-k%2*4,k%2?'#c96228':'#5d4540')
+       }else for(let k=0;k<7;k++)r(403,360+12*k,42+k%3*7,4,'#e4d6aa')
+     }
+     r(10,475,492,9,'#f6c37e');r(10,484,492,19,base);
+     // Shaded verandas with striped blinds, arched windows and railings.
+     const wall=night?'#805443':['#e9bf89','#dfa566','#cb7856'][id];
+     r(520,0,504,320,wall);
+     for(let x=585;x<1010;x+=126){
+       r(x-54,101,108,164,base);r(x-39,101,78,164,'#382d36');
+       c.fillStyle='#382d36';c.beginPath();c.arc(x,102,39,Math.PI,2*Math.PI);c.fill();
+       const amber=night?'#ffcb73':'#66949f';
+       c.fillStyle=amber;c.beginPath();c.arc(x,101,33,Math.PI,2*Math.PI);c.fill();
+       for(const side of [-1,1]){
+        r(x+side*16-14,108,28,124,amber);
+        for(let j=0;j<14;j++)r(x+side*46-6,105+j*11,12,3,'#11262f78')
+       }
+       r(x-56,257,112,9,'#edcb96');r(x-35,173,70,6,'#41313a')
+     }
+     r(520,191,504,8,'#142432');r(520,249,504,6,'#15202b');
+     for(let j=0;j<42;j++)r(520+12*j,199,4,50,'#26323a');
+     for(let j=0;j<16;j++)r(520+32*j,5,32,26,j%2?base:'#f4d497');
+     r(520,327,504,185,road);r(525,332,494,175,'#eff2e5');r(530,337,484,165,road);
+     word(area,772,412,65,450);word(label,772,479,54,432,'Cond,sans-serif','#fff')
+    });
+    return sheet.getContext('2d')
+   },night);
+   return cityScape.batch(T,mat)
+ }
  function build(T,s,g){
    const {models,rail}=streets(s),lamps=[],lit=g.night||prefs.rain;
    const tint=[0xffc179,0x8edfff,0xffae68][s.i];
-   const root=new T.Group(),paint=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
+   const root=new T.Group(),paint=[],lines=[],asphalt=[],blocks=[],signs=[],random=generator(811+s.i);
+   const street=neighbourhood(T,s.i,!!g.night);
+   const enamel=[0x166758,0x18599a,0x18594b][s.i];
    root.name='District streets';
    function box(x,y,z,w,h,d,color){paint.push({x,y,z,w,h,d,color})}
    box(0,-.33,0,1400,.45,1300,g.night?0x182229:0x777963);
@@ -67,16 +131,26 @@ const district58=(()=>{
    }
    for(const r of s.roads){
      const {a,b,h,length,width}=r,margin=width-.2;
-     function ground(u,cross,y,w,d,H,color,batch=paint){
+     function ground(u,cross,y,w,d,H,color,batch=H<.03?lines:paint){
        batch.push({x:a.x+(h?u:cross),y,z:a.z+(h?cross:u),w:h?d:w,h:H,d:h?w:d,color})
      }
      ground(length/2,0,-.06+(h?.001:0),width*2,length+width*2,.12,0xffffff,asphalt);
      // Break both kerbs at intersections and leave the service apron open.
      for(const side of [-1,1]){
-       for(let j=11;j<length-10;j+=2){
-         if(side<0&&!h&&s.stops.some(p=>Math.abs(p.x+9-a.x)<1&&Math.abs(p.z-a.z-j)<14))continue;
-         const tint=(j%4===1)?0xf1efdf:s.i===1?0x3273b0:0x313539;
-         ground(j,side*(width+.22),.065,.5,1.99,.21,tint)
+       // Two visible quads per run of kerb and paving. A trimmed UV span
+       // avoids stretching the bricks next to a junction or parking bay.
+       const entrances=side<0&&!h?s.stops.filter(p=>Math.abs(p.x+9-a.x)<1).map(p=>p.z-a.z):[];
+       const point=(u,v,y)=>[a.x+(h?u:side*v),y,a.z+(h?side*v:u)];
+       const forward=h?side===-1:side===1;
+       for(let start=10.1;start<length-10.1;){
+        const end=Math.min(start+8,length-10.1,...entrances.map(u=>u-12.2).filter(u=>u>start));
+        const gap=entrances.find(u=>start>=u-12.2&&start<u+12.2);
+        if(gap!==undefined){start=gap+12.2;continue}
+        const u=forward?start:end,v=forward?end:start,dx=(end-start)*63.98;
+        const rim=width+.02,out=width+2.88;
+        street.quad(point(u,rim,.16),point(v,rim,.16),point(v,out,.16),point(u,out,.16),0xffffff,[0,17,dx,186]);
+        street.quad(point(u,rim,-.1),point(v,rim,-.1),point(v,rim,.16),point(u,rim,.16),0xffffff,[0,205,dx,19]);
+        start=end
        }
        if(width>=6){
          ground(length*.5,side*margin,.009,.105,length-21,.012,0xc8c8bf);
@@ -100,6 +174,11 @@ const district58=(()=>{
        ground(j,edge-side*1.64,7.34,3.4,.16,.135,0x606567);
        ground(j,edge-side*3.16,7.25,1.23,.49,.21,0x364352);
        ground(j,edge-side*3.16,7.13,1.14,.42,.08,0xffebc7);
+       if(!h&&a.x===0&&n===1){
+         const x=a.x+edge,z=a.z+j;
+         street.box(x,4.55,z,3.96,1.48,.17,0xffffff,[525,332,494,175]);
+         street.box(x,.2,z,.24,1.1,.24,enamel)
+       }
        if(lit)lamps.push([a.x+(h?j:edge-side*3.16),7.06,a.z+(h?edge-side*3.16:j),h,n%2?0xffe6bc:tint])
      }
      for(let j=16;j<length-12;j+=17)for(const sign of [-1,1]){
@@ -126,7 +205,31 @@ const district58=(()=>{
        box(x-5.92,1.75,z+k*5.05,.18,3.5,4.7,g.night?0xe6b865:0x304a54);
        box(x-5.63,3.5,z+k*5.05,1.1,.22,5.08,pump?0x197eb4:0x295a57)
      }
-     if(d.type==='cafe'){
+     // Give the previously blank end walls an illuminated corner shop.
+     // Keep signs, counters and verandas beyond the parking apron.
+     const cafe=d.type==='cafe',face=0xffffff;
+     if(!pump&&d.type!=='work'){
+       const front=[524,3,495,296],upper=g.night?0x875d44:0xe5bb88;
+       street.box(x-11,3.95,z,10.08,4.85,18.12,upper);
+       street.box(x-11,8.8,z,10.48,.29,18.6,0xe6cfaa);
+       street.box(x-11,4.15,z,10.33,.24,18.45,enamel);
+       street.box(x-11,4.44,z,9.86,4.26,18.24,face,front);
+       for(const sign of [-1,1])street.box(x-5.91,4.49,z+sign*4.5,.16,4.18,8.96,face,undefined,front);
+       if(cafe){
+        street.box(x-11,.13,z,9.88,3.94,18.22,face,[5,239,502,266]);
+        street.box(x-11,3.92,z,10.29,.18,19.52,0xffb642);
+        for(const sign of [-1,1]){
+         for(let k=-4;k<=4;k++){
+          street.box(x-11+k*.97,3.63,z+sign*9.47,.036,.27,.036,0x382925);
+          street.box(x-11+k*.97,3.44,z+sign*9.47,.16,.2,.16,k%2?0xffcb5c:0xfff8cb)
+         }
+         if(lit)lamps.push([x-7.12,3.5,z+9.59*sign,true,0xffad40])
+        }
+        street.box(x-11,9.08,z,8.16,.42,1.24,enamel);
+        street.box(x-11,9.49,z,7.8,2.74,.32,face,[525,332,494,175]);
+       }else street.box(x-11,.06,z,9.92,3.85,18.21,face,front)
+     }
+     if(cafe){
        const colors=[0x198176,0xc53629,0xd97919];
        for(let i=-8;i<=8;i++){
         box(x-5.03,3.42,z+i,2.04,.21,1,i%2?colors[s.i]:0xf7d397);
@@ -168,11 +271,35 @@ const district58=(()=>{
     const img=c.getImageData(0,0,256,256);
     for(let i=0;i<img.data.length;i+=4){const v=(random()-.5)*31;for(let j=0;j<3;j++)img.data[i+j]+=v}
     c.putImageData(img,0,0)
+    // Worn tyre bands, patch repairs and tar cracks. Bake these once,
+    // with the same grain carried through the translucent repairs.
+    for(let x=0;x<256;x+=64){
+      for(const offset of [13,47]){
+       const stripe=c.createLinearGradient(x+offset-10,0,x+offset+10,0);
+       stripe.addColorStop(0,'#14243100');stripe.addColorStop(.5,'#1424313c');stripe.addColorStop(1,'#14243100');
+       c.fillStyle=stripe;c.fillRect(x+offset-10,0,20,256)
+      }
+    }
+    for(let j=0;j<8;j++){
+      const x=random()*200,y=random()*211;
+      c.fillStyle=j%2?'#10172222':'#e8e2ca0d';c.fillRect(x,y,8+random()*47,12+random()*28);
+      c.lineWidth=.7;c.strokeStyle='#14202c70';c.beginPath();c.moveTo(x,y);
+      for(let k=0;k<8;k++)c.lineTo(x+4*k+random()*5,y+3*k+random()*5);
+      c.stroke()
+    }
    });
    const texture=new T.CanvasTexture(tile);texture.colorSpace=T.SRGBColorSpace;
    texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(3,4);texture.anisotropy=2;
    batch(asphalt,new T.MeshStandardMaterial({map:texture,roughness:prefs.rain?.37:.88,metalness:prefs.rain?.24:.025}));
    batch(paint,new T.MeshLambertMaterial());
+   const markings=new T.InstancedMesh(new T.PlaneGeometry().rotateX(-pi/2),new T.MeshLambertMaterial(),lines.length);
+   const transform=new T.Matrix4();
+   for(const [i,b] of lines.entries()){
+    transform.makeScale(b.w,1,b.d);transform.setPosition(b.x,b.y+b.h*.5,b.z);
+    markings.setMatrixAt(i,transform);markings.setColorAt(i,new T.Color(b.color))
+   }
+   markings.name='Painted road stripes';markings.receiveShadow=true;markings.computeBoundingSphere();root.add(markings);
+   const front=street.build();front.name='District shops and paving';front.castShadow=false;root.add(front);
    if(lamps.length)lightingRig(T,root,lamps,prefs.rain);
    return {root,blocks,signs,models,rail}
  }
