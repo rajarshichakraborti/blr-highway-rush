@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v91 · Compare daily used stock and keep each vehicle’s inspection, purchase price and Story mileage
+
 ## v90 · Launch weekly City Wars with opt-in Bengaluru, Kolkata and Delhi teams, private personal bests and each team’s top 12 scores
 
 ## v89 · Add captain-run weekly knockouts for 2–16 crew members with locked grids, provisional brackets and a chosen final city

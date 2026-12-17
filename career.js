@@ -9,7 +9,46 @@ const career=(()=>{
  const prices={a4:0,rapid:9000,city:10500,compasspetrol:14500,compass:0,q3:22000,a6:26000,q7old:31000,octavia:0,merc:40000,q5:48000,bmw:55000,q7:59000,macan:75000,cayenne:85000};
  const rewards={airportpanic:7100,silksurvivor:6800,pujorush:7300,wedding:7700,friday:7600,standup:7200,mayhem:7900,courier:3200,documents:4300,kolkatafood:5800,kolkataart:6400,kolkatajazz:6800,breakfast:4600,bar:5200,friend:5500,concert:7300,drop:6200,pickup:6500,sapa:8000,bsf:3900,cooke:4200,sol55:4800};
  const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
- const price=c=>prices[c.id]??60000;
+ const price=c=>prices[c.id]??(Number.isFinite(c.storyPrice)&&c.storyPrice>0?Math.round(c.storyPrice):
+   Math.min(125000,Math.max(8500,Math.round(((c.hp?.[0]||165)-65)*3.1)*100)));
+ // The same deterministic inspection follows an offer into the garage, even
+ // when the player negotiates or buys it just before midnight in India.
+ const number=(val,max=1e9)=>Math.max(0,Math.min(max,Math.floor(Number(val)||0)));
+ function inspectStock(c,day=dayAt()){
+   const seed=day+number(c.year)+Math.floor(number(c.km)/1000);
+   const owners=1+seed%3,tyre=38+seed%54;
+   return {owners,tyre,drive:61+(seed*13)%36,brake:55+(seed*7)%40,
+     record:['Complete','One missing invoice','Two missing invoices'][owners-1]}
+ }
+ function acquire(d,c,paid,day){
+   d.owned.push(c.id);d.cash-=paid;
+   const stock=day==null?{owners:0,tyre:100,drive:100,brake:100}:inspectStock(c,day);
+   d.custom['book-'+c.id]={...stock,paid,metres:0,services:0}
+ }
+ function book(c,d=read()){
+   const row=d.custom['book-'+c.id]||{};
+   return {owners:number(row.owners,3),paid:number(row.paid),drive:number(row.drive??100,100),
+     brake:number(row.brake??100,100),tyre:number(row.tyre??100,100),metres:number(row.metres),services:number(row.services)}
+ }
+ function report(b){
+   return '<div class="stock91">'+[['Engine',b.drive],['Brakes',b.brake],['Tyres',b.tyre]].map(([part,v])=>
+     '<div><span>'+part+'</span><strong>'+v+'%</strong><meter aria-label="'+part+' life" max="100" low="60" high="82" optimum="100" value="'+v+'"></meter></div>').join('')+'</div>'
+ }
+ function history(c,d){
+   const b=book(c,d);
+   return '<section class="log91"><b>'+number(number(c.km)+b.metres/1000).toLocaleString('en-IN')+' km · '+
+    (b.paid?money(b.paid)+' paid':starters.includes(c.id)?'Starter car':'Owned')+'</b><small>'+
+    (b.owners?b.owners+' prior owner'+(b.owners===1?'':'s')+' · ':'')+
+    (b.metres/1000).toFixed(1)+' km with you</small>'+report(b)+'</section>'
+ }
+ function compare(){
+   if(mode!=='home'||panel!=='market')return;
+   const d=read();
+   sheet('Compare used cars','<p class="note">Today’s Story stock, sorted by average part life. Prices and condition are simulated.</p>'+
+    offers().map(o=>({...o,b:inspectStock(o.c,o.day)})).sort((a,b)=>(b.b.drive+b.b.brake+b.b.tyre)-(a.b.drive+a.b.brake+a.b.tyre)).map(({c,ask,b})=>
+     '<section class="log91"><b>'+c.year+' '+c.name+' · '+money(ask)+'</b><small>'+b.record+' · '+b.owners+' previous owner'+(b.owners===1?'':'s')+'</small>'+report(b)+
+     (d.owned.includes(c.id)?'<small>Already owned</small>':btn('offer-'+c.id,'Review offer'))+'</section>').join('')+btn('market','Back to offers'))
+ }
  function read(){
    const d=storage.get('careerV1',null)||{};
    const valid=new Set(cars.map(c=>c.id));
@@ -57,7 +96,7 @@ const career=(()=>{
  function buy(){
    const d=read(),c=cars[ci],cost=price(c);
    if(d.owned.includes(c.id)||d.cash<cost)return unlock();
-   d.cash-=cost;d.owned.push(c.id);save(d);dismiss();showCar(ci);showRoute(ri);refresh();
+   acquire(d,c,cost);save(d);if(!owns(c))return unlock();dismiss();showCar(ci);showRoute(ri);refresh();
    panel='careerBought';sheet('Added to your garage',banner()+'<p>'+c.name+' is yours. Take it into Story Mode.</p>'+btn('jobs','Choose a mission',true)+btn('close','Back to garage'))
  }
  function award(g,m,success){
@@ -68,6 +107,7 @@ const career=(()=>{
    let pay=0,bonus=0;
    if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}
    else return '';
+   const b=book(g.car,d);b.metres+=number(g.dist);d.custom['book-'+g.car.id]=b;
    d.cash+=pay+bonus;save(d);
    if(typeof driverProfile!=='undefined')driverProfile.delivered(g);
    g.careerReward='<div class="careerReward"><span>'+(m?'Delivery payment':'Race prize')+(bonus?' + '+(m?'first completion':'clean driving')+' bonus':'')+'</span><strong>+'+money(pay+bonus)+'</strong><small>Wallet '+money(d.cash)+'</small></div>';
@@ -86,7 +126,7 @@ const career=(()=>{
  function charge(cost){const d=read(),paid=Math.min(d.cash,Math.max(0,Math.round(cost)));d.cash-=paid;save(d);return paid}
  function workshop(){
    const d=read(),c=cars[ci],u=upgrades(c);if(!owns(c))return unlock();
-   panel='workshop';sheet(c.name+' · Workshop',banner()+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
+   panel='workshop';sheet(c.name+' · Workshop',banner()+history(c,d)+'<p>Permanent upgrades for Story Mode. Other modes use stock cars.</p>'+
      Object.entries(parts).map(([k,[label,base]])=>'<div class="lineItem"><span>'+label+'<small>Level '+u[k]+' / 2</small></span><button class="secondary" data-cmd="upgrade-'+k+'" '+(u[k]===2||d.cash<base*(1+u[k])?'disabled':'')+'>'+(u[k]===2?'Maxed':money(base*(1+u[k])))+'</button></div>').join('')+
      (typeof garage57!=='undefined'?btn('g57-build','Tune, intake & repair crew')+btn('garage57','Paint, alloys & plate'):'')+
      (starters.includes(c.id)?'<p class="note">Your starter cars cannot be sold.</p>':btn('resell','Sell car · '+money(Math.floor(price(c)*.65))))+btn('market','Used-car market')+btn('close','Back to garage',true));
@@ -121,7 +161,7 @@ const career=(()=>{
    sheet('Used-car market',banner()+
      (note?'<p class="mkNotice" role="status">'+note+'</p>':'')+
      '<p class="dpCopy">Four Story offers change at midnight IST. Prices use game credits.'+
-     (rows[0]?.perk?' Your reputation saves another '+rows[0].perk+'% on each car.':'')+'</p><div class="mkStock">'+cards+'</div>'+
+     (rows[0]?.perk?' Your reputation saves another '+rows[0].perk+'% on each car.':'')+'</p>'+btn('compare91','Compare condition')+'<div class="mkStock">'+cards+'</div>'+
      '<div class="aux">'+btn('jobs','Story missions')+btn('careerGarage','My garage')+'</div>')
  }
  function inspect(id){
@@ -132,7 +172,7 @@ const career=(()=>{
    panel='marketReview';
    sheet(c.name,banner()+'<div class="mkReview"><img src="art/'+(c.sprite||c.id)+'.webp" alt="'+c.name+'">'+
      '<b>'+c.year+' · '+c.engine+'</b><span>'+c.km.toLocaleString('en-IN')+' km · '+c.hp[0]+' hp</span></div>'+
-     '<div class="mkBill"><span>Story price <s>'+money(price(c))+'</s></span><strong>'+money(ask)+'</strong></div>'+
+     report(inspectStock(c,quote.day))+'<div class="mkBill"><span>Story price <s>'+money(price(c))+'</s></span><strong>'+money(ask)+'</strong></div>'+
      (typeof garage57!=='undefined'?btn('g57-deal-'+c.id+'-'+quote.day+'-'+ask,'Inspect & negotiate'):'')+
      (ask<=d.cash?'<p class="dpCopy">You’ll have '+money(d.cash-ask)+' in game credits left. You can sell this car in the Story workshop.</p>'+btn('marketBuy','Buy for '+money(ask),true):
       '<p class="dpCopy">Earn another '+money(ask-d.cash)+' in Story missions to buy this car.</p>'+btn('jobs','Find a mission',true))+
@@ -144,13 +184,14 @@ const career=(()=>{
    const row=offers().find(o=>o.c.id===c.id),d=read();
    if(!row||row.day!==day||ask!==row.ask)return market('The offers changed. Review today’s prices.');
    if(d.owned.includes(c.id)||d.cash<ask)return market('Your wallet or garage changed. Review the offers again.');
-   d.owned.push(c.id);d.cash-=ask;save(d);
+   acquire(d,c,ask,day);save(d);
    if(!owns(c))return market('Saving is unavailable. Check browser storage before buying.');
    setBrowse(true);dismiss();showCar(cars.indexOf(c),true);showRoute(ri);
    panel='careerBought';sheet('Added to your garage',banner()+
      '<p>'+c.name+' is ready for your next Story mission.</p>'+btn('jobs','Choose a mission',true)+btn('careerWorkshop','Open workshop')+btn('market','Back to offers'))
  }
  function action(cmd){
+   if(cmd==='compare91'){compare();return true}
    if(cmd==='market'){market();return true}
    if(cmd.startsWith('offer-')){inspect(cmd.slice(6));return true}
    if(cmd==='marketBuy'){accept();return true}
@@ -166,7 +207,7 @@ const career=(()=>{
    }
    if(cmd==='sellConfirm'&&panel==='sellConfirm'){
      const c=cars[ci],d=read();if(!starters.includes(c.id)&&d.owned.includes(c.id)){
-       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];delete d.custom[c.id+'-intake'];d.cash+=Math.floor(price(c)*.65);save(d);
+       d.owned=d.owned.filter(id=>id!==c.id);delete d.upgrades[c.id];delete d.custom['book-'+c.id];delete d.custom[c.id+'-intake'];d.cash+=Math.floor(price(c)*.65);save(d);
        dismiss();showCar(cars.findIndex(c=>c.id==='a4'));showRoute(ri);refresh()
      }return true
    }
@@ -184,5 +225,5 @@ const career=(()=>{
    }
    return false
  }
- return {offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
+ return {book,inspectStock,acquire,report,offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
 })();

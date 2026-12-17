@@ -170,9 +170,7 @@ const garage57=(()=>{
  function inspect(c,ask,special=false){
    if(mode!=='home'||!c)return;
    if(career.owns(c))return build('You already own this car.');
-   const seed=day()+c.year+Math.floor(c.km/1000);
-   const owners=1+seed%3,record=['Complete','One missing invoice','Two missing invoices'][owners-1];
-   const tyre=38+seed%54;
+   const {owners,tyre,record}=career.inspectStock(c);
    const discount=special?9:2+owners*2+(tyre<55?2:0);
    const floor=Math.max(Math.ceil(career.price(c)*.67),Math.round(ask*(1-discount/100)));
    offer={id:c.id,day:day(),special,owners,tyre,record,ask,floor,balance:career.read().cash};
@@ -196,7 +194,7 @@ const garage57=(()=>{
     '<div class="g57card"><strong>Service history · '+o.record+'</strong>'+
      fine('Tyre life '+o.tyre+'% · '+(o.owners===1?'Original panels':'Repainted rear door')+'. '+(o.tyre<55?'Worn tyres give you bargaining power.':'Gaps in the history can lower the price.'))+
      '<strong>Asking '+money(o.ask)+' · Wallet '+money(o.balance)+'</strong></div>'+
-     bill+fine('Simulated inspection and Story credits. No real vehicle is for sale.')+
+     career.report(career.inspectStock(c,o.day))+bill+fine('Simulated inspection and Story credits. No real vehicle is for sale.')+
      btn('g57-back',o.special?'Leave deal':'Back to offers')+'</div>')
  }
  function trade(cmd){
@@ -216,7 +214,7 @@ const garage57=(()=>{
      return review((amount<o.floor?'Seller counters at ':'Seller accepts ')+label+'. You save '+money(o.ask-o.price)+' credits.')
    }
    if(!o.price||o.price>d.cash||o.price<o.floor||cmd!=='buy')return;
-   offer=null;d.owned.push(c.id);d.cash-=o.price;
+   offer=null;career.acquire(d,c,o.price,o.day);
    if(!store(d))return career.market('Unable to save your purchase. Check your connection.');
    career.setBrowse(true);selectCar(cars.indexOf(c));showRoute(ri);
    panel='careerBought';sheet('Deal closed',career.banner()+'<p>'+c.name+' joined your Story garage. You saved '+money(o.ask-o.price)+' credits.</p>'+
@@ -233,8 +231,8 @@ const garage57=(()=>{
    if(cmd==='garage57'||a==='style'){open();return true}
    if(a==='build'){build();return true}
    if(a==='meet'){meet();return true}
-   if(/^deal-[a-z0-9]+-\d+-\d+$/.test(a)&&panel==='marketReview'){
-     const [,id,date,ask]=a.split('-'),o=career.offers().find(x=>x.c.id===id&&x.day===+date&&x.ask===+ask);
+   if(/^deal-[a-z0-9_-]+-\d+-\d+$/.test(a)&&panel==='marketReview'){
+     const [,id,date,ask]=a.match(/^deal-(.+)-(\d+)-(\d+)$/),o=career.offers().find(x=>x.c.id===id&&x.day===+date&&x.ask===+ask);
      if(o)inspect(o.c,o.ask);else career.market('The offers changed. Review today’s prices.');
      return true
    }
