@@ -51,6 +51,7 @@ const welcome=(()=>{
      '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
+       (typeof guest63!=='undefined'&&guest63.enabled()?'<button id="save64" data-cmd="cloud63" aria-label="Sign in and sync your progress">'+device64.state()+'</button>':'')+
        '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span>'+(typeof rushCloud!=='undefined'?rushCloud.badge():'')+'</button>'+
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+

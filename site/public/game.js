@@ -2,7 +2,7 @@
 if(typeof rushPagesMoved!=='undefined'&&rushPagesMoved)throw new Error('Continuing to secure sign-in');
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const storage=typeof rushCloud!=='undefined'?rushCloud.storage:{get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v))}catch{}}};
+const storage=typeof rushCloud!=='undefined'?rushCloud.storage:typeof device64!=="undefined"?device64:{get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v))}catch{}}};
 // Keep personal controls independent of shared setups and race restores.
 // All entry points use the detailed car and road. GPU fallback is automatic.
 const visualStyle='3d';

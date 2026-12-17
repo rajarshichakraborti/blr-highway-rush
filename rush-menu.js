@@ -52,6 +52,7 @@ const welcome=(()=>{
      '<div class="cityStrip"><label class="startMark">'+icon('pin')+'<select id="rushCity" name="city" aria-label="Select city"><option>Bengaluru</option><option>Kolkata</option><option>Delhi</option></select>'+icon('down')+'</label>'+
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
+       (typeof guest63!=='undefined'&&guest63.enabled()?'<button id="save64" data-cmd="cloud63" aria-label="Sign in and sync your progress">'+device64.state()+'</button>':'')+
        '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span>'+(typeof rushCloud!=='undefined'?rushCloud.badge():'')+'</button>'+
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
@@ -1785,7 +1786,7 @@ const driverProfile=(()=>{
    panel='driver';
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
-    (typeof rushCloud!=='undefined'?rushCloud.panel():(typeof guest63!=='undefined'&&guest63.enabled()?guest63.panelLink():'')+'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
+    (typeof rushCloud!=='undefined'?rushCloud.panel():(typeof guest63!=='undefined'&&guest63.enabled()?guest63.panelLink()+'<p class="dpCopy">'+(device64.local()?'A new account can copy this device save. Existing cloud progress stays separate.':'Your latest changes are in this tab only. Free some browser storage before signing in.')+'</p>':'')+'<p class="dpCopy" role="status">'+(unsaved||typeof device64!=='undefined'&&!device64.local()?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
     (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{
@@ -6037,4 +6038,23 @@ const guest63=(()=>{
   return true
  }
  return {enabled,prompt,panelLink}
+})();
+// Storage can disappear mid-session on a full or private device. Read the
+// unsaved value back until that same key is written successfully.
+const device64=(()=>{
+ const dirty=new Map(),key=k=>'blrhr1-'+k;
+ const get=(k,d)=>{
+   try{return JSON.parse(dirty.has(k)?dirty.get(k):localStorage.getItem(key(k)))??d}catch{return d}
+ };
+ function set(k,v){
+   const value=JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v);
+   try{localStorage.setItem(key(k),value);dirty.delete(k)}
+   catch{dirty.set(k,value)}
+   if(typeof document!=='undefined'){
+    const label=document.getElementById?.('save64');
+    if(label)label.textContent=state()
+   }
+ }
+ const state=()=>dirty.size?'Unsaved · keep tab open':'Device save · Sign in';
+ return {get,set,state,local:()=>dirty.size===0}
 })();

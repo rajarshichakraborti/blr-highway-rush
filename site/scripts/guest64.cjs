@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const inc=new Map(),c=vm.createContext({localStorage:{setItem:(k,v)=>inc.set(k,v),getItem:k=>inc.get(k)},location:{hostname:'game.chatgpt.site'}});
+const {d,login}=vm.runInContext(fs.readFileSync('public/guest63.js','utf8')+';({d:device64,login:guest63})',c);
+assert.equal(login.enabled(),true);assert.equal(login.prompt('start'),false);
+assert.match(login.panelLink('online'),/return_to=%2F%3Fplay%3Donline/);
+d.set('car',3);assert.equal(inc.get('blrhr1-car'),'3');
+const save=c.localStorage;c.localStorage=null;
+d.set('car',4);d.set('route',1);assert.equal(d.get('car',0),4);assert.equal(d.local(),false);
+c.localStorage=save;d.set('route',2);assert.equal(d.get('car',0),4);assert.equal(d.local(),false);
+d.set('car',6);assert.equal(d.local(),true);assert.equal(d.get('car'),6);
+vm.runInContext('const rushCloud={}',c);assert.equal(login.enabled(),false);
+console.log('PASS guest device fallback, selective recovery, signed-in handover and multiplayer return');

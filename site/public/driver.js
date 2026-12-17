@@ -105,7 +105,7 @@ const driverProfile=(()=>{
    panel='driver';
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
-    (typeof rushCloud!=='undefined'?rushCloud.panel():(typeof guest63!=='undefined'&&guest63.enabled()?guest63.panelLink():'')+'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
+    (typeof rushCloud!=='undefined'?rushCloud.panel():(typeof guest63!=='undefined'&&guest63.enabled()?guest63.panelLink()+'<p class="dpCopy">'+(device64.local()?'A new account can copy this device save. Existing cloud progress stays separate.':'Your latest changes are in this tab only. Free some browser storage before signing in.')+'</p>':'')+'<p class="dpCopy" role="status">'+(unsaved||typeof device64!=='undefined'&&!device64.local()?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
     (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{

@@ -15,3 +15,22 @@ const guest63=(()=>{
  }
  return {enabled,prompt,panelLink}
 })();
+// Storage can disappear mid-session on a full or private device. Read the
+// unsaved value back until that same key is written successfully.
+const device64=(()=>{
+ const dirty=new Map(),key=k=>'blrhr1-'+k;
+ const get=(k,d)=>{
+   try{return JSON.parse(dirty.has(k)?dirty.get(k):localStorage.getItem(key(k)))??d}catch{return d}
+ };
+ function set(k,v){
+   const value=JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v);
+   try{localStorage.setItem(key(k),value);dirty.delete(k)}
+   catch{dirty.set(k,value)}
+   if(typeof document!=='undefined'){
+    const label=document.getElementById?.('save64');
+    if(label)label.textContent=state()
+   }
+ }
+ const state=()=>dirty.size?'Unsaved · keep tab open':'Device save · Sign in';
+ return {get,set,state,local:()=>dirty.size===0}
+})();

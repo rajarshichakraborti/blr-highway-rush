@@ -2927,3 +2927,5 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 .stats62 small{color:#bed1e1;line-height:1.45}
 .login63{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;margin:14px 0;border-radius:12px;background:var(--lime,#d6ff44);color:#121b25;text-decoration:none;font-weight:800;padding:9px 12px;line-height:1.2}
 .login63:focus-visible{outline:3px solid #8ee6ff;outline-offset:3px}
+#welcome #save64{font-weight:700;color:#c5fa79;white-space:nowrap;font-size:13px;padding-inline:12px;width:auto}
+@media(max-width:910px){#welcome #save64{display:none}}

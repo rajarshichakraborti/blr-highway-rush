@@ -110,7 +110,7 @@ const rushCloud=(()=>{
  }
  function legacy(){
    const result={};
-   if(revision!==0||read('hr52/imported'))return result;
+   if(revision!==0||read('hr52/imported')||read(prefix()+'skipGuest'))return result;
    try{
      for(let i=0;i<localStorage.length;i++){
        const name=localStorage.key(i);if(!name?.startsWith('blrhr1-'))continue;
@@ -124,7 +124,7 @@ const rushCloud=(()=>{
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=rush-v63-afterhours';
+   const entry=document.createElement('script');entry.src='/game.js?v=rush-v64-afterhours';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }
@@ -144,9 +144,9 @@ const rushCloud=(()=>{
      }
      const old=legacy();
      if(Object.keys(old).some(k=>!['route','stage','car'].includes(k))){
-       gate('Is this your old save?','This browser has progress from before sign-in. Import it only if you earned it. Your original save will stay on this device.',[
+       gate('Bring your guest progress?','Your account is empty. Copy the garage, routes and records on this device only if they are yours. The local copy will stay here.',[
          ['Import my progress',()=>{data=old;epoch++;write('hr52/imported',true);remember();start()}],
-         ['Start fresh',()=>start()]
+         ['Start fresh',()=>{write(prefix()+'skipGuest',true);start()}]
        ]);return
      }
      start()
