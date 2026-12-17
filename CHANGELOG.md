@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v74 · Keep the turbine spinning across gear changes and short lifts for quicker throttle response
+
 ## v73 · Carry slides on throttle and catch the rear with opposite lock for extra charge
 
 ## v72 · Give potholes a delayed rear-axle impact and landings a spring-damped rebound

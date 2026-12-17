@@ -2019,7 +2019,20 @@ const powertrain=(()=>{
    // Keep boost through clutch handover, especially with fast gearsets.
    const build=g.roadSim?lag*(1+.38*(1-band)):lag;
    const vent=!g.roadSim?.34:g.brake?.14:s.loaded&&s.shift?.48:s.petrol?.26:.38;
-   s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?build:vent)));
+   if(g.rushRide&&g.roadSim&&!g.roam){
+     // Manifold pressure vents quickly. The turbine keeps spinning after
+     // lift and through a shift, so a quick reapplication spools sooner.
+     // Sample halfway through the interval to avoid cadence-dependent lag.
+     const energy=s.loaded?(.2+.8*band)*(1-.26*s.shift*s.cut):0;
+     const rotor=s.rotor||0;
+     const time=energy>rotor?lag*1.35:g.brake?.23:s.loaded?.52:s.petrol?.66:.79;
+     const half=Math.exp(-dt/(2*time));
+     const middle=energy+(rotor-energy)*half;
+     s.rotor=energy+(middle-energy)*half;
+     const fill=build*(1.42-.99*middle);
+     const release=s.loaded&&s.shift?.72:g.brake?.105:s.petrol?.19:.25;
+     s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?fill:release)))
+   }else s.spool+=(pressure-s.spool)*(1-Math.exp(-dt/(pressure>s.spool?build:vent)));
   }
   if(g.daily||g.multi||g.mission)return;
   // Heat rises under sustained throttle. Short shifts cool between gears.

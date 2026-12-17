@@ -3,10 +3,10 @@
 // setup and control paths at display cadences including low-end phones.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=process.argv[2]||'public';
-const src=['data','tuning','drive','damage','handling','simulation','rushRide'].map(n=>fs.readFileSync(path.join(base,n+'.js'),'utf8')).join('\n;\n');
-const {cars,driveModes,prefs,specs,roadSim,rushRide,handleCar,a4Ride}=Function('document',src+`
+const src=['data','tuning','drive','damage','handling','simulation','rushRide','instruments'].map(n=>fs.readFileSync(path.join(base,n+'.js'),'utf8')).join('\n;\n');
+const {cars,driveModes,prefs,specs,roadSim,rushRide,handleCar,a4Ride,powertrain}=Function('document',src+`
  const prefs={drive:1,rain:0,opponent:'solo'},$=()=>({});
- return {cars,driveModes,prefs,specs,roadSim,rushRide,handleCar,a4Ride}
+ return {cars,driveModes,prefs,specs,roadSim,rushRide,handleCar,a4Ride,powertrain}
 `)({addEventListener(){}});
 function make(id='a4',extra={}){
  const car=cars.find(c=>c.id===id);
@@ -82,3 +82,33 @@ for(const hz of [30,60,120]){
  }
 }
 console.log('V73 OK - throttle carry, bounded countersteer catch, one reward and wall cancellation');
+const retip=[];
+for(const hz of [30,60,120]){
+ function step(g,seconds,gas){
+   run(hz,seconds,dt=>{
+     powertrain.step(g,dt,gas);
+     assert.ok(g.motorState.spool>=0&&g.motorState.spool<=1&&Number.isFinite(powertrain.power(g)))
+   })
+ }
+ function motor(id,extra){const g=make(id,extra);powertrain.setup(g);return g}
+ const g=motor('compasspetrol'),hard=motor('compasspetrol'),cold=motor('compasspetrol');
+ for(const car of [g,hard]){step(car,2,true);assert.ok(car.motorState.spool>.99)}
+ hard.brake=true;step(hard,.3,true);step(g,.3,false);
+ const s=g.motorState;
+ assert.ok(s.rotor>s.spool&&s.spool>hard.motorState.spool&&s.rotor>hard.motorState.rotor);
+ // Equal manifold pressure isolates residual shaft energy on re-opening.
+ cold.motorState.spool=s.spool;step(cold,.2,true);step(g,.2,true);
+ assert.ok(s.spool>cold.motorState.spool+.07&&powertrain.power(g)>powertrain.power(cold)+.02);
+ retip.push(s.spool);
+ const shift=motor('compass');step(shift,1,true);
+ assert.ok(powertrain.shift(shift,1));step(shift,.1,true);
+ assert.ok(shift.motorState.shift>0&&shift.motorState.rotor>.91&&shift.motorState.spool>.88);
+ assert.ok(powertrain.power(shift)<.75);
+ step(g,4,false);assert.ok(s.rotor<.005&&s.spool<.001);
+ const na=motor('city');step(na,.4,true);assert.equal(na.motorState.rotor,undefined);near(na.motorState.spool,0);
+ for(const flag of ['ranked','multi','mission','daily','rival','roam']){
+   const event=motor('bmw',{[flag]:true});step(event,.5,true);assert.equal(event.motorState.rotor,undefined)
+ }
+}
+near(Math.max(...retip),Math.min(...retip),.003);
+console.log('V74 OK - residual turbo speed, throttle response, braking, naturally aspirated and competition isolation');
