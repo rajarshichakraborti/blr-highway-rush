@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v80 · Collect fourteen district passport stamps, revisit unfinished stops and track best scores across all seven cities
+
 ## v79 · Introduce optional precision parking with steering guidance, scored bays and per-stop best stars
 
 ## v78 · Drive beneath moving flyover traffic in every district and take seven full-width service roads

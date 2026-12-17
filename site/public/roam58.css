@@ -91,3 +91,12 @@
 
 #modal .district58 .park79{display:block;width:100%;min-height:44px;border:1px solid #709296;border-radius:9px;color:#dce5ee;background:#182938;font-weight:700}
 #modal .district58 .park79[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+
+.district58 .passport80{margin-top:14px;border-top:1px solid #385469;color:#d6e8ee}
+.district58 .passport80 summary{padding:12px 0;color:#cafa70;font-size:18px;cursor:pointer}
+.district58 .passport80>div{display:grid;gap:5px;align-items:center;grid-template-columns:minmax(0,.9fr) repeat(2,minmax(0,1.2fr));margin-bottom:5px;font:700 16px/1.15 Cond,sans-serif}
+#modal .passport80 button{background:#1a2e40;color:#fff;min-height:56px;font:inherit;border-radius:8px;padding:6px 3px;overflow-wrap:anywhere}
+#modal .passport80 button small{display:block;font-size:13px;color:#adc8d8}
+#modal .passport80 button[data-stamped=true]{background:#10393a;border:1px solid #6dc3ad}
+#modal .passport80 button[data-stamped=true] small{color:#afffa8}
+@media(max-width:410px){.district58 .passport80>div{font-size:14px}}

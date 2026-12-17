@@ -9,10 +9,10 @@ const words=new Set(),canvas=()=>{
    {get:(o,k)=>o[k]??(()=>{})});
  el.getContext=()=>c;return el
 };
-const {r,d}=Function('document','Image','prefs','storage',
+const {r,d}=Function('document','Image','prefs','storage','collisionDamage','message',
  ['data','routes','render','roadmesh','cityscape','local54','roam58','district58'].map(read).join('\n;\n')+
  '\nlamps=[];scenery={trees:[1],shops:[2],housing:[3],tech:[4],shrubs:[],facades:[]};return {r:roam58,d:district58}')(
- {querySelector:canvas,createElement:canvas},class Image{},{rain:false},storage);
+ {querySelector:canvas,createElement:canvas},class Image{},{rain:false},storage,{grip:()=>1,repair(){}},()=>{});
 const cities=['Bengaluru','Kolkata','Delhi','Mumbai','Hyderabad','Chennai','Pune'];
 assert.deepEqual(r.cities(),cities);
 const layouts=new Set();
@@ -95,3 +95,56 @@ for(let i=0;i<7;i++)for(let zone=0;zone<2;zone++){
  }
 }
 console.log('PASS 126 precision bays, forward and reverse, speed, alignment and scoring');
+
+// Complete every bay through the actual timed docking logic, then replay
+// with a poorer score. Stamps and the best attempt must survive reload.
+for(let i=0;i<7;i++)for(let zone=0;zone<2;zone++){
+ const s=r.create(i,zone),g={roam:s,v:0,steer:0,time:0,peak:0,route:{length:900},dist:0};
+ s.precision=true;
+ for(let j=0;j<10;j++){
+  const d=s.stops[j%9];
+  Object.assign(s,{goal:j%9,x:d.x+(j===9?1:0),z:d.z,a:0,hold:0});
+  for(let tick=0;tick<61;tick++){
+   g.time+=1/60;r.step(g,1/60,0,0);
+   if(tick<58&&j<9)assert.equal(s.seen.length,j)
+  }
+  assert.equal(s.bays[j%9],3)
+ }
+}
+const book=r.passport();
+assert.ok(book.every(c=>c.stamps===2&&c.visited===18&&c.total===18&&c.stars===54));
+state.district58[0].seen=[1,1,-1,10,'0',0];state.district58[0].bays=[-1,'3',7];
+const safe=r.passport()[0];
+assert.equal(safe.stamps,1);assert.equal(safe.visited,11);assert.equal(safe.stars,30);
+console.log('PASS 14 passport stamps, 378 parking stars, repeat attempts, malformed and duplicate saves');
+// Drive the public picker through its actual data-cmd dispatch and verify
+// that only the run's copy of a route takes on the new Free Roam city.
+delete state.district58;
+const ui=Function('storage','prefs','clamp',`
+ let mode='home',panel,ri=0,ci=0,g,html;
+ const routes=[{id:'cooke',city:'Bengaluru'},{id:'kol-saltlake',city:'Kolkata'},{id:'outer-del',city:'Delhi'}];
+ const cars=[{name:'A4'}],welcome={garage(){}},$=()=>null,btn=(cmd,text)=>text;
+ function dismiss(){panel=''}
+ function sheet(title,body){html=body}
+ function showRoute(index){ri=index}
+ function start(){mode='drive';g={route:{...routes[ri]}};roam58.bind(g)}
+ function resume(){mode='drive';panel=''}
+ function pause(){mode='paused'}
+ ${read('roam58')}
+ return {r:roam58,html:()=>html,game:()=>g,home:()=>{mode='home';g=null},routes}
+`)(storage,{density:'light'},(x,a,b)=>Math.min(b,Math.max(a,x)));
+for(const [i,city] of cities.entries()){
+ const cmd=a=>assert.ok(ui.r.action(a),a);
+ ui.r.open(city);assert.ok(ui.html().includes('District passport'));
+ cmd('district'+i);cmd('zone77');cmd('preview61-3');cmd('park79');cmd('explore58');
+ const g=ui.game();assert.equal(g.roam.i,i);assert.equal(g.roam.zone,1);assert.ok(g.roam.precision);
+ assert.equal(g.route.city,city);assert.equal(g.roam.goal,3);assert.ok(g.roam.fleet.length>0);
+ cmd('map');cmd('cross77');assert.equal(g.roam.path.at(-1),g.roam.exit);
+ cmd('map');cmd('stop58-5');assert.equal(g.roam.path.at(-1),g.roam.stops[5]);
+ g.roam.km=.25;ui.r.save(g);ui.home();
+ assert.ok(ui.r.resumeCity(city));assert.equal(ui.game().roam.goal,5);
+ ui.home();ui.r.open(city);cmd('stamp80-'+i+'-0');cmd('explore58');
+ assert.equal(ui.game().roam.zone,0);assert.equal(ui.game().roam.goal,0);ui.home()
+}
+assert.deepEqual(ui.routes.map(r=>r.city),cities.slice(0,3));
+console.log('PASS picker dispatch, signed district routing, stamp links, seven direct resumes and unchanged race catalogue');

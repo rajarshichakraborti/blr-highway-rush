@@ -95,8 +95,7 @@ const roam58=(()=>{
    const path=[apron,dest];while(n){path.unshift(n);n=parent.get(n)}
    return [s,...path]
  }
- function load(i,zone){
-   const data=storage.get(slot,{})||{};
+ function load(i,zone,data=storage.get(slot,{})||{}){
    zone=zone??(data.active?.[i]===1?1:0);
    const s=create(i,zone),d=data[i+zone*places.length];
    if(Array.isArray(d?.seen))s.seen=[...new Set(d.seen.filter(k=>Number.isInteger(k)&&s.stops[k]))];
@@ -118,11 +117,35 @@ const roam58=(()=>{
  const titles=['ಕುಕ್ ಟೌನ್','সল্ট লেক','दक्षिण दिल्ली','वांद्रे','జూబ్లీ హిల్స్','மயிலாப்பூர்','शिवाजीनगर'];
  let planned=-1,selectedZone;
  const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(path[i],p),0);
- function summary(city){
+ function summary(city,data){
    const i=places.findIndex(p=>p.city===city);
    if(i<0)return;
-   const s=load(i);
+   const s=load(i,undefined,data);
    return {city:s.p.city,name:s.p.name,index:i,goal:s.stops[s.goal].name,seen:s.seen.length,canResume:s.km>.005}
+ }
+ // Derive stamps from validated visits and stars from the best parking
+ // attempts. Revisiting a stop can improve a score but never duplicates it.
+ function passport(){
+   const data=storage.get(slot,{})||{};
+   return places.map(({city},i)=>{
+     const districts=[0,1].map(zone=>{
+       const s=load(i,zone,data);
+       return {name:s.p.name,zone,visited:s.seen.length,stamped:s.seen.length===s.stops.length,
+         stars:s.bays.reduce((n,v)=>n+v,0),next:s.stops.findIndex((_,j)=>!s.seen.includes(j))}
+     });
+     const [a,b]=districts;
+     return {...summary(city,data),districts,visited:a.visited+b.visited,total:18,stars:a.stars+b.stars,
+       stamps:districts.filter(d=>d.stamped).length}
+   })
+ }
+ function passportPanel(){
+   const book=passport(),sum=key=>book.reduce((count,city)=>count+city[key],0);
+   return '<details class="passport80"><summary>District passport · '+sum('stamps')+'/14 stamps</summary>'+
+     '<p>Visit all nine stops to earn a district stamp. Pick a neighbourhood to find its next stop.</p>'+
+     '<p>'+sum('visited')+'/126 stops · '+sum('stars')+'/378 parking stars</p>'+
+     book.map(p=>'<div><strong>'+p.city+'</strong>'+p.districts.map(d=>
+       '<button data-cmd="stamp80-'+p.index+'-'+d.zone+'" data-stamped="'+d.stamped+'">'+d.name+
+       '<small>'+(d.stamped?'✓ Stamped':d.visited+'/9 stops')+' · '+d.stars+' ★</small></button>').join('')+'</div>').join('')+'</details>'
  }
  function resumeCity(city){
    const info=summary(city);
@@ -132,7 +155,7 @@ const roam58=(()=>{
  function projection(s,large){
    const w=large?768:286,h=large?502:244;
    const scale=Math.min(w/(s.p.x[4]-s.p.x[0]+100),h/(s.p.z[4]-s.p.z[0]+105));
-   const cx=w*.5-(s.p.x[0]+s.p.x[4]-9)*.5*scale,cy=h*.5-(s.p.z[0]+s.p.z[4]+16)*.5*scale;
+   const cx=w*.5-(s.p.x[0]+s.p.x[4]-9)*.5*scale,cy=h*.5-(s.p.z[0]+s.p.z[4]+(s.zone?16:0))*.5*scale;
    return {w,h,cx,cy,scale}
  }
  function plot(s,atHome){
@@ -163,7 +186,7 @@ const roam58=(()=>{
      btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
      (s.km>0?btn('reset58','Start at the central junction'):'')+
      '<small>'+cars[ci].name+' · '+s.km.toFixed(1)+' km · Solo</small></div></div>'+
-     '<p class="note">These streets are fictional. Stop at the pump or workshop for repairs. To reverse, slow below 7 km/h and tap R or press U.</p></section>');
+     passportPanel()+'<p class="note">These streets are fictional. Stop at the pump or workshop for repairs. To reverse, slow below 7 km/h and tap R or press U.</p></section>');
    mapCanvas($('#big58'),s,true);
    if(j>=0)$('#modal [data-cmd="preview61-'+s.goal+'"]')?.focus?.({preventScroll:true})
  }
@@ -229,6 +252,10 @@ const roam58=(()=>{
      return true
    }
    if(panel==='roam58'&&mode==='home'){
+    if(/^stamp80-[0-6]-[01]$/.test(a)){
+      const i=+a.at(-3),zone=+a.at(-1),s=load(i,zone);
+      open(s.p.city,s.stops.findIndex((_,j)=>!s.seen.includes(j)),zone);return true
+    }
     if(a==='park79'){
       const s=load(choice,selectedZone);s.precision=!s.precision;save({roam:s});open(s.p.city,planned,s.zone);return true
     }
@@ -394,10 +421,11 @@ const roam58=(()=>{
    if(j<0||g.v>=4||mark&&!mark.stars){s.hold=0;s.docked=-1}
    else if(j!==s.docked&&(s.hold+=dt)>=(mark?1:.55)){
     s.docked=j;const d=s.stops[j];
-    if(!s.seen.includes(j))s.seen.push(j);
+    const newVisit=!s.seen.includes(j);
+    if(newVisit)s.seen.push(j);
     if(['work','pump'].includes(d.type))collisionDamage.repair(g);
     g.charge=1;
-    const title=d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9';
+    const title=newVisit&&s.seen.length===9?s.p.name+' · Stamp earned':d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9';
     if(mark)s.bays[j]=Math.max(s.bays[j],mark.stars);
     message(title+(mark?' · '+'★'.repeat(mark.stars):''),'bonus',2.4);
     if(j===s.goal){
@@ -543,5 +571,5 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,parking,roadType,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,passport,parking,roadType,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();
