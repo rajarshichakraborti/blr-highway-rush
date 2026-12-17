@@ -2,6 +2,8 @@
 
 ## v100 · Launch India After Hours with a seven-city parking tour, weekly stops and a shared driver hub
 
+The mobile tour, championship and club headings stay inside their panels. Phone tests check seven destinations and the Mumbai route picker.
+
 ## v99 · Share a city race card with real finish stats, PNG export, challenge links and an optional raceable ghost
 
 ## v98 · Race a new three-city night series and earn club colours and eight driver badges

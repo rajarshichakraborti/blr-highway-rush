@@ -3032,9 +3032,9 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 #welcome #save64{font-weight:700;color:#c5fa79;white-space:nowrap;font-size:13px;padding-inline:12px;width:auto}
 @media(max-width:910px){#welcome #save64{display:none}}
 .s97{color:#e8f1fa;line-height:1.4}
-.s97 header,.panel98{padding:18px;border-radius:15px;overflow:hidden;background:linear-gradient(100deg,#061326f7,#1427504f),url(art/nightsky.webp) center/cover}
-.s97 header strong{display:block;font:800 46px Cond,sans-serif;letter-spacing:-1px}
-.s97 header b,.s97row b,.weeks97 .now{color:var(--lime,#dbff55)}
+.s97 .mast100,.panel98{padding:18px;border-radius:15px;overflow:hidden;background:linear-gradient(100deg,#061326f7,#1427504f),url(art/nightsky.webp) center/cover}
+.s97 .mast100 strong{display:block;font:800 46px Cond,sans-serif;letter-spacing:-1px}
+.s97 .mast100 b,.s97row b,.weeks97 .now{color:var(--lime,#dbff55)}
 .s97 progress{display:block;margin-top:8px;width:100%;accent-color:var(--lime,#dbff55)}
 .s97 p{font-size:14px;line-height:1.45;color:#c1d0e2}
 .weeks97{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -3068,7 +3068,7 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
  #welcome #india100 span small,#welcome #india100 strong{display:none}
 }
 .hub100{padding-bottom:6px}
-.hub100 header{padding:16px;border-radius:14px;background:linear-gradient(75deg,#060d20fa,#1a184ba1),url(art/night.webp) center 60%/cover}
+.hub100 .mast100{padding:16px;border-radius:14px;background:linear-gradient(75deg,#060d20fa,#1a184ba1),url(art/night.webp) center 60%/cover}
 .hub100 .id100{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;color:#d8ecff;font-size:13px}
 .hub100 .id100 b{font:italic 22px Race,Impact,sans-serif;color:#d6ff57}
 .hub100 h4{color:#fff;text-transform:uppercase;font:italic 700 clamp(30px,7vw,44px)/1 Race,Impact,sans-serif;margin:18px 0 11px}
@@ -3076,7 +3076,7 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 .legs100 i{flex:1;text-align:center;font:700 15px Cond,sans-serif;color:#c2d5e9;border-top:4px solid #9ba4bc66;padding-top:6px}
 .legs100 i.won{color:#dcff4e;border-color:currentColor}
 .hub100 p{line-height:1.45;font-size:14px;color:#ceddef;margin:12px 0}
-.hub100 header p{margin-bottom:0;font-size:13px}
+.hub100 .mast100 p{margin-bottom:0;font-size:13px}
 .hub100 h5{font:700 20px Cond,sans-serif;text-transform:uppercase;color:#dbe9fc;margin:22px 0 10px}
 .features100{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:16px}
 #modal .features100 button,#modal .tour100 button{font:700 16px/1.22 Body,Arial,sans-serif;text-align:left;border-radius:10px;padding:12px 10px;background:#152538;color:#f5f9ff;width:100%;min-width:0;white-space:normal;height:auto;display:block;box-shadow:none;border:1px solid #2c4055}
@@ -3087,3 +3087,10 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 .tour100 em{grid-column:2;grid-row:1/3;color:#d6ff55;font-style:normal;font-weight:800}
 #modal .hub100 button:hover{border-color:#d6ff55}
 #modal .hub100 .primary{height:auto;min-height:46px;line-height:1.2;white-space:normal}
+#modal:is([data-panel="india100"],[data-panel="season97"],[data-panel="night98"],[data-panel="collection96"],[data-panel="garage95"],[data-panel="district94"]) #modalInner{min-width:0;width:100%;padding:clamp(12px,3vw,23px);overflow-wrap:anywhere}
+#modal :is(.hub100,.s97,.mast100,.legs100,.grid94,.d96trims,.id100,.d96buttons,.d96row,.mkReview)>*{min-width:0;max-width:100%}
+#modal .mast100{display:block;position:static;width:100%;max-width:100%;min-width:0}
+#modal :is(.s97,.hub100) button{white-space:normal;overflow-wrap:anywhere}
+#modal .mkReview{grid-template-columns:minmax(0,1fr)}
+#modal .sheet-head h3{min-width:0;overflow-wrap:anywhere}
+#modal .hub100 .legs100 i{font-size:clamp(12px,3.55vw,15px);font-style:normal}

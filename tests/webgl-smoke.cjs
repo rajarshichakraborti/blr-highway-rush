@@ -152,6 +152,21 @@ async function main(){
    for(let i=0;i<shot.data.length;i+=8000)console.log('RUSH45_'+label+' '+shot.data.slice(i,i+8000))
   }
   const detail=async()=>assert.deepEqual(await evaluate('[visualStyle,prefs.carLook,activeCarLook()]'),['3d','detail','detail']);
+  await size(390,844);
+  await open('hub100=1');
+  await press('#india100',true);
+  await until(()=>evaluate("panel==='india100'&&modal.open"),'After Hours touch menu');
+  await frame45('HUB100');
+  assert.ok(await evaluate("document.querySelector('.hub100 .mast100').getBoundingClientRect().top>=document.querySelector('#modalTitle').getBoundingClientRect().bottom"),'Tour banner below title');
+  assert.deepEqual(await evaluate("[document.querySelectorAll('.tour100 button').length,modal.scrollWidth<=modal.clientWidth+1]"),[7,true]);
+  await press('.tour100 [data-cmd=tour100-3]',true);
+  await until(()=>evaluate("panel==='roam58'&&document.querySelector('.pick58 [aria-pressed=true]')?.textContent==='Mumbai'"),'Mumbai tour pin');
+  for(const [query,target] of [['campaign','district94'],['collection','collection96'],['club','night98'],['season','season97'],['budget','garage95']]){
+   await open('play='+query);
+   if(await evaluate("modal.scrollWidth>modal.clientWidth+1"))await frame45('CHECK_'+query);
+   assert.deepEqual(await evaluate("[panel,modal.open,modal.scrollWidth<=modal.clientWidth+1]"),[target,true,true],query+' phone layout');
+  }
+  console.log('PASS V100 phone tour hub, Mumbai picker, campaign, build selection, club events, season and budget');
   for(const [width,height] of [[1360,900],[1280,720],[390,844],[360,740],[844,390]]){
    const label=width+'x'+height,mobile=width<1000;
    await size(width,height);
@@ -299,18 +314,6 @@ async function main(){
   // Visit each new hub from the actual mobile menu. Keep real input and
   // animation timing, and use a local synthetic account only.
   await size(390,844);
-  await open('hub100=1');
-  await press('#india100',true);
-  await until(()=>evaluate("panel==='india100'&&modal.open"),'After Hours touch menu');
-  assert.deepEqual(await evaluate("[document.querySelectorAll('.tour100 button').length,modal.scrollWidth<=modal.clientWidth+1]"),[7,true]);
-  await frame45('HUB100');
-  await press('.tour100 [data-cmd=tour100-3]',true);
-  await until(()=>evaluate("panel==='roam58'&&document.querySelector('.pick58 [aria-pressed=true]')?.textContent==='Mumbai'"),'Mumbai tour pin');
-  for(const [query,target] of [['campaign','district94'],['collection','collection96'],['club','night98'],['season','season97'],['budget','garage95']]){
-   await open('play='+query);
-   assert.deepEqual(await evaluate("[panel,modal.open,modal.scrollWidth<=modal.clientWidth+1]"),[target,true,true],query+' phone layout');
-  }
-  console.log('PASS V100 phone tour hub, Mumbai picker, campaign, build selection, club events, season and budget');
   for(const [name,expected] of [['garage57','garage57'],['crew59','crew59'],['events60','festival'],['roam58','roam58']]){
    await open('menu60='+name);
    await until(()=>evaluate("!document.querySelector('#welcome').hidden"),'menu '+name);

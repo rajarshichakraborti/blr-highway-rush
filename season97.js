@@ -20,7 +20,7 @@ const season97=(()=>{
   const current=board.rows[week-board.first],old=standings(board.first-1,history);
   panel='season97';
   const until=new Date(Date.UTC(2026,11,14)+604800000*(week+1)-86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
-  sheet('Four-week championship','<section class="s97"><header><span>'+board.name+' · Week '+(week-board.first+1)+'</span><strong>'+board.score+' / 160</strong><b>'+board.badge+'</b><progress aria-label="Season points" value="'+board.score+'" max="160"></progress></header>'+
+  sheet('Four-week championship','<section class="s97"><div class="mast100"><span>'+board.name+' · Week '+(week-board.first+1)+'</span><strong>'+board.score+' / 160</strong><b>'+board.badge+'</b><progress aria-label="Season points" value="'+board.score+'" max="160"></progress></div>'+
    '<p>Win each weekly race for 10 points. Sweep all three for 4 extra. Each city’s street food stamp is worth 2. The next round opens Monday at midnight IST.</p>'+
    '<div class="weeks97">'+board.rows.map((r,i)=>'<div class="'+(r===current?'now':'')+'">W'+(i+1)+'<b>'+(r.week>week?'—':r.points)+'</b></div>').join('')+'</div>'+
    '<h4>Round ends '+until+'</h4>'+events60.weekly(week).map((e,i)=>'<button class="s97row" data-cmd="s97-'+i+'"><span><small>'+cities[i]+(current.food&(1<<i)?' · Food stamp ✓':'')+'</small>'+e.name+'</span><b>'+(current.mask&(1<<i)?'Won ✓':'Race →')+'</b></button>').join('')+

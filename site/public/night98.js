@@ -29,7 +29,7 @@ const night98=(()=>{
  function open(){
    const list=series(),{awards,won}=cabinet(),t=events60.read().times;
    panel='night98';
-   sheet('Midnight Motor Club','<section class="s97"><header><span>Night series · Three cities</span><strong>'+list.filter(e=>t[e.id]).length+' / 3</strong>Win a race to unlock its club colours.</header>'+
+   sheet('Midnight Motor Club','<section class="s97"><div class="mast100"><span>Night series · Three cities</span><strong>'+list.filter(e=>t[e.id]).length+' / 3</strong>Win a race to unlock its club colours.</div>'+
     list.map((e,i)=>'<button class="s97row" data-cmd="race98-'+i+'"><span><small>'+emblems[i][1]+' · '+e.hour+':00</small>'+e.name+'</span><b>'+(t[e.id]?raceTime(t[e.id]/100):'Race →')+'</b></button>'+
      (t[e.id]?'<button class="swatch98" aria-pressed="'+(pick()===i)+'" data-cmd="kit98-'+i+'"><i style="background:#'+emblems[i][3].toString(16).padStart(6,'0')+'"></i>'+(pick()===i?'Equipped · ':'Apply · ')+emblems[i][0]+'</button>':'')).join('')+
     (Number.isInteger(pick())?btn('stock98','Restore workshop colours'):'')+

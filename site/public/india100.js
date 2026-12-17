@@ -40,9 +40,9 @@ const india100=(()=>{
    panel='india100';
    const next=p.find(x=>!x.done);
    sheet('India After Hours','<section class="hub100">'+
-    '<header><div class="id100"><b>RUSH / 100</b><span>Lv '+d.lv+' · '+c.won+' badges · '+(typeof rushCloud!=='undefined'?'Account':'Guest')+'</span></div>'+
+    '<div class="mast100"><div class="id100"><b>RUSH / 100</b><span>Lv '+d.lv+' · '+c.won+' badges · '+(typeof rushCloud!=='undefined'?'Account':'Guest')+'</span></div>'+
     '<h4>'+(next?'Seven city tour':'Tour complete')+'</h4><div class="legs100">'+p.map(x=>'<i class="'+(x.done?'won':'')+'">'+code[x.i]+'</i>').join('')+'</div>'+
-    '<p>'+status()+' · '+wins+' completed tour'+(wins===1?'':'s')+' in the last 52 entries</p></header>'+
+    '<p>'+status()+' · '+wins+' completed tour'+(wins===1?'':'s')+' in the last 52 entries</p></div>'+
     '<p>Park at one marked stop per city in any order. Follow the blue arrows and stop in the green ring. Pause to switch cities. New stops every Monday at midnight IST.</p>'+
     (next?btn('tour100-'+next.i,'Next · '+next.city+' → '+next.stop,true):btn('night98','Race the night series',true))+
     '<div class="features100">'+[
