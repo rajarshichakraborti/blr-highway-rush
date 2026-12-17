@@ -639,7 +639,7 @@ function updateHUD(){
  if(typeof roadSim!=='undefined')roadSim.hud(g);
  if(typeof repairService!=='undefined')repairService.hud(g);
  if(g.damage)collisionDamage.hud(g);
- const speed=$('#speed'),reading=String(Math.round(g.v));if(speed.textContent!==reading)speed.textContent=reading;
+ const speed=$('#speed'),reading=Math.round(g.v);if(speed.textContent!==String(reading))speed.textContent=reading;
  const feedback=$('#driveFeedback');if(feedback){const state=g.brake||g.assistBraking?'braking':g.v<.5?'stopped':g.longG>.035?'accelerating':g.longG<-.035?'slowing':'cruising';if(feedback.dataset.state!==state){feedback.dataset.state=state;feedback.textContent=state}}
  const motion=$('#motion');
  if(motion){const a=g.longG||0;motion.style.width=Math.min(50,Math.abs(a)*64)+'%';motion.className=a<0?'slowing':'gaining'}
