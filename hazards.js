@@ -162,11 +162,24 @@ function surfaceTick(g,prev,dt){
    g.dodges++;message('Pothole dodged  +25 pts','bonus',.75)
  }
 }
+// Reuse the road cue, yielding to nearer hazards and the signal HUD.
+function incidentAdvice(g){
+ const f=g.trafficFlow;
+ if(!f?.casual||!f.street)return '';
+ for(const t of g.traffic||[]){
+   const gap=t.z-g.dist;
+   if(gap<-.5||gap>73||t.hidden||t.ghost||!(t.incidentUntil>f.time))continue;
+   const lane=t.x<-1?'left':t.x>1?'right':'centre';
+   return gap<9?'Crash · Give space':'Crash '+lane+' · '+Math.ceil(gap)+' m'
+ }
+ return ''
+}
 function surfaceHUD(g){
  const w=g.works[g.workIndex],p=g.holes[g.hpIndex],cue=$('#damageCue');
  let msg='';
  if(w&&g.dist>w.start-Math.max(145,Math.min(235,g.v*.94))&&g.dist<w.end)msg=worksAdvice(g,w);
  if(p&&p.z-g.dist<125)msg='Pothole '+(p.lane===0?'left':p.lane===g.route.lanes-1?'right':'centre')+' · '+Math.ceil(p.z-g.dist)+' m';
+ if(!msg)msg=incidentAdvice(g);
  cue.hidden=!msg||!$('#signalCue').hidden||!$('#gripCue').hidden;
  if(cue.textContent!==msg)cue.textContent=msg
  const total=$('#potholePoints'),points=gamePoints(g);

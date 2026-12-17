@@ -2009,6 +2009,28 @@ function approachPace(g,t,lead,next,desired){
  return desired
 }
 
+// A damaged vehicle on an outer lane can make space within its lane.
+// Never drag the player, cross a divider, cut through a work zone or
+// force a return. The standard mirror and merge checks own re-entry.
+function recoverVehicle(g,t,dt){
+ const f=g.trafficFlow,m=t.recovery;
+ if(!m||dt<=0)return;
+ if(t.incidentUntil<=f.time){
+   if(m.moved&&t.returnLane===undefined)t.returnLane=m.home;
+   t.recovery=null;
+   return
+ }
+ if(m.wait>f.time||t.contact||Math.abs(t.deflect||0)>.08||t.pullOut||t.merge||
+    t.returnLane!==undefined||t.speed<.65||t.speed>12)return;
+ const dz=t.z-g.dist,side=Math.sign(m.home),edge=g.route.lanes*1.825;
+ if(Math.abs(m.home)<edge-2.18||!side)return;
+ const dest=side*Math.min(edge-widths[t.type]*.5-.23,Math.abs(m.home)+.69);
+ if(side*(dest-t.x)<=0||!yieldClear(g,t,dest))return;
+ if(dz>-13&&dz<Math.max(22,(g.v/3.6-t.speed)*2.3)&&side*(g.x-t.x)>-.28)return;
+ const delta=clamp(dest-t.x,-dt*.63,dt*.63);
+ t.x+=delta;t.trackX+=delta;m.moved=true
+}
+
 function moveTraffic(g,dt){
   const f=g.trafficFlow;
   if(!f)return;
@@ -2157,9 +2179,19 @@ function moveTraffic(g,dt){
               Math.abs(t.x-g.x)<(widths[t.type]+g.car.width)*.5+.16;
             if(!trapped)desired=Math.min(desired,2.8)
           }
-          if(lead?.incidentUntil>f.time&&lead.z-t.z<38){
-            desired=Math.min(desired,lead.v+Math.max(0,lead.z-t.z-16)*.46);
-            t.cautionUntil=lead.incidentUntil
+          // A short chain of warning lights follows the brake wave.
+          // Expire the entire chain with the original impact, including
+          // when the lead car has already moved out of the visible pack.
+          if(lead&&lead.z-t.z<38){
+            const direct=lead.incidentUntil>f.time;
+            if(direct||lead.cautionUntil>f.time&&lead.cautionDepth<3){
+              const depth=direct?1:lead.cautionDepth+1;
+              const until=direct?lead.incidentUntil:lead.cautionUntil;
+              if(!(t.cautionUntil>until)){
+                t.cautionUntil=until;t.cautionDepth=depth
+              }
+              desired=Math.min(desired,lead.v+Math.max(0,lead.z-t.z-18+2*depth)*.46)
+            }
           }
         }
       }
@@ -2261,6 +2293,7 @@ function moveTraffic(g,dt){
     t.z=road.world(t.q);
     t.speed=t.v*road.scale(t.q);
     if(t.hit)finishInterruptedMerge(g,t,lights);
+    if(local&&t.recovery)recoverVehicle(g,t,dt);
     if(t.type==='bus'||t.merge)trafficSoundCue(g,t);
 
     if(t.merge&&!t.boarding)mergeFromKerb(g,t,dt);
@@ -2739,6 +2772,7 @@ function trafficImpact(g,t,gap,dx,width,range,drift=0){
  t.hit=true;
  if(g.trafficFlow?.street&&g.trafficFlow.casual&&loss>8){
    t.incidentUntil=g.trafficFlow.time+clamp(.92+loss*.043,1.45,4.4);
+   if(loss>18&&!t.recovery)t.recovery={home:t.x-(t.deflect||0),wait:g.trafficFlow.time+.42};
    t.hornUntil=0
  }
  const speed=g.v;

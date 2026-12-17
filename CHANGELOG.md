@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v85 · Propagate hazard lights through the queue and help damaged vehicles edge clear before rejoining when safe
+
 ## v84 · Mark roadworks with cone tapers and illuminated arrows, warn about traffic in the gap and reduce drag on the graded path
 
 ## v83 · Animate city-coloured petals, moving pennants and softly lit garlands on all 27 routes with reduced motion support
