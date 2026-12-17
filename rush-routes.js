@@ -698,6 +698,7 @@ const cityStories=(()=>{
      cards.join('')+btn('jobs','All Story missions')+btn('events','Browse events'))
  }
  function action(cmd){
+   if(typeof campaign94!=='undefined'&&campaign94.action(cmd))return true;
    if(cmd==='stories'){open();return true}
    if(cmd==='nextStory'&&mode==='done'&&g?.mission?.special){quit();open();return true}
    return false
@@ -751,7 +752,7 @@ const cityStories=(()=>{
    }
    if(done){
      s.zone=s.list[++s.items];s.hold=0;
-     message(z.hold?'Passenger aboard':z.name+' clear','bonus',1.35)
+     message(z.hold&&!m.campaign?'Passenger aboard':z.name+' clear','bonus',1.35)
    }
    return false
  }
@@ -759,7 +760,7 @@ const cityStories=(()=>{
    const m=run.mission,s=run.arrival;
    if(s?.missed)return s.missed;
    if((s?.items||0)<m.zones.length)return 'Complete every marked stop.';
-   if(m.maxHits!=null&&run.hits>m.maxHits)return 'More than one contact at Silk Board.';
+   if(m.maxHits!=null&&run.hits>m.maxHits)return m.campaign?(m.maxHits?'Only one contact allowed.':'Keep this run contact-free.'):'More than one contact at Silk Board.';
    if(m.redFree&&run.reds)return 'Wait for green at every signal.';
    return ''
  }
@@ -769,6 +770,7 @@ const cityStories=(()=>{
      if(s.hold>0)return 'Hold '+(z.hold-s.hold).toFixed(1)+' s';
      return z.instruction+(run.dist<z.start?' · '+Math.ceil(z.start-run.dist)+' m':'')
    }
+   if(m.passes&&run.passes<m.passes)return run.passes+' / '+m.passes+' passes';
    if(m.comfort)return (run.ride?.value??100)+'% · Need '+m.comfort+'%';
    if(m.redFree)return run.reds?'Red light missed':'No reds';
    if(m.maxHits!=null)return run.hits+' / '+m.maxHits+' hits';
@@ -777,7 +779,7 @@ const cityStories=(()=>{
  return {open,shelf,byId,action,prepare,saved,restore,step,zones,issue,goal,jobs}
 })();
 
-const findJob=id=>errands.find(m=>m.id===id)||cityStories.byId(id);
+const findJob=id=>errands.find(m=>m.id===id)||cityStories.byId(id)||(typeof campaign94==='undefined'?undefined:campaign94.byId(id));
 const jobForRoute=(id,route)=>{
  const m=findJob(id);return m&&(m.route||m.id)===route?m:undefined
 };
@@ -791,7 +793,7 @@ function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
  const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
  const duel=typeof career!=='undefined'&&career.opponent?.({seconds:1});
- sheet('Story Mode',(typeof career==='undefined'?'':career.banner()+btn('rivals93',duel?'Rival · '+duel.name+' · '+duel.rule:'Choose a time rival'))+cityStories.shelf()+'<p>Start with the Audi A4, Jeep Compass diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p><div class="aux">'+btn('careerGarage','Open Story garage')+btn('market','Used-car market')+'</div>'+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
+ sheet('Story Mode',(typeof career==='undefined'?'':career.banner()+btn('rivals93',duel?'Rival · '+duel.name+' · '+duel.rule:'Choose a time rival'))+(typeof campaign94==='undefined'?'':campaign94.shelf())+cityStories.shelf()+'<p>Start with the Audi A4, Jeep Compass diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p><div class="aux">'+btn('careerGarage','Open Story garage')+btn('market','Used-car market')+'</div>'+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
   const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
@@ -1008,7 +1010,7 @@ function finishMission(){
   '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+(m.special?btn('nextStory','More city stories'):btn('otherJobs','Continue story'))+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+(m.campaign?btn('continue94','Continue district'):m.special?btn('nextStory','More city stories'):btn('otherJobs','Continue story'))+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);

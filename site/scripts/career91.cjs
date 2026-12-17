@@ -13,7 +13,7 @@ function game(extra=[]){
    const btn=(cmd,label)=>'<button data-cmd="'+cmd+'">'+label+'</button>';
    const message=()=>{},surfaceResult=()=>'';
    ${source.join('\n;\n')}
-   return {cars,career,prefs,routes,cmd:cmd=>garage57.action(cmd)||career.action(cmd),
+   return {cars,career,prefs,routes,runRoute,cmd:cmd=>garage57.action(cmd)||career.action(cmd),
      setup:(extra={})=>{g={car:cars[ci],stats:specs(cars[ci],mapIndex()),...extra};garage57.setup(g);return g},
      mode:v=>mode=v,select:showCar,panel:()=>panel,
      story:typeof cityStories==='undefined'?null:{cityStories,findJob,setJob,missionOf,finishMission,missionStep,openJobs},

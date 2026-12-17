@@ -102,7 +102,7 @@ const career=(()=>{
  }
  const save=d=>storage.set('careerV1',d);
  const owns=c=>read().owned.includes(c.id);
- const payout=m=>rewards[m.id]??3500;
+ const payout=m=>m.campaign?m.pay:rewards[m.id]??3500;
  const chapter=d=>Object.keys(d.jobs).length>=6?'Veteran':Object.keys(d.jobs).length>=3?'Trusted driver':'New driver';
  function banner(){
    const d=read();

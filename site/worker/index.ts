@@ -66,7 +66,7 @@ const worker = {
           ? signInPage.replace('data-city="Bengaluru"','data-city="'+cover[0]+'"').replace('/art/blr.webp','/art/'+cover[1]+'.webp') : signInPage;
       const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v93-afterhours"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v94-afterhours"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
         'Cache-Control':'private, no-store',

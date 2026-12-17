@@ -1558,6 +1558,17 @@ header nav button.how{gap:.45em;padding:0 .9em}
 .stock91{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
 .stock91 meter{display:block;width:100%;height:10px}
 .stock91 strong{font-size:16px}
+.progress94{display:block;width:100%;height:8px;accent-color:var(--lime)}
+.grid94{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.grid94 button,button.job94{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:13px;color:#f7f9fc;background:#131f2d;border:1px solid #324357;border-radius:12px;font:15px/1.4 Body,sans-serif;min-height:52px;width:100%}
+.grid94 button:enabled:hover,button.job94:enabled:hover{border-color:var(--lime);background:#202e33}
+.grid94 button small,.job94 small{font-size:12px;color:#c2cfe0}
+.grid94 button span,.job94 b{color:var(--lime)}
+.grid94 .job94 span,.job94 span{font-size:14px;color:#f1f5f9}
+button.job94:disabled{opacity:.66}
+.job94+.job94{margin-top:8px}
+.grid94 .job94{margin:0}
+@media(max-width:430px){.grid94{grid-template-columns:minmax(0,1fr)}}
 
 /* photo.css */
 #race.framing>:not(canvas),#race.framing:before{visibility:hidden!important}

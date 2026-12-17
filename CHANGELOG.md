@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v94 · Open 160 district contracts with Local and Express paths, timed stops, weather, finales and encore rewards
+
 ## v93 · Three optional Story time rivals remember your results, adapt their target and reward clean wins
 
 ## v92 · Add short gearing, impact protection and paid servicing for engine, brake and tyre wear in Story

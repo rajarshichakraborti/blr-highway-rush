@@ -756,6 +756,7 @@ if(typeof commute!=='undefined'){
  else if(launch.get('play')==='league'&&typeof officeLeague!=='undefined')officeLeague.open();
  else if(launch.get('play')==='arcade'&&typeof gateRush!=='undefined')gateRush.open(launch);
  else if(launch.get('play')==='events'&&typeof festival!=='undefined')festival.open();
+ else if(launch.get('play')==='campaign')command('district94');
  else if(launch.get('play')==='driver'&&typeof driverProfile!=='undefined')driverProfile.open();
  else if(launch.get('play')==='cup'&&typeof cityCup!=='undefined')cityCup.open(true);
  else if(['banter','thar'].includes(launch.get('play'))&&typeof driverTalk!=='undefined')driverTalk.open();
