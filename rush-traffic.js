@@ -292,7 +292,7 @@ const duel=(()=>{
  async function call(body,keep=false){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
    try{
-     const res=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:keep,body:JSON.stringify(body),signal:controller.signal});
+     const res=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'no-referrer',keepalive:keep,body:JSON.stringify(body),signal:controller.signal});
      const data=await res.json();
      if(!res.ok)throw Object.assign(new Error(data.error||'Could not open this race.'),{permanent:res.status<500&&res.status!==429});
      if(!data.players||(body.op!=='watch'&&!(body.op==='advance'&&data.me===-1)&&!data.self)||!routes[data.track]||!cars[data.car])throw Error('Room not available.');

@@ -2201,7 +2201,7 @@ const activity = (() => {
    if(qa&&event)return;
    if(!supported)return;
    try {
-     const r=await fetch(endpoint+(event?'?event='+event+(cupEvent?'&cup='+cupEvent:'')+(event==='plays'&&car?'&car='+encodeURIComponent(car):''):''),{method:event?'POST':'GET',credentials:'omit',referrerPolicy:'strict-origin',cache:'no-store',keepalive:!!event});
+     const r=await fetch(endpoint+(event?'?event='+event+(cupEvent?'&cup='+cupEvent:'')+(event==='plays'&&car?'&car='+encodeURIComponent(car):''):''),{method:event?'POST':'GET',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'strict-origin',cache:'no-store',keepalive:!!event});
      if(!r.ok)throw Error('Unavailable');
      const data=await r.json();
      for(const k of ['visits','plays','finishes']){
@@ -2221,7 +2221,15 @@ const activity = (() => {
  }
  function launch(){
    if(loaded||!supported||document.visibilityState==='hidden'||document.prerendering)return;
-   loaded=true;send('visits')
+   loaded=true;
+   if(typeof rushCloud!=='undefined'){
+     try{
+       const login=Number(sessionStorage.getItem('rush-return52'));
+       sessionStorage.removeItem('rush-return52');
+       if(login&&Math.abs(Date.now()-login)<900000){send();return}
+     }catch{}
+   }
+   send('visits')
  }
  function open(){
    sheet('Game activity','<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">A retry starts a stage you’ve already finished in this cup. Repeat plays count. A saved drive counts once, even if you resume it. Only aggregate counts are stored here. Daily leaderboard names are separate and optional.</p>'+btn('leaderboard','Daily leaderboard')+btn('activity','Refresh totals')+btn('close','Back to garage',true));

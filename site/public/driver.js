@@ -1,5 +1,5 @@
 'use strict';
-// A driver's XP and appearance stay on this browser. No network or wallet writes.
+// Driver rewards use the selected save store.
 const driverProfile=(()=>{
  const key='driver-v1',level=xp=>Math.min(50,1+Math.floor(xp/100));
  const num=v=>Number.isSafeInteger(v)&&v>=0?v:0;
@@ -85,7 +85,7 @@ const driverProfile=(()=>{
     field(d,20,'Garage',select('Garage',studios,d.studio))+
     field(d,30,'Livery',select('Livery',liveries,d.wrap))+
     (d.lv>=15?'<p class="dpCopy">Club Stage 1 uses the Sport map with 4% more acceleration in Story Mode. Stage 2 and competitive setups stay unchanged.</p>':'')+
-    '<p class="dpCopy">Your look applies to all cars on this device. Use a fictional plate with letters, numbers, spaces or dashes. Clear it to restore the factory plate.</p>'+
+    '<p class="dpCopy">Your look applies to all cars. Use a fictional plate with letters, numbers, spaces or dashes. Clear it to restore the factory plate.</p>'+
     btn('driverSave','Save changes',true)
  }
  function form(d){
@@ -105,7 +105,7 @@ const driverProfile=(()=>{
    panel='driver';
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
-    '<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>'+
+    (typeof rushCloud!=='undefined'?rushCloud.panel():'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
     (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{

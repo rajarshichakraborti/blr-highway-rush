@@ -1,7 +1,8 @@
 'use strict';
+if(typeof rushPagesMoved!=='undefined'&&rushPagesMoved)throw new Error('Continuing to secure sign-in');
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const storage={get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v))}catch{}}};
+const storage=typeof rushCloud!=='undefined'?rushCloud.storage:{get(k,d){try{return JSON.parse(localStorage.getItem('blrhr1-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('blrhr1-'+k,JSON.stringify(k==='prefs'&&typeof cityStories!=='undefined'?cityStories.saved(v):v))}catch{}}};
 // Keep personal controls independent of shared setups and race restores.
 // All entry points use the detailed car and road. GPU fallback is automatic.
 const visualStyle='3d';
@@ -155,10 +156,10 @@ function openPage(p){
     '<p>Easy handling helps you slow for traffic, bends and red lights. Boost overrides the assist. Release boost above 22 km/h to recharge.</p>'+
     '<details open><summary>Quick Drive and solo sprints</summary><p>Tap Nitro twice while the cyan strip is lit, or double-tap Space. Above 43 km/h, turn and tap the brake, then straighten to collect charge. Take a clear lime ramp at 54 km/h or faster for a jump. Land for 18% charge.</p><p>Press Y to switch the chase mirror or change it in Settings.</p></details>'+
     '<details><summary>Races and rewards</summary><p>In Gate Rush, tap the accelerator once. Pass a cyan gate and tap Boost or Space when Perfect appears. Brake as you turn and straighten to finish a drift.</p><p>Try Story for deliveries and car unlocks. Race friends live in Multiplayer or compare weekly City Cup runs in Office League. Your level badge shows your next reward.</p><p>Three clean solo overtakes recharge 35% of your boost. Save a time at Darshini, or pause a solo drive to replay a moment in Photo mode.</p></details>'+
-    '<p class="note">Highway Rush · v51</p>'+btn('close','Got it',true))
+    '<p class="note">Highway Rush · v52</p>'+btn('close','Got it',true))
  }else if(p==='records'){
   sheet('Best times',(typeof timeLog==='undefined'?'':timeLog.history())+'<p>Personal bests · '+(prefs.longDrive?'Long drive':'Sprint')+' · '+({normal:'Regular',light:'Light',empty:'No',live:'Adaptive',jam:'Jam'})[prefs.density]+' traffic</p>'+routes.map((r,i)=>{
-    const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting on this device.</p>'+btn('leaderboard','Daily leaderboard')+btn('close','Back to garage',true))
+    const key=recordKey(selectedRoute(i)),best=records[key],win=storage.get('wins',{})[key];return '<div class="lineItem"><span>'+r.name+'<small>'+r.city+(selectedRoute(i).custom?' · Custom':'')+(best?' · '+best.car+' · '+best.tune:'')+'</small></span><strong>'+(win?win+' win · ':'')+(best?raceTime(best.time):'—')+'</strong></div>'}).join('')+'<p class="note">Your best times are saved separately by route, distance and traffic setting.</p>'+btn('leaderboard','Daily leaderboard')+btn('close','Back to garage',true))
  }else if(p==='detail'){
   return usedDetails()
  }else if(p==='pause'){

@@ -68,8 +68,25 @@ function layout45(home){
 }
 async function main(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'rush-webgl-'));
+ // A synthetic local account checks the real async game entry and browser
+ // storage adapter. Production identity and SQL are tested separately.
+ let cloud={account:'a'.repeat(64),revision:1,data:{'driver-v1':{name:'Driver Test',xp:400}}};
  const server=http.createServer((req,res)=>{
   const rel=new URL(req.url,'http://localhost').pathname;
+  if(rel==='/api/save'){
+    res.setHeader('Content-Type','application/json');
+    if(req.method==='GET')return res.end(JSON.stringify(cloud));
+    let body='';req.on('data',b=>body+=b);req.on('end',()=>{
+      const value=JSON.parse(body);
+      if(value.account!==cloud.account||value.revision!==cloud.revision||
+         req.headers.origin!=='http://'+req.headers.host){res.writeHead(409);res.end('{}');return}
+      cloud={...value,revision:value.revision+1};res.end(JSON.stringify(cloud))
+    });return
+  }
+  if(rel==='/'&&new URL(req.url,'http://localhost').searchParams.has('accountCheck')){
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    res.end(fs.readFileSync(path.resolve(base,'index.html'),'utf8').replace('src="game.js?', 'src="account52.js?'));return
+  }
   const file=path.resolve(base,'.'+(rel==='/'?'/index.html':rel));
   if(!file.startsWith(base+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
   res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res)
@@ -194,6 +211,19 @@ async function main(){
     await open('play='+play);
     assert.deepEqual(await evaluate("[(modal.open&&panel),modal.querySelectorAll("+JSON.stringify(selector)+").length]"),[panelName,count],play+' panel')
   }
+  await size(390,844);
+  await send('Page.navigate',{url:address+'/site/signin.html?qa=1&play=driver#car=a4'});
+  await until(()=>evaluate("!!document.querySelector('#enterRush')&&document.readyState==='complete'"),'sign-in gate');
+  assert.deepEqual(await evaluate("[typeof mode,document.querySelector('#enterRush').target,new URL(document.querySelector('#enterRush').href).searchParams.get('return_to'),document.documentElement.scrollWidth<=innerWidth+1]"),['undefined','_top','/?qa=1&play=driver#car=a4',true]);
+  await frame45('SIGNIN');
+  await open('accountCheck=1&play=driver');
+  assert.deepEqual(await evaluate("[driverProfile.read().name,driverProfile.read().xp,document.querySelector('#logout52').target]"),['Driver Test',400,'_top']);
+  await evaluate("storage.set('driver-v1',{name:'After Save',xp:500});rushCloud.flush()");
+  await until(()=>cloud.data['driver-v1'].xp===500,'save write');
+  await open('accountCheck=2&play=driver');
+  assert.equal(await evaluate('driverProfile.read().name'),'After Save');
+  console.log('PASS mandatory sign-in layout, shared return path and cloud save round trip');
+  await size(1360,900);
   await open('play=webgl&car=a4&look=original');
   await detail();
   await until(()=>evaluate("document.querySelector('[data-cmd=gridGo]')!==null"),'A4 starting grid');

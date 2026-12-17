@@ -1,0 +1,172 @@
+@font-face{font-family:Body;src:url(/fonts/Inter_400Regular.woff) format("woff");font-display:swap}
+@font-face{font-family:Body;font-weight:700;src:url(/fonts/Inter_700Bold.woff) format("woff");font-display:swap}
+@font-face{font-family:Race;font-style:italic;font-weight:700;src:url(/fonts/BarlowCondensed_700Bold_Italic.woff) format("woff");font-display:swap}
+@font-face{font-family:Logo;font-style:italic;font-weight:700;src:url(/fonts/Montserrat_700Bold_Italic.woff) format("woff");font-display:swap}
+:root{
+  --ink:#070c13;
+  --lime:#c1ff29;
+  --pad:clamp(28px,6.6vw,150px);
+  --top:max(5.5vh,env(safe-area-inset-top),20px);
+  color-scheme:dark;
+  color:#fafbff;
+  background:var(--ink);
+  font-family:Body,Arial,sans-serif
+}
+*{box-sizing:border-box;margin:0}
+main{
+  min-height:100vh;
+  min-height:100svh;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid;
+  grid-template-rows:auto 1fr;
+  padding:var(--top) max(var(--pad),env(safe-area-inset-right)) max(var(--top),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))
+}
+header,.cities,a{display:flex;align-items:center;justify-content:space-between}
+.logo{
+  font:italic 700 clamp(26px,2.6vw,46px)/1 Logo,Arial,sans-serif;
+  letter-spacing:-.085em;
+  word-spacing:-.1em;
+  transform:skewX(-5deg);
+  -webkit-text-stroke:.025em;
+  text-transform:uppercase
+}
+.logo span,h1 span{color:var(--lime)}
+.cities{
+  font-weight:700;
+  font-size:clamp(11px,.93vw,16px);
+  text-transform:uppercase;
+  letter-spacing:.15em;
+  text-shadow:0 2px 6px #000;
+  gap:1.1em
+}
+.cities i,h1 span::after{
+  display:inline-block;
+  transform:skewX(-23deg);
+  background:var(--lime)
+}
+.cities i{width:3px;height:1em}
+.scene{
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    linear-gradient(90deg,#04080cf5 0%,#060911de 21%,#090d17a3 34%,transparent 64%),
+    linear-gradient(0deg,var(--ink),transparent 26%,transparent 71%,#03081299),
+    url(/art/blr.webp) 58% 50%/cover no-repeat
+}
+.car{
+  position:absolute;
+  width:min(55vw,96vh);
+  right:4.4%;
+  bottom:14%;
+  isolation:isolate
+}
+.car img{display:block;width:100%;height:auto;filter:drop-shadow(1px 8px 8px #03050acc)}
+.car::before,.car::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none
+}
+.car::before{
+  inset:70% -9% -5%;
+  background:radial-gradient(ellipse,#020308 0% 39%,#010208e0 48%,transparent 70%);
+  transform:rotate(-3deg)
+}
+.car::after{
+  inset:92% 0 -92%;
+  background:url(/art/a4.webp) center/100% 100% no-repeat;
+  transform:scaleY(-1);
+  filter:blur(6px);
+  mask-image:linear-gradient(0deg,#000,transparent 23%);
+  opacity:.27
+}
+section{
+  width:min(36vw,530px);
+  align-self:center;
+  padding:2.5rem 0
+}
+h1{
+  text-transform:uppercase;
+  font:italic 700 clamp(58px,min(9.1vw,15.3vh),152px)/.87 Race,Impact,sans-serif;
+  letter-spacing:-.025em;
+  white-space:nowrap;
+  margin-left:-.035em
+}
+h1 span{display:block}
+h1 span::after{
+  content:"";
+  width:.11em;
+  height:.66em;
+  margin-left:.18em;
+  box-shadow:.17em 0 #c1ff2985,.34em 0 #c1ff2938
+}
+.save{
+  margin-top:clamp(21px,3.4vh,42px);
+  max-width:23em;
+  color:#eef2fa;
+  font-size:clamp(16px,1.35vw,23px);
+  line-height:1.5
+}
+a{
+  margin-top:clamp(22px,4.1vh,44px);
+  padding:0 1.3em;
+  min-height:clamp(56px,7.8vh,76px);
+  font-weight:700;
+  font-size:clamp(17px,1.4vw,23px);
+  color:#10170a;
+  border-radius:9px;
+  background:var(--lime);
+  text-decoration:none;
+  touch-action:manipulation
+}
+a:hover{background:#d4ff73}
+a:active{background:#a6e91b}
+a:focus-visible{outline:3px solid white;outline-offset:5px}
+#signinNote{
+  margin-top:1em;
+  font-size:clamp(13px,1vw,16px);
+  line-height:1.5;
+  color:#c5cfdb;
+  text-wrap:pretty
+}
+@media(max-aspect-ratio:1/1),(max-width:610px) and (min-height:501px){
+  :root{--pad:6.5vw;--top:max(24px,env(safe-area-inset-top))}
+  main{grid-template-rows:auto 1fr auto}
+  .cities{display:none}
+  .logo{font-size:clamp(25px,6.8vw,37px)}
+  .scene{
+    position:relative;
+    margin:calc(-1 * var(--top) - clamp(25px,6.8vw,37px)) calc(-1 * var(--pad)) 0;
+    min-height:clamp(214px,36svh,310px);
+    background:
+      linear-gradient(0deg,var(--ink),transparent 28%,transparent 67%,#020712bb),
+      url(/art/blr.webp) 68% 48%/cover no-repeat
+  }
+  .car{width:min(88%,84svh,640px);right:5%;bottom:9%}
+  section{width:100%;max-width:520px;justify-self:center;padding:0 0 1.8svh}
+  h1{font-size:clamp(36px,12.1vw,74px);line-height:1}
+  h1 span{display:inline}
+  h1 span::after{display:none}
+  .save{margin-top:14px;font-size:clamp(15px,4.25vw,20px)}
+  a{margin-top:clamp(17px,3.4svh,32px);min-height:58px}
+  #signinNote{margin-top:14px;font-size:clamp(13px,3.5vw,16px)}
+}
+@media(orientation:landscape) and (max-height:580px){
+  :root{--pad:4.6vw;--top:max(14px,env(safe-area-inset-top))}
+  .logo{font-size:clamp(19px,3vw,27px)}
+  .cities{font-size:10px;gap:.85em}
+  .car{width:min(49vw,93vh);right:2%;bottom:12%}
+  .scene{background-position:center,center,55% 55%}
+  section{width:min(43vw,390px);padding:16px 0 0}
+  h1{font-size:clamp(27px,6.1vw,58px);line-height:1}
+  h1 span{display:inline}
+  h1 span::after{display:none}
+  .save{margin-top:10px;font-size:clamp(13px,1.9vw,16px);line-height:1.35}
+  a{margin-top:16px;min-height:48px;font-size:16px}
+  #signinNote{margin-top:10px;font-size:clamp(12px,1.5vw,14px);line-height:1.35}
+}
+@media(max-width:640px){.cities{display:none}}

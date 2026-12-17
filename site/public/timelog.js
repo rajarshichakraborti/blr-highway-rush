@@ -90,7 +90,7 @@ const timeLog=(()=>{
   // A leaderboard link routes through the garage so a new daily cannot start behind the home screen.
   return '<div class="logAsk" id="'+(spot?'spotLogAsk':home?'homeLogAsk':'raceLogAsk')+'" aria-live="polite">'+
    '<b>Nice drive. Save your time?</b>'+context+
-   '<div class="logActions">'+button('timeSave','Save on this device')+button('timeLater','Not now')+'</div>'+
+   '<div class="logActions">'+button('timeSave',typeof rushCloud==='undefined'?'Save on this device':'Save to account')+button('timeLater','Not now')+'</div>'+
    (publicOption?'<button type="button" data-launch="leaderboard">Daily leaderboard '+icon('next')+'</button>':'')+'</div>'
  }
  const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
@@ -177,7 +177,7 @@ const timeLog=(()=>{
    const caption=html(date(e.ts))+' · '+html(e.car)+(gain>0?' · '+(gain/100).toFixed(2)+' s quicker':'');
    return '<div class="lineItem"><span>'+html(e.name)+'<small>'+caption+'</small></span><strong>'+clock(e.cs)+'</strong></div>'
   });
-  return '<section id="driveLog"><b>My driving log</b><span>Saved on this device · '+list.length+' of '+limit+' slots used</span>'+
+  return '<section id="driveLog"><b>My driving log</b><span>'+(typeof rushCloud==='undefined'?'Saved on this device':'Account history')+' · '+list.length+' of '+limit+' slots used</span>'+
    rows.slice(0,3).join('')+
    (rows.length>3?'<details><summary>Earlier drives ('+(rows.length-3)+')</summary>'+rows.slice(3).join('')+'</details>':'')+
    '<div class="logActions">'+button('timeClear','Clear driving log')+'</div></section>'

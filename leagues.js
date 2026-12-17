@@ -56,7 +56,7 @@ const officeLeague=(()=>{
  async function call(op,member,extra={}){
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8500);
    try{
-     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
      const body=await res.json();
      if(!res.ok)throw Object.assign(Error(body.error||'Please try again shortly.'),{status:res.status});
      return body

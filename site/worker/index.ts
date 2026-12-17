@@ -1,3 +1,5 @@
+import signInPage from "../signin.html?raw";
+import { playerId, saves } from "./saves";
 import sourceHTML from "../game.html?raw";
 import { packEntry } from "../scripts/pack-entry.mjs";
 import { nicePreview } from "./nice";
@@ -18,8 +20,15 @@ const worker = {
     const path = new URL(request.url).pathname;
     if (path.startsWith('/api/')) {
       if (request.url.length>2048) return new Response(null,{status:414});
-      if (Number(request.headers.get('content-length'))>4096) return new Response(null,{status:413});
+      if (path!=='/api/save' && Number(request.headers.get('content-length'))>4096) return new Response(null,{status:413});
       if (!await inBudget(request,'api')) return Response.json({error:'Too many requests. Retry shortly.'},{status:429,headers:{'Retry-After':'10','Cache-Control':'no-store'}});
+    }
+    if (path === '/api/save') return saves(request,env);
+    // Dispatch validates the session. Room and league seat checks still apply.
+    const activityWrite = path === '/api/traffic' && request.method === 'POST'
+      && new URL(request.url).searchParams.get('event') !== 'visits';
+    if ((activityWrite || ['/api/leagues','/api/room','/api/leaderboard'].includes(path)) && !playerId(request)) {
+      return Response.json({error:'Sign in to race.'},{status:401,headers:{'Cache-Control':'no-store'}})
     }
     if (path === '/api/nice-preview') return nicePreview(request,env);
     if (path === '/api/leagues') return leagues(request,env);
@@ -30,6 +39,8 @@ const worker = {
     if (path === '/' || path === '/index.html') {
       if (!['GET','HEAD'].includes(request.method))
         return new Response(null, {status:405,headers:{Allow:'GET, HEAD'}});
+      const isDriver=!!playerId(request);
+      // Never put a driver's save in an anonymous response or a shared cache.
       const options = new URL(request.url).searchParams;
       const score = Number(options.get('beat'));
       const clock = (n:number) => String(n).padStart(2,'0');
@@ -42,18 +53,22 @@ const worker = {
         : options.get('play') === 'food' ? 'Bengaluru food picks from Sahil Khan’s blog'
         : options.has('daily') ? (Number.isSafeInteger(score) && score>100 && score<=240000 ? 'Can you beat '+duration+'?' : 'Race today’s Bengaluru commute')
         : '';
-      const html = heading ? game.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : game;
+      const entry = '<script src="game.js"></script>';
+      const base = isDriver && game.includes(entry)
+        ? game.replace(entry, '<script src="account52.js"></script>') : signInPage;
+      const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-z0-9_-]+\.(?:js|css))"/g, '"$1?v=highway-rush-v42-season"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=highway-rush-v52-account"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
-        'Cache-Control':'no-cache',
+        'Cache-Control':'private, no-store',
+        'Vary':'Cookie',
         'Referrer-Policy':'no-referrer',
         'X-Content-Type-Options':'nosniff',
         'Permissions-Policy':'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)',
         // The shared HTML carries the asset policy on both hosts. Framing
         // restrictions can only be added by the host serving HTTP headers.
-        'Content-Security-Policy':"frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com"
+        'Content-Security-Policy':"default-src 'self'; script-src 'self'; base-uri 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self' https://api.reclaim.city https://api.open-meteo.com https://rajarshichakraborti.github.io; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com"
       }});
     }
     let binding = ctx.props?.CONNECTORS;

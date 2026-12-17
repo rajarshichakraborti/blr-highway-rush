@@ -22,6 +22,7 @@ for (const file of entries) {
    assert.ok(src && fs.existsSync(path.join(base,src[1])));
    n++;
  }
- if(file.endsWith('game.html'))assert.ok(n>30);else assert.equal(n,file==='index.html'?11:12);
+ assert.match(s,/<script src="page52\.js/);
+ if(file.endsWith('game.html'))assert.ok(n>30);else assert.equal(n,file==='index.html'?12:13);
  console.log('PASS',file,n,'local scripts, browser policy, audio, network and referrer checks');
 }

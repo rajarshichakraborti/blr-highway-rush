@@ -1,5 +1,12 @@
 # Highway Rush changelog
 
+## v52 · Driver accounts · 17 December 2026
+
+- Both public links require an account before driving. Email and supported single sign-on options use the hosted ChatGPT sign-in flow. A returning driver can open a shared challenge, league or room after login.
+- Cloud saves include the garage, wallet, Story missions, route records, driver profile, City Passport, time log and resumable trips. Private multiplayer credentials and device settings remain local.
+- First-time drivers with an existing local save on the main site can import it or start fresh. Check sync status and sign out under Driver profile.
+- The server verifies identity and checks the save revision to prevent stale writes. An interrupted save can retry. Older tabs must refresh when another device has made progress.
+
 ## Rush 2.0 · v46–v51 · 17 December 2026
 
 [Play Highway Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/)

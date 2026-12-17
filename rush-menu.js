@@ -891,7 +891,7 @@ const timeLog=(()=>{
   // A leaderboard link routes through the garage so a new daily cannot start behind the home screen.
   return '<div class="logAsk" id="'+(spot?'spotLogAsk':home?'homeLogAsk':'raceLogAsk')+'" aria-live="polite">'+
    '<b>Nice drive. Save your time?</b>'+context+
-   '<div class="logActions">'+button('timeSave','Save on this device')+button('timeLater','Not now')+'</div>'+
+   '<div class="logActions">'+button('timeSave',typeof rushCloud==='undefined'?'Save on this device':'Save to account')+button('timeLater','Not now')+'</div>'+
    (publicOption?'<button type="button" data-launch="leaderboard">Daily leaderboard '+icon('next')+'</button>':'')+'</div>'
  }
  const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
@@ -978,7 +978,7 @@ const timeLog=(()=>{
    const caption=html(date(e.ts))+' · '+html(e.car)+(gain>0?' · '+(gain/100).toFixed(2)+' s quicker':'');
    return '<div class="lineItem"><span>'+html(e.name)+'<small>'+caption+'</small></span><strong>'+clock(e.cs)+'</strong></div>'
   });
-  return '<section id="driveLog"><b>My driving log</b><span>Saved on this device · '+list.length+' of '+limit+' slots used</span>'+
+  return '<section id="driveLog"><b>My driving log</b><span>'+(typeof rushCloud==='undefined'?'Saved on this device':'Account history')+' · '+list.length+' of '+limit+' slots used</span>'+
    rows.slice(0,3).join('')+
    (rows.length>3?'<details><summary>Earlier drives ('+(rows.length-3)+')</summary>'+rows.slice(3).join('')+'</details>':'')+
    '<div class="logActions">'+button('timeClear','Clear driving log')+'</div></section>'
@@ -1651,7 +1651,7 @@ const rushHighlights=(()=>{
 ;
 /* driver.js */
 'use strict';
-// A driver's XP and appearance stay on this browser. No network or wallet writes.
+// Driver rewards use the selected save store.
 const driverProfile=(()=>{
  const key='driver-v1',level=xp=>Math.min(50,1+Math.floor(xp/100));
  const num=v=>Number.isSafeInteger(v)&&v>=0?v:0;
@@ -1737,7 +1737,7 @@ const driverProfile=(()=>{
     field(d,20,'Garage',select('Garage',studios,d.studio))+
     field(d,30,'Livery',select('Livery',liveries,d.wrap))+
     (d.lv>=15?'<p class="dpCopy">Club Stage 1 uses the Sport map with 4% more acceleration in Story Mode. Stage 2 and competitive setups stay unchanged.</p>':'')+
-    '<p class="dpCopy">Your look applies to all cars on this device. Use a fictional plate with letters, numbers, spaces or dashes. Clear it to restore the factory plate.</p>'+
+    '<p class="dpCopy">Your look applies to all cars. Use a fictional plate with letters, numbers, spaces or dashes. Clear it to restore the factory plate.</p>'+
     btn('driverSave','Save changes',true)
  }
  function form(d){
@@ -1757,7 +1757,7 @@ const driverProfile=(()=>{
    panel='driver';
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
-    '<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>'+
+    (typeof rushCloud!=='undefined'?rushCloud.panel():'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
     (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{
@@ -1982,7 +1982,7 @@ const officeLeague=(()=>{
  async function call(op,member,extra={}){
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8500);
    try{
-     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,invite:member.invite,token:member.token,...extra}),cache:'no-store',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'no-referrer',keepalive:op==='score',signal:ctl.signal});
      const body=await res.json();
      if(!res.ok)throw Object.assign(Error(body.error||'Please try again shortly.'),{status:res.status});
      return body
@@ -2361,7 +2361,7 @@ const festival=(()=>{
     (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
     (typeof cityStories==='undefined'?'':cityStories.shelf())+
     '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
-    'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges stay in this browser.</p>');
+    'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges are saved automatically.</p>');
    if(garage)$('#festCar').addEventListener('change',ev=>{
      const id=ev.target.value;
      if(eligible(cars.find(c=>c.id===id))){carChoice=id;select(e,k,'car')}
@@ -3169,7 +3169,7 @@ const cityPassport=(()=>{
      '<div class="region">Today · resets at midnight IST</div>'+tasks+'<p class="dpCopy">Each goal pays once a day. Get one extra point for every clean finish and 12 for completing all three City Cup stages this week.</p>'+
      '<div class="region">Your cities</div><div class="pass51Cities">'+rows+'</div>'+
      '<div class="region">Plate surround</div><div class="pass51Garage">'+garage+'</div>'+
-     '<p class="dpCopy">New surrounds fit automatically. Each tier saves another 1% on used cars in Story Mode. Stats start with v50. '+(transient?'Storage unavailable. This tab only.':'Saved on this device.')+'</p>'+
+     '<p class="dpCopy">New surrounds fit automatically. Each tier saves another 1% on used cars in Story Mode. Stats start with v50. '+(transient?'Storage unavailable. This tab only.':typeof rushCloud==='undefined'?'Saved on this device.':'Progress syncs with your account.')+'</p>'+
      '<div class="aux">'+btn('cup','City Cup')+btn('market','Used cars')+'</div>'+btn('driver','Driver profile'))
  }
  function action(a){

@@ -1,6 +1,6 @@
 # Highway Rush · Rush 2.0
 
-**v51** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
+**v52** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
 
 [Play now](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Live race](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [City Cup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cup) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league) · [Changelog](CHANGELOG.md)
 
@@ -10,6 +10,12 @@ Every mode uses one detailed 3D style. [Drive the Audi A4 in Salt Lake at night]
 
 [Play on GitHub Pages](https://rajarshichakraborti.github.io/blr-highway-rush/) · [Original promotional artwork](release/a4-photo.jpg)
 
+## Driver accounts
+
+Sign in or sign up through ChatGPT using email or an available SSO provider. Both public links now use the same account and cloud save. In **Driver profile**, check the save status or sign out. A fresh account can import an existing local save on the main game site. Only import your own progress.
+
+Garage purchases, Story progress, driver XP, passport rewards, saved times, best runs and resumable trips follow the driver. Driving preferences and private multiplayer credentials stay on that device. Save conflicts require a reload so an older tab cannot silently overwrite a newer result.
+
 ## What to try in v51
 
 Choose **Quick Drive**. A short camera move introduces your car and route. Tap Skip or hold W to get to the countdown. The clock waits for the throttle.
@@ -18,7 +24,7 @@ Choose **Quick Drive**. A short camera move introduces your car and route. Tap S
 - **Surge** by tapping Nitro or Space twice. The second tap has to land during the cyan strip.
 - **Jump** by taking a clear lime ramp at 54 km/h or faster. A clean landing returns 18% charge.
 - **Find a stop** in the [Food trail](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=bites). The two posts link to their authors on X.
-- [Play seven City Stories](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stories), [check your passport](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=passport) or [browse four daily Story offers](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=market). Your progress is saved in this browser on this host.
+- [Play seven City Stories](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=stories), [check your passport](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=passport) or [browse four daily Story offers](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=market). Your progress is linked to your driver account.
 
 The new stunts are available in casual solo sprints. Daily competitions, missions, multiplayer, bot races, traffic jams and long drives keep their own rules.
 
@@ -63,9 +69,9 @@ bash scripts/check.sh
 
 See the [application setup notes](site/README.md) for development and database setup. The repository has a placeholder project binding. Live player records, hosting credentials and database contents are excluded.
 
-GitHub Pages can serve the static client. Live rooms, league standings and public leaderboards use the existing hosted worker. A push to this repository does not redeploy that worker. Local development needs a worker and database to run those services.
+The official GitHub Pages URL forwards to the hosted game with its query and fragment. Local static copies remain available for development without a production login or cloud saves. Deploy the worker behind the Sites identity boundary, with the DB binding and ordered migrations, to enable protected play. Client-supplied identity headers must never be trusted on a standalone public server.
 
-Driver progress, saved drives and personal records are stored per browser and site address. Moving between the hosted game and GitHub Pages starts a separate local profile. Joining a league shares subsequent City Cup results with that league. Regular multiplayer and league standings are separate.
+Older browser saves cannot be read across origins. The import prompt reads eligible progress from the original hosted game in the same browser. The original local copy remains in place.
 
 ## Credits and earlier versions
 

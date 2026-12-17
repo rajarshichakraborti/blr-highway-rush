@@ -67,7 +67,7 @@ const cityPassport=(()=>{
      '<div class="region">Today · resets at midnight IST</div>'+tasks+'<p class="dpCopy">Each goal pays once a day. Get one extra point for every clean finish and 12 for completing all three City Cup stages this week.</p>'+
      '<div class="region">Your cities</div><div class="pass51Cities">'+rows+'</div>'+
      '<div class="region">Plate surround</div><div class="pass51Garage">'+garage+'</div>'+
-     '<p class="dpCopy">New surrounds fit automatically. Each tier saves another 1% on used cars in Story Mode. Stats start with v50. '+(transient?'Storage unavailable. This tab only.':'Saved on this device.')+'</p>'+
+     '<p class="dpCopy">New surrounds fit automatically. Each tier saves another 1% on used cars in Story Mode. Stats start with v50. '+(transient?'Storage unavailable. This tab only.':typeof rushCloud==='undefined'?'Saved on this device.':'Progress syncs with your account.')+'</p>'+
      '<div class="aux">'+btn('cup','City Cup')+btn('market','Used cars')+'</div>'+btn('driver','Driver profile'))
  }
  function action(a){

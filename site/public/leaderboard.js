@@ -80,7 +80,7 @@ const dailyBoard=(()=>{
    lock(true);status.textContent=op==='post'?'Posting…':op==='remove'?'Removing…':'Loading today’s times…';
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
    try{
-    const r=await fetch(endpoint,{credentials:'omit',referrerPolicy:'strict-origin',cache:'no-store',signal:controller.signal,
+    const r=await fetch(endpoint,{credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'strict-origin',cache:'no-store',signal:controller.signal,
      ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{method:'GET'})});
     const data=await r.json();
     if(!r.ok){

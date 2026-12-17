@@ -41,3 +41,12 @@ export const officeLeagues = sqliteTable('office_leagues', {
   revision: integer('revision').notNull(),
   updated: integer('updated').notNull(),
 });
+
+// Account-bound progress only. The primary key is a game-specific digest.
+// A revision guard prevents a stale tab from replacing a newer save.
+export const playerSaves = sqliteTable('player_saves', {
+  account: text('account').primaryKey(),
+  revision: integer('revision').notNull(),
+  data: text('data').notNull(),
+  updated: integer('updated').notNull(),
+});

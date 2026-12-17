@@ -110,3 +110,17 @@
 #film51 footer{position:absolute;bottom:var(--bar);left:0;height:3px;background:var(--lime);width:100%;transform-origin:left;animation:filmProgress 2.65s linear both}
 @keyframes filmType{from{opacity:0;transform:translateX(-16px)}}
 @keyframes filmProgress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.accountGate52{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;overflow:auto;padding:5vmin;background:linear-gradient(110deg,#070c14ed,#0d1627e0),url(art/blr.webp) center/cover;color:white;text-align:left}
+.accountGate52[hidden],#saveWarning52[hidden]{display:none}
+.accountGate52 section{width:min(440px,90vw);margin:auto}
+.accountGate52 b{font:italic 700 27px Cond}.accountGate52 i{color:var(--lime)}
+.accountGate52 h1{font:700 clamp(33px,9vmin,52px)/1 Cond;margin:20px 0 10px}
+.accountGate52 p{font:400 16px/1.5 Body,Arial,sans-serif;color:#d3dbe7;max-width:38ch}
+.accountGate52 button,.accountGate52 a,.profile52 a{min-height:46px;padding:10px 16px;font:700 18px Cond;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:white}
+.accountGate52 div{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.accountGate52 button{background:#182332;border-radius:7px;border:1px solid #ffffff36}
+.accountGate52 button:first-child{background:var(--lime);color:#07140e}
+.accountGate52 a{color:#c8d4e6;padding-left:0}
+.profile52{display:flex;align-items:center;justify-content:space-between;color:#c9dbeb;font-size:14px}
+.profile52 a{color:var(--lime)}
+#saveWarning52{position:fixed;z-index:1110;top:max(env(safe-area-inset-top),9px);left:50%;transform:translateX(-50%);min-height:44px;background:#38291b;color:#ffdd99;border-radius:8px;padding:8px;font-size:13px}

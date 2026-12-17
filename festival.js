@@ -125,7 +125,7 @@ const festival=(()=>{
     (best?'<div class="festBest">Personal best · '+clock(best)+(complete(e)&&e.legs.length>1?' · Total '+clock(sum(e)):'')+'</div>':'')+
     (typeof cityStories==='undefined'?'':cityStories.shelf())+
     '<p class="festMeta">'+(season?'<b>★ '+stamp(week)+' – '+stamp(week,6)+'</b> · '+(book.ribbons.includes(week)?'Weekly win earned.':e.legs.length>1?'Finish all three legs this week for a weekly win.':'Finish this event to earn a weekly win.')+' ':'')+
-    'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges stay in this browser.</p>');
+    'Each hit adds 3s and each red adds 5s. The featured event rotates on Mondays at 00:00 IST. Badges are saved automatically.</p>');
    if(garage)$('#festCar').addEventListener('change',ev=>{
      const id=ev.target.value;
      if(eligible(cars.find(c=>c.id===id))){carChoice=id;select(e,k,'car')}

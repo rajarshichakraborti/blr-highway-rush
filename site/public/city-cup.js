@@ -125,7 +125,7 @@ const cityCup=(()=>{
     (w!==weekAt()?btn('cupCurrent','This week’s cup'):'')+'</div>'+
     '<p class="cupNote">'+(complete?'Improve any city to lower your total. Your lowest medal sets the cup colour.':'Finish all three for a trophy. Your best time in each city counts. A new cup starts Monday, 00:00 IST.')+' Each hit adds 3s and each red light adds 5s.</p>'+
     (count(rivals)?'<p class="cupNote">Friend targets come from the link. Race at your own pace, even if your friend has left.</p>':'')+
-    archive()+'<p class="cupNote">Bests stay in this browser. Shared links include times and available replays.</p>');
+    archive()+'<p class="cupNote">Your best times are saved automatically. Shared links include times and available replays.</p>');
  }
  function open(link=false){
    if(mode!=='home')return;
@@ -171,7 +171,7 @@ const cityCup=(()=>{
      '<div class="cupActions">'+btn('cupRetry','Retry '+s.route.city)+btn('cupView','All cities')+'</div>'+
      (!full?btn('cupShare',icon('linkIcon')+'Share my run'):'')+
      (typeof officeLeague==='undefined'?'':officeLeague.result())+debrief+
-     '<p class="cupNote">'+(cup.saved?'Your best times stay in this browser.':'Storage unavailable. Keep this tab open to preserve your results.')+' Shared links include times and available replays.</p>'+btn('cupHome','Main menu'),false)
+     '<p class="cupNote">'+(cup.saved?'Your best times are saved automatically.':'Storage unavailable. Keep this tab open to preserve your results.')+' Shared links include times and available replays.</p>'+btn('cupHome','Main menu'),false)
  }
  function challenge(){
    const url=new URL(location.pathname,location.href);
