@@ -190,6 +190,27 @@ function rack(g,dt,input,response){
  const correction=input*g.vx<0?Math.min(1,turn*2.3):0;
  s.reversal+=(correction-s.reversal)*(1-Math.exp(-dt*30))
 }
+// Normal loads as fractions of total weight. A right turn loads the left
+// tyres. Roll takes time to build and crosses neutral on a direction change.
+// Track width is an estimate. Keep both inside tyres on the ground.
+function wheelTransfer(g,dt,lateral,limit){
+ const s=g.chassis,w=s.wheelLoads??={roll:0};
+ const front=clamp(s.front-s.transfer,.34,.76),rear=1-front;
+ const track=g.car.weight>=2000?1.69:1.56;
+ const target=clamp(lateral,-limit,limit)/9.81*s.height/track;
+ w.roll+=(target-w.roll)*(1-Math.exp(-dt*10/s.inertia));
+ const share=clamp(s.front+(g.car.axle==='FWD'?.04:g.car.axle==='RWD'?-.045:0),.42,.65);
+ const f=clamp(w.roll*share,-.46*front,.46*front);
+ const r=clamp(w.roll*(1-share),-.46*rear,.46*rear);
+ w.fl=front*.5+f;w.fr=front*.5-f;
+ w.rl=rear*.5+r;w.rr=rear*.5-r;
+ // The outside tyre gains less grip than its inside partner loses. Bias
+ // towards stability for the assisted driver. The straight-line map stays flat.
+ const loss=g.assist?.075:.143;
+ w.frontGrip=1-loss*((w.fl-w.fr)/front)**2;
+ w.rearGrip=1-loss*((w.rl-w.rr)/rear)**2;
+ return w
+}
 function handleCar(g,dt,profile,ratio,input,throttle){
  const speed=g.v/3.6, i=Math.floor(g.dist), limit=gripLimit(g);
  const push=g.car.axle==='FWD', rear=g.car.axle==='RWD', heavy=g.car.weight>=2000;
@@ -230,8 +251,9 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  // Use a modest fraction of the longitudinal weight shift. At full
  // braking the ellipse already accounts for most of the available grip.
  const shift=chassis?chassis.transfer*(1-.65*brake):0;
- const capF=limit*(1-.63*shift)*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
- const capR=limit*(1+.63*shift)*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
+ const wheels=g.rushRide&&chassis&&!g.roam?wheelTransfer(g,dt,demand+steerRequest,limit):null;
+ const capF=limit*(wheels?.frontGrip??1)*(1-.63*shift)*(1+.076*bite)*(push?.93:rear?1.04:heavy?.93:.99)*Math.sqrt(1-frontUse*frontUse);
+ const capR=limit*(wheels?.rearGrip??1)*(1+.63*shift)*(rear?.93:push?1.14:1.025)*Math.sqrt(1-rearUse*rearUse)*(1-.29*g.transfer-.12*brake);
  // As the rear-drive car comes off power, the loaded front axle briefly
  // tightens the line. This only acts while the driver is turning into a bend.
  const trail=rear&&!drive&&input*demand>0?g.transfer*.22:0;
