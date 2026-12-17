@@ -187,6 +187,17 @@ async function main(){
    await checkLayout(false);
    await key('rawKeyDown','KeyW','w',87);
    await until(()=>evaluate('g.time>0&&g.v>6&&g.dist>.25'),label+' movement',45000);
+   if(width===1360||width===390){
+     await evaluate("framePace.set('on',g)");
+     await until(()=>evaluate("framePace.read(g)?.ms>=5000"),label+' driving frame sample',45000);
+     const sample=await evaluate("({...framePace.read(g),scale:renderScale,driver:document.querySelector('#world').dataset.renderer})");
+     assert.ok(sample.frames>0&&sample.average>0);
+     assert.equal(sample.driver,'webgl2');
+     assert.ok(await evaluate("document.querySelector('#pace53').textContent.includes('avg FPS')"));
+     console.log('PACE53 '+label+' headless SwiftShader '+JSON.stringify(sample));
+     await frame45('DRIVE_53_'+width);
+     await evaluate("framePace.set('off',g)")
+   }
    await key('keyUp','KeyW','w',87);
    await press('#race [data-cmd=pause]',mobile);
    await until(()=>evaluate("mode==='paused'&&panel==='pause'&&modal.open"),label+' pause');

@@ -124,3 +124,10 @@
 .profile52{display:flex;align-items:center;justify-content:space-between;color:#c9dbeb;font-size:14px}
 .profile52 a{color:var(--lime)}
 #saveWarning52{position:fixed;z-index:1110;top:max(env(safe-area-inset-top),9px);left:50%;transform:translateX(-50%);min-height:44px;background:#38291b;color:#ffdd99;border-radius:8px;padding:8px;font-size:13px}
+#pace53{display:block;position:absolute;right:0;top:calc(100% + 5px);font:700 14px/1.1 Cond;font-variant-numeric:tabular-nums;letter-spacing:.025em;padding:4px 7px;background:#070d16cd;color:white;border-radius:4px;pointer-events:none}
+#pace53[data-hit=yes]{color:var(--lime)}
+#pace53[hidden]{display:none}
+#modal .paceReport{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin:10px 0;font-variant-numeric:tabular-nums}
+#modal .paceReport b{font:700 20px Cond;color:var(--lime)}
+#modal .paceReport span{font-size:13px;color:#c0cee0}
+@media(max-height:510px) and (orientation:landscape){#pace53{top:auto;bottom:calc(100% + 3px);font-size:12px}}

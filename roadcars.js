@@ -18,7 +18,7 @@ const roadCars3D=(()=>{
  const sides=[-1,1],tau=Math.PI*2;
  const sat=x=>Math.max(0,Math.min(1,x));
  const colors=new Map();
- function create(T,o,g){
+ function create(T,o,g,distant=false){
    const root=new T.Group(),type=typeOf(o),W=widthOf(o),L=length(o),Z=L/2;
    root.name='Road · '+type;
    const paints={p:[],c:[],i:[]},detail={p:[],c:[],i:[],uv:[]};
@@ -857,7 +857,57 @@ const roadCars3D=(()=>{
        })
      }
    }
-   switch(type){
+   // At 60+ metres, a spoke or a door seal projects to a fraction of one
+   // pixel. Match the close model's silhouette, wheelbase and lamp state,
+   // with no animated wheel buffers, printed text or material atlases.
+   function distantBody(){
+     const taxi=type==='cab',jeep=type==='thar',van=type==='van',bus=type==='bus',school=type==='school',truck=type==='truck',auto=type==='auto';
+     const large=bus||school||truck,suv=jeep||['creta','q3','q5','q7','q7old','compass','cayenne','macan'].includes(type);
+     const slim=Z<1.18,kol=g.route?.city==='Kolkata',del=g.route?.city==='Delhi';
+     const paint=school?0xe7b433:truck?0xcb4e22:bus?(kol?0x245d92:del?0xce3128:blue):
+       auto?0x009b59:jeep?0x33383f:type==='creta'?0xe0e2dd:van?0xa9b2b9:taxi?(kol?0xf9b914:0xeaeae5):finish[type]||0x526a7e;
+     const w=W*(large?.462:auto?.458:.45),r=large?.45:auto?.223:jeep?.37:suv?.344:van||taxi?.293:.314;
+     const top=school?3.07:truck?3.32:bus?3.13:auto?1.79:jeep?1.84:van?1.875:suv?1.647:taxi?1.497:1.437;
+     const belt=large?1.38:jeep?1.165:van?1.063:suv?1.114:taxi?.977:.95;
+     const back=jeep?Z-.246:Z-.035;
+     if(slim){
+       const rider=delivery[type]||0x465063;
+       box(ink,0,.39,0,.34,.67,L*.91);box(rider,0,1.05,.06,.53,.64,.45);
+       box(ink,0,1.51,-.09,.3,.3,.35);
+       if(delivery[type])box(rider,0,.97,.53,.58,.48,.4);
+       lens('red',0,.61,Z-.025,.19,.096);
+       lens('head',0,.73,-Z+.025,.21,.15,-1);
+       return
+     }
+     // Tapered, indexed rings form doors, window band, shoulders and roof.
+     const edge=(width,y,f,b)=>[[-width,y,b],[width,y,b],[width,y,f],[-width,y,f]];
+     function band(a,b,color){
+       for(let j=0;j<4;j++){const k=(j+1)%4;face(color,[a[j],a[k],b[k],b[j]],paints,null,.69,1.09)}
+     }
+     const floor=edge(.94*w,large?.28:.2,-Z+.11,back-.06);
+     const shoulder=edge(w,belt-.11,-Z+.045,back);
+     const ledge=edge(.96*w,belt,-Z+.114,back-.058);
+     const upright=large||auto||jeep||van;
+     const base=edge(w*.94,belt,-Z+(upright?.15:1.21),back-(upright?.12:suv?.38:.69));
+     const roof=edge(w*(upright?.9:.788),top-.105,-Z+(upright?.25:1.94),back-(upright?.18:suv?.64:1.21));
+     const cap=edge(w*(upright?.878:.736),top,roof[3][2]+.08,roof[0][2]-.077);
+     band(floor,shoulder,paint);band(shoulder,ledge,paint);face(paint,ledge);
+     band(base,roof,truck?0x10636a:auto?gold:glass);band(roof,cap,auto?gold:paint);face(auto?gold:paint,cap);
+     if(bus||school){
+       box(kol&&!school?0xe9b942:0xe4e7e6,0,1.2,0,2*w+.012,.235,back+Z);
+       for(let i=0;i<5;i++)box(paint,0,2.11,(i-2)*L*.18,1.87*w,1.39,.11)
+     }
+     if(auto)box(ink,0,1.27,back-.128,.63,.31,.04);
+     if(jeep)box(ink,0,.82,back,.74,.76,.35);
+     for(const side of sides){
+       for(const axle of [-1,1])box(rubber,side*w*.883,r*.894,axle*L*.283,w*.217,r*1.79,r*1.86);
+       const x=side*w*.738,y=large?.826:belt-.231;
+       lens('red',x,y,back+.018,w*.417,large?.24:.142);
+       lens(side<0?'left':'right',x,y+.114,back+.024,w*.31,.072);
+       lens('head',x,y,-Z+.014,w*.39,.156,-1)
+     }
+   }
+   if(distant)distantBody();else switch(type){
      case 'bus':case 'school':coach();break;
      case 'truck':carrier();break;
      case 'auto':rickshaw();break;
@@ -869,7 +919,7 @@ const roadCars3D=(()=>{
    // Shallow paint chips expose primer along a struck corner. Bake this
    // small tail of the same index buffer once, then reveal it on impact.
    const chips=[],cleanCount=paints.i.length,commercial=Z>3,auto=type==='auto',jeep=type==='thar';
-   const exposed=Z>=1.2;
+   const exposed=!distant&&Z>=1.2;
    if(exposed){
      const w=auto?W*.458:commercial?W*.462:W*(o.car ? .47 : .445);
      const aft=Z-(jeep?.245:auto?.036:commercial?.024:.018);
@@ -905,7 +955,7 @@ const roadCars3D=(()=>{
      else geo.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2));
      geo.computeBoundingSphere();
      batch.p=batch.c=batch.i=batch.uv=null;
-     const mat=lit?new T.MeshStandardMaterial({vertexColors:true,metalness:.24,roughness:.325,envMapIntensity:.74}):
+     const mat=lit&&distant?new T.MeshLambertMaterial({vertexColors:true}):lit?new T.MeshStandardMaterial({vertexColors:true,metalness:.24,roughness:.325,envMapIntensity:.74}):
        new T.MeshBasicMaterial({vertexColors:true,map:atlas||null,toneMapped:false});
      if(o.ghost){
        mat.transparent=true;mat.opacity=.47;mat.depthWrite=false;
@@ -913,7 +963,7 @@ const roadCars3D=(()=>{
      }
      const mesh=new T.Mesh(geo,mat);
      mesh.name=lit?'Paint and trim':'Instruments and lighting';
-     mesh.castShadow=lit&&!o.ghost;mesh.receiveShadow=lit;
+     mesh.castShadow=lit&&!distant&&!o.ghost;mesh.receiveShadow=lit&&!distant;
      root.add(mesh)
    }
    for(const m of motion)m.source=m.batch.geo.attributes.position.array.slice(m.begin,m.end);
@@ -990,7 +1040,7 @@ const roadCars3D=(()=>{
          }
        }
      }
-     dent(o.damage);
+     if(!distant)dent(o.damage);
      if(routeText&&atlas&&g.route&&typeof busDestination==='function'){
        const next=busDestination(g.route,o.z);
        if(next!==routeText){

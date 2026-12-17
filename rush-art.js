@@ -2135,7 +2135,22 @@ const cinema=(()=>{
  // relative to foreground buildings, which naturally mask its disc.
  function sky(c,g,w,h,base,angle,day){
   const p=palette(g,day);
-  if(p==='night'||p==='rain'||prefs.rain)return;
+  if(p==='night'||p==='rain'||prefs.rain){
+   // Distant sodium and cool LED light scatter behind the skyline.
+   // Use road heading for parallax and keep their centres below the roofs.
+   if(p==='night'||g.night){
+    c.save();c.globalCompositeOperation='lighter';
+    for(let i=0;i<3;i++){
+     const x=w*(.15+i*.37+angle*.18),y=base+.015*h,r=h*(prefs.rain?.28:.21);
+     const tint=i===1?'#77afff':'#ff9850';
+     const haze=c.createRadialGradient(x,y,0,x,y,r);
+     haze.addColorStop(0,tint+'60');haze.addColorStop(.48,tint+'1d');haze.addColorStop(1,tint+'00');
+     c.fillStyle=haze;c.fillRect(x-r,y-r,2*r,r)
+    }
+    c.restore()
+   }
+   return
+  }
   const x=sunX(g,w,h,angle),r=Math.min(w,h)*(day?.012:.018);
   const y=base-h*(day?.243:.105);
   if(!Number.isFinite(x+y)||r<1)return;
@@ -2146,6 +2161,14 @@ const cinema=(()=>{
   halo.addColorStop(.39,day?'#ffd8a027':'#fa7a2e59');
   halo.addColorStop(1,'#ff965600');
   c.globalCompositeOperation='lighter';c.fillStyle=halo;c.fillRect(x-r*18,y-r*18,r*36,r*36);
+  if(!day){
+   // Low sunlight catches thin layers of haze just before sunset.
+   const glow=c.createRadialGradient(x,y,0,x,y,r*12);
+   glow.addColorStop(0,'#ffc468ba');glow.addColorStop(.4,'#ff995026');glow.addColorStop(1,'#ff854000');
+   c.translate(x,y);c.scale(1,.13);c.translate(-x,-y);
+   c.fillStyle=glow;c.fillRect(x-r*12,y-r*12,r*24,r*24);
+   c.translate(x,y);c.scale(1,1/.13);c.translate(-x,-y)
+  }
   c.fillStyle='#fffee0';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.restore()
  }
  // Aerial perspective is inserted between distant scenery and nearby traffic

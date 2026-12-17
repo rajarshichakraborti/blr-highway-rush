@@ -4,8 +4,11 @@ const world=document.querySelector('#world'),ctx=world.getContext('2d',{alpha:tr
 let W,H,raster,renderScale=1,trafficArt,lamps,glow,shade,roadNoise,signs,scenery,palette;
 function resizeWorld(){
  const mobile=window.matchMedia?.('(pointer: coarse)').matches;
- raster=Math.min(window.devicePixelRatio||1,mobile?1.5:2,1920/innerWidth,Math.sqrt((mobile?1000000:1650000)/innerWidth/innerHeight))*renderScale;
- W=world.width=Math.round(innerWidth*raster);H=world.height=Math.round(innerHeight*raster);
+ const gpu=typeof roadWorld!=='undefined'&&typeof visualStyle!=='undefined'&&visualStyle==='3d'&&!roadWorld.unavailable?.();
+ raster=Math.min(window.devicePixelRatio||1,mobile?1.5:2,1920/innerWidth,Math.sqrt((mobile?1000000:1650000)/innerWidth/innerHeight))*(gpu?1:renderScale);
+ const w=Math.round(innerWidth*raster),h=Math.round(innerHeight*raster);
+ if(shade&&W===w&&H===h&&world.width===w&&world.height===h)return;
+ W=world.width=w;H=world.height=h;
  ctx.imageSmoothingEnabled=true;
  shade=ctx.createRadialGradient(W*.51,H*.44,H*.23,W*.5,H*.43,Math.hypot(W*.57,H*.68));
  shade.addColorStop(0,'rgba(2,5,11,0)');shade.addColorStop(.7,'rgba(2,4,11,.14)');shade.addColorStop(1,'rgba(1,4,10,.65)')

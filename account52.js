@@ -119,7 +119,7 @@ const rushCloud=(()=>{
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=highway-rush-v52-account';
+   const entry=document.createElement('script');entry.src='/game.js?v=highway-rush-v53-motion';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }

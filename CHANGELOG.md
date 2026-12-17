@@ -1,5 +1,12 @@
 # Highway Rush changelog
 
+## v53 · Street lighting and frame rate · 17 December 2026
+
+- All 15 cars share the same filmic lighting. Bodywork picks up changing city reflections, brake glow follows each lamp, and wet road surfaces catch headlight streaks. Shop windows, illuminated entrances and dusk haze add depth.
+- The renderer keeps the cockpit and overlays sharp while adjusting the 3D buffer to target 58.2 FPS. Photo mode restores full resolution. Distant traffic retains its lights and livery. Nearby vehicles, rivals and photo subjects retain full detail.
+- Toggle the average FPS meter under Drive settings, with F3, or with [this link](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fps=1). The drive average divides browser animation intervals by active time. Countdown, pause, photo mode, background time and extra simulation steps do not earn frames.
+- The six-route scene test (`node tests/scene-load53.cjs`) sampled 72 chase views with a fixed A4 and traffic. Mean visible geometry fell from 151,052 to 90,379 triangles and 159 to 122 draw calls, excluding shadow passes. Road tests counted 70 static mesh updates across 1,200 simulated frames. These figures measure workload. Actual frame rate depends on the device and browser.
+
 ## v52 · Driver accounts · 17 December 2026
 
 - Both public links require an account before driving. Email and supported single sign-on options use the hosted ChatGPT sign-in flow. A returning driver can open a shared challenge, league or room after login.

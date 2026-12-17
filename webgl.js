@@ -93,6 +93,19 @@ const roadWorld=(()=>{
        c.fillStyle=night?'#ffeed1':'#fffdf5';
        c.fillRect(x,y,i%2?28:10,night?5:2);c.fillRect(x,258,4,3)
      }
+     // Bake the highlights once into the car's environment map. Tall
+     // streaks sweep along the doors and thin strips trace the roofline.
+     for(let i=0;i<8;i++){
+       const x=49+i*128+random()*18,y=127+random()*81;
+       const tint=night?(i%2?'#ffc071':'#80dcff'):wet?'#bed8ea':day?'#f5fcff':'#ffb365';
+       c.fillStyle=ramp(c,0,y,0,248,[tint+'00',tint+'bc',tint+'40']);
+       c.fillRect(x,y,5,248-y);c.fillRect(x+8,y,1.5,248-y);
+       c.fillStyle=tint;c.fillRect(x-4,y+7,36,3);
+       if(wet||night){
+        c.fillStyle=ramp(c,0,263,0,351,[tint+(wet?'80':'38'),tint+'00']);
+        c.fillRect(x-4,263,12,88)
+       }
+     }
    });
    const t=new T.CanvasTexture(tile);t.colorSpace=T.SRGBColorSpace;
    t.mapping=T.EquirectangularReflectionMapping;return t
@@ -105,10 +118,10 @@ const roadWorld=(()=>{
   const artReady=look==='original'&&!!g.sprite?.naturalWidth;
   active={scene,look,artReady,path:g.path,car:g.car,day,night:g.night,wet:prefs.rain,blocks:g.blocks,t:g.time};
   const night=g.night,wet=prefs.rain;
-  // Filmic highlight response for A4 road mode. Reapply on scene change,
-  // because one WebGLRenderer is reused when switching cars or routes.
-  driver.toneMapping=g.a4Sim?T.ACESFilmicToneMapping:T.NoToneMapping;
-  driver.toneMappingExposure=g.a4Sim?(night?1.08:wet?1.12:day?1.14:1.23):1;
+  // One response curve across the entire garage. Billboards and lamp
+  // faces opt out to preserve legibility and signal colours.
+  driver.toneMapping=T.ACESFilmicToneMapping;
+  driver.toneMappingExposure=night?1.12:wet?1.12:day?1.14:1.23;
   scene.environment=probe(T,g,day);scene.environmentIntensity=night?.86:wet?.93:1.03;
   const horizonColor=night?0x172945:wet?0x8799ad:day?0xc7dce5:0xeeb898;
   const density=night?.0108:wet?.012:day?.0081:.0097;
@@ -236,6 +249,29 @@ const roadWorld=(()=>{
    }));
    board(im,p,w,h)
   }
+  // Hedges share a mesh and material. Submit one group per planting style,
+  // clipping each instance against the current camera before queuing it.
+  const planting=new Map(),pose=new T.Matrix4(),frustum=new T.Frustum(),sphere=new T.Sphere();
+  const mobile=window.matchMedia?.('(pointer: coarse)').matches;
+  const detailDistance=clamp(innerWidth*.049,55,82);
+  let skyState;
+  function hedge(key,o,b){
+   let mesh=planting.get(key);
+   if(!mesh){
+    const original=cityScape.make(T,o,g);
+    mesh=new T.InstancedMesh(original.geometry,original.material,64);
+    mesh.name=key;mesh.frustumCulled=false;mesh.count=0;
+    mesh.castShadow=original.castShadow;mesh.receiveShadow=original.receiveShadow;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
+    planting.set(key,mesh);scene.add(mesh)
+   }
+   pose.makeRotationY(b.yaw);pose.setPosition(b.x,b.y,b.z);
+   sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(pose);
+   if(!frustum.intersectsSphere(sphere))return true;
+   if(mesh.count===mesh.instanceMatrix.count)return false;
+   mesh.setMatrixAt(mesh.count++,pose);return true
+  }
   function props(o,pos,dt,far){
    const m=o.z-g.dist,p=pos(o.z,o.x||0);
    if(o.arch){rushArches.webgl(T,get,g,o,p);return}
@@ -250,8 +286,11 @@ const roadWorld=(()=>{
     if(m<-2&&Math.abs(p.x-g.x)<(u.w||widths[kind]||2)*.56+.8)return;
     if(o.rival&&(o.ghost||(g.multi&&!g.contactMode))&&Math.abs(o.x-g.x)<g.car.width&&Math.abs(m)<4.8)return;
     const kolBus=g.route.city==='Kolkata'&&kind==='bus',traffic=kolBus?roadCars3D:garage.traffic;
-    const key='car/'+traffic.key(u)+(['bus','cab'].includes(kind)?'/'+g.route.city:'')+(u.police?'/police':''),length=traffic.length(u);
-    const model=get(key,()=>traffic.create(T,u,g));
+    // At long range retain the silhouette, livery and operating lights.
+    // Keep every rival and photo subject at full detail.
+    const distant=m>detailDistance&&!g.photo&&!o.streetUser&&!o.rival&&!u.police&&!u.ghost&&kind!=='person'&&traffic===roadCars3D;
+    const key='car/'+traffic.key(u)+(distant?'/horizon':'')+(['bus','cab'].includes(kind)?'/'+g.route.city:'')+(u.police?'/police':''),length=traffic.length(u);
+    const model=get(key,()=>traffic.create(T,u,g,distant));
     const root=model.root;
     const deck=g.rushRide?.ramps?.length?rushJump.support(g,o.z,o.x):0;
     root.position.set(p.x,p.y+.01+deck,p.z);
@@ -290,6 +329,7 @@ const roadWorld=(()=>{
    const base=pos(o.z,o.x||0,o.rise||0,!o.road);
    if(key){
     if(m>far*.74&&/^(tree|hedge|lamp)/.test(key))return;
+    if(key.startsWith('hedge/')&&hedge(key,o,base))return;
     const root=get(key,()=>({root:cityScape.make(T,o,g)})).root;
     root.position.set(base.x,base.y,base.z);root.rotation.y=base.yaw;
     if(key.startsWith('lamp')&&night&&m<65){
@@ -354,8 +394,11 @@ const roadWorld=(()=>{
     litTraffic=0;
     tags.length=0;
     const w=W,h=H,portrait=w<h,aspect=w/h,photo=g.photo?.gl?g.photo:null,cabin=!photo&&prefs.view==='cockpit';
-    if(canvas.width!==w||canvas.height!==h){
-     driver.setSize(w,h,false);skyCanvas.width=w;skyCanvas.height=h
+    const scale=photo?1:renderScale;
+    const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+    if(canvas.width!==rw||canvas.height!==rh)driver.setSize(rw,rh,false);
+    if(skyCanvas.width!==w||skyCanvas.height!==h){
+     skyCanvas.width=w;skyCanvas.height=h;skyState=null
     }
     const speed=clamp(g.v/215,0,1.5),pitch=clamp(g.longG||0,-1,1),yaw=g.yaw||0;
     const lift=g.rushRide?.height||0,rampPitch=g.rushRide?.pitch||0;
@@ -392,6 +435,13 @@ const roadWorld=(()=>{
       skyline=clamp(h*.5*(1-Math.tan(elev)/aperture),.06*h,.8*h);
       pan+=Math.sin(angle)*.85
     }
+    // Hold the sky until its projected motion is visible. Road geometry
+    // and camera effects still follow the driver on every animation frame.
+    const last=skyState;
+    if(!last||photo||last.photo||last.foggy!==foggy||last.ready!==g.sky?.naturalWidth||
+       Math.abs(last.skyline-skyline)>.55||Math.abs(last.pan-pan)*w>1.5||
+       Math.abs(g.dist-last.dist)>2||Math.abs(g.time-last.t)>.18){
+    skyState={skyline,pan,dist:g.dist,t:g.time,foggy,ready:g.sky?.naturalWidth,photo:!!photo};
     const sky=skyCanvas.getContext('2d');
     sky.save();sky.fillStyle=night?'#142139':day?'#a6c2db':'#ffab79';sky.fillRect(0,0,w,h);
     // Continue the horizon down behind gaps in elevated roads during an orbit.
@@ -403,18 +453,28 @@ const roadWorld=(()=>{
      sky.fillStyle=ramp(sky,0,0,0,Math.max(1,skyline),[fog+'4d',fog+'bb',fog]);
      sky.fillRect(0,0,w,skyline+1)
     }
-    sky.restore();
-    const mobile=window.matchMedia?.('(pointer: coarse)').matches;
-    const far=photo?175:foggy?139:reduced?146:mobile?166:quality>1?244:191;
+    sky.restore()
+    }
+    const far=photo?175:Math.min(Math.ceil(1.94/scene.fog.density),foggy?139:reduced?146:mobile?166:quality>1?244:191);
     const aim=clamp(yaw+.012*g.vx+.034*g.steer,-.54,.54),p=pos(g.dist,g.x);
     player.root.visible=!cabin;
     player.root.position.set(g.x,.009+lift,0);player.root.rotation.set(p.slope+rampPitch,-aim,0,'YXZ');
-    player.update(g,dt);
+    player.update(g,dt,camera);
     const left=player.frontLevels?.[0]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,-1):1);
     const right=player.frontLevels?.[1]??(typeof rushFeel!=='undefined'?rushFeel.lamp(g,1):1);
     road.update(g,pos,far,aim,left,right);
     const items=visibleItems(g,g.dist-(photo?115:Math.max(10,back)),g.dist+far,true);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const m of planting.values())m.count=0;
     for(const o of items)props(o,pos,dt,far);
+    for(const m of planting.values()){
+      m.visible=m.count>0;
+      if(m.visible){
+        m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);
+        m.instanceMatrix.needsUpdate=true
+      }
+    }
     if(!cabin){
       if(lift>.05){
         const blur=1+lift*.16;
@@ -511,7 +571,8 @@ const roadWorld=(()=>{
        release();
        init(THREE,g,day,innerWidth>=960?2:1)
      }
-     world.style.background='transparent';canvas.hidden=skyCanvas.hidden=false;
+     if(world.style.background!=='transparent')world.style.background='transparent';
+     if(canvas.hidden||skyCanvas.hidden)canvas.hidden=skyCanvas.hidden=false;
      active.draw(g);
      if(world.dataset.renderer!=='webgl2'){
        world.dataset.renderer='webgl2';world.setAttribute?.('aria-label','Highway racing game · WebGL 2')

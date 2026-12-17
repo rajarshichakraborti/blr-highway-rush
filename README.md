@@ -1,8 +1,10 @@
 # Highway Rush · Rush 2.0
 
-**v52** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
+**v53** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories
 
 [Play now](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Live race](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [City Cup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cup) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league) · [Changelog](CHANGELOG.md)
+
+[Drive with the FPS meter](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fps=1) · In Drive settings, select **Frame rate → Show average FPS** or press F3. Pause after a run to see elapsed driving time, the average and the 95th percentile frame time. For a useful comparison, drive the same route, car, weather and view for at least 60 seconds on the same device. The renderer targets 58.2 FPS and adjusts 3D resolution automatically. Browser callbacks measure cadence and cannot confirm physical display presentation.
 
 **Quick Drive** takes you straight onto the road in the car on the home screen. Pick the city, change cars with the arrows, and adjust handling, traffic and weather before you set off. The clock waits for your first throttle input after the short countdown.
 

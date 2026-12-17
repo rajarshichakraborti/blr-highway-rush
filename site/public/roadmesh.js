@@ -13,6 +13,9 @@ const rushRoad=(()=>{
    return {x:at(x,k,t)-X-dir*m+lane,y:at(y,k,t)-Y-slope*m+(ground?-height:0)+rise,z:-m,
     yaw:-Math.atan(heading[k]-dir),slope:Math.atan(y[k+1]-y[k]-slope),elev:height}
   }
+  // Change of basis between two local samples is an affine shear and
+  // translation. The static road can follow it without rebuilding each box.
+  pos.basis={d,X,Y,dir,slope};
   return {pos,slope,dir}
  }
  function asphalt(T,g){
@@ -43,19 +46,55 @@ const rushRoad=(()=>{
      c.strokeStyle=i%2?'#1e191a11':'#17161809';c.lineWidth=(.015+rnd()*.082)*scale;
      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+k*.68,y+30,x+k,y+60+rnd()*140);c.stroke()
    }
+   // A sealed seam has a dark tar core and a bevel that catches light.
+   // Bake this and the worn paint into the existing colour tile. Keep
+   // joins outside the centre of the tyre path and wrap them over the seam.
+   const wear=generator(8299);
+   for(let j=0;j<n;j++){
+    const x=lane(j)+scale*(j%2?.41:2.82);
+    for(let k=0;k<2;k++){
+     c.lineWidth=Math.max(1,(k?.017:.049)*scale);c.beginPath();
+     c.strokeStyle=k?'#d9d6c22b':'#15182147';
+     for(let i=0;i<=64;i++){
+      const t=i*Math.PI/32;
+      const xx=x+scale*(.061*Math.sin(t)+.013*Math.sin(t*11)+.009*Math.sin(t*17)+.015*k);
+      if(i===0)c.moveTo(xx,0);else c.lineTo(xx,w*i/64)
+     }
+     c.stroke()
+    }
+   }
    for(let j=0;j<=n;j++){
     const edge=j===0||j===n;
     if(!edge&&g.route.theme==='local')continue;
     const x=lane(j);
-    c.fillStyle=edge?'#eee7cd':'#e6e7dc';c.fillRect(x-scale*.069,0,scale*.138,w*(edge?1:.43));
+    const dash=w*(edge?1:.43);
+    c.fillStyle='#191b264d';c.fillRect(x-scale*.076,0,scale*.164,dash+2);
+    c.fillStyle=ramp(c,x-scale*.069,0,x+scale*.069,0,edge?
+      ['#d3c398','#fff4ce','#f3e9d4']:['#cbccc6','#f8f9ee','#e3e9df']);
+    c.fillRect(x-scale*.069,0,scale*.138,dash);
+    for(let k=0;k<120;k++){
+      const side=wear()<.5?-1:1;
+      c.fillStyle=k%3?'#34343a38':'#26282e55';
+      c.fillRect(x+side*.069*scale,wear()*dash,-side*wear()*.045*scale,wear()*11)
+    }
     for(let i=0;i<380;i++){
      c.fillStyle='#28293048';c.fillRect(x+(rnd()-.5)*.15*scale,rnd()*w,3*rnd(),12*rnd())
     }
     if(edge){
       const side=j===0?1:-1;
       const px=x+side*.18*scale;
+      if(wet||g.night){
+        // Each stud has a soft falloff on the surrounding tarmac. Stretch
+        // it down the wheel path on wet nights without another render pass.
+        const falloff=wet?.30:.16,cy=w*.329;
+        c.save();c.translate(px,cy);c.scale(falloff*scale,(wet?.116:.021)*w);
+        const halo=c.createRadialGradient(0,0,0,0,0,1);
+        halo.addColorStop(0,'#ffe8a9df');halo.addColorStop(.28,'#ffbc5457');halo.addColorStop(1,'#f79a2700');
+        c.fillStyle=halo;c.fillRect(-1,-1,2,2);c.restore()
+      }
       c.fillStyle='#151b23';c.fillRect(px-.081*scale,w*.32,.162*scale,.018*w);
-      c.fillStyle='#ffd079';c.fillRect(px-.063*scale,w*.323,.126*scale,.012*w);
+      c.fillStyle='#ffaf47';c.fillRect(px-.067*scale,w*.322,.134*scale,.014*w);
+      c.fillStyle='#fff6ba';c.fillRect(px-.061*scale,w*.327,.122*scale,.005*w);
       const k=j===0?0:w;
       c.fillStyle=ramp(c,k,0,k+(j===0?1:-1)*scale,0,['#121118aa','#19192100']);
       c.fillRect(j===0?0:w-scale,0,scale,w)
@@ -65,25 +104,24 @@ const rushRoad=(()=>{
   }
   paint(null);
   const img=new Image();img.onload=()=>{paint(img);g.repaint=true};img.src='art/asphalt.jpg';
-  // The detailed A4 road uses an independent linear micro-surface, so
-  // the sunlight reads tiny tarmac grains rather than a flat photo decal.
-  // One repeating 256px texture is shared for the full road, keeping mobile
-  // footprint low; the colour texture and lane/road coordinates are unchanged.
+  // The existing 256px micro texture packs slopes and wet roughness.
+  // A normal lookup replaces the three adjacent height samples per pixel.
+  // Keep the green slope shallow in rain so compressed tracks reflect the sky.
   let surface=null;
   if(g.a4Sim||wet){
     const micro=makeTile(256,256,(c,w,h)=>{
       const data=c.createImageData(w,h),rnd=generator(7351);
-      // Height in red and wet roughness in green share the same texture.
-      // Preserve the through-line of water in the compressed wheel paths.
+      // Lower roughness in the two wheel paths of each lane.
       for(let x=0;x<w;x++){
        const along=(x+.5)*2*g.half/w-.49;
        const track=Math.abs(along%3.65-1.825);
        const polished=clamp(1-Math.abs(track-.81)*2.3,0,1);
        for(let y=0;y<h;y++){
-        const i=(y*w+x)*4,grain=rnd(),p=Math.round(76+grain*106+(grain>.93?40:0));
-        const ripple=Math.cos(x*.24+y*Math.PI/32)*12;
-        data.data[i]=p;data.data[i+1]=wet?Math.round(177-79*polished+ripple+40*(grain-.5)):p;
-        data.data[i+2]=p;data.data[i+3]=255
+        const i=(y*w+x)*4,grain=rnd()-.5;
+        const ripple=wet?Math.cos(x*.24+y*Math.PI/32)*14+Math.sin(x*.09+y*Math.PI/128)*11:0;
+        data.data[i]=128+grain*(wet?74:115);
+        data.data[i+1]=wet?181-88*polished+ripple+54*grain:128+103*(rnd()-.5);
+        data.data[i+2]=252;data.data[i+3]=255
        }
       }
       c.putImageData(data,0,0)
@@ -92,9 +130,9 @@ const rushRoad=(()=>{
     surface.anisotropy=2
   }
   return new T.MeshStandardMaterial({map:tex,color:wet?0xaebaca:0xffefdc,
-    roughness:wet?.56:.91,metalness:wet?.16:.015,envMapIntensity:wet?.88:.18,
+    roughness:wet?.54:.86,metalness:wet?.18:.015,envMapIntensity:wet?1.02:.2,
     ...(wet?{roughnessMap:surface}:null),
-    ...(g.a4Sim?{bumpMap:surface,bumpScale:wet?.011:.019}:null)})
+    ...(g.a4Sim?{normalMap:surface,normalScale:new T.Vector2(wet?.093:.14,wet?.042:.13)}:null)})
  }
  // A pair of low beams fits in a single draw. Match the road's exact
  // two-metre grid so an uphill section cannot cut through the light.
@@ -218,6 +256,8 @@ const rushRoad=(()=>{
   const uv=new T.BufferAttribute(new Float32Array((n+1)*4),2).setUsage(T.DynamicDrawUsage),idx=[];
   for(let i=0;i<n;i++){const j=i*2;idx.push(j,j+1,j+2,j+2,j+1,j+3)}
   road.setAttribute('position',xyz);road.setAttribute('uv',uv);road.setIndex(idx);
+  const normal=new T.BufferAttribute(new Float32Array((n+1)*6),3).setUsage(T.DynamicDrawUsage);
+  road.setAttribute('normal',normal);
   const slab=new T.Mesh(road,asphalt(T,g));slab.frustumCulled=false;slab.receiveShadow=true;scene.add(slab);
   // Pack all guardrails, median reflectors, bridge stays, supports and
   // underpasses into two batches. No per-segment scene graph churn.
@@ -229,7 +269,20 @@ const rushRoad=(()=>{
     mesh.count=0;scene.add(mesh);return mesh
   }
   const roadEdge=batch(1900,false),bridge=batch(680,true);
-  const dummy=new T.Object3D(),from=new T.Vector3(),to=new T.Vector3(),axis=new T.Vector3(0,0,1),tint=new T.Color();
+  const staticMeshes=[slab,roadEdge,bridge];
+  for(const m of staticMeshes)m.matrixAutoUpdate=false;
+  let anchor;
+  const swatches=new Map();
+  function coat(color){
+    let c=swatches.get(color);
+    if(!c){
+      c=new T.Color().setHex(color);
+      if(color===0xffe8ab||color===0xffefbf)c.multiplyScalar(g.night?3.6:prefs.rain?1.85:1.18);
+      swatches.set(color,c)
+    }
+    return c
+  }
+  const dummy=new T.Object3D(),from=new T.Vector3(),to=new T.Vector3(),axis=new T.Vector3(0,0,1);
   function beam(batch,a,b,x,h,y,color,X=x,Y=y){
     if(batch.count>=batch.instanceMatrix.count)return;
     from.set(a.x+x,a.y+y,a.z);to.set(b.x+X,b.y+Y,b.z);
@@ -245,20 +298,37 @@ const rushRoad=(()=>{
       dummy.quaternion.setFromUnitVectors(axis,to.multiplyScalar(1/length));
       dummy.scale.set(h[0],h[1],length+.015);dummy.updateMatrix()
     }
-    batch.setMatrixAt(batch.count,dummy.matrix);batch.setColorAt(batch.count++,tint.setHex(color))
+    batch.setMatrixAt(batch.count,dummy.matrix);batch.setColorAt(batch.count++,coat(color))
   }
   function block(batch,a,x,y,z,w,h,depth,color){
     if(batch.count>=batch.instanceMatrix.count)return;
-    dummy.position.set(a.x+x,a.y+y,a.z+z);dummy.rotation.set(0,0,0);
-    dummy.scale.set(w,h,depth);dummy.updateMatrix();batch.setMatrixAt(batch.count,dummy.matrix);
-    batch.setColorAt(batch.count++,tint.setHex(color))
+    dummy.matrix.set(w,0,0,a.x+x,0,h,0,a.y+y,0,0,depth,a.z+z,0,0,0,1);
+    batch.setMatrixAt(batch.count,dummy.matrix);
+    batch.setColorAt(batch.count++,coat(color))
   }
   const illuminate=lowBeams(T,g,scene),pools=standingWater(T,scene),jump=launchDeck(T,g,scene);
   function update(g,pos,far,aim=0,left=1,right=1){
    illuminate?.(g,pos,aim,left,right);pools(g,pos,far);jump?.(g,pos,far);
+   const current=pos.basis,photo=!!g.photo?.gl,cell=Math.floor(g.dist/8)*8;
+   // Reuse one 8 m window. At 100 km/h this is about 17 display frames
+   // per road upload. Dynamic beams, puddles and launch geometry stay live.
+   if(anchor&&current&&cell===anchor.cell&&far===anchor.far&&photo===anchor.photo&&
+      g.path===anchor.path&&g.streetZones===anchor.zones&&g.streetZones?.length===anchor.zoneCount&&
+      g.works===anchor.works&&g.works?.length===anchor.workCount){
+    const {d,dir,slope,X,Y}=current,dz=d-anchor.d;
+    const dx=anchor.X-X+dir*dz,dy=anchor.Y-Y+slope*dz;
+    for(const mesh of staticMeshes){
+      mesh.matrix.set(1,0,dir-anchor.dir,dx,0,1,slope-anchor.slope,dy,0,0,1,dz,0,0,0,1);
+      mesh.matrixWorldNeedsUpdate=true
+    }
+    return
+   }
+   anchor=current?{...current,cell,far,photo,path:g.path,zones:g.streetZones,zoneCount:g.streetZones?.length,
+    works:g.works,workCount:g.works?.length}:null;
+   for(const m of staticMeshes){m.matrix.identity();m.matrixWorldNeedsUpdate=true}
    roadEdge.count=bridge.count=0;
-   const start=Math.floor((g.dist-(g.photo?.gl?116:22))/span)*span,steps=Math.min(n,Math.ceil((g.dist+far-start)/span));
-   const features=g.path.features.filter(f=>f.to>start-12&&f.from<g.dist+far);
+   const start=cell-(photo?116:22),endView=cell+far+8,steps=Math.min(n,Math.ceil((endView-start)/span));
+   const features=g.path.features.filter(f=>f.to>start-12&&f.from<endView);
    let a;
    for(let i=0;i<=steps;i++){
      const z=start+i*span,b=pos(z);
@@ -356,17 +426,22 @@ const rushRoad=(()=>{
      a=b
    }
    for(const stop of g.streetZones||[]){
-    if(stop.kind!=='school'||stop.z<start-2||stop.z>g.dist+far)continue;
+    if(stop.kind!=='school'||stop.z<start-2||stop.z>endView)continue;
     const begin=pos(stop.z-1.8),end=pos(stop.z+1.8);
     for(let x=-R+.79;x<R-.52;x+=.86)
       beam(roadEdge,begin,end,x,[.44,.012],.025,0xe7e5d9);
     block(roadEdge,pos(stop.z-3.5),0,.021,0,2*R-1,.018,.33,0xeee9d8)
    }
-   // Clamp unrendered data to the final valid section before normal calculation.
-   for(let i=steps+1;i<=n;i++){
-     xyz.setXYZ(i*2,a.x-R,a.y,a.z);xyz.setXYZ(i*2+1,a.x+R,a.y,a.z)
+   // Both vertices in a cross section share a normal. Tangents across
+   // the width are horizontal, so a central height difference is exact
+   // for the strip and avoids a full indexed triangle pass over spare rows.
+   for(let i=0;i<=steps;i++){
+     const l=Math.max(0,i-1),r=Math.min(steps,i+1);
+     const slope=(xyz.getY(r*2)-xyz.getY(l*2))/((r-l)*span);
+     const ny=1/Math.sqrt(1+slope*slope),nz=ny*slope;
+     normal.setXYZ(2*i,0,ny,nz);normal.setXYZ(2*i+1,0,ny,nz)
    }
-   road.setDrawRange(0,steps*6);xyz.needsUpdate=true;uv.needsUpdate=true;road.computeVertexNormals();
+   road.setDrawRange(0,steps*6);xyz.needsUpdate=uv.needsUpdate=normal.needsUpdate=true;
    for(const f of features){
     const p=pos(f.mid);
     if(f.kind==='bridge'){
@@ -388,10 +463,14 @@ const rushRoad=(()=>{
     }
    }
    const end=g.route.length;
-   if(end-g.dist<far)for(let j=0;j<2;j++)for(let i=0;i<22;i++)
+   if(end<endView)for(let j=0;j<2;j++)for(let i=0;i<22;i++)
      block(roadEdge,pos(end-j*.52),-R+(i+.5)*R/11,.024,0,R/11,.031,.53,(i+j)%2?0xffffff:0x14171d);
    for(const b of [roadEdge,bridge]){
-     b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true
+     if(!b.count)continue;
+     // A bridge may use only a dozen instances from a much larger pool.
+     for(const attrib of [b.instanceMatrix,b.instanceColor]){
+       attrib.clearUpdateRanges();attrib.addUpdateRange(0,b.count*attrib.itemSize);attrib.needsUpdate=true
+     }
    }
   }
   return {update}

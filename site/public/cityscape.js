@@ -97,7 +97,8 @@ const cityScape=(()=>{
        const x=u.x*co+v.x*si,y=u.y*co+v.y*si,z=u.z*co+v.z*si;
        const lo=[a[0]+x*r1,a[1]+y*r1,a[2]+z*r1],hi=[b[0]+x*r2,b[1]+y*r2,b[2]+z*r2];
        if(k){
-         quad(prev,lo,hi,tip,col,bark?[839+(k%4)*32,274,32,212]:neutral,1-.13*(k%3));
+         const rect=bark===true?[839+(k%4)*32,274,32,212]:bark||neutral;
+         quad(prev,lo,hi,tip,col,rect,1-.13*(k%3));
          if(closed)quad(tip,hi,b,b,col)
        }
        prev=lo;tip=hi
@@ -117,6 +118,103 @@ const cityScape=(()=>{
    return {quad,pole,box,build}
  }
 
+ // Bake sky reflections in adjoining panes, shifting a few pixels at the
+ // glass seams. Keep the existing room art visible through the coloured light.
+ function glazing(c,wall,x,light,style,side){
+   const w=wall.width,h=wall.height,base=h-49;
+   const night=light==='night',gold=light==='dusk',r=random(style*271+18927+(side?319:0));
+   const bays=Math.round(w/16),floor=(base-21)/[10,6,11,8][style];
+   c.save();c.translate(x,0);c.drawImage(wall,0,0);
+   const strip=c.createLinearGradient(0,21,0,base);
+   strip.addColorStop(0,night?'#00122e61':'#0c355542');
+   strip.addColorStop(.4,night?'#548fa828':gold?'#ff955940':'#a4deff36');
+   strip.addColorStop(.78,night?'#02081c18':'#10274633');
+   strip.addColorStop(1,'#0012228f');
+   c.fillStyle=strip;c.fillRect(0,21,w,base-21);
+   const sun=w*(side?.32:.68),y=21+floor*(gold?2.5:1.36);
+   const glow=c.createRadialGradient(sun,y,0,sun,y,w*.48);
+   glow.addColorStop(0,night?'#93dcff5d':gold?'#fff9dcc7':'#edfcff90');
+   glow.addColorStop(.23,night?'#4cabee20':gold?'#ffac676b':'#c8efff51');
+   glow.addColorStop(1,night?'#467acc00':gold?'#ff954100':'#c6eeff00');
+   c.fillStyle=glow;c.fillRect(0,21,w,base-21);
+   for(let k=0;k<bays;k++){
+     const a=Math.round(k*w/bays)+2,dx=Math.round((k+1)*w/bays)-a-1;
+     // A second, offset reflection in the dark lower panes gives the
+     // impression of a street opposite, with narrow lit windows at dusk.
+     const roof=21+Math.floor((base-21)*(.46+r()*.19));
+     c.fillStyle='#05152b32';c.fillRect(a,roof,dx,base-roof);
+     c.fillStyle=night?'#ffe6a6b8':gold?'#ffe9b878':'#c8ecff7c';
+     for(let j=roof+5;j<base-6;j+=9)if(r()<.33)c.fillRect(a+2,j,1+r()*(dx-3),1.5);
+     const line=y+(a-sun)*(side?.41:-.34)+r()*4;
+     if(line>22){
+       c.fillStyle=night?'#9adaff2b':gold?'#fff0c357':'#fffdf452';
+       c.beginPath();c.moveTo(a,line);c.lineTo(a+dx,line+(side?5:-5));
+       c.lineTo(a+dx,line+(side?9:-1));c.lineTo(a,line+4);c.fill()
+     }
+   }
+   // A double-height lobby, with reflected downlights on polished floor
+   // tiles, entrance mats and backlit planters on either side of the doors.
+   const warm=night||gold;
+   const lobby=c.createLinearGradient(0,base,0,h);
+   lobby.addColorStop(0,'#0915269c');lobby.addColorStop(.27,warm?'#fff3b236':'#b8eafd35');
+   lobby.addColorStop(.79,'#0b18277c');lobby.addColorStop(1,'#06101fdf');
+   c.fillStyle=lobby;c.fillRect(0,base,w,49);
+   for(let k=0;k<bays;k+=2){
+     const a=(k+.62)*w/bays;
+     c.fillStyle=warm?'#ffedc6':'#d9f3fd';c.fillRect(a-5,base+6,10,1.65);
+     c.fillStyle=warm?'#ffd78c48':'#b8d8ef30';c.fillRect(a-4,h-9,8,3);
+     if(Math.abs(a-w*.5)<42)continue;
+     c.fillStyle='#172631d1';c.fillRect(a-5,h-13,10,7);
+     c.fillStyle=warm?'#1e3734':'#1c473e';
+     for(let n=-3;n<=3;n++){
+       const top=h-18-7*r();
+       c.beginPath();c.moveTo(a,h-12);c.lineTo(a+1.87*n,top);
+       c.lineTo(a+2.2*n+2,top+4);c.fill()
+     }
+   }
+   c.restore()
+ }
+
+ // The shop artwork occupies only the top of the atlas. A projecting
+ // sign uses otherwise empty texels alongside the AC condenser.
+ function frontage(c,offset,fresh,night,i){
+   const color=['#ff8c42','#4ff6c4','#ff5b4d'][i];
+   c.save();c.translate(offset,0);
+   // Light reflected by the glass and the pavement under each awning.
+   for(const end of [0,1]){
+     const x=end?212:42;
+     const light=c.createRadialGradient(x,134,0,x,134,51);
+     light.addColorStop(0,night?'#fff3baae':'#c9e7f550');
+     light.addColorStop(.5,night?'#ffb8625a':'#c2ddeb13');
+     light.addColorStop(1,'#ff9a4100');
+     c.fillStyle=light;c.fillRect(Math.max(0,x-49),105,Math.min(256,x+49)-Math.max(0,x-49),70);
+     c.fillStyle=night?'#fff6d3':'#cbeafa';c.fillRect(x-21,128,41,1.7);
+     c.fillStyle=night?'#ffc66059':'#a5d9ff39';c.fillRect(x-18,169,38,2);
+   }
+   c.translate(64,fresh+4);
+   c.fillStyle='#16202b';c.fillRect(0,0,70,102);
+   c.fillStyle=color;c.fillRect(3,3,64,96);
+   c.fillStyle=night?'#162335':'#202b36';c.fillRect(6,6,58,90);
+   c.strokeStyle=color;c.lineWidth=5;
+   if(i===0){
+     // Tea glass and steam.
+     c.beginPath();c.moveTo(16,41);c.lineTo(23,77);c.lineTo(47,77);c.lineTo(54,41);c.closePath();c.stroke();
+     c.fillStyle='#ffd59c';c.fillRect(26,52,18,18);
+     for(const x of [28,42]){
+       c.beginPath();c.moveTo(x,33);c.bezierCurveTo(x+12,27,x-11,23,x+1,15);c.stroke()
+     }
+   }else if(i===1){
+     c.fillStyle=color;c.fillRect(27,27,16,48);c.fillRect(11,43,48,16)
+   }else{
+     c.beginPath();c.arc(35,51,21,0,tau);c.stroke();
+     for(let n=0;n<5;n++){
+       const a=tau*n/5;
+       c.beginPath();c.moveTo(35,51);c.lineTo(35+19*Math.cos(a),51+19*Math.sin(a));c.stroke()
+     }
+   }
+   c.fillStyle='#fff7cf';c.fillRect(17,86,36,2);c.restore()
+ }
+
  function tower(T,style,w,light,sign,city){
    // Retain the route's illuminated office suites and campaign artwork.
    // The street-facing returns have their own glazing and reflection.
@@ -124,7 +222,7 @@ const cityScape=(()=>{
    const night=light==='night',name='tower'+style+light+city;
    const m=surface(T,name,()=>{
      const c=canvas(Math.max(front.width+side.width+48,540),front.height+172);
-     c.drawImage(front,22,0);c.drawImage(side,front.width+34,0);
+     glazing(c,front,22,light,style,false);glazing(c,side,front.width+34,light,style,true);
      paintHoarding(c,24,front.height+14,480,140,style%3,night,city);
      return c
    },night);
@@ -199,6 +297,14 @@ const cityScape=(()=>{
      c.fillStyle=night?'#20283a':'#b6a894';c.fillRect(0,0,c.canvas.width,c.canvas.height);
      c.drawImage(art,20,0);
      facades.streetWall(c,offset,night,city,i,levels,shop?art:null);
+     if(shop)frontage(c,offset,fresh,night,i);
+     // The moulded bands on distant rooftop tanks are narrow enough to
+     // use a swatch beside the AC unit instead of two intersecting tubes.
+     c.fillStyle='#eaeaf4';c.fillRect(offset+164,fresh+3,30,30);
+     for(const y of [9,26]){
+       c.fillStyle='#6d7281';c.fillRect(offset+164,fresh+y,30,2);
+       c.fillStyle='#fff';c.fillRect(offset+164,fresh+y-1,30,1)
+     }
      return c
    },night);
    const {box,pole,build}=batch(T,m);
@@ -223,9 +329,8 @@ const cityScape=(()=>{
      }
    }
    function tank(x,y,z,r){
-     pole([x,y,z],[x,y+r*1.75,z],r,r,0x343844,10,true);
-     pole([x,y+r*1.74,z],[x,y+r*1.98,z],r*.63,r*.63,0x1d242c,8,true);
-     for(const k of [.25,1.4])pole([x,y+r*k,z],[x,y+r*(k+.11),z],r*1.05,r*1.05,0x151c22,10)
+     pole([x,y,z],[x,y+r*1.75,z],r,r,0x343844,8,true,[offset+165,fresh+4,28,28]);
+     pole([x,y+r*1.74,z],[x,y+r*1.98,z],r*.63,r*.63,0x1d242c,6,true);
    }
    // Service units stand proud of the wall with their own cast shadows.
    // Put a chajja over the windows and a separate, deeper ground awning.
@@ -234,6 +339,17 @@ const cityScape=(()=>{
      box(wall+sign*.41,bottom-.19,z,.96,.16,d+.25,cream);
      box(wall+sign*.85,bottom-.31,z,.1,.16,d+.27,trim);
      box(wall+sign*.09,.15,z+d*.31,.15,bottom+rise*count-.22,.15,concrete);
+     if(shop){
+       // On end bays only. Suspended clear of the pavement and within
+       // the building setback, outside the drivable verge.
+       box(wall+sign*.52,2.57,z,.99,.12,d*.97,night?0x715742:0x935b38);
+       box(wall+sign*.95,2.53,z,.11,.055,d*.95,night?0xffedb3:cream);
+       if(sign===1||i===0){
+         const post=z+d*.385;
+         box(wall+sign*.7,3.71,post,1.43,.08,.08,concrete);
+         box(wall+sign*.91,2.34,post,.91,1.36,.16,0xffffff,[offset+65,fresh+5,68,100])
+       }
+     }
      if(!shop){
        for(const floor of [1,count-1]){
          gallery(sign,wall,z+(floor===1?-.22:.22)*d,bottom+floor*rise)
@@ -299,7 +415,11 @@ const cityScape=(()=>{
 
  // Build four sprays of individually coloured leaves. The same small atlas
  // supplies palms, crowns, hedges and the grassy tufts at the foot of trees.
+ // Reuse the source bitmap across drives. A new GPU texture is still
+ // created when the WebGL scene is rebuilt or recovers its context.
+ let foliageSheet;
  function foliageAtlas(){
+   if(foliageSheet)return foliageSheet;
    const c=canvas(1024,512),r=random(2871);
    const palettes=[
      ['#112d21','#1b4226','#386338','#48783b','#78a144','#c1ce64'],
@@ -310,7 +430,7 @@ const cityScape=(()=>{
    for(let j=0;j<4;j++){
      c.save();c.translate(j*256+128,126);
      const tufts=[];
-     for(let i=0;i<46;i++){
+     for(let i=0;i<40;i++){
        const angle=i*2.39996,dist=86*Math.sqrt(r());
        tufts.push([Math.cos(angle)*dist,Math.sin(angle)*dist*.93,15+r()*21])
      }
@@ -319,11 +439,11 @@ const cityScape=(()=>{
        const palette=palettes[j>=2&&r()>.57?j%2:j];
        c.fillStyle=palette[1];
        c.beginPath();c.ellipse(x,y,span*.76,span*.69,0,0,tau);c.fill();
-       for(let k=0;k<54;k++){
+       for(let k=0;k<39;k++){
          const th=k*2.4,dist=Math.sqrt(r()),dx=Math.cos(th)*dist,dy=Math.sin(th)*dist;
          const brightness=2.1-dy*1.84-y*.009+r()*1.8;
          c.fillStyle=palette[Math.min(5,Math.max(0,Math.floor(brightness)))];
-         c.beginPath();c.ellipse(x+dx*span,y+dy*span,2.3+r()*5,.86+r()*2.65,th+r()-.5,0,tau);c.fill()
+         c.beginPath();c.ellipse(x+dx*span,y+dy*span,2.55+r()*5.2,1.1+r()*2.75,th+r()-.5,0,tau);c.fill()
        }
      }
      c.restore()
@@ -346,7 +466,7 @@ const cityScape=(()=>{
      c.fillStyle=i%3?'#42382d55':'#fff6ce84';
      c.fillRect(x,y,1+r()*2.5,1+Math.min(485-y,44*r()**3))
    }
-   return c
+   foliageSheet=c;return c
  }
 
  function vegetation(T,i,w,lean,hedge){
@@ -381,7 +501,7 @@ const cityScape=(()=>{
        for(let k=0;k<4;k++)box(0,0,w*(k/3-.5),1.49,.91,.25,0xc9bdac)
      }
      for(let k=0;k<9;k++)crown((r()-.5)*.46,(planted?1.04:.52)+.22*r(),
-       w*(k/9-.45),1.72+r()*.37,.93,i===1?3:i===2?2:-1,.98);
+       w*(k/9-.45),1.83+r()*.37,.93,i===1?3:i===2?2:-1,.98,3);
      return build()
    }
    if(i===2){
@@ -394,7 +514,7 @@ const cityScape=(()=>{
          prev=p
        }
        const [x,y,z]=prev;
-       for(let j=0;j<20;j++){
+       for(let j=0;j<17;j++){
          const a=2.39996*j+scale,rx=Math.cos(a),rz=Math.sin(a);
          const reach=(.3+r()*.09)*w*scale,bend=(.5+r()*.23)*reach;
          const drop=reach*((j%5)*.23-.35),color=[0x718643,0xb2c65b,0xe6e6a4,0xecde87][j%4];
@@ -402,10 +522,10 @@ const cityScape=(()=>{
            const side=reach*.24*s;
            return [x+rx*t*reach-rz*side,y+t*(1-t)*bend*2.1-t*drop-Math.abs(side)*.78,z+rz*t*reach+rx*side]
          };
-         for(let n=0;n<4;n++){
-           const s=n/4,t=(n+1)/4;
+         for(let n=0;n<3;n++){
+           const s=n/3,t=(n+1)/3;
            for(const v of [-1,0])quad(point(s,v),point(t,v),point(t,v+1),point(s,v+1),
-             color,[4+n*204,382+v*121,204,121],1.15)
+             color,[4+n*272,382+v*121,272,121],1.15)
          }
        }
      }
@@ -422,12 +542,12 @@ const cityScape=(()=>{
        const end=[dx+drift,h*(.71+r()*.115)-d*.18,dz];
        const elbow=[dx*(.41+r()*.2)+drift*.52,h*(.47+r()*.088),dz*.48];
        const root=[fork[0]+drift*.11*r(),h*(.29+r()*.15),-radius*.18];
-       pole(root,elbow,radius*.56,radius*.31,bark,5,false,true);
-       pole(elbow,end,radius*.34,radius*.11,bark,5,false,true);
+       pole(root,elbow,radius*.56,radius*.31,bark,4,false,true);
+       pole(elbow,end,radius*.34,radius*.11,bark,4,false,true);
        const tip=[end[0]+Math.sin(a)*w*.08,end[1]+h*.044,end[2]-Math.cos(a)*w*.084];
-       pole(elbow,tip,radius*.24,radius*.084,bark,4);
+       pole(elbow,tip,radius*.24,radius*.084,bark,3);
        const span=w*(.29+r()*.11);
-       crown(...end,span,wide?.58:.82,bloom,.94);
+       crown(...end,span,wide?.58:.82,bloom,.94,4);
        crown(...tip,span*.68,wide?.64:.87,bloom,1.14,3)
      }
      for(let n=0;n<5;n++){

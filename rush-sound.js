@@ -785,7 +785,8 @@ function activeCarLook(){
  return prefs.carLook==='detail'?'detail':prefs.carLook==='legacy'&&usesCarMesh()?'legacy':'original'
 }
 function graphicsSettings(){
- return (typeof chaseMirror!=='undefined'?chaseMirror.settings():'')+
+ return (typeof framePace!=='undefined'?framePace.settings():'')+
+   (typeof chaseMirror!=='undefined'?chaseMirror.settings():'')+
    (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
    (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
     '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
@@ -820,6 +821,7 @@ function settingsSheet(){
  updateReport(inRun?g.reading:garageRead);
 }
 function changePref(name,value){
+ if(name==='pace53'&&typeof framePace!=='undefined'){framePace.set(value,g);if(panel==='settings')settingsSheet();return}
  if(name==='rearGlass'&&typeof chaseMirror!=='undefined'){chaseMirror.set(value);if(panel==='settings')settingsSheet();return}
  if(g?.mission?.special&&['rain','weatherMode','weatherCycle','hour','light','density'].includes(name))return;
  if((name==='rushMotion'||name==='rushPulse')&&typeof rushFeel!=='undefined')return rushFeel.set(name,value);
