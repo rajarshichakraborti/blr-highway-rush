@@ -1257,7 +1257,7 @@ var drawCockpit = (() => {
     const clock=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     label(c,clock,side,2-sideR*.49,sideR*.19,'#ebedef',sideR*.85);
     const gearLetter=g.motorState?.manual?'M':g.boost||prefs.drive===2?'S':'D';
-    label(c,gearLetter+gear,side,2,sideR*.41,ink,sideR);
+    label(c,g.roam?.reverse?'R':gearLetter+gear,side,2,sideR*.41,ink,sideR);
     label(c,g.boost?'BOOST':['COMFORT','AUTO','SPORT'][prefs.drive],side,2+sideR*.48,sideR*.17,g.boost?ink:'#fbb375',sideR*.92);
   }
 
@@ -1718,6 +1718,24 @@ var drawCockpit = (() => {
     gear=g.motorState?.gear??gear;
     const rev=g.motorState?.rev??(low+(.763-low)*(speed/top-up[gear-1])/(up[gear]-up[gear-1])+(boosting?.065:0));
     c.save();c.translate(s.cx,s.cy);c.scale(s.scl,s.scl);
+    // A stepped shift bar responds to the actual powertrain (CVTs have no
+    // shift target). In reverse it becomes a rear parking proximity display.
+    const reverse=g.roam?.reverse,motor=g.motorState;
+    if(reverse||motor?.change&&!motor.cvt){
+      let load=reverse?0:limit((motor.rpm/motor.change-.45)/.55,0,1);
+      if(reverse){
+        const co=Math.cos(g.roam.a),si=Math.sin(g.roam.a);
+        for(const t of g.roam.fleet||[]){
+          const dx=t.x-g.roam.x,dz=t.z-g.roam.z,back=co*dz-si*dx;
+          if(back>0&&Math.abs(dx*co+dz*si)<2.3)load=Math.max(load,limit((14-back)/10,0,1))
+        }
+      }
+      rect(c,-47,-100,94,10,5,'#0a111a','#536171',1);
+      for(let i=0;i<9;i++){
+        const lit=load*9>=i+.5;
+        rect(c,-43+10*i,-98,6,6,2,lit?(i<5?'#5bffab':i<7?'#ffd05c':'#ff4338'):'#24323b')
+      }
+    }
     if(s.porsche){porscheLive(c,s,g,speed,gear,rev,ink);c.restore();return}
     if(g.motorState){
       const heat=g.motorState.heat;
@@ -1732,22 +1750,35 @@ var drawCockpit = (() => {
     const needleColor=s.rapid?'#ff573e':s.city?'#ff7a45':s.octavia?'#f7fcfa':s.accent;
     needle(c,-109,rev,needleColor);
     needle(c,109,speed/s.speedScale,needleColor);
-    label(c,(g.motorState?.manual||s.five?'M':boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
+    label(c,g.roam?.reverse?'R':(g.motorState?.manual||s.five?'M':boosting||prefs.drive===2?'S':manual?'M':'D')+(g.motorState?.cvt?'':gear),-24,-40,13,ink);
     label(c,boosting?'BOOST':['COMFORT','AUTO','DYNAMIC'][prefs.drive],18,-39,9,boosting?ink:'#a8c8dc',38);
     label(c,Math.round(speed),0,-5,35,ink,75);
     c.restore();
   }
   function guidance(c,nav,g) {
+    // The district path and the race course have different origins. Never
+    // display a race checkpoint or a mirrored car from an unrelated street.
+    const district=g.roam,points=district?.path;
     const route=g.route, goal=Math.min(route.stops.length-1,(g.checkpoint||0)+1);
     const metres=Math.max(0, Math.round(route.marks[goal]-(g.dist||0)));
-    const display=!Number.isFinite(metres)?'Next stop':metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m';
+    let remaining=0;
+    if(points)for(let i=1;i<points.length;i++)
+      remaining+=Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z);
+    const display=district?Math.ceil(remaining)+' m':!Number.isFinite(metres)?'Next stop':metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m';
     const accent=g.boost?'#7afaff':'#c1ff29';
     c.save();c.translate(nav.x,nav.y);c.scale(nav.k,nav.k);
     const now=new Date();if(typeof replayHour==='function'&&replayHour()!==null)now.setHours(replayHour(),0,0,0);if(nav.porsche)clockHands(c,now);
     c.save();c.beginPath();c.rect(-139,4,103,110);c.clip();
     c.lineCap=c.lineJoin='round';c.beginPath();c.moveTo(-86,120);
     const p=Math.floor(g.dist||0);
-    for(let i=0;i<=18;i++){
+    if(district){
+      const co=Math.cos(district.a),si=Math.sin(district.a);
+      c.moveTo(-86,75);
+      for(const t of points||[]){
+        const x=t.x-district.x,z=t.z-district.z;
+        c.lineTo(-86+(x*co+z*si)*.53,75+(z*co-x*si)*.53)
+      }
+    }else for(let i=0;i<=18;i++){
       const z=Math.min(p+i*13,(g.path?.x?.length || Infinity)-1);
       const dx=g.path?.x&&g.path.heading?g.path.x[z]-g.path.x[p]-g.path.heading[p]*(z-p):Math.sin(i*.4)*20;
       c.lineTo(-86+limit(dx*.3,-43,43),83-i*5);
@@ -1759,8 +1790,9 @@ var drawCockpit = (() => {
     label(c,display,-20,26,17,accent,83,'left');
     const local=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     label(c,local,126,26,14,'#dfe5eb',55,'right');
-    label(c,route.stops[goal],-20,55,17, '#eff2f8',147,'left');
-    label(c,route.name,-20,96,12,'#bfccdc',141,'left',500);
+    label(c,district?.stops?.[district.goal]?.name||route.stops[goal],-20,55,17, '#eff2f8',147,'left');
+    label(c,district?.reverse?'REVERSING':route.name,-20,96,12,district?.reverse?'#ffbf75':'#bfccdc',141,'left',500);
+    if(g.hazards56&&Math.floor((g.time||0)*2)%2===0)paint(c,'M-10 174L0 155L10 174Z','#ff452c','#ffa14c',2);
     c.restore();
   }
 
@@ -1769,8 +1801,13 @@ var drawCockpit = (() => {
   function mirror(c,s,g){
     const k=Math.min(1.16,Math.max(.45,s.span*.00054));
     c.save();
-    if(s.compact){
+    if(s.standalone){
       c.translate(s.w/2,s.h/2);c.scale(s.w/230,s.h/63)
+    }else if(s.compact){
+      // Position in the scaled cockpit's 1000-high coordinate frame,
+      // even when the backing buffer changes with adaptive resolution.
+      const k=limit(s.span/640,.42,.9);
+      c.translate(.5*s.span,125);c.scale(k,k)
     }else{
       c.translate(.295*s.span,Math.min(182,Math.max(132,91000/s.h)));c.scale(k,k)
     }
@@ -1782,7 +1819,7 @@ var drawCockpit = (() => {
     const pane=rect(c,-116,-32,232,65,8);
     c.clip(pane);
     const d=g.dist||0, m=Math.floor(d),heading=g.path?.heading?.[m]||0;
-    const road=g.path?.x, edges=g.route.lanes*1.825+.25;
+    const road=g.roam?null:g.path?.x, edges=g.route.lanes*1.825+.25;
     c.fillStyle=g.night?'#141c24':'#3b4946';
     for(let i=0;i<23;i++){
       const y=-13-(i*31%11);
@@ -1813,7 +1850,17 @@ var drawCockpit = (() => {
       }
     }
     const behind=[];
-    for(const t of g.traffic||[])if(!t.hidden&&!t.ghost&&!t.opposing&&t.z<d-1&&t.z>d-90)behind.push(t);
+    let traffic=g.traffic||[];
+    if(g.roam){
+      const s=g.roam,co=Math.cos(s.a),si=Math.sin(s.a);
+      traffic=[];
+      for(const t of s.fleet||[]){
+        const dx=t.x-s.x,dz=t.z-s.z,back=co*dz-si*dx,x=co*dx+si*dz;
+        if(back< -1.2||back>90||Math.abs(x)>Math.min(11,5+back*.48))continue;
+        traffic.push({type:t.type,x,z:d-back})
+      }
+    }
+    for(const t of traffic)if(!t.hidden&&!t.ghost&&!t.opposing&&t.z<d-1&&t.z>d-90)behind.push(t);
     for(const peer of [g.rival,...(g.extraRivals||[]),g.police])if(peer&&!peer.hidden&&!peer.finishTime&&peer.z<d-1&&peer.z>d-90)behind.push(peer);
     if(behind.length)behind.sort((a,b)=>a.z-b.z);
     for(const t of behind){
@@ -1857,7 +1904,7 @@ var drawCockpit = (() => {
       if(!t||t.hidden||t.ghost||t.finishTime||t.opposing||t.z<d-7||t.z>d+1.2)return;
       const off=t.x-g.x;if(Math.abs(off)>1.05&&Math.abs(off)<4.85)blocked[+(off>0)]=true
     }
-    for(const t of g.traffic||[])blindSpot(t);
+    for(const t of traffic)blindSpot(t);
     blindSpot(g.rival);for(const t of g.extraRivals||[])blindSpot(t);
     for(const i of [0,1]){
       const side=2*i-1,signal=g.indicator===side;
@@ -1894,7 +1941,7 @@ var drawCockpit = (() => {
     ctx.drawImage(s.wheel,-300,-300,600,600);
     ctx.restore();
   };
-  drawCockpit.rearPane=(ctx,w,h,g)=>mirror(ctx,{compact:true,w,h,span:w},g);
+  drawCockpit.rearPane=(ctx,w,h,g)=>mirror(ctx,{standalone:true,compact:true,w,h,span:w},g);
   return drawCockpit;
 })();
 

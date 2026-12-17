@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v66 · Add live cabin shift lights, rear parking sensors and dashboard guidance tied to the selected street
+
 ## v65 · Remember the last route in each race city and suggest the next driver level on return
 
 ## v64 · Add opt-in guest imports, visible device save status and recovery for full browser storage
