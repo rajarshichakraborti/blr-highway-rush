@@ -90,6 +90,35 @@ function a4Traction(g,requested,dt){
  g.a4TractionLoss=clamp(1-capped/Math.max(.01,target),0,1);
  return capped*3.6
 }
+// Drive both suspension ends from the same strip of road. The second
+// impact follows distance travelled, so braking stretches the axle delay.
+// Keep these offsets in the body pose, out of steering and tyre forces.
+function suspensionTravel(g,dt,body,stiffness){
+ const base=g.chassis.wheelbase;
+ const a=body.axles??={front:0,rear:0,fv:0,rv:0,bump:0,impact:0,air:false};
+ const z=g.dist,air=g.rushRide.airborne;
+ if(air)a.impact=0;
+ if(a.air&&!air){a.fv-=.79;a.rv-=.67}
+ a.air=air;
+ const bump=clamp(g.bump||0,0,1);
+ if(!air&&bump-a.bump>.09&&g.v>2){
+   a.impact=(bump-a.bump)*.69;
+   a.fv-=a.impact;a.next=z+base
+ }
+ a.bump=bump;
+ if(a.impact&&z>=a.next){a.rv-=a.impact;a.impact=0}
+ const rough=air?0:(g.rough?.022:g.onShoulder?.011:0)*clamp(g.v/20,0,1);
+ const front=rough*Math.sin(z*1.34),rear=rough*Math.sin((z-base)*1.34);
+ const spring=145*stiffness/g.chassis.inertia,damping=1.05*Math.sqrt(spring);
+ for(let left=Math.min(dt,.1);left>0;left-=.008){
+   const h=Math.min(.008,left);
+   a.fv+=h*(spring*(front-a.front)-damping*a.fv);
+   a.rv+=h*(spring*(rear-a.rear)-damping*a.rv);
+   a.front+=h*a.fv;a.rear+=h*a.rv
+ }
+ a.pitch=clamp((a.front-a.rear)/base,-.019,.019);
+ a.lift=clamp((a.front+a.rear)*.5,-.046,.046)
+}
 // Damped sprung-body motion in engine time, shared by chase and cockpit.
 // Pitch follows longitudinal load; roll follows actual axle grip, then settles.
 function a4Ride(g,dt){
@@ -101,8 +130,15 @@ function a4Ride(g,dt){
    s[name]+=dt*s[v]
  };
  const stiffness=(g.car?clamp(1+(1700-g.car.weight)/3000,.8,1.25):1)+.17*(g.upgrades?.suspension||0);
+ // Remove the last pose offsets before integrating the slow body springs.
+ if(s.axles){s.pitch-=s.axles.pitch;s.heave-=s.axles.lift}
  step('pitch',clamp((g.longG||0)*.033/stiffness,-.039,.034),83*stiffness,13);
  step('roll',clamp((g.bodyRoll||0)*1.24/stiffness,-.047,.047),74*stiffness,11.5);
+ if(g.rushRide&&g.chassis&&!g.roam){
+   suspensionTravel(g,dt,s,stiffness);
+   s.pitch+=s.axles.pitch;s.heave=s.axles.lift;
+   return
+ }
  const rough=g.rough?Math.min(.015,(g.v/3.6)*.0008)*Math.sin(g.dist*2.8):0;
  const bump=(g.bump||0)*.012*Math.sin(g.dist*5.2);
  s.heave+=(rough+bump-s.heave)*(1-Math.exp(-dt*18));

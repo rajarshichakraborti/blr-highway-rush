@@ -40,3 +40,23 @@ for(const hz of [30,60,120]){
  assert.ok(w.fl<w.fr&&w.fl+w.fr<right.chassis.front);
 }
 console.log('V71 OK - four tyre loads, opposite lock, assist and ranked isolation');
+for(const hz of [30,60,120]){
+ const g=make('a4',{v:36,bump:1});
+ const tick=dt=>{g.dist+=g.v/3.6*dt;a4Ride(g,dt)};
+ run(hz,.1,tick);
+ const s=g.a4Ride,a=s.axles;
+ assert.ok(a.front<-.02&&s.pitch<-.007&&s.heave<-.011);near(a.rear,0);
+ const end=g.dist+g.chassis.wheelbase;
+ g.v=0;run(hz,.6,tick);near(a.rear,0);
+ g.v=36;while(g.dist<end)tick(1/hz);
+ assert.ok(a.rear<-.016&&s.pitch>.004);
+ run(hz,1.6,tick);near(s.heave,0,.0001);near(s.pitch,0,.0001);
+ g.rushRide.airborne=true;tick(1/hz);
+ g.rushRide.airborne=false;run(hz,.1,tick);
+ assert.ok(s.heave<-.02&&s.heave>=-.046);
+ g.rough=true;
+ run(hz,1.5,dt=>{tick(dt);assert.ok(Math.abs(s.heave)<=.046&&Math.abs(s.pitch)<=.019)});
+ g.rough=false;run(hz,1.5,tick);near(s.heave,0,.0001);
+ const event=make('a4',{ranked:true,bump:1});a4Ride(event,.01);assert.equal(event.a4Ride.axles,undefined);
+}
+console.log('V72 OK - distance-gated rear impulse, bounded landing and suspension settling');

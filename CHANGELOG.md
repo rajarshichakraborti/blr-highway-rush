@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v72 · Give potholes a delayed rear-axle impact and landings a spring-damped rebound
+
 ## v71 · Shift weight across four tyres under braking and cornering in solo drives
 
 ## v70 · Add Kolkata ironwork, Delhi lattice screens, Bengaluru balcony gardens and striped market canopies with fewer triangles
