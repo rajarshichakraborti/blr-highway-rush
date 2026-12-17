@@ -3032,3 +3032,8 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 #modal .s97row b{white-space:nowrap;font-size:14px}
 #modal .s97row:hover{background:#243852}
 @media(max-width:910px){#welcome .driverEntry.guest64 span[data-driver-level]{display:none}#welcome .driverEntry.guest64 svg{display:none}#welcome .driverEntry.guest64:after{content:"Sign in";color:#d3ff74;font-size:12px;font-weight:800}#welcome .driverEntry.guest64[data-failed=true]:after{content:"Unsaved";color:#ffb472}}
+.medal98{display:flex;flex-wrap:wrap;gap:5px 14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #293b52}
+.medal98 small{color:#c5d4e2}
+#modal .swatch98{background:#16263e;height:auto;padding:10px;font-size:14px;color:#eef6fc;display:flex;gap:10px;align-items:center;margin:4px 0 12px;border-radius:9px}
+#modal .swatch98 i{width:22px;height:14px;border-radius:5px}
+#modal .swatch98[aria-pressed=true]{color:var(--lime);outline:1px solid}

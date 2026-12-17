@@ -10,7 +10,7 @@ const privateHeaders = {
   'Vary': 'Origin, Cookie',
 };
 const objectKeys = new Set([
-  'careerV1', 'records', 'missionTimes', 'wins', 'driver-v1', 'rush-passport-1', 'rush-events-v1','rush-weekly-v60','crew59v1','district58','recent65','collection96',
+  'careerV1', 'records', 'missionTimes', 'wins', 'driver-v1', 'rush-passport-1', 'rush-events-v1','rush-weekly-v60','crew59v1','district58','recent65','collection96','night98',
 ]);
 const indexKeys = new Set(['car', 'stage', 'route', 'solo-clean-v1']);
 const plain = (value: unknown): value is Record<string, unknown> =>

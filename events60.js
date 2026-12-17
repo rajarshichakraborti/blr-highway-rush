@@ -45,10 +45,23 @@ const events60=(()=>{
    order('diya','Diyas after Dark',2,'outer-del',2,8,'a6',20,236,'lights','night',
     'Deliver lamps along the Outer Ring Road. Cross both lit checkpoints with the lamps intact and wait at every red light.',
     {gates:[gate(2,'Diya drop',34),gate(4,'Lantern drop',34)],clear:true})
+,
+   order('bluehour','Last bus to Silk Board',0,'east',0,11,'bmw',23,214,'lights','blr',
+    'The last bus has just crossed the flyover. Beat three club drivers to Silk Board before the depot shuts.',
+    {night98:true,field:3,density:'light'}),
+   order('trambell','Salt Lake rain line',1,'kol-saltlake',0,5,'a4',22,234,'lights','kolkata-city',
+    'Wet paint and standing water. Pass the marshal on the left, then bring the car home without contact.',
+    {night98:true,clean:true,rain:1,gates:[gate(2,'Marshal',46,-1)]}),
+   order('yamuna','South Delhi blackout',2,'outer-del',2,8,'cayenne',23,252,'lights','delsky',
+    'Watch the signals along the ring road. Cross the timing strip slowly, with no red lights on your record.',
+    {night98:true,clear:true,arrival:40})
  ];
  // Short passenger and dispatcher lines appear on the briefing only.
  // Keep directions readable without expecting the driver to read at speed.
  const voices={
+   bluehour:['ಬೇಗ ಬಾ!','Hurry up!'],
+   trambell:['আস্তে, রাস্তা ভিজে!','Easy, the road is wet!'],
+   yamuna:['लाल बत्ती पर रुकना।','Stop at the red light.'],
    standup:['ಬೇಗ ಬನ್ನಿ!','Hurry, the team is waiting!'],
    pickup:['ನಾನು ಹೊರಗೆ ಕಾಯುತ್ತಿದ್ದೇನೆ.','I’m waiting outside.'],
    silk:['ಮಳೆ ಜೋರು, ಹುಷಾರು!','Heavy rain, take care!'],
@@ -64,7 +77,7 @@ const events60=(()=>{
  const find=id=>runs.find(e=>e.id===id);
  function weekly(w){
    return cities.map((_,i)=>{
-     const pool=runs.filter(e=>e.city===i);
+     const pool=runs.filter(e=>!e.night98&&e.city===i);
      return pool[((w%pool.length)+pool.length)%pool.length]
    })
  }
@@ -175,7 +188,7 @@ const events60=(()=>{
    if(e.clean)goals.push('<li>No collisions</li>');
    if(e.clear)goals.push('<li>No red lights</li>');
    if(e.arrival)goals.push('<li>Finish at '+e.arrival+' km/h or less</li>');
-   const tag=active?(s.wins[w]&(1<<e.city)?'★ Won this week':'★ Weekly race'):'City run';
+   const tag=e.night98?'Midnight Motor Club':active?(s.wins[w]&(1<<e.city)?'★ Won this week':'★ Weekly race'):'City run';
    sheet('This week',
     '<section class="runs60" data-city="'+e.city+'"><div class="wk60"><b>'+stamp(w,0)+' – '+stamp(w,6)+'</b><span>'+count(s.wins[w])+'/3 weekly wins</span></div>'+
     '<div class="picks60" role="group" aria-label="Weekly city races">'+list.map(c=>entry(c,s,w)).join('')+'</div>'+
@@ -197,7 +210,7 @@ const events60=(()=>{
     '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
     '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
     '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
-    (typeof season97!=='undefined'?btn('season97','Four-week championship'):'')+btn('events','Festival calendar')+'</div></section>');
+    (typeof night98!=='undefined'?btn('night98','Midnight Motor Club'):'')+(typeof season97!=='undefined'?btn('season97','Four-week championship'):'')+btn('events','Festival calendar')+'</div></section>');
  }
  function race(e){
    if(!e||mode!=='home')return;
@@ -296,7 +309,7 @@ const events60=(()=>{
     (!saved?'<p>Save failed. Please check your connection and try again.</p>':'')+
     (ok&&saved&&e.id==='q7'&&typeof garage57!=='undefined'?btn('ev60Dealer','Inspect & negotiate',true):'')+
     (ok&&s.wins[w]!==7?btn('ev60Next','Next weekly race',true):'')+
-    btn('ev60Retry','Race again',!ok)+btn('ev60Browse','City runs')+btn('festHome','Main menu')+'</section>',false)
+    (e.night98?btn('night98',ok?'View club colours':'Back to club'):'')+btn('ev60Retry','Race again',!ok)+btn('ev60Browse','City runs')+btn('festHome','Main menu')+'</section>',false)
  }
  // Optional roadside discoveries only in ordinary solo. No simulation or
  // leaderboard advantage, no preparation allocations in competitive modes.

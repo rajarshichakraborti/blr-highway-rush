@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v98 · Race a new three-city night series and earn club colours and eight driver badges
+
 ## v97 · Score four-week championships, isolate account shortcuts and complete guest handoffs
 
 ## v96 · Test 75 setups on 15 car bodies and save a favourite per car for free roam

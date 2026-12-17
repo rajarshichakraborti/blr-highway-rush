@@ -33,7 +33,7 @@ function app(blocked=false){
 }
 const ui=app(),a=ui.w,settings=ui.settings();
 assert.equal(a.weekAt(mon-1),-1);assert.equal(a.weekAt(mon),0);
-assert.equal(a.runs.length,11);
+assert.equal(a.runs.length,14);
 assert.equal(new Set(Array.from({length:10},(_,i)=>a.weekly(i)).flat()).size,11);
 ui.click('events60');assert.match(ui.screen.html,/Street food/);
 assert.equal((ui.screen.html.match(/class="plate60"/g)||[]).length,3);
@@ -70,7 +70,7 @@ for(const e of a.runs){
  ui.click('ev60Browse');assert.deepEqual(ui.settings(),settings)
 }
 assert.equal(a.read().wins[0],7);
-assert.equal(Object.keys(a.read().times).length,11);
+assert.equal(Object.keys(a.read().times).length,14);
 ui.click('ev60-q7');ui.click('ev60Dealer');assert.equal(ui.screen.title,'Q7');
 a.open('escape');ui.click('ev60Crew');assert.equal(ui.screen.title,'east');
 a.open('pujo');ui.click('ev60Go');const g=ui.run;
@@ -92,4 +92,4 @@ for(const name of ['daily','mission','multi','roam','rival','photo','tharRun']){
  const run={[name]:true};a.ambient(run,0);assert.equal(run.food60,undefined)
 }
 const b=app(true);b.w.open('silk');b.click('ev60Go');b.finish({time:100});assert.match(b.screen.html,/Save failed/);
-console.log('PASS 11 city events, three AI rivals, weekly rotation, gate directions, food stamps, Three markers, penalties, retry, Q7 and crew handoffs');
+console.log('PASS 11 rotating and 3 night events, three AI rivals, weekly rotation, gate directions, food stamps, Three markers, penalties, retry, Q7 and crew handoffs');
