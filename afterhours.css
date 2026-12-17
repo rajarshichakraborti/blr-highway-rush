@@ -8,3 +8,18 @@
 .login63:focus-visible{outline:3px solid #8ee6ff;outline-offset:3px}
 #welcome #save64{font-weight:700;color:#c5fa79;white-space:nowrap;font-size:13px;padding-inline:12px;width:auto}
 @media(max-width:910px){#welcome #save64{display:none}}
+.s97{color:#e8f1fa;line-height:1.4}
+.s97 header,.panel98{padding:18px;border-radius:15px;overflow:hidden;background:linear-gradient(100deg,#061326f7,#1427504f),url(art/nightsky.webp) center/cover}
+.s97 header strong{display:block;font:800 46px Cond,sans-serif;letter-spacing:-1px}
+.s97 header b,.s97row b,.weeks97 .now{color:var(--lime,#dbff55)}
+.s97 progress{display:block;margin-top:8px;width:100%;accent-color:var(--lime,#dbff55)}
+.s97 p{font-size:14px;line-height:1.45;color:#c1d0e2}
+.weeks97{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.weeks97 div{padding:9px 4px;border:1px solid #38485a;border-radius:10px;text-align:center}
+.weeks97 .now{border-color:currentColor;background:#b8ff440c}
+.weeks97 b{display:block;font-size:24px}
+#modal .s97row{display:flex;justify-content:space-between;text-align:left;align-items:center;padding:12px 14px;border-radius:10px;background:#19283c;color:white;font-size:16px;width:100%;margin-bottom:6px;gap:10px;line-height:1.28;height:auto;white-space:normal}
+#modal .s97row small{display:block;color:#b7c8dd;font-size:13px}
+#modal .s97row b{white-space:nowrap;font-size:14px}
+#modal .s97row:hover{background:#243852}
+@media(max-width:910px){#welcome .driverEntry.guest64 span[data-driver-level]{display:none}#welcome .driverEntry.guest64 svg{display:none}#welcome .driverEntry.guest64:after{content:"Sign in";color:#d3ff74;font-size:12px;font-weight:800}#welcome .driverEntry.guest64[data-failed=true]:after{content:"Unsaved";color:#ffb472}}

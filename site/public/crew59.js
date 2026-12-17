@@ -34,6 +34,7 @@ const crew59=(()=>{
  function open(road){
    if(mode!=='home')return;
    if(road){
+     if(typeof guest63!=='undefined'&&guest63.prompt('online'))return;
      const idx=routes.findIndex(r=>r.id===road);
      if(idx!==-1){if(prefs.job)clearJob();showRoute(idx)}
      grid.show(true);return

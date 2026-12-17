@@ -57,11 +57,7 @@ const rushCloud=(()=>{
      if(!owned(key)){write(prefix()+key,value);return}
      if(!ready||blocked||value===undefined||JSON.stringify(data[key])===JSON.stringify(value))return;
      data[key]=clone(value);
-     // Bound rolling history before the request reaches the host's size limit.
-     for(const p of ['daily-','cup-v1-']){
-       const days=Object.keys(data).filter(k=>k.startsWith(p)).sort();
-       while(days.length>14)delete data[days.shift()]
-     }
+     prune(data);
      epoch++;remember();status('Saving…');schedule(450)
    }
  };
@@ -108,6 +104,22 @@ const rushCloud=(()=>{
    })();
    return writing
  }
+ function prune(copy){
+   const days=[];
+   for(const p of ['daily-','cup-v1-']){
+     const keys=Object.keys(copy).filter(k=>k.startsWith(p)).sort();
+     while(keys.length>14)delete copy[keys.shift()];
+     days.push(...keys)
+   }
+   const bytes=()=>encodeURIComponent(JSON.stringify(copy)).replace(/%[0-9A-F]{2}/g,'x').length;
+   if(days.length&&bytes()>120000){
+     for(const k of days.sort((a,b)=>a.slice(-10).localeCompare(b.slice(-10)))){
+       const list=Array.isArray(copy[k])?copy[k]:[copy[k]];
+       for(const item of list)if(typeof item?.code==='string')delete item.code;
+       if(bytes()<116000)break
+     }
+   }
+ }
  function legacy(){
    const result={};
    if(revision!==0||read('hr52/imported')||read(prefix()+'skipGuest'))return result;
@@ -118,13 +130,14 @@ const rushCloud=(()=>{
        const v=read(name);if(v!==null)result[key]=v
      }
    }catch{}
+   prune(result);
    return result
  }
  function start(){
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=rush-v96-afterhours';
+   const entry=document.createElement('script');entry.src='/game.js?v=rush-v97-afterhours';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }

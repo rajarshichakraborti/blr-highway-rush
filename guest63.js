@@ -1,9 +1,11 @@
 'use strict';
 const guest63=(()=>{
  const enabled=()=>typeof rushCloud==='undefined'&&typeof location!=='undefined'&&location.hostname?.endsWith('.chatgpt.site');
- const targets={careerOnline:'online',lgWars:'wars',league:'league',online:'online',cloud63:'driver',rank63:'daily',crew63:'crew'};
+ const targets={careerOnline:'online',lgWars:'wars',league:'league',online:'online',cloud63:'driver',rank63:'leaderboard',newRoom:'online',repeatRoom:'online',crew63:'crew'};
  function panelLink(action='cloud63',label='Sign in to save'){
-  return '<a class="login63" target="_top" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
+  const ok=device64.local();
+  return (ok?'':'<p role="alert">Some progress is only in this tab. Keep it open. A new tab can only import data already saved to this browser.</p>')+
+   '<a class="login63" rel="noopener" target="'+(ok?'_top':'_blank')+'" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
  }
  function prompt(action){
   if(!enabled()||!Object.hasOwn(targets,action))return false;
@@ -13,6 +15,9 @@ const guest63=(()=>{
    panelLink(action,'Sign in or sign up')+btn('backMenu','Keep playing as guest'));
   return true
  }
+ if(typeof document!=='undefined')document.addEventListener?.('click',e=>{
+  if(e.target.closest?.('a.login63[target="_top"]'))try{sessionStorage.setItem('rush-return52',String(Date.now()))}catch{}
+ },true);
  return {enabled,prompt,panelLink}
 })();
 // Storage can disappear mid-session on a full or private device. Read the
@@ -28,7 +33,9 @@ const device64=(()=>{
    catch{dirty.set(k,value)}
    if(typeof document!=='undefined'){
     const label=document.getElementById?.('save64');
-    if(label)label.textContent=state()
+    if(label)label.textContent=state();
+    const profile=document.querySelector?.('.driverEntry.guest64');
+    if(profile)profile.dataset.failed=String(dirty.size>0)
    }
  }
  const state=()=>dirty.size?'Unsaved · keep tab open':'Device save · Sign in';

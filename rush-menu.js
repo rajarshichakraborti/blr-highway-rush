@@ -56,7 +56,7 @@ const welcome=(()=>{
      '<div class="heroWeather"><b id="heroClock"></b><span id="cityWeatherStatus" aria-live="polite"></span></div></div>'+
      '<nav aria-label="Game options">'+
        (typeof guest63!=='undefined'&&guest63.enabled()?'<button id="save64" data-cmd="cloud63" aria-label="Sign in and sync your progress">'+device64.state()+'</button>':'')+
-       '<button class="driverEntry" data-cmd="driver" aria-label="Driver profile" title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span>'+(typeof rushCloud!=='undefined'?rushCloud.badge():'')+'</button>'+
+       '<button class="driverEntry'+(typeof guest63!=='undefined'&&guest63.enabled()?' guest64':'')+'" data-cmd="driver" aria-label="Driver profile and sign-in"  title="Driver profile and rewards">'+icon('driverIcon')+'<span data-driver-level>Lv 1</span>'+(typeof rushCloud!=='undefined'?rushCloud.badge():'')+'</button>'+
        '<button data-launch="daily" aria-label="Daily challenge" title="Daily challenge">'+icon('timer')+'<span>Daily challenge</span></button>'+
        '<button data-cmd="help" aria-label="How to play" title="How to play">'+icon('gamepad')+'<span>Controls</span></button>'+
        '<button data-cmd="audio" aria-label="Sound"></button>'+
@@ -4848,7 +4848,7 @@ const garage57=(()=>{
      '<div class="g57pair">'+swatches('stripe','Stripe',accents,s.stripe)+swatches('rims','Alloys',alloys,s.rims)+'</div>'+
      '<label class="g57label" for="plate57">Fictional registration</label><div class="g57row"><input id="plate57" type="text" maxlength="13" autocapitalize="characters" autocomplete="off" placeholder="KA 01 HR 2014" value="'+s.plate+'"><button data-cmd="g57-plate">Apply</button></div>'+
      fine('Leave blank to restore the factory plate. Your plate stays private. Rivals see paint and stripes.')+
-     '<button class="secondary" data-cmd="g57-reset">Restore factory look</button>'+btn('close','Done',true),msg,keep)
+     (typeof collection96!=='undefined'?btn('collection96','Test 75 builds'):'')+'<button class="secondary" data-cmd="g57-reset">Restore factory look</button>'+btn('close','Done',true),msg,keep)
  }
  function build(msg='',keep=''){
    if(mode!=='home')return;
@@ -6092,6 +6092,7 @@ const crew59=(()=>{
  function open(road){
    if(mode!=='home')return;
    if(road){
+     if(typeof guest63!=='undefined'&&guest63.prompt('online'))return;
      const idx=routes.findIndex(r=>r.id===road);
      if(idx!==-1){if(prefs.job)clearJob();showRoute(idx)}
      grid.show(true);return
@@ -6391,7 +6392,7 @@ const events60=(()=>{
     '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
     '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
     '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
-    btn('events','Festival calendar')+'</div></section>');
+    (typeof season97!=='undefined'?btn('season97','Four-week championship'):'')+btn('events','Festival calendar')+'</div></section>');
  }
  function race(e){
    if(!e||mode!=='home')return;
@@ -6634,9 +6635,11 @@ const insights62=(()=>{
 'use strict';
 const guest63=(()=>{
  const enabled=()=>typeof rushCloud==='undefined'&&typeof location!=='undefined'&&location.hostname?.endsWith('.chatgpt.site');
- const targets={careerOnline:'online',lgWars:'wars',league:'league',online:'online',cloud63:'driver',rank63:'daily',crew63:'crew'};
+ const targets={careerOnline:'online',lgWars:'wars',league:'league',online:'online',cloud63:'driver',rank63:'leaderboard',newRoom:'online',repeatRoom:'online',crew63:'crew'};
  function panelLink(action='cloud63',label='Sign in to save'){
-  return '<a class="login63" target="_top" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
+  const ok=device64.local();
+  return (ok?'':'<p role="alert">Some progress is only in this tab. Keep it open. A new tab can only import data already saved to this browser.</p>')+
+   '<a class="login63" rel="noopener" target="'+(ok?'_top':'_blank')+'" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
  }
  function prompt(action){
   if(!enabled()||!Object.hasOwn(targets,action))return false;
@@ -6646,6 +6649,9 @@ const guest63=(()=>{
    panelLink(action,'Sign in or sign up')+btn('backMenu','Keep playing as guest'));
   return true
  }
+ if(typeof document!=='undefined')document.addEventListener?.('click',e=>{
+  if(e.target.closest?.('a.login63[target="_top"]'))try{sessionStorage.setItem('rush-return52',String(Date.now()))}catch{}
+ },true);
  return {enabled,prompt,panelLink}
 })();
 // Storage can disappear mid-session on a full or private device. Read the
@@ -6661,7 +6667,9 @@ const device64=(()=>{
    catch{dirty.set(k,value)}
    if(typeof document!=='undefined'){
     const label=document.getElementById?.('save64');
-    if(label)label.textContent=state()
+    if(label)label.textContent=state();
+    const profile=document.querySelector?.('.driverEntry.guest64');
+    if(profile)profile.dataset.failed=String(dirty.size>0)
    }
  }
  const state=()=>dirty.size?'Unsaved · keep tab open':'Device save · Sign in';
@@ -7034,4 +7042,45 @@ const collection96=(()=>{
    return true
  }
  return {open,finish,read}
+})();
+
+;
+/* season97.js */
+'use strict';
+// Weekly victories and food stamps are already saved. Derive the championship
+// from those records so retries, reconnects and two tabs cannot add points.
+const season97=(()=>{
+ const cities=['Bengaluru','Kolkata','Delhi'];
+ const themes=['Monsoon circuit','Market lights','Dawn patrol','Midnight express'];
+ const pop=m=>((m&1)>0)+((m&2)>0)+((m&4)>0);
+ function standings(w,record){
+  const first=4*Math.floor(w/4);
+  const rows=Array.from({length:4},(_,i)=>{
+   const week=first+i,mask=week>w?0:record.wins[week]&7,food=week>w?0:record.stamps[week]&7;
+   return {week,mask,food,points:10*pop(mask)+2*pop(food)+(mask===7?4:0)}
+  });
+  const score=rows.reduce((n,r)=>n+r.points,0);
+  const badge=score>=140?'Platinum':score>=100?'Gold':score>=60?'Silver':score>=30?'Bronze':'Contender';
+  return {rows,score,badge,first,name:themes[((first/4)%4+4)%4]}
+ }
+ function open(){
+  const week=events60.weekAt(),history=events60.read(),board=standings(week,history);
+  const current=board.rows[week-board.first],old=standings(board.first-1,history);
+  panel='season97';
+  const until=new Date(Date.UTC(2026,11,14)+604800000*(week+1)-86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+  sheet('Four-week championship','<section class="s97"><header><span>'+board.name+' · Week '+(week-board.first+1)+'</span><strong>'+board.score+' / 160</strong><b>'+board.badge+'</b><progress aria-label="Season points" value="'+board.score+'" max="160"></progress></header>'+
+   '<p>Win each weekly race for 10 points. Sweep all three for 4 extra. Each city’s street food stamp is worth 2. The next round opens Monday at midnight IST.</p>'+
+   '<div class="weeks97">'+board.rows.map((r,i)=>'<div class="'+(r===current?'now':'')+'">W'+(i+1)+'<b>'+(r.week>week?'—':r.points)+'</b></div>').join('')+'</div>'+
+   '<h4>Round ends '+until+'</h4>'+events60.weekly(week).map((e,i)=>'<button class="s97row" data-cmd="s97-'+i+'"><span><small>'+cities[i]+(current.food&(1<<i)?' · Food stamp ✓':'')+'</small>'+e.name+'</span><b>'+(current.mask&(1<<i)?'Won ✓':'Race →')+'</b></button>').join('')+
+   '<p>Bronze 30 · Silver 60 · Gold 100 · Platinum 140</p>'+
+   (old.score?'<p>Previous season · '+old.name+' · '+old.score+' pts · '+old.badge+'</p>':'')+
+   btn('events60','All city runs')+btn('backMenu','Main menu')+'</section>')
+ }
+ function action(cmd){
+   if(mode!=='home')return false;
+   if(cmd==='season97'){open();return true}
+   if(panel==='season97'&&/^s97-[0-2]$/.test(cmd)){events60.open(events60.weekly(events60.weekAt())[+cmd.at(-1)].id);return true}
+   return false
+ }
+ return {standings,open,action}
 })();

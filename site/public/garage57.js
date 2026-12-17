@@ -106,7 +106,7 @@ const garage57=(()=>{
      '<div class="g57pair">'+swatches('stripe','Stripe',accents,s.stripe)+swatches('rims','Alloys',alloys,s.rims)+'</div>'+
      '<label class="g57label" for="plate57">Fictional registration</label><div class="g57row"><input id="plate57" type="text" maxlength="13" autocapitalize="characters" autocomplete="off" placeholder="KA 01 HR 2014" value="'+s.plate+'"><button data-cmd="g57-plate">Apply</button></div>'+
      fine('Leave blank to restore the factory plate. Your plate stays private. Rivals see paint and stripes.')+
-     '<button class="secondary" data-cmd="g57-reset">Restore factory look</button>'+btn('close','Done',true),msg,keep)
+     (typeof collection96!=='undefined'?btn('collection96','Test 75 builds'):'')+'<button class="secondary" data-cmd="g57-reset">Restore factory look</button>'+btn('close','Done',true),msg,keep)
  }
  function build(msg='',keep=''){
    if(mode!=='home')return;

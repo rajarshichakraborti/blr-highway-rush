@@ -193,6 +193,7 @@ modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
  if(typeof guest63!=='undefined'&&guest63.prompt(action))return;
+ if(typeof season97!=='undefined'&&season97.action(action))return;
  if(action==='insights62')return insights62.open();
  if(action==='hazards'&&g&&typeof cinema56!=='undefined')return cinema56.hazards(g);
  if(typeof roam58!=='undefined'&&roam58.action(action))return;
@@ -760,6 +761,7 @@ if(typeof commute!=='undefined'){
  else if(launch.get('play')==='campaign')command('district94');
  else if(launch.get('play')==='budget')command('budget95');
  else if(launch.get('play')==='collection')command('collection96');
+ else if(launch.get('play')==='season')command('season97');
  else if(launch.get('play')==='driver'&&typeof driverProfile!=='undefined')driverProfile.open();
  else if(launch.get('play')==='cup'&&typeof cityCup!=='undefined')cityCup.open(true);
  else if(['banter','thar'].includes(launch.get('play'))&&typeof driverTalk!=='undefined')driverTalk.open();

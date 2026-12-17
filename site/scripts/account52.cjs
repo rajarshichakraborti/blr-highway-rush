@@ -80,9 +80,11 @@ async function suite(){
   }
   const old=local({'blrhr1-careerV1':{cash:5500},'blrhr1-officeLeague1':{token:'private'},'blrhr1-prefs':{hour:18},
     'blrhr1-driver-v1':{name:'Raj'},'blrhr1-daily-2026-12-17':{total:78}});
-  const fresh=await boot(reply(row()),old);
-  assert.equal(fresh.scripts().length,0);assert.match(fresh.title(),/old save/);assert.equal(fresh.calls.length,1);
+  const fresh=await boot(reply(row(B)),old);
+  assert.equal(fresh.scripts().length,0);assert.match(fresh.title(),/guest progress/);assert.equal(fresh.calls.length,1);
   fresh.button('Start fresh');
+  const same=await boot(reply(row(B)),old);
+  assert.equal(same.scripts().length,1);assert.equal(same.store.get('careerV1',null),null);
   assert.equal(fresh.scripts().length,1);assert.equal(fresh.store.get('careerV1',null),null);
   assert.equal(old.value('blrhr1-careerV1').cash,5500);
   const imported=await boot(reply(row()),old,[reply({account:A,revision:1})]);

@@ -197,7 +197,7 @@ const events60=(()=>{
     '<p class="meta60">Win all three weekly races for a ribbon. The line-up changes every Monday at midnight IST. You have '+Object.values(s.wins).filter(b=>b===7).length+' ribbons.</p>'+
     '<h4>Street food stamps · '+count(s.stamps[w])+'/3</h4><p class="meta60">In Solo, slow below 30 km/h at the marked food stops. Find one in each city every week.</p>'+
     '<div class="stamps60">'+cities.map((name,i)=>'<span>'+((s.stamps[w]&(1<<i))?'✓ ':'')+name+'</span>').join('')+'</div>'+
-    btn('events','Festival calendar')+'</div></section>');
+    (typeof season97!=='undefined'?btn('season97','Four-week championship'):'')+btn('events','Festival calendar')+'</div></section>');
  }
  function race(e){
    if(!e||mode!=='home')return;

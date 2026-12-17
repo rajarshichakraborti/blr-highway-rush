@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v97 · Score four-week championships, isolate account shortcuts and complete guest handoffs
+
 ## v96 · Test 75 setups on 15 car bodies and save a favourite per car for free roam
 
 ## v95 · Run a ₹15 lakh build across three cities with temporary parts, separate records and a one-time championship bonus

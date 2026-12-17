@@ -382,11 +382,15 @@ const rushRadio = (() => {
     return null;
   }
   const services={sp:'Spotify',yt:'YouTube Music'},shortcuts={};
-  for(const key of Object.keys(services)){
+  let loadedLinks=false;
+  function loadLinks(){
+   if(loadedLinks)return;loadedLinks=true;
+   for(const key of Object.keys(services)){
     try{
-      const link=playlistLink(localStorage.getItem('blr-fm-link-'+key)||'');
+      const link=playlistLink((typeof rushCloud!=='undefined'?rushCloud.storage.get('fmLink-'+key,''):localStorage.getItem('blr-fm-link-'+key))||'');
       if(link?.key===key)shortcuts[key]=link;
     }catch{}
+  }
   }
   function shortcutRows(){
     for(const [key,name] of Object.entries(services)){
@@ -407,14 +411,17 @@ const rushRadio = (() => {
     input.setAttribute('aria-invalid','false');
     shortcuts[link.key]=link;
     let saved=false;
-    try{localStorage.setItem('blr-fm-link-'+link.key,link.url);saved=true}catch{}
+    try{
+     if(typeof rushCloud!=='undefined'){const k='fmLink-'+link.key;rushCloud.storage.set(k,link.url);saved=rushCloud.storage.get(k,'')===link.url}
+     else{localStorage.setItem('blr-fm-link-'+link.key,link.url);saved=true}
+    }catch{}
     input.value='';
     notice.textContent=services[link.key]+(saved?' shortcut saved on this device.':' shortcut available until you close this page.');
     shortcutRows();
   }
   function forgetShortcut(key){
     delete shortcuts[key];
-    try{localStorage.removeItem('blr-fm-link-'+key)}catch{}
+    try{if(typeof rushCloud!=='undefined')rushCloud.storage.set('fmLink-'+key,'');else localStorage.removeItem('blr-fm-link-'+key)}catch{}
     q(view,'.fm-feedback').textContent=services[key]+' shortcut removed.';
     shortcutRows();
   }
@@ -669,6 +676,7 @@ const rushRadio = (() => {
       '<a data-service="yt" target="_blank" rel="noopener noreferrer" aria-label="Open '+name+' on YouTube Music" href="https://music.youtube.com/watch?v='+yt+'">YT Music</a></div>';
   }
   function show(){
+    loadLinks();
     sheet('Highway radio',
       '<section id="fmDeck" aria-label="Music player">'+
       '<div class="fm-tabs" role="group" aria-label="Radio source"><button data-fm="inside" type="button">In game</button><button data-fm="stream" type="button">Spotify &amp; YouTube Music</button></div>'+
