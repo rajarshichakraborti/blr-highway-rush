@@ -140,13 +140,55 @@ const career=(()=>{
    acquire(d,c,cost);save(d);if(!owns(c))return unlock();dismiss();showCar(ci);showRoute(ri);refresh();
    panel='careerBought';sheet('Added to your garage',banner()+'<p>'+c.name+' is yours. Take it into Story Mode.</p>'+btn('jobs','Choose a mission',true)+btn('close','Back to garage'))
  }
+ // Optional Story duels compare penalised mission clocks. Keep the driver's
+ // target fixed at launch, even if a second tab later changes the record.
+ const rivals=[
+   {id:'isha',name:'Isha',home:'Cooke Town',factor:.84,rule:'No contacts',ready:'My coffee hasn’t spilled once.',lost:'How did you keep that steady?',won:'Try a softer turn at the next junction.'},
+   {id:'tuhin',name:'Tuhin',home:'Salt Lake',factor:.78,rule:'No red lights',ready:'I know every signal on the way.',lost:'You read that last light perfectly.',won:'Watch the next signal, not my clock.'},
+   {id:'kabir',name:'Kabir',home:'Munirka',factor:.69,rule:'Beat my time',ready:'I took the last shift. Try my time.',lost:'I’ll shave a second off that.',won:'My last split is still the one to beat.'}
+ ];
+ function record(d,r){
+   const x=d.custom['duel-'+r.id]||{};
+   return {wins:number(x.wins),losses:number(x.losses),last:x.last===true,margin:Math.max(-9999,Math.min(9999,Number(x.margin)||0))}
+ }
+ function opponent(m,d=read()){
+   if(!m?.seconds)return;
+   const r=rivals.find(p=>p.id===d.custom.opponent);
+   if(!r)return;
+   const s=record(d,r);
+   const pace=r.factor-Math.max(-.04,Math.min(.08,.02*(s.wins-s.losses)));
+   return {...r,seconds:Math.ceil(m.seconds*pace)}
+ }
+ function rivalBoard(){
+   const d=read();
+   panel='rivals93';
+   sheet('Story rivals','<p>Choose a time rival for your contracts. Each one remembers your record and adjusts their pace. Beat their time and rule for 600 extra Story credits per win.</p>'+
+    rivals.map(r=>{
+      const s=record(d,r),active=d.custom.opponent===r.id;
+      return '<section class="log91"><b>'+r.name+' · '+r.home+'</b><small>'+s.wins+' wins · '+s.losses+' losses · '+r.rule+'</small>'+
+        '<p>“'+(s.wins+s.losses?s.last?r.lost:r.won:r.ready)+'”</p>'+
+        (s.wins+s.losses?'<small>Last duel · '+(s.last?'Win':'Loss')+' · '+Math.abs(s.margin).toFixed(1)+' s '+(s.margin>0?'ahead':'behind')+'</small>':'')+
+        btn('duel93-'+r.id,(active?'Keep ':'Challenge ')+r.name,active)+'</section>'
+    }).join('')+btn('duel93-off','Drive without a rival')+btn('jobs','Back to Story'))
+ }
+ function settle(g,d,success){
+   const r=g.clock93;if(!r)return '';
+   const s=record(d,r),t=g.time+(g.reds||0)*5+(g.hits||0)*3+(g.arrival?.penalty||0);
+   const fault=!success?'Complete the mission':r.id==='isha'&&g.hits?'Contact recorded':r.id==='tuhin'&&g.reds?'Red light recorded':'';
+   s.margin=Math.round((r.seconds-t)*100)/100;
+   s.last=!fault&&t<r.seconds;
+   if(s.last){s.wins++;d.cash+=600}else s.losses++;
+   d.custom['duel-'+r.id]=s;
+   return '<section class="log91"><b>'+r.name+' · '+(s.last?'You win · +₹600':fault||'Rival wins')+'</b>'+
+    '<small>'+t.toFixed(2)+' s vs '+r.seconds+' s · '+s.wins+' W / '+s.losses+' L</small><p>“'+(s.last?r.lost:r.won)+'”</p></section>'
+ }
  function award(g,m,success){
    if(g.careerPaid)return g.careerReward||'';
    g.careerPaid=true;
    if(!m||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
    const d=read();
-   const status=wear(g,d);
-   if(!success){if(g.dist)save(d);return g.careerReward=status}
+   const status=wear(g,d)+settle(g,d,success);
+   if(!success){if(g.dist||g.clock93)save(d);return g.careerReward=status}
    let pay=0,bonus=0;
    if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}
    else return '';
@@ -233,6 +275,11 @@ const career=(()=>{
      '<p>'+c.name+' is ready for your next Story mission.</p>'+btn('jobs','Choose a mission',true)+btn('careerWorkshop','Open workshop')+btn('market','Back to offers'))
  }
  function action(cmd){
+   if(cmd==='rivals93'&&mode==='home'){rivalBoard();return true}
+   if(cmd.startsWith('duel93-')&&panel==='rivals93'&&mode==='home'){
+     const d=read(),r=rivals.find(p=>p.id===cmd.slice(7));
+     d.custom.opponent=r?.id||'';save(d);showRoute(ri);panel='jobs';openJobs();return true
+   }
    if(cmd.startsWith('fit92-')&&mode==='home'&&panel==='workshop'){fit(cmd.slice(6));return true}
    if(cmd==='compare91'){compare();return true}
    if(cmd==='market'){market();return true}
@@ -268,5 +315,5 @@ const career=(()=>{
    }
    return false
  }
- return {mechanical,book,inspectStock,acquire,report,offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
+ return {opponent,mechanical,book,inspectStock,acquire,report,offers,market,active,setBrowse,read,owns,price,money,payout,upgrades,repairCost,charge,banner,refresh,unlock,award,raceMode,action}
 })();

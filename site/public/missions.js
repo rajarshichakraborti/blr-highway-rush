@@ -173,7 +173,8 @@ const missionKm=(m,r)=>r.km+(m.id==='concert'?.35:0);
 function openJobs(){
  const best=storage.get('missionTimes',{}),cleared=errands.filter(m=>best[m.id]).length;
  const progress=errands.map(m=>'<i class="'+(best[m.id]?'earned':'')+'"></i>').join('');
- sheet('Story Mode',(typeof career==='undefined'?'':career.banner())+cityStories.shelf()+'<p>Start with the Audi A4, Jeep Compass diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p><div class="aux">'+btn('careerGarage','Open Story garage')+btn('market','Used-car market')+'</div>'+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
+ const duel=typeof career!=='undefined'&&career.opponent?.({seconds:1});
+ sheet('Story Mode',(typeof career==='undefined'?'':career.banner()+btn('rivals93',duel?'Rival · '+duel.name+' · '+duel.rule:'Choose a time rival'))+cityStories.shelf()+'<p>Start with the Audi A4, Jeep Compass diesel and Škoda Octavia. Complete contracts to buy more with game credits.</p><div class="aux">'+btn('careerGarage','Open Story garage')+btn('market','Used-car market')+'</div>'+'<div class="progressText"><span>City stamps</span><strong>'+cleared+' / '+errands.length+' earned</strong></div><div class="stampProgress" aria-hidden="true">'+progress+'</div>'+
  errands.map((m,i)=>{
   const r=routes.find(r=>r.id===(m.route||m.id));
   const picture=m.photo||{drop:'departures',pickup:'arrivals',sapa:'mysuru',bsf:'court',cooke:'sky0',sol55:'city'}[m.id];
@@ -364,7 +365,7 @@ function missionHUD(){
  const badge=$('#position');badge.hidden=false;
  badge.classList.toggle('leading',left>15&&(!m.comfort||g.ride?.value>=m.comfort));
  $('#position strong').textContent=left<=0?'Time up':raceTime(left).slice(0,5);
- $('#position span').textContent=m.name;
+ $('#position span').textContent=g.clock93?g.clock93.name+' · '+(g.clock93.seconds-jobClock()).toFixed(1)+' s':m.name;
  $('#position b').textContent=jobGoal(g);
  if(m.limit&&g.route.length-g.dist<255&&!g.curbCue&&g.v>m.limit){
     g.curbCue=true;message('Brake · '+m.limit+' km/h','bonus',1.5)
@@ -397,7 +398,8 @@ function annotateJobRoute(r){
  $('#jobStart').hidden=!m;
  $('#home').classList.toggle('onJob',!!m);
  if(!m)return;
- $('#jobStart').textContent=m.name+' · '+raceTime(m.seconds).slice(0,5)+' · '+m.brief;
+ const duel=typeof career!=='undefined'&&career.opponent?.(m);
+ $('#jobStart').textContent=m.name+' · '+raceTime(m.seconds).slice(0,5)+' · '+m.brief+(duel?' · '+duel.name+' '+duel.seconds+' s · '+duel.rule:'');
  $('#raceoptions .primary').innerHTML=icon('flag')+'Start mission';
  $('#route .routeText strong').textContent=m.venue;
  $('#route .routeText small').textContent=kmLabel(missionKm(m,r))+' · '+raceTime(m.seconds).slice(0,5)+' target'
