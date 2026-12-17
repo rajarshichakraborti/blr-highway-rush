@@ -22,6 +22,7 @@ const welcome=(()=>{
      screen.querySelector('#welcomeTip').hidden=!!d.canResume
    }
    const fill=(action,t)=>{const label=screen.querySelector('[data-launch="'+action+'"] small');if(label)label.textContent=t};
+   if(typeof india100!=='undefined')fill('india100',india100.status());
    fill('roam58',d.name+' · '+d.seen+'/9');fill('garage57',cars[ci].name);
    if(typeof events60!=='undefined'&&d.index<3)fill('events60',events60.weekly(events60.weekAt())[d.index].name)
  }
@@ -82,6 +83,7 @@ const welcome=(()=>{
       '<span class="quickGyroInfo" id="quickGyroInfo" role="status"></span>'+
    '</section>'+
    (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
+       (typeof india100!=='undefined'?'<button id="india100" data-launch="india100"><strong>V100</strong><span>After Hours<small>Seven city tour</small></span></button>':'')+
        '<button data-launch="roam58">'+icon('pin')+'<span>Free roam<small>Choose a stop</small></span></button>'+
        '<button data-launch="garage57">'+icon('dial')+'<span>Workshop<small>Customise car</small></span></button>'+
        '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–12 players</small></span></button>'+
@@ -169,7 +171,7 @@ const welcome=(()=>{
    if(place&&place.index<3){events60.open(events60.weekly(events60.weekAt())[place.index].id);return}
   }
   if(action==='continue61'){command(action);return}
-  if(['cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}
+  if(['india100','cup','events','league','arcade','roam58','garage57','events60','crew59'].includes(action)){command(action);return}
   if(action==='nextCar'||action==='prevCar'){
     showCar(ci+(action==='nextCar'?1:-1));show();return
   }

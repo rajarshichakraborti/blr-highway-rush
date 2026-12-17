@@ -1,14 +1,22 @@
-# Highway Rush · Rush 2.0
+# Highway Rush · India After Hours
 
-**v99** · Bengaluru, Kolkata and Delhi · 27 routes · 15 cars · 15 missions + 7 City Stories + 11 city runs
+**v100** · 7 Free Roam cities · 27 race routes in 3 cities · 15 car models · 75 setups · 160 district contracts
+
+[India After Hours](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=afterhours) · [Midnight Motor Club](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=club) · [District campaign](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=campaign) · [Test garage](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=collection) · [Changelog](CHANGELOG.md)
+
+Select **After Hours** below the driving controls and pick a city. Follow the blue arrows and park at the marked stop. Open Pause and choose **India After Hours** for the next city. Seven stops earn a tour. New destinations arrive on Monday at midnight IST. The tour uses your driving settings. Choose Midnight Motor Club for three dedicated night races.
+
+**Test garage** offers five setups for each of the 15 car models. Test them in unranked laps or Free Roam. The clock rivals in Story adapt to your times. They race against your finish time and do not occupy a lane. Spend up to ₹15 lakh in game value on one car and parts in the [budget challenge](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=budget).
+
+**Competition** includes four-week solo championships, crew knockouts, spectating and [City Wars](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=wars). Times come from each browser and have server plausibility checks. The private league supports 16 members. Each simultaneous live room supports up to 12 drivers. Share cards and ghost links are optional. [Road report](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=insights) shows aggregate activity.
 
 [Play now](https://ring-rush-india.raj-chakraborti.chatgpt.site/) · [Gate Rush](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=arcade) · [Live race](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=online) · [City Cup](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=cup) · [Office League](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=league) · [Changelog](CHANGELOG.md)
 
 [Free roam](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=roam) · [Workshop](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=workshop) · [My crew](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=crew) · [This week](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly)
 
-**Free roam** opens three fictional districts inspired by Cooke Town, Salt Lake and South Delhi. Use W to drive, A and D to steer and S to brake. Tap a numbered pin before departure or press Tab while driving to change your destination. Follow the blue chevrons and park inside the green ring. Use Resume on the home screen to return to a saved neighbourhood. Slow below 7 km/h and tap R on screen or press U to engage reverse. Use the accelerator to back up. Stop inside a marked bay to check in. The workshop and pump repair damage. Use Pause to turn around or save and exit.
+**Free roam** opens 14 fictional districts inspired by Bengaluru, Kolkata, Delhi, Mumbai, Hyderabad, Chennai and Pune. Use W to drive, A and D to steer and S to brake. Tap a numbered pin before departure or press Tab while driving to change your destination. Follow the blue chevrons and park inside the green ring. Use Resume on the home screen to return to a saved neighbourhood. Slow below 7 km/h and tap R on screen or press U to engage reverse. Use the accelerator to back up. Stop inside a marked bay to check in. The workshop and pump repair damage. Use Pause to turn around or save and exit.
 
-**Workshop** changes your car's look. Story adds tuning, work orders and used-car negotiations for in-game credits. **My crew** supports live rooms for 2–8 drivers, individual records and voluntary ghost sharing. **This week** features three of eleven playable runs, including [Pujo Night Out](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=pujo) and [Friday Office Escape](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=escape).
+**Workshop** changes your car's look. Story adds tuning, work orders and used-car negotiations for in-game credits. **My crew** supports live rooms for 2–12 drivers, individual records and voluntary ghost sharing. **This week** features three of eleven playable runs, including [Pujo Night Out](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=pujo) and [Friday Office Escape](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=weekly&race=escape).
 
 [Drive with the FPS meter](https://ring-rush-india.raj-chakraborti.chatgpt.site/?fps=1) · In Drive settings, select **Frame rate → Show average FPS** or press F3. Pause after a run to see elapsed driving time, the average and the 95th percentile frame time. For a useful comparison, drive the same route, car, weather and view for at least 60 seconds on the same device. The renderer targets 58.2 FPS and adjusts 3D resolution automatically. Browser callbacks measure cadence and cannot confirm physical display presentation.
 
@@ -20,7 +28,7 @@ Every mode uses one detailed 3D style. [Drive the Audi A4 in Salt Lake at night]
 
 ## Driver accounts
 
-Sign in or sign up through ChatGPT using email or an available SSO provider. Both public links now use the same account and cloud save. Tap your level to open **Driver profile** and check the save status or sign out. A green dot on mobile means saved, blue means saving and amber means the save needs attention. A fresh account can import an existing local save on the main game site. Only import your own progress.
+Play solo immediately with autosave in this browser. Tap the profile to sign in through ChatGPT with email or an available SSO provider. Cloud sync, live rooms, league play and public rankings require an account. An empty account can import this browser’s guest progress once with consent. Existing accounts always use their own save.
 
 Garage purchases, Story progress, driver XP, passport rewards, saved times, best runs and resumable trips follow the driver. Driving preferences and private multiplayer credentials stay on that device. Save conflicts require a reload so an older tab cannot silently overwrite a newer result.
 

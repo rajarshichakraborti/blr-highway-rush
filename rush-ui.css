@@ -3051,3 +3051,39 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 #modal .swatch98{background:#16263e;height:auto;padding:10px;font-size:14px;color:#eef6fc;display:flex;gap:10px;align-items:center;margin:4px 0 12px;border-radius:9px}
 #modal .swatch98 i{width:22px;height:14px;border-radius:5px}
 #modal .swatch98[aria-pressed=true]{color:var(--lime);outline:1px solid}
+/* A compact itinerary card keeps the driving controls above the fold. */
+#welcome .streets60{grid-template-columns:1.21fr repeat(4,minmax(0,1fr))}
+#welcome .streets60 #india100{border:1px solid #b699ff;background:linear-gradient(115deg,#3b2052ee,#0b2035ad),url(art/nightsky.webp) center/cover}
+#welcome #india100 strong{flex:none;font:italic 800 21px Race,Impact,sans-serif;letter-spacing:0;color:#deff57;transform:skew(-6deg)}
+#welcome .streets60 #india100:hover{border-color:#deff57;filter:brightness(1.23)}
+@media(max-width:960px){
+ #welcome .streets60{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #welcome #india100{grid-column:1/-1;min-height:44px;justify-content:center}
+ #welcome #india100 span{display:flex;align-items:center;gap:12px}
+ #welcome #india100 span small{display:block;margin:0}
+}
+@media(max-height:490px) and (min-width:690px){
+ #welcome .streets60{grid-template-columns:1.19fr repeat(4,minmax(0,1fr))}
+ #welcome #india100{grid-column:auto}
+ #welcome #india100 span small,#welcome #india100 strong{display:none}
+}
+.hub100{padding-bottom:6px}
+.hub100 header{padding:16px;border-radius:14px;background:linear-gradient(75deg,#060d20fa,#1a184ba1),url(art/night.webp) center 60%/cover}
+.hub100 .id100{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;color:#d8ecff;font-size:13px}
+.hub100 .id100 b{font:italic 22px Race,Impact,sans-serif;color:#d6ff57}
+.hub100 h4{color:#fff;text-transform:uppercase;font:italic 700 clamp(30px,7vw,44px)/1 Race,Impact,sans-serif;margin:18px 0 11px}
+.legs100{display:flex;gap:4px}
+.legs100 i{flex:1;text-align:center;font:700 15px Cond,sans-serif;color:#c2d5e9;border-top:4px solid #9ba4bc66;padding-top:6px}
+.legs100 i.won{color:#dcff4e;border-color:currentColor}
+.hub100 p{line-height:1.45;font-size:14px;color:#ceddef;margin:12px 0}
+.hub100 header p{margin-bottom:0;font-size:13px}
+.hub100 h5{font:700 20px Cond,sans-serif;text-transform:uppercase;color:#dbe9fc;margin:22px 0 10px}
+.features100{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:16px}
+#modal .features100 button,#modal .tour100 button{font:700 16px/1.22 Body,Arial,sans-serif;text-align:left;border-radius:10px;padding:12px 10px;background:#152538;color:#f5f9ff;width:100%;min-width:0;white-space:normal;height:auto;display:block;box-shadow:none;border:1px solid #2c4055}
+#modal .features100 button:first-child{background:linear-gradient(120deg,#4a2869,#2d2545);border-color:#886da3}
+#modal .features100 small,#modal .tour100 small{display:block;font-size:13px;color:#b7cce5;margin-top:4px;font-weight:400}
+#modal .tour100 button{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:5px 0;align-items:center;padding:10px 14px}
+#modal .tour100 small{grid-column:1}
+.tour100 em{grid-column:2;grid-row:1/3;color:#d6ff55;font-style:normal;font-weight:800}
+#modal .hub100 button:hover{border-color:#d6ff55}
+#modal .hub100 .primary{height:auto;min-height:46px;line-height:1.2;white-space:normal}

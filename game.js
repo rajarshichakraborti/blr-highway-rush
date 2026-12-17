@@ -179,6 +179,7 @@ function openPage(p){
 }
 function dismiss(){if(typeof rushHighlights!=='undefined')rushHighlights.stop();if(panel==='engine')engineRoom.stop();if(modal.open)modal.close();panel='';if(typeof welcome!=='undefined')welcome.syncOptions()}
 function back(){
+ if(['india100','season97','night98'].includes(panel)){dismiss();welcome.show(true);return}
  if(panel==='passport'){driverProfile.open();return}
  if(panel==='marketReview'){career.market();return}
  if(panel==='market'){openPage('jobs');return}
@@ -194,6 +195,7 @@ modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
  if(typeof guest63!=='undefined'&&guest63.prompt(action))return;
+ if(typeof india100!=='undefined'&&india100.action(action))return;
  if(typeof night98!=='undefined'&&night98.action(action))return;
  if(typeof season97!=='undefined'&&season97.action(action))return;
  if(action==='insights62')return insights62.open();
@@ -457,10 +459,6 @@ function start(saved=null,tharRun=false){
  g={route,car,stats,index:ri,path:course(route),dist:0,v:0,x:route.lanes===2?-1.825:0,vx:0,time:0,peak:0,hits:0,passes:0,traffic:[],awaitThrottle:true,boost:false,charge:1,empty:false,brake:false,flash:0,inv:0,steer:0,step:0,wait:2.4,wall:false,friction:0,night:isNight(route),sky:art(skyName(route)),sprite:art((car.sprite||car.id)+'-r'),message:0,checkpoint:0};
  if(saved){for(const key of ['dist','x','time','hits','passes','peak','charge'])g[key]=saved[key];g.checkpoint=lastPassed(route.marks,g.dist)}
  g.lastSave=g.dist;
- if(!saved&&!tharRun&&!prefs.job&&!prefs.longDrive&&!prefs.section&&!route.mission&&
-    !g.daily&&routes.some(r=>r.id===route.id&&r.city===route.city)&&['Bengaluru','Delhi','Kolkata'].includes(route.city)){
-   storage.set('recent65',{...storage.get('recent65',{}),[route.city]:route.id})
- }
  g.quickStart=!!quick&&!saved&&!tharRun;
  if(g.quickStart)g.wait=.72;
  if(typeof collisionDamage!=='undefined')collisionDamage.setup(g,saved);
@@ -491,6 +489,10 @@ function start(saved=null,tharRun=false){
  g.physicsCarry=0;
  if(typeof garage57!=='undefined')garage57.setup(g);
  if(!g.roam){
+ if(!saved&&!tharRun&&!prefs.job&&!prefs.longDrive&&!prefs.section&&!route.mission&&
+    !g.roam&&!g.multi&&!g.daily&&!g.practice96&&routes.some(r=>r.id===route.id&&r.city===route.city)&&['Bengaluru','Delhi','Kolkata'].includes(route.city)){
+   storage.set('recent65',{...storage.get('recent65',{}),[route.city]:route.id})
+ }
  if(!g.practice96&&typeof cleanRun!=='undefined')cleanRun.start(g);
  if(typeof encore!=='undefined')encore.start(g,saved);
  if(typeof rushRide!=='undefined')rushRide.setup(g);
@@ -764,6 +766,7 @@ if(typeof commute!=='undefined'){
  else if(launch.get('play')==='budget')command('budget95');
  else if(launch.get('play')==='collection')command('collection96');
  else if(launch.get('play')==='club')command('night98');
+ else if(launch.get('play')==='afterhours')command('india100');
  else if(launch.get('play')==='season')command('season97');
  else if(launch.get('play')==='driver'&&typeof driverProfile!=='undefined')driverProfile.open();
  else if(launch.get('play')==='cup'&&typeof cityCup!=='undefined')cityCup.open(true);

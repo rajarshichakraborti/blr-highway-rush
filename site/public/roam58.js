@@ -234,7 +234,7 @@ const roam58=(()=>{
  function paused(g){
    const s=g.roam;panel='pause';
    sheet('Free roam',framePace.summary(g)+'<section class="district58"><p>'+s.p.name+' · '+s.km.toFixed(1)+' km · '+s.seen.length+'/9 visited</p>'+
-    btn('resume','Continue',true)+btn('map','Choose a stop')+btn('turn58','Turn car around')+btn('settings','Drive settings')+btn('home45','Save and return home')+'</section>')
+    btn('resume','Continue',true)+btn('map','Choose a stop')+btn('turn58','Turn car around')+(typeof india100!=='undefined'?btn('india100','India After Hours · '+india100.status()):'')+btn('settings','Drive settings')+btn('home45','Save and return home')+'</section>')
  }
  function choose(g){
    const s=g.roam;panel='choose58';
@@ -427,7 +427,8 @@ const roam58=(()=>{
     g.charge=1;
     const title=newVisit&&s.seen.length===9?s.p.name+' · Stamp earned':d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9';
     if(mark)s.bays[j]=Math.max(s.bays[j],mark.stars);
-    message(title+(mark?' · '+'★'.repeat(mark.stars):''),'bonus',2.4);
+    const tour=typeof india100!=='undefined'?india100.visit(s,j):'';
+    message((tour||title)+(mark?' · '+'★'.repeat(mark.stars):''),'bonus',2.4);
     if(j===s.goal){
       let best=Infinity,next=-1;
       for(let k=0;k<s.stops.length;k++){
