@@ -407,7 +407,21 @@ const district58=(()=>{
     board(t.tile,p,w,w/4,t.a)
    }
    const d=s.stops[s.goal],p=relative(d);
-   if(seen(p)){
+   if(seen(p)&&!s.travelling&&s.precision){
+    const h=get('precision79',()=>{
+      const root=new T.Group(),mat=new T.MeshBasicMaterial({color:0xc8ff37,toneMapped:false});
+      const line=new T.BoxGeometry(1,.028,1);
+      for(const side of [-1,1]){
+       const a=new T.Mesh(line,mat),b=new T.Mesh(line,mat);
+       a.position.set(side*2.1,.12,0);a.scale.set(.18,1,8.4);
+       b.position.set(0,.12,side*4.2);b.scale.set(4.38,1,.18);root.add(a,b)
+      }
+      const center=new T.Mesh(line,mat);center.position.y=.12;center.scale.set(2,1,.12);root.add(center);
+      return {root,mat}
+    });
+    h.root.position.set(p.x,0,p.z);h.root.rotation.y=s.a;
+    h.mat.color.setHex(s.hold>0?0x43ffd1:0xc8ff37)
+   }else if(seen(p)&&!s.travelling){
     const h=get('bay',()=>{
      const root=new T.Group(),mat=new T.MeshBasicMaterial({color:0xbdff32,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
      const ring=new T.Mesh(new T.RingGeometry(2.95,3.35,48),mat);ring.rotation.x=-pi/2;ring.position.y=.12;

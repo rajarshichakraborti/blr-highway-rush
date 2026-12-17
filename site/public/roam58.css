@@ -88,3 +88,6 @@
 @media(max-width:410px){#modal .district58 .pick58 button{font-size:14px;padding:6px 1px;letter-spacing:0}}
 
 #modal .district58 .swap77{display:block;width:100%;background:#132e38;color:#98e4ec;border:1px solid #4d7d88;border-radius:8px;font-weight:700;min-height:40px;margin:6px 0 10px}
+
+#modal .district58 .park79{display:block;width:100%;min-height:44px;border:1px solid #709296;border-radius:9px;color:#dce5ee;background:#182938;font-weight:700}
+#modal .district58 .park79[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}

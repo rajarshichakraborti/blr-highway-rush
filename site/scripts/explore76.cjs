@@ -82,3 +82,16 @@ for(let i=0;i<7;i++)for(let z=0;z<=1;z++){
  }
 }
 console.log('PASS 70 underpass approaches and 7 connected end-to-end service roads');
+for(let i=0;i<7;i++)for(let zone=0;zone<2;zone++){
+ const s=r.create(i,zone);s.precision=true;
+ for(let goal=0;goal<9;goal++){
+  const d=s.stops[goal];
+  Object.assign(s,{goal,x:d.x,z:d.z,a:Math.PI});
+  assert.equal(r.parking(s,0).stars,3);assert.equal(r.parking(s,4).stars,0);
+  s.x+=.65;assert.equal(r.parking(s,0).stars,2);
+  s.x+=.35;assert.equal(r.parking(s,0).stars,1);
+  s.a=.5;assert.equal(r.parking(s,0).stars,0);
+  s.a=0;s.z+=2.5;assert.equal(r.parking(s,0).stars,0)
+ }
+}
+console.log('PASS 126 precision bays, forward and reverse, speed, alignment and scoring');

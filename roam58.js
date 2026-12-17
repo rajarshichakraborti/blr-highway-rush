@@ -60,7 +60,7 @@ const roam58=(()=>{
   const node=at(0,zone?z[4]:z[0]),sign=zone?1:-1;
   const exit={x:0,z:node.z+sign*span,name:zone?base.name:other[0],node,sign};
   const gateRoad={a:zone?node:exit,b:zone?exit:node,width:10,length:span,h:false};
-  return {p,i,roads,nodes,crossings,stops,cut,service,fly,zone,exit,link:gateRoad,localName:zone?other[1]:titles[i],x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
+  return {p,i,roads,nodes,crossings,stops,cut,service,fly,zone,exit,link:gateRoad,localName:zone?other[1]:titles[i],x:-3,z:78,a:0,km:0,reverse:false,seen:[],bays:Array(9).fill(0),precision:false,goal:0,fleet:[],stamp:-1,hold:0}
  }
  function onRoad(s,x,z){
    if(Math.abs(x)<9.4&&z>=s.link.a.z-4&&z<=s.link.b.z+4)return true;
@@ -100,6 +100,8 @@ const roam58=(()=>{
    zone=zone??(data.active?.[i]===1?1:0);
    const s=create(i,zone),d=data[i+zone*places.length];
    if(Array.isArray(d?.seen))s.seen=[...new Set(d.seen.filter(k=>Number.isInteger(k)&&s.stops[k]))];
+   if(Array.isArray(d?.bays))s.bays=s.bays.map((_,j)=>Number.isInteger(d.bays[j])?clamp(d.bays[j],0,3):0);
+   s.precision=d?.precision===true;
    if(Number.isFinite(d?.km)&&d.km>0)s.km=d.km;
    if(Number.isInteger(d?.goal)&&s.stops[d.goal])s.goal=d.goal;
    if([d?.x,d?.z,d?.a].every(Number.isFinite)&&onRoad(s,d.x,d.z))Object.assign(s,{x:d.x,z:d.z,a:wrap(d.a)});
@@ -108,7 +110,7 @@ const roam58=(()=>{
  function save(g){
   const s=g.roam,data=storage.get(slot,{})||{};
   data.active={...data.active,[s.i]:s.zone};
-  data[s.i+s.zone*places.length]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen};
+  data[s.i+s.zone*places.length]={x:s.x,z:s.z,a:s.a,goal:s.goal,km:s.km,seen:s.seen,bays:s.bays,precision:s.precision};
   storage.set(slot,data)
  }
  // The street plan and buttons share a single coordinate transform. Use a
@@ -144,6 +146,10 @@ const roam58=(()=>{
    const d=s.stops[s.goal],m=Math.ceil(lengthOf(guide(s)));
    return '<div class="next61" role="status"><span><small>'+(s.seen.includes(s.goal)?'Visited':d.type==='pump'||d.type==='work'?'Repair stop':'Next stop')+'</small><b>'+(s.goal+1)+' · '+d.name+'</b></span><strong>'+m+' m</strong></div>'
  }
+ function parkingControl(s){
+   return '<button class="park79" data-cmd="park79" aria-pressed="'+s.precision+'">Precision parking · '+(s.precision?'On':'Off')+' · '+s.bays.reduce((n,v)=>n+v,0)+'/27 ★</button>'+
+    (s.precision?'<p class="note">Line up inside the bay in either direction and stop for one second. A straight, centred finish earns three stars.</p>':'')
+ }
  function open(city,j=-1,zone){
    const idx=places.findIndex(p=>p.city.toLowerCase()===String(city||routes[ri].city).toLowerCase());
    choice=idx<0?0:idx;const s=load(choice,zone);selectedZone=s.zone;panel='roam58';
@@ -153,7 +159,7 @@ const roam58=(()=>{
      '<div class="header61"><div><h4>'+s.p.name+'</h4><span>'+s.localName+'</span></div><b>'+progress+'/9 visited</b></div>'+
      '<button class="swap77" data-cmd="zone77">Switch to '+s.exit.name+' ↔</button>'+
      '<div class="grid61"><div>'+plot(s,true)+'</div><div class="tools61">'+preview(s)+
-     '<p>Pick a pin. Follow the blue arrows and park inside the green ring.</p>'+
+     '<p>Pick a pin. Follow the blue arrows and park inside the green '+(s.precision?'bay':'ring')+'.</p>'+parkingControl(s)+
      btn('explore58',s.km>0?'Continue exploring':'Start exploring',true)+
      (s.km>0?btn('reset58','Start at the central junction'):'')+
      '<small>'+cars[ci].name+' · '+s.km.toFixed(1)+' km · Solo</small></div></div>'+
@@ -195,7 +201,7 @@ const roam58=(()=>{
    // Saving either neighbourhood reopens it on the approach side of its gate.
    s.z=exit.z-exit.sign*4;save(g);
    const next=load(s.i,1-s.zone);
-   Object.assign(next,{x:s.x,z:next.exit.z+exit.sign*(Math.max(.05,over)),a:s.a,reverse:s.reverse});
+   Object.assign(next,{x:s.x,z:next.exit.z+exit.sign*(Math.max(.05,over)),a:s.a,reverse:s.reverse,precision:s.precision});
    g.roam=next;g.route.name=next.p.name;populate(next);save(g);
    if(typeof $==='function')$('#trackName').textContent=next.p.name;
    if(typeof message==='function')message(next.p.name+' · '+next.p.city,'bonus',2);
@@ -209,10 +215,10 @@ const roam58=(()=>{
  }
  function choose(g){
    const s=g.roam;panel='choose58';
-   sheet('Choose a stop','<section class="district58">'+plot(s,false)+
+   sheet('Choose a stop','<section class="district58">'+plot(s,false)+parkingControl(s)+
     '<p class="note">Violet marks show the underpass.'+(s.zone?' Use the green service road to skip traffic.':'')+'</p>'+
     btn('cross77','Drive to '+s.exit.name+' · '+Math.ceil(lengthOf(guide({...s,travelling:true})))+' m')+'<div class="dest58">'+s.stops.map((d,j)=>
-    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,travelling:false,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
+    '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.bays[j]?'★'.repeat(s.bays[j])+' · ':s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,travelling:false,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
    mapCanvas($('#big58'),s,true)
  }
  function action(a){
@@ -223,6 +229,9 @@ const roam58=(()=>{
      return true
    }
    if(panel==='roam58'&&mode==='home'){
+    if(a==='park79'){
+      const s=load(choice,selectedZone);s.precision=!s.precision;save({roam:s});open(s.p.city,planned,s.zone);return true
+    }
     if(a==='zone77'){open(places[choice].city,-1,1-selectedZone);return true}
     if(/^preview61-[0-8]$/.test(a)){open(places[choice].city,+a.at(-1),selectedZone);return true}
     if(/^district[0-6]$/.test(a)){open(places[+a.at(-1)].city);return true}
@@ -238,11 +247,14 @@ const roam58=(()=>{
     else {g.v=0;s.reverse=!s.reverse;message(s.reverse?'Reverse · hold accelerator':'Drive','bonus',1)}
     return true
    }
+   if(panel==='choose58'&&a==='park79'){
+    s.precision=!s.precision;s.hold=0;s.docked=-1;s.stamp=-1;save(g);choose(g);return true
+   }
    if(panel==='choose58'&&a==='cross77'){
     s.travelling=true;s.path=guide(s);s.stamp=-1;resume();return true
    }
    if(panel==='choose58'&&/^stop58-[0-8]$/.test(a)){
-    s.travelling=false;s.goal=+a.at(-1);s.hold=0;s.path=guide(s);s.stamp=-1;save(g);resume();return true
+    s.travelling=false;s.goal=+a.at(-1);s.docked=-1;s.hold=0;s.path=guide(s);s.stamp=-1;save(g);resume();return true
    }
    return false
  }
@@ -340,6 +352,16 @@ const roam58=(()=>{
    }
    s.x+=dx;s.z+=dz;s.km+=Math.hypot(dx,dz)*.001;return true
  }
+ // Align with the north-south parking apron. Facing either way is legal.
+ function parking(s,v){
+   const d=s.stops[s.goal],dx=Math.abs(s.x-d.x),dz=Math.abs(s.z-d.z);
+   const angle=Math.asin(Math.abs(Math.sin(s.a)))*180/PI;
+   if(dx>1.1||dz>1.85)return {stars:0,label:'Centre in bay'};
+   if(angle>15)return {stars:0,label:'Straighten up'};
+   if(v>1)return {stars:0,label:'Brake to stop'};
+   const stars=dx<.4&&dz<.65&&angle<5?3:dx<.8&&dz<1.25&&angle<10?2:1;
+   return {stars,label:'Hold · '+Math.min(100,Math.floor(s.hold*100))+'%'}
+ }
  function roadType(s){
    if(Math.abs(s.z-s.fly)<8)return 'Underpass';
    if(s.service!==null&&Math.abs(s.z-s.service)<4)return 'Service road';
@@ -368,13 +390,16 @@ const roam58=(()=>{
    g.dist=(g.dist+g.v*dt/3.6)%Math.max(200,g.route.length-45);
    g.yaw=0;g.vx=0;g.bump=Math.max(0,(g.bump||0)-dt*2);
    const j=s.stops.findIndex(d=>dist(s,d)<6.7);
-   if(j<0||g.v>=4){s.hold=0;s.docked=-1}
-   else if(j!==s.docked&&(s.hold+=dt)>.55){
+   const mark=s.precision&&!s.travelling&&j===s.goal?parking(s,g.v):null;
+   if(j<0||g.v>=4||mark&&!mark.stars){s.hold=0;s.docked=-1}
+   else if(j!==s.docked&&(s.hold+=dt)>=(mark?1:.55)){
     s.docked=j;const d=s.stops[j];
     if(!s.seen.includes(j))s.seen.push(j);
     if(['work','pump'].includes(d.type))collisionDamage.repair(g);
     g.charge=1;
-    message(d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9','bonus',2.4);
+    const title=d.type==='pump'||d.type==='work'?'Repair complete':d.name+' · '+s.seen.length+'/9';
+    if(mark)s.bays[j]=Math.max(s.bays[j],mark.stars);
+    message(title+(mark?' · '+'★'.repeat(mark.stars):''),'bonus',2.4);
     if(j===s.goal){
       let best=Infinity,next=-1;
       for(let k=0;k<s.stops.length;k++){
@@ -456,7 +481,7 @@ const roam58=(()=>{
    if(!force&&s.stamp>=0&&g.time-s.stamp<.14)return;
    s.stamp=g.time;s.path=guide(s);mapCanvas($('#miniMap'),s,false,s.path);
    const d=destination(s),n=turn(s,s.path);
-   const label=n.label+(n.metres?' · '+n.metres+' m':'');
+   const label=s.precision&&!s.travelling&&dist(s,d)<6.7?parking(s,g.v).label:n.label+(n.metres?' · '+n.metres+' m':'');
    const nav=$('#nav58');nav.textContent=label;
    nav.setAttribute('aria-label',label+'. Choose a destination');
    $('#nextStop').textContent=d.name+' · '+n.total+' m';
@@ -518,5 +543,5 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,roadType,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,parking,roadType,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();

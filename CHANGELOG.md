@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v79 · Introduce optional precision parking with steering guidance, scored bays and per-stop best stars
+
 ## v78 · Drive beneath moving flyover traffic in every district and take seven full-width service roads
 
 ## v77 · Link fourteen neighbourhoods with signed cross-district roads, in-drive routing and separate district histories

@@ -2925,6 +2925,9 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 
 #modal .district58 .swap77{display:block;width:100%;background:#132e38;color:#98e4ec;border:1px solid #4d7d88;border-radius:8px;font-weight:700;min-height:40px;margin:6px 0 10px}
 
+#modal .district58 .park79{display:block;width:100%;min-height:44px;border:1px solid #709296;border-radius:9px;color:#dce5ee;background:#182938;font-weight:700}
+#modal .district58 .park79[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+
 /* afterhours.css */
 .stats62>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 20px}
 .stats62 span{color:#c4d2de;font-size:14px;background:#182536;padding:10px;border-radius:8px}
