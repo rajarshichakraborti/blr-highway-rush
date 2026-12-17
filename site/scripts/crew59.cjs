@@ -27,26 +27,26 @@ async function test(){
  }
  const vote=({room,token})=>({op:'rematch',room,token});
  const ready=({room,token})=>({op:'sync',ready:true,room,token});
- const create={op:'create',track:13,size:8,format:'individual',car:0,hour:10,reverse:false,rain:true,contact:true};
- for(const size of [1,9,5.5])await post({...create,size},400);
+ const create={op:'create',track:13,size:12,format:'individual',car:0,hour:10,reverse:false,rain:true,contact:true};
+ for(const size of [1,13,5.5])await post({...create,size},400);
  for(const format of ['team','knockout','final'])await post({...create,format},400);
  const host=await post(create),join={op:'join',room:host.room};
- const grid=[host,...await Promise.all(Array.from({length:7},()=>post(join)))].sort((a,b)=>a.me-b.me);
- assert.deepEqual(grid.map(p=>p.me),[0,1,2,3,4,5,6,7]);await post(join,409);
+ const grid=[host,...await Promise.all(Array.from({length:11},()=>post(join)))].sort((a,b)=>a.me-b.me);
+ assert.deepEqual(grid.map(p=>p.me),[0,1,2,3,4,5,6,7,8,9,10,11]);await post(join,409);
  for(const p of grid){
-   await post({...ready(p),token:((p.me+1)%8===0?'a':String.fromCharCode(98+p.me))+p.token.slice(1)},404);
-   const d=await post({...ready(p),alias:'Pilot '+p.me,car:p.me,paint:0x101010+p.me,stripe:p.me===7?0x1000000:0xbbddff,plate:'private'});
-   assert.equal(d.start,p.me===7?now+6000:0)
+   await post({...ready(p),token:((p.me+1)%12===0?'a':String.fromCharCode(98+p.me))+p.token.slice(1)},404);
+   const d=await post({...ready(p),alias:'Pilot '+p.me,car:p.me,paint:0x101010+p.me,stripe:p.me===11?0x1000000:0xbbddff,plate:'private'});
+   assert.equal(d.start,p.me===11?now+6000:0)
  }
  const watch=await post({op:'watch',room:host.room});
- assert.equal(watch.players.length,8);assert.equal(watch.players[7].stripe,null);
+ assert.equal(watch.players.length,12);assert.equal(watch.players[11].stripe,null);
  const raw=JSON.stringify(watch);
  assert.ok(!/private|_key|pass|token|[0-9a-f]{64}/.test(raw));
  for(const [i,p] of watch.players.entries()){assert.equal(p.car,i);assert.equal(p.paint,0x101010+i);assert.equal(p.alias,'Pilot '+i)}
  now+=10000;
- await post({...ready(grid[7]),z:90,x:1,v:100,car:0,paint:0x000000});
+ await post({...ready(grid[11]),z:90,x:1,v:100,car:0,paint:0x000000});
  const hit=await post({...ready(grid[6]),z:92,x:1.2,v:45});
- assert.ok(hit.self.impact>0&&hit.self.impact===hit.players[7].impact);assert.equal(hit.players[7].paint,0x101017);
+ assert.ok(hit.self.impact>0&&hit.self.impact===hit.players[11].impact);assert.equal(hit.players[11].paint,0x10101b);
  await post({...ready(grid[2]),z:130,x:1,v:80});
  const mix=await post({...ready(grid[5]),z:131,x:1,v:120});assert.equal(mix.self.impact,now);assert.equal(mix.players[2].impact,now);
  await post(vote(grid[5]),409);now+=30000;
@@ -54,17 +54,17 @@ async function test(){
  const again=await Promise.all(grid.map(p=>post(vote(p))));
  for(const [i,p] of again.entries()){
    assert.equal(p.me,i);assert.equal(p.self.car,i);assert.equal(p.self.paint,0x101010+i);
-   assert.equal(p.room,again[0].room);assert.deepEqual(p.series,[8,7,6,5,4,3,2,1]);
+   assert.equal(p.room,again[0].room);assert.deepEqual(p.series,[12,11,10,9,8,7,6,5,4,3,2,1]);
    assert.notEqual(p.token,grid[i].token);await post({...ready(grid[i]),room:p.room},404)
  }
  for(const p of again)await post(ready(p));
- const quit=await post({op:'leave',room:again[7].room,token:again[7].token});assert.ok(quit.left&&quit.players[7].left);
- for(const size of [5,6,7,8]){
+ const quit=await post({op:'leave',room:again[11].room,token:again[11].token});assert.ok(quit.left&&quit.players[11].left);
+ for(const size of [5,6,7,8,9,10,11,12]){
    const h=await post({...create,size});const fill=await post({op:'fill',room:h.room,token:h.token});
    assert.equal(fill.players.filter(p=>p?.bot).length,size-1);await post({op:'join',room:h.room},409);
    assert.ok((await post(ready(h))).start)
  }
- console.log('PASS 5–8 seats, private credentials, concurrent joins and rematches, liveries, paired contact, spectators and bots')
+ console.log('PASS 5–12 seats, private credentials, concurrent joins and rematches, liveries, paired contact, spectators and bots')
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());
 // Verify the actual link path and a fresh driver's race against that tape.

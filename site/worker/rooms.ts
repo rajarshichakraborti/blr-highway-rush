@@ -1,4 +1,4 @@
-// Private 1v1, 3–8 player individual, and 2v2 sprints. The invite can reserve an open seat, never
+// Private 1v1, 3–12 player individual, and 2v2 sprints. The invite can reserve an open seat, never
 // to update another car. Race clocks and grid release use the worker's time.
 import { gameOrigin, inBudget, readObject } from './protection';
 const idle = 15 * 60_000;
@@ -20,7 +20,7 @@ const natural = (n: unknown, max: number): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
 const bounded = (x: unknown, min: number, max: number): x is number =>
   typeof x === 'number' && x >= min && x <= max;
-const seats = ['a','b','c','d','e','f','g','h'] as const;
+const seats = ['a','b','c','d','e','f','g','h','i','j','k','l'] as const;
 type Seat = typeof seats[number];
 type Row = {setup:string, start:number} & Record<Seat,string | null>;
 // Additional seats use private JSON fields on the same D1 row. Existing
@@ -143,7 +143,7 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
       return row?respond(row,null):fail(404,'Race ended or expired.');
     }
     if (op === 'create') {
-      if ((![2,3,4,5,6,7,8].includes(size as number) || (format!=='individual' && !((format==='team'||format==='knockout')&&size===4))) || !natural(track,distance.length-1) || !natural(car,14) || !natural(hour,23) ||
+      if ((!natural(size,seats.length)||size<2 || (format!=='individual' && !((format==='team'||format==='knockout')&&size===4))) || !natural(track,distance.length-1) || !natural(car,14) || !natural(hour,23) ||
           typeof reverse !== 'boolean' || typeof rain !== 'boolean') return invalid();
       const token = 'a'+uuid(), setup = JSON.stringify({size,format,track,reverse,car,hour,rain,metres:distance[track],contact:body.contact===true&&format!=='knockout'?1:0,round:1,series:Array(size as number).fill(0),until:now+2*60*60_000}), a = empty(now);
       await db.batch([
@@ -151,7 +151,7 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
         db.prepare('INSERT INTO race_rooms (id, expires, setup, a_key, a) VALUES (?,?,?,?,?)')
           .bind(id,expires,setup,await digest(token.slice(1)),a)
       ]);
-      return respond({setup,start:0,a,b:null,c:null,d:null,e:null,f:null,g:null,h:null},'a',token);
+      return respond({setup,start:0,a,b:null,c:null,d:null,e:null,f:null,g:null,h:null,i:null,j:null,k:null,l:null},'a',token);
     }
     if (op === 'join') {
       // Atomically claim exactly one vacant seat. Every assignment sees the
@@ -171,7 +171,7 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
     }
     if (op!=='sync' && op!=='leave' && op!=='rematch' && op!=='advance' && op!=='fill') return invalid();
     const {token,ready=false,done=false,z=0,x=0,v=0,penalty=0,points=0,damage=0} = body;
-    if (typeof token!=='string' || !/^[a-h][0-9a-f]{32}$/.test(token)) return fail(403,'Missing race pass.');
+    if (typeof token!=='string' || !/^[a-l][0-9a-f]{32}$/.test(token)) return fail(403,'Missing race pass.');
     const seat = token[0] as Seat;
     const args: (string|number)[] = [now,expires,id,await digest(token.slice(1))];
     if(op==='fill'){

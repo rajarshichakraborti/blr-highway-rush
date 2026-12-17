@@ -2765,6 +2765,7 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 .crewProgress{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#d8e9f9;font:600 14px Body,sans-serif;font-variant-numeric:tabular-nums}
 #crewSeek{margin:0;width:100%;height:42px;accent-color:var(--lime)}
 @media(max-width:370px){#modal .crewSeats{grid-template-columns:1fr 1fr}}
+#seats.largeGrid{max-height:min(32vh,280px);overflow-y:auto;scrollbar-gutter:stable}
 
 /* events60.css */
 .runs60{--amber60:#ffd08b;--tone60:var(--amber60);line-height:1.35;grid-column:1/-1;min-width:0}

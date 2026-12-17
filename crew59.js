@@ -7,7 +7,7 @@ const crew59=(()=>{
  const records=()=>{
    const list=storage.get(key,{})?.records;
    return Array.isArray(list)?list.filter(r=>r&&Number.isInteger(r.i)&&routes[r.i]&&Number.isInteger(r.car)&&cars[r.car]&&
-     Number.isInteger(r.w)&&Number.isInteger(r.rank)&&r.rank>0&&r.rank<=8&&Number.isFinite(r.time)&&r.time>0).slice(0,64):[]
+     Number.isInteger(r.w)&&Number.isInteger(r.rank)&&r.rank>0&&r.rank<=12&&Number.isFinite(r.time)&&r.time>0).slice(0,64):[]
  };
  function library(){
    const entries=storage.get(local,[]);

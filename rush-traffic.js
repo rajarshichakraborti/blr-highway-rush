@@ -43,7 +43,7 @@ const grid=(()=>{
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
    (online?'<p class="note">Choose a format to create a private room. Share one link. Everyone picks a car and taps Ready.</p>'+
      '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
-     '<div class="region">Larger grid · free-for-all</div><div class="crewSeats">'+[5,6,7,8].map(n=>btn('make'+n,n+' drivers')).join('')+'</div>'+
+     '<div class="region">Larger grid · free-for-all</div><div class="crewSeats">'+[5,6,7,8,9,10,11,12].map(n=>btn('make'+n,n+' drivers')).join('')+'</div>'+
      btn('make4cup','Knockout · 4 drivers')+
      '<p class="note">Knockout runs two pairs together in ghost mode. Pair winners race the final. Eliminated drivers can watch.</p>'+
      '<p class="note">Everyone gets the same weather and traffic. Teams combine times. Hits +3s · red lights +5s.</p>'+
@@ -70,7 +70,7 @@ const grid=(()=>{
   else if(/^cpu[0-3]$/.test(cmd)){bots=+cmd.slice(-1);paint()}
   else if(cmd==='practice'){panel='grid';paint()}
   else if(cmd==='make4cup')duel.create(4,direction,'knockout');
-  else if(['make2','make3','make4','make4free','make5','make6','make7','make8'].includes(cmd))duel.create(Number(cmd[4]),direction,cmd==='make4'?'team':'individual');
+  else if(/^make(?:[2-9]|1[0-2]|4free)$/.test(cmd))duel.create(parseInt(cmd.slice(4),10),direction,cmd==='make4'?'team':'individual');
   else if(cmd==='jam'){density=density==='jam'?'live':'jam';paint()}
   else if(cmd==='gridGo'){
     prefs.reverse=direction;
@@ -110,7 +110,7 @@ const duel=(()=>{
  const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/room';
  const team=d=>d.format==='team'||(!d.format&&d.size===4);
  const name=(i,d)=>d.players[i]?.alias|| (team(d)?(i%2?'Red ':'Blue ')+(1+(i>>1)):'Driver '+(i+1));
- const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff','#ffdc62','#78ffde','#ffa1cd','#b1b9ff'];
+ const colours=['#55d8ff','#ff846c','#b4f16b','#e2a1ff','#ffdc62','#78ffde','#ffa1cd','#b1b9ff','#ffae69','#acd9b2','#f05890','#c4e4ff'];
  const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
  const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
  const semi=d=>d.format==='knockout',final=d=>d.format==='final';
@@ -133,8 +133,8 @@ const duel=(()=>{
  function elapsed(d,p,now){return Math.max(0,(now-d.start)/1000)+(Number(p.penalty)||0)}
  function compactBoard(d,state,now){
    // For a crowded mobile HUD pin the leader and the cars either side
-   // of you. All eight positions are still available on the live map.
-   const compact=d.size>4&&typeof innerHeight==='number'&&(innerHeight<850||innerWidth<650);
+   // of you. All positions are still available on the live map.
+   const compact=d.size>8||d.size>4&&typeof innerHeight==='number'&&(innerHeight<850||innerWidth<650);
    const order=ranked(d,state),self=order.findIndex(row=>row.i===d.me);
    return '<div class="liveBoardHeading"><b>Live standings</b><span>Time incl. penalties</span></div>'+order.map(({p,i},k)=>{
      if(compact&&k&&Math.abs(k-self)>1)return '';
@@ -200,7 +200,7 @@ const duel=(()=>{
      const me=r.results.find(p=>p.me);
      if(!Number.isFinite(me?.seconds)||r.setup?.format==='team')continue;
      for(const p of r.results){
-       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver [1-8]$/.test(p.name)||p.name===me.name)continue;
+       if(p.me||p.bot||!Number.isFinite(p.seconds)||!p.name||/^Driver (?:[1-9]|1[0-2])$/.test(p.name)||p.name===me.name)continue;
        if(semi(r.setup||{})&&p.slot!==(me.slot^1))continue;
        const q=rivals.get(p.name)||{wins:0,losses:0,ties:0};
        q[me.seconds===p.seconds?'ties':me.seconds<p.seconds?'wins':'losses']++;
@@ -224,7 +224,7 @@ const duel=(()=>{
  }
  function validSetup(t){
    return t&&Number.isInteger(t.track)&&routes[t.track]&&Number.isInteger(t.car)&&cars[t.car]&&Number.isInteger(t.hour)&&t.hour>=0&&t.hour<24&&
-     Number.isInteger(t.size)&&t.size>=2&&t.size<=8&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
+     Number.isInteger(t.size)&&t.size>=2&&t.size<=12&&(t.format==='individual'||t.size===4&&(t.format==='team'||semi(t)))&&['rain','reverse','contact'].every(k=>typeof t[k]==='boolean')
  }
  function bestTime(setup,records){
    const times=records.filter(r=>r.setup&&Object.keys(setup).every(k=>r.setup[k]===setup[k])).map(r=>r.results.find(p=>p.me)?.seconds).filter(t=>Number.isFinite(t)&&t>0);
@@ -332,7 +332,7 @@ const duel=(()=>{
      '<div id="sharing"><div class="teamModes">'+btn('copyRoom','Copy room link')+btn('sendRoom','Share invite')+'</div><input type="text" id="inviteUrl" class="roomLink" readonly hidden aria-label="Room link"></div>'+
      '<p class="connect" role="status" id="roomInfo"></p>'+
      '<div class="pitOptions"><label class="roomCarSelect">Driver name<input id="roomAlias" maxlength="18" autocomplete="nickname" placeholder="Your display name"></label><label class="roomCarSelect">Your race car<select id="roomCar" aria-label="Your race car">'+options.map(({v,i})=>'<option value="'+i+'"'+(s.carChoice===i?' selected':'')+'>'+v.name+' · '+v.engine+'</option>').join('')+'</select></label></div>'+
-     '<div id="seats"></div>'+btn('ready','Ready',true)+
+     '<div id="seats"'+(d.size>8?' class="largeGrid" tabindex="0" aria-label="Driver list"':'')+'></div>'+btn('ready','Ready',true)+
      (d.me===0?'<button class="secondary" data-cmd="fillBots" id="fillBots">Fill vacant seats with pace bots</button>':'')+
      '<div id="cupLobby"></div><div class="raceLinkStatus"><span id="raceLinkLabel">Network</span><strong id="racePing">Connecting</strong></div>'+
      '<details class="roomRules"><summary>'+(d.contact?'Contact on':'Ghost racing')+' · How to race</summary><p class="matchTip">Choose any stock car for free, then tap Ready. At GO, hold Accelerator or ↑. Drag the joystick or use ← → to steer. '+(d.contact?'Contact can damage both cars.':'Rival cars can pass through each other.')+' Traffic can damage your car. The clock keeps running during pauses. Hits add 3s and red lights add 5s. Lowest '+(team(d)?'combined team ':'')+'time wins. Arcade points are separate.</p></details>'+

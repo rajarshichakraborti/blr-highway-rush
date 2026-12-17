@@ -72,7 +72,7 @@ const welcome=(()=>{
      '<section class="startRun" aria-label="Start a drive">'+
        '<p id="welcomeTip"></p><button type="button" id="continue61" data-launch="continue61" hidden></button>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
-       tile('online',friends,'Multiplayer','2–8 players')+'</div>'+
+       tile('online',friends,'Multiplayer','2–12 players')+'</div>'+
      '</section>'+
    '</div>'+
    '<section class="driveBar" aria-label="Drive setup">'+
@@ -84,7 +84,7 @@ const welcome=(()=>{
    (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
        '<button data-launch="roam58">'+icon('pin')+'<span>Free roam<small>Choose a stop</small></span></button>'+
        '<button data-launch="garage57">'+icon('dial')+'<span>Workshop<small>Customise car</small></span></button>'+
-       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–8 players</small></span></button>'+
+       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–12 players</small></span></button>'+
        '<button data-launch="events60">'+icon('eventIcon')+'<span>This week<small>City challenges</small></span></button></nav>')+
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+

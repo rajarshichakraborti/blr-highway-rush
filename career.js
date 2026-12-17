@@ -78,7 +78,7 @@ const career=(()=>{
    setBrowse(false);clearJob();
    panel='careerRace';
    sheet('Race Mode','<p>Choose a race type. All '+cars.length+' cars are free to select. Career money and unlocks stay in Story Mode.</p>'+
-      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–8 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
+      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–12 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
  }
  const parts={tyres:['Sport tyres',2200],brakes:['Performance brakes',1800],suspension:['Suspension kit',2400]};
  function upgrades(c){const u=read().upgrades[c.id]||{};return Object.fromEntries(Object.keys(parts).map(k=>[k,Math.max(0,Math.min(2,Math.floor(Number(u[k])||0)))]))}

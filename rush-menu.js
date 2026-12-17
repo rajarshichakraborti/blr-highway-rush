@@ -73,7 +73,7 @@ const welcome=(()=>{
      '<section class="startRun" aria-label="Start a drive">'+
        '<p id="welcomeTip"></p><button type="button" id="continue61" data-launch="continue61" hidden></button>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
-       tile('online',friends,'Multiplayer','2–8 players')+'</div>'+
+       tile('online',friends,'Multiplayer','2–12 players')+'</div>'+
      '</section>'+
    '</div>'+
    '<section class="driveBar" aria-label="Drive setup">'+
@@ -85,7 +85,7 @@ const welcome=(()=>{
    (typeof roam58==='undefined'?'':'<nav class="streets60" aria-label="Explore your city">'+
        '<button data-launch="roam58">'+icon('pin')+'<span>Free roam<small>Choose a stop</small></span></button>'+
        '<button data-launch="garage57">'+icon('dial')+'<span>Workshop<small>Customise car</small></span></button>'+
-       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–8 players</small></span></button>'+
+       '<button data-launch="crew59">'+icon('leagueIcon')+'<span>My crew<small>2–12 players</small></span></button>'+
        '<button data-launch="events60">'+icon('eventIcon')+'<span>This week<small>City challenges</small></span></button></nav>')+
    '<section class="startModes" aria-label="Game modes">'+
       tile('arcade',icon('bolt'),'Gate Rush','12 gates · timed boost')+
@@ -1134,7 +1134,7 @@ const career=(()=>{
    setBrowse(false);clearJob();
    panel='careerRace';
    sheet('Race Mode','<p>Choose a race type. All '+cars.length+' cars are free to select. Career money and unlocks stay in Story Mode.</p>'+
-      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–8 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
+      '<div class="careerModes">'+btn('careerBots','AI race · 1–3 rivals',true)+btn('careerOnline','Live multiplayer · 2–12 players')+btn('careerFree','Free drive · practise solo')+'</div>'+btn('close','Back to garage'))
  }
  const parts={tyres:['Sport tyres',2200],brakes:['Performance brakes',1800],suspension:['Suspension kit',2400]};
  function upgrades(c){const u=read().upgrades[c.id]||{};return Object.fromEntries(Object.keys(parts).map(k=>[k,Math.max(0,Math.min(2,Math.floor(Number(u[k])||0)))]))}
@@ -5744,7 +5744,7 @@ const crew59=(()=>{
  const records=()=>{
    const list=storage.get(key,{})?.records;
    return Array.isArray(list)?list.filter(r=>r&&Number.isInteger(r.i)&&routes[r.i]&&Number.isInteger(r.car)&&cars[r.car]&&
-     Number.isInteger(r.w)&&Number.isInteger(r.rank)&&r.rank>0&&r.rank<=8&&Number.isFinite(r.time)&&r.time>0).slice(0,64):[]
+     Number.isInteger(r.w)&&Number.isInteger(r.rank)&&r.rank>0&&r.rank<=12&&Number.isFinite(r.time)&&r.time>0).slice(0,64):[]
  };
  function library(){
    const entries=storage.get(local,[]);

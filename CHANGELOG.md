@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v86 · Expand private free-for-all grids to 12 drivers with distinct cars, pace bots, contact and series rematches
+
 ## v85 · Propagate hazard lights through the queue and help damaged vehicles edge clear before rejoining when safe
 
 ## v84 · Mark roadworks with cone tapers and illuminated arrows, warn about traffic in the gap and reduce drag on the graded path

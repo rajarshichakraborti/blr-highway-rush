@@ -42,7 +42,7 @@ const grid=(()=>{
    '<div class="presets gridDirs">'+dir(false)+dir(true)+'</div>'+
    (online?'<p class="note">Choose a format to create a private room. Share one link. Everyone picks a car and taps Ready.</p>'+
      '<div class="region">Rival collisions</div>'+presets('roomContact',[['off','Ghost · no contact'],['on','Contact · experimental']],prefs.roomContact||'off')+'<div class="multiplayerChoices">'+btn('make2','<b>1 vs 1</b><small>2 drivers</small>',true)+btn('make3','<b>Free-for-all</b><small>3 drivers</small>')+btn('make4free','<b>Free-for-all</b><small>4 drivers</small>',true)+btn('make4','<b>2 vs 2</b><small>4 drivers · teams</small>')+'</div>'+
-     '<div class="region">Larger grid · free-for-all</div><div class="crewSeats">'+[5,6,7,8].map(n=>btn('make'+n,n+' drivers')).join('')+'</div>'+
+     '<div class="region">Larger grid · free-for-all</div><div class="crewSeats">'+[5,6,7,8,9,10,11,12].map(n=>btn('make'+n,n+' drivers')).join('')+'</div>'+
      btn('make4cup','Knockout · 4 drivers')+
      '<p class="note">Knockout runs two pairs together in ghost mode. Pair winners race the final. Eliminated drivers can watch.</p>'+
      '<p class="note">Everyone gets the same weather and traffic. Teams combine times. Hits +3s · red lights +5s.</p>'+
@@ -69,7 +69,7 @@ const grid=(()=>{
   else if(/^cpu[0-3]$/.test(cmd)){bots=+cmd.slice(-1);paint()}
   else if(cmd==='practice'){panel='grid';paint()}
   else if(cmd==='make4cup')duel.create(4,direction,'knockout');
-  else if(['make2','make3','make4','make4free','make5','make6','make7','make8'].includes(cmd))duel.create(Number(cmd[4]),direction,cmd==='make4'?'team':'individual');
+  else if(/^make(?:[2-9]|1[0-2]|4free)$/.test(cmd))duel.create(parseInt(cmd.slice(4),10),direction,cmd==='make4'?'team':'individual');
   else if(cmd==='jam'){density=density==='jam'?'live':'jam';paint()}
   else if(cmd==='gridGo'){
     prefs.reverse=direction;
