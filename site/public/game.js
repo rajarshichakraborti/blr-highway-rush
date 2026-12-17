@@ -192,6 +192,7 @@ function back(){
 modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
+ if(typeof guest63!=='undefined'&&guest63.prompt(action))return;
  if(action==='insights62')return insights62.open();
  if(action==='hazards'&&g&&typeof cinema56!=='undefined')return cinema56.hazards(g);
  if(typeof roam58!=='undefined'&&roam58.action(action))return;

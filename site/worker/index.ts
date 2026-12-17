@@ -27,9 +27,7 @@ const worker = {
     if(path==='/api/insights')return roadInsights(request,env);
     if (path === '/api/save') return saves(request,env);
     // Dispatch validates the session. Room and league seat checks still apply.
-    const activityWrite = path === '/api/traffic' && request.method === 'POST'
-      && new URL(request.url).searchParams.get('event') !== 'visits';
-    if ((activityWrite || ['/api/leagues','/api/room','/api/leaderboard'].includes(path)) && !playerId(request)) {
+    if (['/api/leagues','/api/room','/api/leaderboard'].includes(path) && !playerId(request)) {
       return Response.json({error:'Sign in to race.'},{status:401,headers:{'Cache-Control':'no-store'}})
     }
     if (path === '/api/nice-preview') return nicePreview(request,env);
@@ -61,12 +59,14 @@ const worker = {
       const city = options.get('city')?.toLowerCase(), event = options.get('race');
       const cover = city==='kolkata'||(!city&&['pujo','biryani','stadium'].includes(event||'')) ? ['Kolkata','kolkata-city']
         : city==='delhi'||(!city&&['baraat','q7','diya'].includes(event||'')) ? ['Delhi','del'] : null;
-      const base = isDriver && game.includes(entry)
+      const needsAccount = options.has('room') || options.has('league') ||
+        ['signin','online','league'].includes(options.get('play')||'');
+      const base = !isDriver && !needsAccount ? game : isDriver && game.includes(entry)
         ? game.replace(entry, '<script src="account52.js"></script>') : cover
           ? signInPage.replace('data-city="Bengaluru"','data-city="'+cover[0]+'"').replace('/art/blr.webp','/art/'+cover[1]+'.webp') : signInPage;
       const html = heading ? base.replace('property="og:title" content="Highway Rush"', 'property="og:title" content="'+heading+' · Highway Rush"') : base;
       // Keep returning players from mixing cached physics and a newer entrypoint.
-      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v62-afterhours"');
+      const versioned = html.replace(/"([a-zA-Z0-9_/-]+\.(?:js|css))"/g, '"$1?v=rush-v63-afterhours"');
       return new Response(request.method==='HEAD'?null:versioned, {headers: {
         'Content-Type':'text/html; charset=utf-8',
         'Cache-Control':'private, no-store',

@@ -1785,7 +1785,7 @@ const driverProfile=(()=>{
    panel='driver';
    sheet('Driver profile',card(d)+
     '<div class="dpTabs"><button data-cmd="driver" aria-pressed="'+!edit+'">Progress</button><button data-cmd="driverEdit" aria-pressed="'+edit+'">Customise</button></div>'+
-    (typeof rushCloud!=='undefined'?rushCloud.panel():'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
+    (typeof rushCloud!=='undefined'?rushCloud.panel():(typeof guest63!=='undefined'&&guest63.enabled()?guest63.panelLink():'')+'<p class="dpCopy" role="status">'+(unsaved?'Storage unavailable. Progress lasts until this tab closes.':saved?'Saved to this browser.':'Progress stays in this browser.')+'</p>')+
     (edit?editor(d):(typeof cityPassport!=='undefined'?cityPassport.summary():'')+progress(d))+btn('close',edit?'Cancel':'Done'));
    if(edit){
      const preview=()=>{
@@ -6017,4 +6017,24 @@ const insights62=(()=>{
   catch{box.textContent='The report is offline. Try again in a moment.'}
  }
  return {visit,event,open,view}
+})();
+
+;
+/* guest63.js */
+'use strict';
+const guest63=(()=>{
+ const enabled=()=>typeof rushCloud==='undefined'&&typeof location!=='undefined'&&location.hostname?.endsWith('.chatgpt.site');
+ const targets={league:'league',online:'online',cloud63:'driver',rank63:'daily',crew63:'crew'};
+ function panelLink(action='cloud63',label='Sign in to save'){
+  return '<a class="login63" target="_top" href="/signin-with-chatgpt?return_to='+encodeURIComponent('/?play='+(targets[action]||'driver'))+'">'+label+'</a>'
+ }
+ function prompt(action){
+  if(!enabled()||!Object.hasOwn(targets,action))return false;
+  panel='guest63';
+  sheet(action==='cloud63'?'Keep your progress':'Race with an account',
+   '<p class="dpCopy">Sign in once to sync your garage, join a private grid and compete on the leaderboard. Your first time here, you can copy this browser’s progress into an empty account.</p>'+
+   panelLink(action,'Sign in or sign up')+btn('backMenu','Keep playing as guest'));
+  return true
+ }
+ return {enabled,prompt,panelLink}
 })();

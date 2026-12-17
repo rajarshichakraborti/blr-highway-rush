@@ -4,3 +4,5 @@
 .stats62 p strong{float:right}
 .stats62 p i{display:block;margin:5px 0;height:4px;background:#63def6;border-radius:4px}
 .stats62 small{color:#bed1e1;line-height:1.45}
+.login63{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;margin:14px 0;border-radius:12px;background:var(--lime,#d6ff44);color:#121b25;text-decoration:none;font-weight:800;padding:9px 12px;line-height:1.2}
+.login63:focus-visible{outline:3px solid #8ee6ff;outline-offset:3px}

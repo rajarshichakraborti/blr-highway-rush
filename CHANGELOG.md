@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v63 · Start solo immediately and keep cloud saves, live grids and rankings account-protected
+
 ## v62 · Track route choices, guest and account drives, contacts and day-seven returns
 
 ## v61 · Drive the neighbourhood · 18 December 2026

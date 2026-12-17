@@ -2218,6 +2218,7 @@ const dailyBoard=(()=>{
   return owner(day)
  }
  function markup(total,standalone){
+  if(typeof guest63!=='undefined'&&guest63.enabled())return guest63.panelLink('rank63','Sign in for the daily leaderboard');
   if(!enabled)return standalone?'<p>The daily leaderboard is available on the official game links.</p>':'';
   return '<section class="rushRanks" id="rushRanks" aria-label="Daily leaderboard">'+
     '<div class="rankHead"><b>'+icon('trophy')+(standalone?'Top 20 today':'Daily leaderboard')+'</b>'+
