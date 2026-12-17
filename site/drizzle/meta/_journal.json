@@ -43,6 +43,13 @@
       "when": 1797525278826,
       "tag": "0005_player_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797538029209,
+      "tag": "0006_crazy_warlock",
+      "breakpoints": true
     }
   ]
 }

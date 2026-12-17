@@ -1,0 +1,6 @@
+.stats62>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 20px}
+.stats62 span{color:#c4d2de;font-size:14px;background:#182536;padding:10px;border-radius:8px}
+.stats62 span b{display:block;font:700 32px Cond;color:var(--lime)}
+.stats62 p strong{float:right}
+.stats62 p i{display:block;margin:5px 0;height:4px;background:#63def6;border-radius:4px}
+.stats62 small{color:#bed1e1;line-height:1.45}

@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v62 · Track route choices, guest and account drives, contacts and day-seven returns
+
 ## v61 · Drive the neighbourhood · 18 December 2026
 
 - Choose a stop by tapping a numbered pin before leaving. Free Roam gives advance turn cues, blue road arrows and distance along the streets. The map shows nearby traffic. After a check-in, directions switch to the closest unvisited stop by road. Resume from the home screen with the same account.

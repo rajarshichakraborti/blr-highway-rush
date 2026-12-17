@@ -50,3 +50,11 @@ export const playerSaves = sqliteTable('player_saves', {
   data: text('data').notNull(),
   updated: integer('updated').notNull(),
 });
+
+// Daily totals in IST, partitioned only by access mode and route.
+// No email, driver id, network address, or individual event history.
+export const roadStats = sqliteTable('road_stats',{
+  key:text('key').primaryKey(),day:integer('day').notNull(),
+  channel:text('channel').notNull(),metric:text('metric').notNull(),
+  total:integer('total').notNull().default(0)
+}, t=>[index('road_stats_day').on(t.day)]);

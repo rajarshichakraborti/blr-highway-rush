@@ -34,6 +34,7 @@ const activity = (() => {
  }
  async function send(event,car,cupEvent){
    if(qa&&event)return;
+   if(event&&typeof insights62!=='undefined')insights62.event(event,typeof g==='undefined'?null:g);
    if(!supported)return;
    try {
      const r=await fetch(endpoint+(event?'?event='+event+(cupEvent?'&cup='+cupEvent:'')+(event==='plays'&&car?'&car='+encodeURIComponent(car):''):''),{method:event?'POST':'GET',credentials:typeof rushCloud==='undefined'?'omit':'same-origin',referrerPolicy:'strict-origin',cache:'no-store',keepalive:!!event});
@@ -57,6 +58,7 @@ const activity = (() => {
  function launch(){
    if(loaded||!supported||document.visibilityState==='hidden'||document.prerendering)return;
    loaded=true;
+   if(!qa&&typeof insights62!=='undefined')insights62.visit();
    if(typeof rushCloud!=='undefined'){
      try{
        const login=Number(sessionStorage.getItem('rush-return52'));
@@ -67,7 +69,7 @@ const activity = (() => {
    send('visits')
  }
  function open(){
-   sheet('Game activity','<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">A retry starts a stage you’ve already finished in this cup. Repeat plays count. A saved drive counts once, even if you resume it. Only aggregate counts are stored here. Daily leaderboard names are separate and optional.</p>'+btn('leaderboard','Daily leaderboard')+btn('activity','Refresh totals')+btn('close','Back to garage',true));
+   sheet('Game activity',btn('insights62','7-day road report')+'<div id="totals"></div><p id="statusText"></p><p>Visits count page loads, including reloads. Plays count new drives that got moving. Finishes count trips across the finish line.</p><p class="note">A retry starts a stage you’ve already finished in this cup. Repeat plays count. A saved drive counts once, even if you resume it. Only aggregate counts are stored here. Daily leaderboard names are separate and optional.</p>'+btn('leaderboard','Daily leaderboard')+btn('activity','Refresh totals')+btn('close','Back to garage',true));
    $('#modalInner').insertAdjacentHTML('beforeend',btn('sponsor','Sponsor a tech park hoarding'));
    populate();send()
  }
