@@ -200,19 +200,44 @@ var {streetTick,streetItems,roadSUV}=(()=>{
    }
  }
  const cache=new Map();
+ // People step back when a player cuts onto the pavement. A continuous
+ // approach envelope also keeps mirror and paused photo views consistent.
+ function curbSpace(g,side,z){
+   const depth=side*(g.x||0)+(g.car?.width||2)*.5-g.route.lanes*1.825;
+   if(depth<-.6)return 0;
+   const gap=z-g.dist,reach=gap<0?9:10+(g.v||0)*.12;
+   return (depth+.75)*(1-ease((Math.abs(gap)-3)/reach))
+ }
  function streetItems(g,near,far,items){
    const r=g.route;
    if(g.streetZones?.length)zoneItems(g,near,far,items);
-   // Waiting passenger is pavement scenery, anchored to the pickup.
+   // The queue is tied to the vehicle's scheduled stop in road coordinates.
+   // A standstill upstream must never start the boarding animation.
    for(const t of g.traffic||[]){
      const b=t.boarding;
-     if(!b?.fare||b.left<.45||b.q-t.q>35)continue;
-     const z=t.z+(b.q-t.q)*(g.trafficFlow?.road?.scale(t.q)??1)+.24;
-     if(z<=near||z>=far)continue;
-     const u={type:'person',kind:'person',z,x:-(r.lanes*1.825+.51),w:widths.person,elapsed:0,speed:0,side:-1};
-     const key='passenger.'+!!g.night;
-     if(!cache.has(key))cache.set(key,paint(u,0,g.night));
-     items.push({streetUser:u,x:u.x,z,w:u.w,art:cache.get(key),road:true})
+     if(!b||t.hit||t.x>=0||b.q-t.q>48||b.q<t.q-.1)continue;
+     const bus=t.type==='bus',f=g.trafficFlow;
+     if(!b.fare&&!(f?.casual&&f.street&&(bus||t.pickup||t.special==='courier')))continue;
+     const stop=f?.road?.world?.(b.q)??t.z+(b.q-t.q);
+     if(stop<near-3||stop>far+3||g.path?.features?.some(a=>stop>a.from-4&&stop<a.to+4))continue;
+     const waiting=b.q-t.q>=.02||t.v>=.2;
+     // Two riders board the bus in sequence. A recipient stays on the
+     // pavement after the handoff. Walkers never occupy a traffic lane.
+     for(let i=0;i<(bus?2:1);i++){
+       const courier=t.special==='courier';
+       const progress=waiting?0:clamp(((bus?1.25:1.16)-i*.49-b.left)/(bus?.64:.92),0,1);
+       if(progress===1&&!courier)continue;
+       const door=bus?2.35:.24,z=stop+door-(1-progress)*i*.81;
+       if(z<=near||z>=far)continue;
+       const edge=r.lanes*1.825;
+       const space=curbSpace(g,-1,z);
+       const x=-edge-Math.max(space,.41+(.91+i*.44)*(1-progress));
+       const elapsed=progress*(bus?.64:.92);
+       const u={type:'person',kind:'person',passenger:true,z,x,w:.84,elapsed,speed:progress>0&&progress<1?1.5:0,side:-1};
+       const frame=Math.floor(elapsed*10)%8,key=['person',-1,frame,!!g.night].join('.');
+       if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
+       items.push({streetUser:u,x,z,w:u.w,art:cache.get(key),road:true})
+     }
    }
    // Sidewalk walkers are scenery only. Parallel walking is separate from
    // the crossing collision solver and is also visible in multiplayer.
@@ -224,7 +249,7 @@ var {streetTick,streetItems,roadSUV}=(()=>{
          const z=i*spacing+travel+offset;
          if(z<=near||z>=far||z<2||z>r.length||r.marks.some(m=>Math.abs(z-m)<18)||
             g.path?.features?.some(f=>z>f.from-15&&z<f.to+15)||g.works?.some(w=>z>w.start-10&&z<w.end+10))continue;
-         const u={type:'person',kind:'person',side,sidewalk:true,direction:side,x:side*(r.lanes*1.825+1.9),z,w:.84,elapsed:(g.time||0)+i*.53,speed:1.25};
+         const u={type:'person',kind:'person',side,sidewalk:true,direction:side,x:side*(r.lanes*1.825+Math.max(1.9,curbSpace(g,side,z))),z,w:.84,elapsed:(g.time||0)+i*.53,speed:1.25};
          const frame=((Math.floor(u.elapsed*10)%8)+8)%8,key=['person',side,frame,!!g.night].join('.');
          if(!cache.has(key))cache.set(key,paint(u,frame,g.night));
          items.push({streetUser:u,x:u.x,z,w:u.w,art:cache.get(key),road:true})

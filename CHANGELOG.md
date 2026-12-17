@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v81 · Commuters queue and board buses in sequence, walk up to local pickups and step back from cars on the pavement
+
 ## v80 · Collect fourteen district passport stamps, revisit unfinished stops and track best scores across all seven cities
 
 ## v79 · Introduce optional precision parking with steering guidance, scored bays and per-stop best stars
