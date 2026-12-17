@@ -112,3 +112,39 @@ for(const hz of [30,60,120]){
 }
 near(Math.max(...retip),Math.min(...retip),.003);
 console.log('V74 OK - residual turbo speed, throttle response, braking, naturally aspirated and competition isolation');
+// AudioParam mocks measure the live Web Audio graph, including detach on stop.
+const createDriveAudio=Function(fs.readFileSync(path.join(base,'engine.js'),'utf8')+';return createDriveAudio')();
+function trace(id){
+ const filters=[],sources=[];
+ const parameter=()=>({value:0,cancelScheduledValues(){},setTargetAtTime(value,t,lag){
+   assert.ok(Number.isFinite(value)&&lag>0);this.value=value
+ }});
+ const node=()=>({connect(to){this.out=to},disconnect(){this.out=null},gain:parameter(),
+   frequency:parameter(),Q:parameter(),playbackRate:parameter(),start(){},stop(){this.onended?.()}});
+ const ctx={currentTime:0,createGain:node,createBuffer(ch,n){return {getChannelData(){return new Float32Array(n)}}},
+   createBufferSource(){const s=node();sources.push(s);return s},
+   createBiquadFilter(){const f=node();filters.push(f);return f}};
+ const audio=createDriveAudio(ctx,node()),g=make(id);
+ g.motorState={gear:3,rpm:3900,rev:.65,spool:.7,rotor:.7};
+ function update(throttle,cabin=false){
+   ctx.currentTime+=.05;audio.update(g,throttle,false,{engine:1},'offline',cabin);
+   const f=filters.find(f=>f.Q.value===1.42);
+   return {gain:f.out.gain.value,hz:f.frequency.value,whine:filters.find(f=>f.Q.value===4.7).frequency.value}
+ }
+ const normal=update(true),lift=update(false);
+ for(let n=0;n<24;n++)update(false);
+ const quiet=update(false),cabin=update(true,true);
+ assert.ok(lift.hz>normal.hz&&lift.gain>quiet.gain*2);
+ near(quiet.hz,normal.hz,1);assert.ok(cabin.gain<normal.gain);
+ g.motorState.rotor=.9;const whine=update(true).whine;
+ if(g.car.na)near(whine,normal.whine);else assert.ok(whine>normal.whine);
+ g.kit57={voice:1};const deep=update(true);g.kit57.voice=2;const sport=update(true);
+ assert.ok(deep.hz<normal.hz&&normal.hz<sport.hz);
+ g.motorState.rpm=1900;assert.ok(update(true).hz<sport.hz*.65);
+ assert.equal(sources.length,4);
+ audio.stop();assert.ok(filters.every(f=>f.out===null)&&sources.every(s=>s.out===null));
+ return normal
+}
+const notes=new Set(cars.map(c=>trace(c.id).hz));
+assert.equal(notes.size,cars.length);
+console.log('V75 OK - distinct car voicing, lift, tuning, cabin, turbine pitch, steady voice count and cleanup');

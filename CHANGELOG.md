@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v75 · Tune each exhaust by cylinder count and engine speed, with a short growl on lift
+
 ## v74 · Keep the turbine spinning across gear changes and short lifts for quicker throttle response
 
 ## v73 · Carry slides on throttle and catch the rear with opposite lock for extra charge

@@ -1628,14 +1628,21 @@ function createDriveAudio(ctx, master) {
     // sampler, network requests or idle/background audio.
     const intake=gain(output),resonator=band(intake,'bandpass',250,1.8);
     motor.src.connect(resonator);
-    const cleanMotor=motor.src.onended;
-    motor.src.onended=()=>{cleanMotor();resonator.disconnect();intake.disconnect();output.disconnect()};
     const air=layer(output,env,'lowpass',390,-2,.32);
     const tires=layer(output,env,'bandpass',680,.88,1.42);
     const rain=wet ? layer(output,texture(true),'lowpass',4800,-2) : null;
     output.gain.setTargetAtTime(1,ctx.currentTime,.018);
     const turbo=layer(output,env,'bandpass',1600,4.7,.73);
-    const s={type,pack,output,motor,air,tires,rain,turbo,resonator,intake,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
+    // Share the motor clock and source with the exhaust cavity. This
+    // preserves phase with the intake and keeps the voice count fixed.
+    const pipe=gain(output),cavity=band(pipe,'bandpass',135,1.42);
+    motor.src.connect(cavity);
+    const cleanMotor=motor.src.onended;
+    motor.src.onended=()=>{
+      cleanMotor();resonator.disconnect();intake.disconnect();
+      cavity.disconnect();pipe.disconnect();output.disconnect()
+    };
+    const s={type,pack,output,motor,air,tires,rain,turbo,resonator,intake,pipe,cavity,gear:0,last:-1,passTime:-1,ratio:0,cut:-1};
     if(pack==='factory'){
       const id=['petrol','macan','compasspetrol'].includes(type)?'petrol-idle':'diesel-idle';
       recording(id).then(buffer=>{if(scene===s&&buffer&&ctx.state!=='closed')s.recorded=layer(output,buffer,'lowpass',850,.2)});
@@ -1720,6 +1727,21 @@ function createDriveAudio(ctx, master) {
     const cutoff=fundamental*(1+rise*intakeRise*1.9+.5*spool+.46*highLift+.65*s.snap);
     target(s.resonator.frequency,cutoff*(cabin?.83:1),.042);
     target(s.intake.gain,amount*(g.kit57?.intake?1.27:1)*pressure*(.28+.69*load+.36*highLift+.15*cracked+.56*s.snap)*(s.samples?.15:1),s.snap>.3?.013:.034);
+    // One ignition per cylinder every two revolutions. Follow a low
+    // order under load and briefly expose higher harmonics on lift.
+    // Larger diesels keep a deeper, less pronounced overrun than petrols.
+    const cylinders=g.car?.engineSpec?.cylinders||(['v6','cayenne'].includes(type)?6:4);
+    const petrol=type==='petrol'||type==='macan'||multiAir;
+    const firing=rpm*cylinders/120;
+    const order=voice===1?1:voice===2?3:petrol?2:1.2;
+    const transient=unit((rpm-1650)/2300)*roll;
+    s.overrun=gas?0:lift?transient*(petrol?1:.52):(s.overrun||0)*Math.exp(-elapsed/(petrol?.22:.14));
+    const note=order+s.overrun*(petrol?2.3:1.4);
+    const overtone=Math.max(48,firing*note*.86+fundamental*.14);
+    const depth=(cylinders===6?.43:petrol?.29:.36)*(voice===1?1.33:voice===2?1.19:1);
+    const bark=s.overrun*(.22+.11*Math.sin(t*65));
+    target(s.cavity.frequency,overtone,lift?.015:.046);
+    target(s.pipe.gain,muffle*(s.samples?.12:1)*(amount*depth*(.45+.9*load)+drive*bark),lift?.012:.039);
     const realMix=s.recorded?Math.max(.08,Math.min(.68,.72-(rpm-850)/4600)):0;
     target(s.motor.level,amount*(s.samples?.09:1-realMix*.65),after<.11?.019:.052);
     if(s.recorded){
@@ -1728,7 +1750,8 @@ function createDriveAudio(ctx, master) {
       target(s.recorded.level,amount*realMix*(cabin?.8:1)*1.6,.08);
     }
     // Spool rises with manifold pressure, then hisses briefly on lift.
-    target(s.turbo.hz,muffle*(720+spool*(gas?1230:370)+rev*840+s.vent*2350),.03);
+    const shaft=g.car?.na?0:unit(g.motorState?.rotor??spool);
+    target(s.turbo.hz,muffle*(720+shaft*(gas?1230:370)+rev*840+s.vent*2350),.03);
     target(s.turbo.level,muffle*(spool*(.07+.12*rev)+s.vent*.48)*(s.samples?.42:1),lift?.01:.043);
     if(s.samples)s.samples.update(rpm,load,amount*3.22,cabin);
     // Roadwork chatter follows wheel travel. A bridge joint or kerb
