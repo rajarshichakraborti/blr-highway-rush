@@ -10,7 +10,7 @@ const rushRide=(()=>{
       g.jam||g.rival||g.route?.longDrive||g.route?.ranked||g.tape||p.density==='jam'||p.job||
       (!g.quickStart&&p.opponent&&p.opponent!=='solo'))return;
    g.rushRide={held:false,press:0,window:0,surge:0,kick:0,slide:0,turn:0,bank:0,
-     passes:g.passes||0,hits:g.hits||0,chain:0,chainTime:0,tip:'',tipTime:0,airborne:false}
+     carry:0,catchTime:0,caught:false,passes:g.passes||0,hits:g.hits||0,chain:0,chainTime:0,tip:'',tipTime:0,airborne:false}
  }
  function award(g,amount,tip){
    const s=g.rushRide;
@@ -62,9 +62,23 @@ const rushRide=(()=>{
    const counter=input*prev<-.02;
    s.turn=clear&&g.brake&&turn>.34&&g.v>43&&!counter?s.turn+dt:0;
    const enter=s.turn>=.055&&input*g.steer>.085&&desired*input>0;
-   if(enter)s.slide=.58;
-   else s.slide=Math.max(0,s.slide-dt);
-   if(counter||!clear||turn<.14||g.v<37||g.boost)s.slide=0;
+   // Hold power after the tap to carry a long bend. Easing the wheel
+   // towards half lock uses less of the finite hold time than full lock.
+   s.catchTime=Math.max(0,s.catchTime-dt);
+   if(enter){s.slide=.58;s.carry=.45;s.caught=false;s.catchTime=0}
+   else{
+     const balance=1-Math.abs(turn-.55);
+     const hold=g.wasDriving&&!g.brake&&s.slide>0?Math.min(s.carry,dt*.76*balance):0;
+     s.carry-=hold;s.slide=Math.max(0,s.slide-dt+hold)
+   }
+   // A decisive correction while the tail is still out briefly damps
+   // sideways momentum. Don't repeatedly award a held or oscillating input.
+   if(clear&&counter&&turn>.25&&Math.abs(prev)>.32&&s.bank>=.018&&
+      !s.caught&&!g.brake&&!g.boost&&g.v>40){
+     s.caught=true;s.catchTime=.18
+   }
+   if(counter||!clear||turn<.14||g.v<37||g.boost){s.slide=0;s.carry=0}
+   if(!clear||g.boost){s.caught=false;s.catchTime=0}
    const power=g.car.axle==='RWD'?1:g.car.axle==='FWD'?.79:.9;
    const ease=typeof prefs!=='undefined'&&prefs.drive===0?.83:1;
    const grip=power*ease*(g.car.weight>2000?.92:1);
@@ -81,11 +95,11 @@ const rushRide=(()=>{
    }else if(s.bank){
      // Reward a clean exit. A wall strike or an airborne wheel never pays.
      if(s.bank>=.018&&!g.brake){
-       const bonus=Math.round(s.bank*100);
-       award(g,bonus/100,'Drift +'+bonus+'%');
+       const bonus=Math.round(s.bank*100)+(s.caught?4:0);
+       award(g,bonus/100,(s.caught?'Catch +':'Drift +')+bonus+'%');
        s.kick=.17+.1*unit(s.bank/.16)
      }
-     s.bank=0
+     s.bank=0;s.caught=false
    }
    return amount
  }
@@ -93,7 +107,7 @@ const rushRide=(()=>{
    const s=g.rushRide,hits=g.hits||0,passes=g.passes||0;
    if(hits!==s.hits||g.wall||g.inv){
      s.hits=hits;s.chain=s.chainTime=s.kick=s.bank=s.surge=s.window=0;
-     s.tipTime=0
+     s.tipTime=s.catchTime=s.carry=0;s.caught=false
    }else if(passes>s.passes&&!s.airborne){
      // trafficflow already awards each clean overtake. Only an unbroken
      // sequence within four seconds earns this extra charge.

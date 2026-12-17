@@ -318,8 +318,11 @@ function handleCar(g,dt,profile,ratio,input,throttle){
  g.bodyRoll=lean+((g.bodyRoll||0)-lean)*Math.exp(-settle*dt);
  const force=clamp(actual-demand,-15,15);
  const settleGrip=(1-.46*g.over)*(1-.26*slide);
+ // Opposite lock arrests an established drift briefly. Fade out before
+ // reversing direction so an intentional lane change can still take over.
+ const recovery=(g.rushRide?.catchTime||0)/.18;
  const resistance=chassis?
-   ((g.assist?1.85:1.66)+(g.assist?6.05:4.38)*chassis.centre+3.86*chassis.reversal)*settleGrip:
+   ((g.assist?1.85:1.66)+(g.assist?6.05:4.38)*chassis.centre+3.86*chassis.reversal)*settleGrip+7.4*recovery:
    (g.assist?(input?1.85:7.3):input?1.66:4.85)*settleGrip;
  const slipSide=g.yaw*load*22*(1-.78*slide);
  const drift=clamp(demand,-14,14)*(g.assist?.037:.105)*load*(1-.47*bite);

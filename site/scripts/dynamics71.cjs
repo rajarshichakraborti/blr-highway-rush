@@ -60,3 +60,25 @@ for(const hz of [30,60,120]){
  const event=make('a4',{ranked:true,bump:1});a4Ride(event,.01);assert.equal(event.a4Ride.axles,undefined);
 }
 console.log('V72 OK - distance-gated rear impulse, bounded landing and suspension settling');
+for(const hz of [30,60,120]){
+ function initiate(axis=1){
+   const g=make('bmw',{brake:true});turn(g,hz,.2,axis);
+   g.brake=false;turn(g,hz,.2,axis);return g
+ }
+ const balanced=initiate(),coast=initiate();
+ turn(balanced,hz,.5,.55);turn(coast,hz,.5,.55,false);
+ assert.ok(balanced.drift>.53&&coast.drift<.19);
+ turn(balanced,hz,1,.55);assert.equal(balanced.drift,0);
+ for(const direction of [1,-1]){
+   const catchCar=initiate(direction),uncaught=initiate(direction),wall=initiate(direction);
+   uncaught.rushRide.bank=0;wall.wall=true;
+   for(const car of [catchCar,uncaught,wall])turn(car,hz,.1,-direction);
+   assert.ok(catchCar.rushRide.catchTime>0&&Math.abs(catchCar.vx)<Math.abs(uncaught.vx));
+   assert.match(catchCar.rushRide.tip,/^Catch \+/);assert.ok(catchCar.charge>=.25);
+   near(wall.charge,.19);assert.equal(wall.rushRide.catchTime,0);
+   const paid=catchCar.charge;turn(catchCar,hz,.4,-direction);
+   near(catchCar.charge,paid);assert.equal(catchCar.rushRide.catchTime,0);
+   assert.ok(catchCar.vx*direction<0)
+ }
+}
+console.log('V73 OK - throttle carry, bounded countersteer catch, one reward and wall cancellation');

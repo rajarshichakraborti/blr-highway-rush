@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v73 · Carry slides on throttle and catch the rear with opposite lock for extra charge
+
 ## v72 · Give potholes a delayed rear-axle impact and landings a spring-damped rebound
 
 ## v71 · Shift weight across four tyres under braking and cornering in solo drives
