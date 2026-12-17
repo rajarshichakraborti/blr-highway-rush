@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v83 · Animate city-coloured petals, moving pennants and softly lit garlands on all 27 routes with reduced motion support
+
 ## v82 · Drivers anticipate slow queues and merging buses and leave more stopping room on wet roads
 
 ## v81 · Commuters queue and board buses in sequence, walk up to local pickups and step back from cars on the pavement

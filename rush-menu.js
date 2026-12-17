@@ -4088,11 +4088,49 @@ const local54=(()=>{
   biryani:['বিরিয়ানি','BIRYANI','#672120','#ffdd68','#6eedb4'],
   lights:['उत्सव','LIGHTS','#501c54','#ffdb61','#ff6e42']
  };
- function streetPrint(T,city,motif,night,half,rail){
+ const still=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+ // Add silk petals and streamers to the *same* draw as the garland. The
+ // wind is sampled in race time so a paused photo never advances a pose.
+ function streamers(T,root,half,night){
+   const {position,color}=root.geometry.attributes;
+   // Tail of this batch comprises 24 sets of rope, pennant and lamp,
+   // followed by one four-vertex streamer per lamp.
+   const base=position.count-24*16;
+   const rest=position.array.slice(base*3);
+   const hue=color.array.slice(base*3);
+   root.geometry.boundingSphere.radius+=2;
+   position.setUsage(T.DynamicDrawUsage);color.setUsage(T.DynamicDrawUsage);
+   let last;
+   return (time,z)=>{
+     const t=(typeof rushFeel!=='undefined'?rushFeel.calm():still?.matches)?0:time||0;
+     if(last===t+z*.07)return;
+     last=t+z*.07;
+     for(let i=0;i<24;i++){
+       const k=i*12,wind=Math.sin(last*2.4+i*.53);
+       position.setXYZ(base+k+5,rest[(k+5)*3]+wind*.12,rest[(k+5)*3+1]+wind*wind*.06,.08+wind*.26);
+       const brightness=.77+.23*Math.cos(i*.48-last*1.85);
+       for(let j=k+8;j<k+12;j++){
+         const v=brightness*(night?1.5:1);
+         color.setXYZ(base+j,hue[j*3]*v,hue[j*3+1]*v,hue[j*3+2]*v)
+       }
+       // Swirl down the outside of the posts, out of the sightline. Fade
+       // the size to zero on both ends of each loop without transparency.
+       const p=(last*(.21+.014*(i%4))+i*.382)%1;
+       const phase=i*.78+last*3,size=Math.sin(pi*p);
+       const x=(i%2?1:-1)*(half+.84+Math.sin(phase)*.82),y=7-5.69*p;
+       const depth=.3+Math.cos(phase*.61)*.73;
+       const j=base+288+i*4,a=.12*size*Math.sin(phase),b=.085*size*Math.cos(phase);
+       position.setXYZ(j,x-a,y-b,depth);position.setXYZ(j+1,x+b*.63,y-a*.63,depth);
+       position.setXYZ(j+2,x+a,y+b,depth+.04);position.setXYZ(j+3,x-b*.63,y+a*.63,depth+.04)
+     }
+     position.needsUpdate=true;color.needsUpdate=true
+   }
+ }
+ function streetPrint(T,city,motif,night,half,rail,garland){
   const key=Object.hasOwn(prints,motif)?motif:city;
   const [title,caption,bg,a,b]=prints[key];
   const bright=new T.Color(a).getHex(),accent=new T.Color(b).getHex();
-  const party=['pujo','baraat','diya','lights','stadium'].includes(key);
+  const party=garland||['pujo','baraat','diya','lights','stadium'].includes(key);
   const mat=cityScape.surface(T,'localPrint/'+key,()=>{
    const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
    const c=canvas.getContext('2d');
@@ -4119,7 +4157,7 @@ const local54=(()=>{
    }else if(key==='coffee'||key==='biryani'||key==='market'){
     for(let j=-1;j<=1;j++)path(a,120+j*23,144,125+j*23,123,121+j*23,103,136+j*23,121);
     path(b,65,149,191,149,162,189,94,189);rect(99,194,58,7,a)
-   }else if(party){
+   }else if(party&&!garland){
     for(let i=0;i<14;i++){
      c.save();c.translate(128,149);c.rotate(i*pi/7);
      path(i%2?b:a,-7,45,0,72,7,45,0,30);c.restore()
@@ -4176,8 +4214,16 @@ const local54=(()=>{
     quad([x-.075,y-.075,.11],[x+.075,y-.075,.11],[x+.075,y+.075,.11],[x-.075,y+.075,.11],0xffffd2)
    }
   }
+  if(party){
+   const petals=city==='Kolkata'?[0xfff3e9,0xe62a44,0xffa327]:
+     city==='Delhi'?[0xff62ab,0xffd385,0xdc3d52]:[0xffb530,0xf85521,0xffe689];
+   for(let i=0;i<24;i++){
+    const x=i%2?w:-w;
+    quad([x,6,.31],[x+.1,6,.31],[x+.1,6.2,.31],[x,6.2,.31],petals[i%3])
+   }
+  }
   const root=build();root.name='City · '+caption+' lanterns';root.castShadow=false;root.receiveShadow=false;
-  return {root}
+  return {root,animate:party?streamers(T,root,w,night):null}
  }
  function draw(T,g,get,pos,far){
   const {slots,lights,motif}=schedule(g);
@@ -4187,7 +4233,11 @@ const local54=(()=>{
   while(lo<hi){const mid=(lo+hi)>>1;if(lights[mid].z<near)lo=mid+1;else hi=mid}
   for(let i=lo;i<lights.length&&lights[i].z<g.dist+Math.min(far,166);i++){
    const {z,rail}=lights[i],p=pos(z);
-   const root=get('street54/'+motif+'/'+rail,()=>streetPrint(T,g.route.city,motif,!!g.night,g.half,rail)).root;
+   // A few decorated gates on ordinary runs keep the city lettering.
+   // Themed events dress the whole route in their own colours instead.
+   const garland=motif===g.route.city&&i%4===1;
+   const {root,animate}=get('street54/'+motif+'/'+rail+'/'+garland,()=>streetPrint(T,g.route.city,motif,!!g.night,g.half,rail,garland));
+   if(animate)animate(g.time,z);
    root.position.set(p.x,p.y,p.z);root.rotation.y=p.yaw
   }
   const model=kind=>get('local54/'+kind,()=>build(T,g.route.city,!!g.night,kind,g.half)).root;
