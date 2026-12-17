@@ -4688,7 +4688,12 @@ const roam58=(()=>{
   const x=p.x,z=p.z,roads=[],nodes=[],crossings=[];
   // A narrower continuous shortcut crosses the middle three blocks.
   const cut=(z[p.cut]+z[p.cut+1])/2;
-  const rows=[...z,cut].sort((a,b)=>a-b);
+  // In the second district a frontage road crosses the full width. Its
+  // junctions are part of the solver but unavailable to large AI vehicles.
+  const service=zone?(p.cut===0?(z[3]+z[4])/2:(z[0]+z[1])/2):null;
+  const flyIndex=p.cut===2?3:2;
+  const fly=z[flyIndex]+(z[flyIndex+1]-z[flyIndex])*.64;
+  const rows=[...z,cut,...(zone?[service]:[])].sort((a,b)=>a-b);
   const at=(a,b)=>nodes.find(t=>t.x===a&&t.z===b);
   function link(a,b,width){
     if(!a||!b)return;
@@ -4700,7 +4705,7 @@ const roam58=(()=>{
     if(v===cut&&(u===x[0]||u===x[4]))continue;
     const n={x:u,z:v,edges:[]};nodes.push(n);crossings.push(n);
     const left=x.indexOf(u)-1,up=rows.indexOf(v)-1;
-    link(at(x[left],v),n,v===cut?4.5:v===0?10:8);
+    link(at(x[left],v),n,v===service?4:v===cut?4.5:v===0?10:8);
     link(at(u,rows[up])||(rows[up]===cut?at(u,rows[up-1]):null),n,u===0?10:8)
   }
   const stop=(name,u,v,type='visit')=>({name,x:x[u]-9,z:z[v]+25,type,node:at(x[u],z[v])});
@@ -4711,7 +4716,7 @@ const roam58=(()=>{
   const node=at(0,zone?z[4]:z[0]),sign=zone?1:-1;
   const exit={x:0,z:node.z+sign*span,name:zone?base.name:other[0],node,sign};
   const gateRoad={a:zone?node:exit,b:zone?exit:node,width:10,length:span,h:false};
-  return {p,i,roads,nodes,crossings,stops,cut,zone,exit,link:gateRoad,localName:zone?other[1]:titles[i],x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
+  return {p,i,roads,nodes,crossings,stops,cut,service,fly,zone,exit,link:gateRoad,localName:zone?other[1]:titles[i],x:-3,z:78,a:0,km:0,reverse:false,seen:[],goal:0,fleet:[],stamp:-1,hold:0}
  }
  function onRoad(s,x,z){
    if(Math.abs(x)<9.4&&z>=s.link.a.z-4&&z<=s.link.b.z+4)return true;
@@ -4861,6 +4866,7 @@ const roam58=(()=>{
  function choose(g){
    const s=g.roam;panel='choose58';
    sheet('Choose a stop','<section class="district58">'+plot(s,false)+
+    '<p class="note">Violet marks show the underpass.'+(s.zone?' Use the green service road to skip traffic.':'')+'</p>'+
     btn('cross77','Drive to '+s.exit.name+' · '+Math.ceil(lengthOf(guide({...s,travelling:true})))+' m')+'<div class="dest58">'+s.stops.map((d,j)=>
     '<button data-cmd="stop58-'+j+'" aria-pressed="'+(s.goal===j)+'">' +(j+1)+' · '+d.name+'<small>'+(s.seen.includes(j)?'Visited · ':'')+Math.ceil(lengthOf(guide({...s,travelling:false,goal:j})))+' m away</small></button>').join('')+'</div>'+btn('resume','Continue')+'</section>');
    mapCanvas($('#big58'),s,true)
@@ -4990,6 +4996,12 @@ const roam58=(()=>{
    }
    s.x+=dx;s.z+=dz;s.km+=Math.hypot(dx,dz)*.001;return true
  }
+ function roadType(s){
+   if(Math.abs(s.z-s.fly)<8)return 'Underpass';
+   if(s.service!==null&&Math.abs(s.z-s.service)<4)return 'Service road';
+   if(Math.abs(s.z-s.cut)<4.5&&s.x>=s.p.x[1]&&s.x<=s.p.x[3])return 'Shortcut';
+   return 'Free roam'
+ }
  function step(g,dt,input,entry){
    const s=g.roam;
    if(!g.counted&&g.v>0){g.counted=true;activity.send('plays',g.car.id)}
@@ -5080,6 +5092,8 @@ const roam58=(()=>{
    }
    line([s.exit.node,s.exit],'#fac75b',large?9:6);
    for(const r of s.roads)line([r.a,r.b],r.width<6?'#506679':r.width>8?'#6a8493':'#425c72',r.width<6?3:large?10:6);
+   if(s.service!==null)line([{x:cols[0],z:s.service},{x:cols[4],z:s.service}],'#5bc7af',large?4:3);
+   for(const x of cols)line([{x:x-8,z:s.fly},{x:x+8,z:s.fly}],'#ac96d1',large?4:2);
    line(path,'#052a46',large?11:9);line(path,'#5eddfd',large?6:5);
    if(!large)for(const [j,d] of s.stops.entries()){
     const goal=j===s.goal;
@@ -5143,7 +5157,7 @@ const roam58=(()=>{
    driveConditions(g);roadSim.hud(g);if(g.motorState)powertrain.hud(g);collisionDamage.hud(g);
    $('#speed').textContent=Math.round(g.v);$('#charge').style.width=g.charge*100+'%';
    $('#gear58').textContent=s.reverse?'D':'R';$('#gear58').setAttribute('aria-pressed',String(s.reverse));
-   $('#driveFeedback').textContent=s.reverse?'Reverse':g.brake?'Braking':'Free roam';
+   $('#driveFeedback').textContent=s.reverse?'Reverse':g.brake?'Braking':roadType(s);
    if(boostLabel)boostLabel.textContent='Boost';
    map(g,false)
  }
@@ -5160,7 +5174,7 @@ const roam58=(()=>{
    }
    c.restore()
  }
- return {open,bind,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
+ return {open,bind,roadType,transfer,cities:()=>places.map(p=>p.city),resumeCity,summary,projection,turn,arrows,action,local,paused,step,hud,leave,save,map,overhead,create,guide,advance,onRoad}
 })();
 
 ;
@@ -5348,6 +5362,24 @@ const district58=(()=>{
     c.font='bold 48px sans-serif';c.fillText('↑  '+gate.name,256,80,480)
    });
    signs.push({tile:direction,x:0,y:7.9,z:gate.z-gate.sign*15.1,a:s.zone?pi:0});
+   // An east-west flyover carries traffic on a separate level. The
+   // north-south streets beneath it remain fully drivable at ground level.
+   const fly=s.fly;
+   box(0,8.3,fly,800,.9,16,0x666b75);
+   for(const sign of [-1,1]){
+    box(0,9.1,fly+sign*7.9,800,.83,.35,0xc1b8a1);
+    box(0,8.3,fly+sign*8.01,800,.35,.08,enamel)
+   }
+   box(0,8.79,fly,800,.13,.45,0xffbf42);
+   for(let n=-360;n<=360;n+=42){
+    if(s.p.x.some(x=>Math.abs(x-n)<25))continue;
+    box(n,3.91,fly,2.65,7.91,5,0x83827c);
+    box(n,7.5,fly,3.78,.74,14,0xaca48d)
+   }
+   for(const x of s.p.x){
+    box(x,.015,fly,x===0?20:16,.006,16,0x343b45);
+    for(const k of [-5,5])box(x,7.8,fly+k,11,.1,.25,0xffe0ac)
+   }
    const network=[...s.roads,s.link];
    for(const r of network){
      const {a,b,h,length,width}=r,margin=width-.2;
@@ -5387,7 +5419,7 @@ const district58=(()=>{
      // trace the carriageway without competing with the green destination.
      for(let j=18,n=0;j<length-12;j+=31,n++){
        const side=n%2?-1:1,edge=side*(width+1.05);
-       if(!h&&Math.abs(a.z+j-rail)<4)continue;
+       if(!h&&(Math.abs(a.z+j-rail)<4||Math.abs(a.z+j-fly)<10))continue;
        if(!h&&side<0&&s.stops.some(p=>Math.abs(p.x+9-a.x)<1&&Math.abs(p.z-a.z-j)<13))continue;
        ground(j,edge,3.67,.14,.14,7.49,0x39444d);
        ground(j,edge,.47,.35,.35,1.12,0x222b32);
@@ -5407,7 +5439,7 @@ const district58=(()=>{
        if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
        // Keep alleys, four-way junctions and entrances completely clear.
        if(network.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
-       if(Math.abs(z-rail)<(tree?6:12))continue;
+       if(Math.abs(z-rail)<(tree?6:12)||Math.abs(z-fly)<(tree?12:20))continue;
        if(models.some(b=>b.kind!=='metro'&&Math.hypot(b.x-x,b.z-z)<b.r+(tree?3.5:10)))continue;
        if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
        const kind=tree?'trees':j<28?'shops':random()<.47?'housing':'tech',list=scenery[kind];
@@ -5563,6 +5595,15 @@ const district58=(()=>{
      const pin=new T.Mesh(new T.ConeGeometry(.82,1.35,6),mat);pin.rotation.z=pi;
      root.add(ring,pin);return {root,pin}
     });h.root.position.set(p.x,0,p.z);h.pin.position.y=3.5+.23*Math.sin(g.time*2.6)
+   }
+   // Flyover vehicles deliberately stay out of the ground collision model.
+   for(let j=0;j<8;j++){
+    const dir=j%2?1:-1,speed=14+(j%3)*3;
+    const p=relative({x:dir*((j*103+g.time*speed)%800-400),z:s.fly-dir*3.6});
+    if(!seen(p)||p.z<-135)continue;
+    const t={type:['cab','bus','creta','van'][j%4],v:speed,speed};
+    const m=get('fly78/'+t.type,()=>roadCars3D.create(T,t,g,true));
+    m.root.position.set(p.x,8.77,p.z);m.root.rotation.y=s.a-dir*pi/2;m.update(t,g,dt)
    }
    for(const t of s.fleet){
     const p=relative(t);if(!seen(p))continue;

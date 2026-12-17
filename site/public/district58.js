@@ -181,6 +181,24 @@ const district58=(()=>{
     c.font='bold 48px sans-serif';c.fillText('↑  '+gate.name,256,80,480)
    });
    signs.push({tile:direction,x:0,y:7.9,z:gate.z-gate.sign*15.1,a:s.zone?pi:0});
+   // An east-west flyover carries traffic on a separate level. The
+   // north-south streets beneath it remain fully drivable at ground level.
+   const fly=s.fly;
+   box(0,8.3,fly,800,.9,16,0x666b75);
+   for(const sign of [-1,1]){
+    box(0,9.1,fly+sign*7.9,800,.83,.35,0xc1b8a1);
+    box(0,8.3,fly+sign*8.01,800,.35,.08,enamel)
+   }
+   box(0,8.79,fly,800,.13,.45,0xffbf42);
+   for(let n=-360;n<=360;n+=42){
+    if(s.p.x.some(x=>Math.abs(x-n)<25))continue;
+    box(n,3.91,fly,2.65,7.91,5,0x83827c);
+    box(n,7.5,fly,3.78,.74,14,0xaca48d)
+   }
+   for(const x of s.p.x){
+    box(x,.015,fly,x===0?20:16,.006,16,0x343b45);
+    for(const k of [-5,5])box(x,7.8,fly+k,11,.1,.25,0xffe0ac)
+   }
    const network=[...s.roads,s.link];
    for(const r of network){
      const {a,b,h,length,width}=r,margin=width-.2;
@@ -220,7 +238,7 @@ const district58=(()=>{
      // trace the carriageway without competing with the green destination.
      for(let j=18,n=0;j<length-12;j+=31,n++){
        const side=n%2?-1:1,edge=side*(width+1.05);
-       if(!h&&Math.abs(a.z+j-rail)<4)continue;
+       if(!h&&(Math.abs(a.z+j-rail)<4||Math.abs(a.z+j-fly)<10))continue;
        if(!h&&side<0&&s.stops.some(p=>Math.abs(p.x+9-a.x)<1&&Math.abs(p.z-a.z-j)<13))continue;
        ground(j,edge,3.67,.14,.14,7.49,0x39444d);
        ground(j,edge,.47,.35,.35,1.12,0x222b32);
@@ -240,7 +258,7 @@ const district58=(()=>{
        if(s.stops.some(d=>Math.abs(d.x-x)<20&&Math.abs(d.z-z)<18))continue;
        // Keep alleys, four-way junctions and entrances completely clear.
        if(network.some(l=>l.h!==h&&x>l.a.x-l.width-8&&x<l.b.x+l.width+8&&z>l.a.z-l.width-8&&z<l.b.z+l.width+8))continue;
-       if(Math.abs(z-rail)<(tree?6:12))continue;
+       if(Math.abs(z-rail)<(tree?6:12)||Math.abs(z-fly)<(tree?12:20))continue;
        if(models.some(b=>b.kind!=='metro'&&Math.hypot(b.x-x,b.z-z)<b.r+(tree?3.5:10)))continue;
        if(blocks.some(b=>Math.hypot(b.x-x,b.z-z)<(tree||b.tree?6:16)))continue;
        const kind=tree?'trees':j<28?'shops':random()<.47?'housing':'tech',list=scenery[kind];
@@ -396,6 +414,15 @@ const district58=(()=>{
      const pin=new T.Mesh(new T.ConeGeometry(.82,1.35,6),mat);pin.rotation.z=pi;
      root.add(ring,pin);return {root,pin}
     });h.root.position.set(p.x,0,p.z);h.pin.position.y=3.5+.23*Math.sin(g.time*2.6)
+   }
+   // Flyover vehicles deliberately stay out of the ground collision model.
+   for(let j=0;j<8;j++){
+    const dir=j%2?1:-1,speed=14+(j%3)*3;
+    const p=relative({x:dir*((j*103+g.time*speed)%800-400),z:s.fly-dir*3.6});
+    if(!seen(p)||p.z<-135)continue;
+    const t={type:['cab','bus','creta','van'][j%4],v:speed,speed};
+    const m=get('fly78/'+t.type,()=>roadCars3D.create(T,t,g,true));
+    m.root.position.set(p.x,8.77,p.z);m.root.rotation.y=s.a-dir*pi/2;m.update(t,g,dt)
    }
    for(const t of s.fleet){
     const p=relative(t);if(!seen(p))continue;

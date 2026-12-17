@@ -66,3 +66,19 @@ for(const [i,city] of cities.entries()){
  assert.equal(g.roam.zone,0);assert.deepEqual(g.roam.seen,[0,1]);assert.equal(g.roam.x,3)
 }
 console.log('PASS 14 neighbourhoods, linked driving, both directions, independent district history');
+for(let i=0;i<7;i++)for(let z=0;z<=1;z++){
+ const s=r.create(i,z);
+ for(const x of s.p.x){
+  Object.assign(s,{x,z:s.fly+10,a:0});
+  for(let j=0;j<40;j++){assert.ok(r.advance(s,36,0,.05));if(j===19)assert.equal(r.roadType(s),'Underpass')}
+ }
+ if(z){
+  Object.assign(s,{x:s.p.x[0],z:s.service,a:Math.PI/2});
+  assert.equal(r.roadType(s),'Service road');
+  const nodes=s.nodes.filter(n=>n.z===s.service);
+  assert.equal(nodes.length,5);assert.ok(nodes.every(n=>n.edges.length>=3));
+  while(s.x<s.p.x[4])assert.ok(r.advance(s,36,0,.05));
+  assert.ok(r.guide(s).every(p=>r.onRoad(s,p.x,p.z)))
+ }
+}
+console.log('PASS 70 underpass approaches and 7 connected end-to-end service roads');
