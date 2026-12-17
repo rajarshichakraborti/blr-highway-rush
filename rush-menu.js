@@ -1176,7 +1176,13 @@ const career=(()=>{
      const label=tile.querySelector?.('.careerStatus');if(label){label.hidden=!story;label.textContent=locked?money(price(v)):starters.includes(v.id)?'STARTER':'OWNED'}
    }
    const go=$('#raceoptions .primary');
-   if(go){const route=selectedRoute(),job=!!missionOf(route),long=route.longDrive;go.dataset.locked=story&&!own?'true':'false';go.dataset.cmd=story&&!own?'careerUnlock':job||long&&!story?'grid':story?'jobs':'raceMode';go.innerHTML=icon('flag')+(story&&!own?'Unlock car':job?'Start mission':story?'Choose mission':long?'Start drive':'Race Mode');}
+   if(go){
+     const route=selectedRoute(),job=missionOf(route),long=route.longDrive;
+     const otherBuild=job?.budget&&campaign94.entry(d)?.id!==c.id;
+     go.dataset.locked=story&&!own?'true':'false';
+     go.dataset.cmd=otherBuild?'budget95':story&&!own?'careerUnlock':job||long&&!story?'grid':story?'jobs':'raceMode';
+     go.innerHTML=icon('flag')+(otherBuild?'Choose budget build':story&&!own?'Unlock car':job?'Start mission':story?'Choose mission':long?'Start drive':'Race Mode')
+   }
    const l=$('#careerCarState');if(l){l.hidden=!story;l.textContent=own?(starters.includes(c.id)?'STORY · STARTER CAR':'STORY · OWNED'):'STORY · LOCKED · '+money(price(c))+' game credits';
      if(story&&own&&typeof driverProfile!=='undefined'&&driverProfile.read().club&&typeof tune!=='undefined'&&tune!==2)l.textContent+=' · Club Stage 1'
    }
@@ -1243,7 +1249,8 @@ const career=(()=>{
    g.careerPaid=true;
    if(!m||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
    const d=read();
-   const status=wear(g,d)+settle(g,d,success);
+   if(m.budget&&!g.series95)return '';
+   const status=(m.budget?(success?campaign94.score(g,d):''):wear(g,d))+settle(g,d,success);
    if(!success){if(g.dist||g.clock93)save(d);return g.careerReward=status}
    let pay=0,bonus=0;
    if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}
@@ -4788,6 +4795,7 @@ const garage57=(()=>{
    const k=g.kit57=look(id,d);
    if(!g.mission||g.daily||g.multi||g.tharRun||!d.owned.includes(id))return;
    g.clock93=career.opponent(g.mission,d);
+   if(g.mission.budget){campaign94.budgetSetup(g,d);return}
    career.mechanical(g,d);
    k.crew=negotiated(d);
    k.drop=.015*career.upgrades(g.car).suspension;
@@ -6738,13 +6746,15 @@ const campaign94=(()=>{
    return m.index===5?edges[m.index].some(done):edges[m.index].every(done)
  }
  function byId(id){
+   const trial=trials.find(t=>t.id===id);
+   if(trial&&entry(career.read()))return trial;
    const m=table.get(id);
    return m&&available(m,career.read())?m:undefined
  }
  const count=(list,d)=>list.filter(m=>d.jobs[m.id]).length;
  function shelf(){
    const d=career.read();
-   return '<button class="storyShelf51" data-cmd="district94"><span><b>District campaign</b><small>'+districts.length+' stories · Local or Express</small></span><strong>'+count(jobs,d)+' / '+jobs.length+' ›</strong></button>'
+   return '<button class="storyShelf51" data-cmd="district94"><span><b>District campaign</b><small>'+districts.length+' stories · Local or Express</small></span><strong>'+count(jobs,d)+' / '+jobs.length+' ›</strong></button>'+btn('budget95',(d.custom.trophy95?'★ ':'')+'₹15 lakh garage · 3 tests')
  }
  function open(){
    panel='district94';
@@ -6775,14 +6785,106 @@ const campaign94=(()=>{
     '<p class="note">Each contact adds 3 s and each red adds 5 s. Tap an open shift to choose a car.</p>'+
     rows[0]+'<div class="grid94">'+[1,2,3,4].map(k=>rows[k]).join('')+'</div>'+rows.slice(5).join('')+btn('district94','All districts')+btn('jobs','Back to Story'))
  }
+ // Build a series entry with a separate event allowance. Compute the total
+ // from the roster and bits on every read. Never trust a saved price or total.
+ const cap=1500000;
+ const options=[
+   ['Wet tyres',85000,'+7% grip'],
+   ['Competition pads',55000,'+9% braking'],
+   ['Short gearbox',130000,'+7% acceleration · −2% top speed']
+ ];
+ const trials=[
+   {route:'kol-saltlake',name:'Monsoon test',hour:17,seconds:235,zones:[[1,'Broadway',40,-1],[3,'Central Park',35,1]],rain:1,maxHits:1,brief:'Two wet turns · Max 1 hit',goal:'Cross Broadway on the left at 40 km/h or less and Central Park on the right at 35 or less. One contact allowed.'},
+   {route:'ring-del',name:'Brake test',hour:8,seconds:230,zones:[[3,'South Extension',0,-1,2]],comfort:80,limit:35,brief:'80% comfort · Finish ≤ 35',goal:'Stop left at South Extension for two seconds. Keep 80% comfort and arrive at 35 km/h or less.'},
+   {route:'nice',name:'NICE Road showdown',hour:20,seconds:265,zones:[[3,'NICE Cloverleaf',0,1]],passes:4,maxHits:1,brief:'4 passes · Max 1 hit',goal:'Make four clean passes, keep right at the cloverleaf and finish with at most one contact.'}
+ ].map((m,i)=>{
+   const r=routes.find(r=>r.id===m.route),[language,radio,translation]=voices[r.city];
+   return {...m,id:'budget95x'+i,trial:i,budget:true,special:true,stamp:m.name,venue:r.stops.at(-1),
+     language,radio,translation,news:'Budget series · '+m.name,reply:'The build is holding up.',win:'Test passed'}
+ });
+ const sticker=c=>Math.round(Number(c.price)*100000);
+ const eligible=(c,d)=>d.owned.includes(c.id)&&sticker(c)>0&&sticker(c)<=cap;
+ function entry(d,plan=d.custom.plan95){
+   const car=cars.find(c=>c.id===plan?.id),bits=plan?.bits;
+   if(!car||!eligible(car,d)||!Number.isInteger(bits)||bits<0||bits>=1<<options.length)return;
+   const cost=options.reduce((n,[,price],i)=>n+((bits>>i)&1?price:0),sticker(car));
+   if(cost>cap)return;
+   const key='series95-'+car.id+'-'+bits;
+   return {id:car.id,car,bits,cost,key,mask:(Number(d.custom[key])||0)&7}
+ }
+ function budgetSetup(g,d){
+   const b=entry(d);
+   if(!b||b.id!==g.car.id)return;
+   g.series95=b;
+   const spec=specs(g.car,0),short=b.bits&4;
+   g.stats={...spec,accel:spec.accel*(short?1.07:1),top:spec.top*(short?.98:1)};
+   g.clubTune=false;
+   g.upgrades={tyres:b.bits&1?2:0,brakes:b.bits&2?2:0,suspension:0}
+ }
+ function score(g,d){
+   const b=g.series95,won=((Number(d.custom[b.key])||0)&7)|(1<<g.mission.trial);
+   d.custom[b.key]=won;
+   const first=won===7&&!d.custom.trophy95;
+   if(first){d.custom.trophy95=true;d.cash+=5000}
+   return '<section class="log91"><b>'+b.car.name+' · '+career.money(b.cost)+'</b><small>'+
+     (won===7?'★ Budget champion'+(first?' · +₹5,000 first series bonus':''):trials.filter(t=>won&(1<<t.trial)).length+' of 3 tests passed on this build')+'</small></section>'
+ }
+ let draft;
+ function garage(msg=''){
+   const d=career.read(),choices=cars.filter(c=>eligible(c,d));
+   const b=entry(d,draft)||entry(d)||entry(d,{id:choices[0]?.id,bits:0});
+   if(!b)return sheet('Budget garage','<p>Own a car worth up to ₹15 lakh to enter.</p>'+btn('jobs','Back to Story'));
+   panel='garage95';draft={id:b.id,bits:b.bits};
+   const cash=career.money;
+   sheet('₹15 lakh garage','<p>Pass all three tests with one build. The first championship pays ₹5,000 extra. Each combination saves its own results.</p>'+
+    (msg?'<p role="status" class="mkNotice">'+msg+'</p>':'')+
+    '<div class="mkReview"><img alt="" src="art/'+(b.car.sprite||b.car.id)+'.webp"><b>'+b.car.name+' · '+cash(sticker(b.car))+'</b>'+
+    '<span>'+cash(b.cost)+' built · '+cash(cap-b.cost)+' left</span></div>'+
+    '<progress class="progress94" max="'+cap+'" value="'+b.cost+'"></progress>'+
+    '<p class="note">Only owned cars within the cap appear. Values use the game’s classifieds. Event parts are temporary and use a separate allowance. Roadside repairs still cost Story credits.</p>'+
+    '<div class="grid94">'+choices.map(c=>'<button data-cmd="car95-'+c.id+'" aria-pressed="'+(b.id===c.id)+'"><b>'+c.year+' '+c.name+'</b><small>'+cash(sticker(c))+'</small></button>').join('')+'</div>'+
+    '<div class="region">Choose parts · factory map</div><div class="grid94">'+options.map(([name,cost,benefit],i)=>{
+       const active=!!(b.bits&(1<<i)),over=!active&&cost+b.cost>cap;
+       return '<button data-cmd="part95-'+i+'" aria-pressed="'+active+'" '+(over?'disabled':'')+'><b>'+
+         name+'</b><small>'+benefit+'</small><span>'+(active?'Remove':over?'Over cap':'Fit')+' · '+cash(cost)+'</span></button>'
+    }).join('')+'</div><div class="region">Series tests</div>'+
+    trials.map(t=>'<button class="job94" data-cmd="test95-'+t.trial+'"><b>'+((b.mask>>t.trial)&1?'✓ ':'')+t.name+' · '+t.seconds+' s</b><small>'+t.goal+'</small></button>').join('')+
+    btn('market','Find more used cars')+btn('jobs','Back to Story'))
+ }
+ function challenge(cmd){
+   if(cmd!=='budget95'&&panel!=='garage95')return false;
+   const d=career.read();
+   if(cmd==='budget95'){draft=d.custom.plan95;garage();return true}
+   if(panel!=='garage95')return false;
+   if(cmd.startsWith('car95-')){
+     if(cmd.slice(6)!==draft.id)draft={id:cmd.slice(6),bits:0};
+     garage();return true
+   }
+   if(/^part95-[012]$/.test(cmd)){
+     const candidate={...draft,bits:draft.bits^(1<<Number(cmd.slice(-1)))};
+     if(!entry(d,candidate))garage('That setup would exceed ₹15 lakh.');
+     else{draft=candidate;garage()}
+     return true
+   }
+   if(/^test95-[012]$/.test(cmd)){
+     const b=entry(d,draft);
+     if(!b){garage('This car or setup is unavailable.');return true}
+     d.custom.plan95={id:b.id,bits:b.bits};storage.set('careerV1',d);
+     if(entry(career.read())?.key!==b.key){garage('Could not save this build. Try again.');return true}
+     showCar(cars.indexOf(b.car));setJob(trials[Number(cmd.slice(-1))].id);return true
+   }
+   return false
+ }
  function action(cmd){
+   if(cmd==='resume95'&&mode==='done'&&g?.mission?.budget){quit();return challenge('budget95')}
    if(cmd==='continue94'&&mode==='done'&&g?.mission?.campaign){
      const i=g.mission.chapter;quit();chapter(i);return true
    }
    if(mode!=='home')return false;
+   if(challenge(cmd))return true;
    if(cmd==='district94'){open();return true}
    if(/^story94-\d+$/.test(cmd)){chapter(+cmd.slice(8));return true}
    return false
  }
- return {districts,jobs,available,byId,shelf,open,chapter,action}
+ return {entry,budgetSetup,score,trials,districts,jobs,available,byId,shelf,open,chapter,action}
 })();

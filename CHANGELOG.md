@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v95 · Run a ₹15 lakh build across three cities with temporary parts, separate records and a one-time championship bonus
+
 ## v94 · Open 160 district contracts with Local and Express paths, timed stops, weather, finales and encore rewards
 
 ## v93 · Three optional Story time rivals remember your results, adapt their target and reward clean wins

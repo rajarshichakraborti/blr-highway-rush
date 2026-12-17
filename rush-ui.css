@@ -1569,6 +1569,9 @@ button.job94:disabled{opacity:.66}
 .job94+.job94{margin-top:8px}
 .grid94 .job94{margin:0}
 @media(max-width:430px){.grid94{grid-template-columns:minmax(0,1fr)}}
+.grid94 button[aria-pressed=true]{border-color:var(--lime);background:#223021}
+.grid94 button[aria-pressed=true] b::before{content:"✓ ";color:var(--lime)}
+.grid94 button:disabled{opacity:.62}
 
 /* photo.css */
 #race.framing>:not(canvas),#race.framing:before{visibility:hidden!important}

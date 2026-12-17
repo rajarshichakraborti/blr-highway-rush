@@ -53,6 +53,7 @@ const garage57=(()=>{
    const k=g.kit57=look(id,d);
    if(!g.mission||g.daily||g.multi||g.tharRun||!d.owned.includes(id))return;
    g.clock93=career.opponent(g.mission,d);
+   if(g.mission.budget){campaign94.budgetSetup(g,d);return}
    career.mechanical(g,d);
    k.crew=negotiated(d);
    k.drop=.015*career.upgrades(g.car).suspension;

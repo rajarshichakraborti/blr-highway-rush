@@ -120,7 +120,13 @@ const career=(()=>{
      const label=tile.querySelector?.('.careerStatus');if(label){label.hidden=!story;label.textContent=locked?money(price(v)):starters.includes(v.id)?'STARTER':'OWNED'}
    }
    const go=$('#raceoptions .primary');
-   if(go){const route=selectedRoute(),job=!!missionOf(route),long=route.longDrive;go.dataset.locked=story&&!own?'true':'false';go.dataset.cmd=story&&!own?'careerUnlock':job||long&&!story?'grid':story?'jobs':'raceMode';go.innerHTML=icon('flag')+(story&&!own?'Unlock car':job?'Start mission':story?'Choose mission':long?'Start drive':'Race Mode');}
+   if(go){
+     const route=selectedRoute(),job=missionOf(route),long=route.longDrive;
+     const otherBuild=job?.budget&&campaign94.entry(d)?.id!==c.id;
+     go.dataset.locked=story&&!own?'true':'false';
+     go.dataset.cmd=otherBuild?'budget95':story&&!own?'careerUnlock':job||long&&!story?'grid':story?'jobs':'raceMode';
+     go.innerHTML=icon('flag')+(otherBuild?'Choose budget build':story&&!own?'Unlock car':job?'Start mission':story?'Choose mission':long?'Start drive':'Race Mode')
+   }
    const l=$('#careerCarState');if(l){l.hidden=!story;l.textContent=own?(starters.includes(c.id)?'STORY · STARTER CAR':'STORY · OWNED'):'STORY · LOCKED · '+money(price(c))+' game credits';
      if(story&&own&&typeof driverProfile!=='undefined'&&driverProfile.read().club&&typeof tune!=='undefined'&&tune!==2)l.textContent+=' · Club Stage 1'
    }
@@ -187,7 +193,8 @@ const career=(()=>{
    g.careerPaid=true;
    if(!m||g.daily||g.multi||g.tharRun||!owns(g.car))return '';
    const d=read();
-   const status=wear(g,d)+settle(g,d,success);
+   if(m.budget&&!g.series95)return '';
+   const status=(m.budget?(success?campaign94.score(g,d):''):wear(g,d))+settle(g,d,success);
    if(!success){if(g.dist||g.clock93)save(d);return g.careerReward=status}
    let pay=0,bonus=0;
    if(m){const first=!d.jobs[m.id];pay=payout(m);bonus=first?1000:0;d.jobs[m.id]=(Number(d.jobs[m.id])||0)+1}

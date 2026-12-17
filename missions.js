@@ -141,9 +141,10 @@ const cityStories=(()=>{
  }
  function issue(run){
    const m=run.mission,s=run.arrival;
+   if(m.budget&&!run.series95)return 'Select the saved build in the ₹15 lakh garage.';
    if(s?.missed)return s.missed;
    if((s?.items||0)<m.zones.length)return 'Complete every marked stop.';
-   if(m.maxHits!=null&&run.hits>m.maxHits)return m.campaign?(m.maxHits?'Only one contact allowed.':'Keep this run contact-free.'):'More than one contact at Silk Board.';
+   if(m.maxHits!=null&&run.hits>m.maxHits)return m.campaign||m.budget?(m.maxHits?'Only one contact allowed.':'Keep this run contact-free.'):'More than one contact at Silk Board.';
    if(m.redFree&&run.reds)return 'Wait for green at every signal.';
    return ''
  }
@@ -393,7 +394,7 @@ function finishMission(){
   '<p class="note">Driving '+raceTime(g.time)+' · Contacts +'+g.hits*3+' s · Signals +'+g.reds*5+' s'+extras+'</p>'+
   '<div class="resultRow"><span>Arrival<strong>'+Math.round(g.v)+' km/h</strong></span><span>Passes<strong>'+g.passes+'</strong></span><span>Contacts<strong>'+g.hits+'</strong></span></div>'+
   (m.comfort?'<p>Passenger comfort · '+(g.ride?.value??100)+'% / '+m.comfort+'% needed</p>':'')+
-  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+(m.campaign?btn('continue94','Continue district'):m.special?btn('nextStory','More city stories'):btn('otherJobs','Continue story'))+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
+  surfaceResult()+btn('start','Run again',true)+(typeof pitStop==='undefined'?'':btn('darshini','Darshini · Coffee &amp; times'))+(m.budget?btn('resume95','Continue budget series'):m.campaign?btn('continue94','Continue district'):m.special?btn('nextStory','More city stories'):btn('otherJobs','Continue story'))+btn('share','Copy mission link')+btn('quit','Back to garage'),false)
 }
 function annotateJobRoute(r){
  const m=missionOf(r);
