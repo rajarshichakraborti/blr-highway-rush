@@ -2042,6 +2042,10 @@ html:is([data-studio="1"],[data-studio="2"]) #welcome .startStage:before,
 .lgSeason .lgPair{margin-bottom:5px}
 .lgSeason progress{display:block;accent-color:var(--lime);width:100%;height:12px}
 .lgSeason>span{color:#c2d5ee;display:block;font-size:12px;margin-top:6px}
+.lgMatch{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:6px;margin:6px 0;text-align:center}
+.lgMatch span{background:#ffffff0b;border-radius:7px;font-size:13px;padding:8px 3px;overflow-wrap:anywhere}
+.lgMatch .lgAdvance{background:#27382e;color:var(--lime)}
+.lgMatch span b{display:block;margin-top:4px}
 
 /* festival.css */
 #modal:is([data-panel=festival],[data-panel=festivalResult]){width:606px;max-width:95vw;max-height:94dvh;background:linear-gradient(152deg,#172636,#0c1119 78%);font-variant-numeric:tabular-nums}

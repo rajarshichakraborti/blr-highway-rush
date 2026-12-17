@@ -2,7 +2,8 @@
 // held by browsers. D1 stores only hashes, public nicknames and weekly bests.
 import { gameOrigin, inBudget, readObject } from './protection';
 type Member={auth:string,seat:number,name:string,weeks:Record<string,number[]>};
-type League={name:string,sequence:number,members:Member[]};
+type Tournament={week:number,final:number,seats:number[]};
+type League={name:string,sequence:number,members:Member[],cups?:Tournament[]};
 type Row={data:string,revision:number};
 const maxDrivers=16;
 const weekMS=7*86400000;
@@ -56,12 +57,17 @@ export async function leagues(request:Request,env:Cloudflare.Env,account?:string
  const invalid=()=>fail(400,'Invalid league request.');
  if(!body)return invalid();
  const {op,invite,token}=body;
- if(typeof op!=='string'||!['create','join','read','score','leave'].includes(op)||!secret(invite)||!secret(token)||invite===token)return invalid();
+ if(typeof op!=='string'||!['create','join','read','score','leave','cup'].includes(op)||!secret(invite)||!secret(token)||invite===token)return invalid();
  if((op==='create'||op==='join')&&!await inBudget(request,op))return limited();
  const now=Date.now(),week=weekOf(now),stale=now-26*weekMS;
  const name=label(body.name,18),title=label(body.title,28);
  if((op==='create'||op==='join')&&!name)return fail(400,'Use a nickname of 2–18 letters or numbers. Spaces, dots, dashes and underscores are allowed.');
  if(op==='create'&&!title)return fail(400,'Use a league name of 2–28 characters starting with a letter or number.');
+ if(op==='cup'){
+   if(!account)return fail(401,'Sign in to run a tournament.');
+   if(body.week!==week)return fail(409,'Refresh to start the current tournament.');
+   if(![0,1,2].includes(body.final as number))return invalid();
+ }
  if(op==='score'){
    if(body.week!==week)return fail(409,'A new week has begun. Race the current City Cup.');
    if(!validResult(body,week))return fail(400,'This time does not match the current course.');
@@ -72,7 +78,9 @@ export async function leagues(request:Request,env:Cloudflare.Env,account?:string
  const auth=account?await digest('crew/'+id+'/'+account):legacy;
  const db=env.DB;
  const response=(l:League,me:Member,revision:number)=>Response.json({
-   week,revision,title:l.name,me:me.seat,members:l.members.map(m=>({
+   week,revision,title:l.name,me:me.seat,captain:l.members[0].seat,
+   cups:(l.cups||[]).filter(c=>c.week>=week-1&&c.week<=week),
+   members:l.members.map(m=>({
      seat:m.seat,name:m.name,weeks:Object.fromEntries(Object.entries(m.weeks).filter(([w])=>+w>=week-8&&+w<=week))
    }))
  },{headers});
@@ -108,7 +116,23 @@ export async function leagues(request:Request,env:Cloudflare.Env,account?:string
      else if(op==='read'||op==='join'||op==='create'){
        if(!migrating)return response(l,me,row.revision);
      }
-     else if(op==='leave')l.members=l.members.filter(m=>m.auth!==auth);
+     else if(op==='leave'){
+       l.members=l.members.filter(m=>m.auth!==auth);
+       for(const cup of l.cups||[])cup.seats=cup.seats.map(seat=>seat===me!.seat?0:seat);
+     }
+     else if(op==='cup'){
+       if(me.seat!==l.members[0].seat)return fail(403,'Only the crew captain can open the tournament.');
+       if(l.members.length<2)return fail(409,'Invite another driver to start the tournament.');
+       const current=l.cups?.find(c=>c.week===week);
+       if(current){
+         if(current.final!==body.final)return fail(409,'This week’s grid is already locked.');
+         return response(l,me,row.revision);
+       }
+       if(body.revision!==row.revision)return fail(409,'The crew changed. Refresh and confirm the new grid.');
+       // Freeze slots once per week. Every match uses the same validated
+       // bests as the weekly board, without additional writes per stage.
+       l.cups=[{week,final:body.final as number,seats:l.members.map(m=>m.seat)},...(l.cups||[]).filter(c=>c.week===week-1)];
+     }
      else {
        const stage=body.stage as number,cs=body.cs as number;
        const scores=me.weeks[week]??=[0,0,0];

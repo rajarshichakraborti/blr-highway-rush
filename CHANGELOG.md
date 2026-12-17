@@ -1,5 +1,7 @@
 # Highway Rush changelog
 
+## v89 · Add captain-run weekly knockouts for 2–16 crew members with locked grids, provisional brackets and a chosen final city
+
 ## v88 · Let spectators follow any car, track live gaps, penalties and lead changes, and keep final standings without polling
 
 ## v87 · Save crew seats to signed-in accounts and score four-week seasons with joint podiums, crew progress and previous champions

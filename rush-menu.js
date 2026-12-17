@@ -2057,6 +2057,64 @@ const officeLeague=(()=>{
      rows.map(p=>'<div class="lgPair"><span>'+(p.points?'#'+p.rank:'–')+'</span><b>'+esc(p.name)+(p.seat===d.me?' · You':'')+'</b><span>'+p.cities+'/12 stages</span><strong>'+p.points+' pts</strong></div>').join('')+
      (prev.length?'<p>Last season · '+prev.map(p=>esc(p.name)).join(' &amp; ')+' · '+prev[0].points+' pts</p>':'')
  }
+ // Fixed seeds distribute byes evenly. A pending matchup stays empty
+ // until one of its drivers has a time. Never let an empty slot win.
+ function bracket(d,cup){
+   const roster=new Map(ranked(d,cup.week).map(p=>[p.seat,p]));
+   let seeds=[0,1];
+   while(seeds.length<cup.seats.length)seeds=seeds.flatMap(i=>[i,seeds.length*2-i-1]);
+   let drivers=seeds.map(i=>roster.get(cup.seats[i]));
+   const rounds=[];
+   while(drivers.length>1){
+     const n=drivers.length,stage=n===16?-1:(cup.final+4-Math.log2(n))%3;
+     const cs=p=>!p?0:stage===-1?p.count===3?p.total:0:p.scores[stage];
+     const matches=[],next=[];
+     for(let j=0;j<n;j+=2){
+       const a=drivers[j],b=drivers[j+1],ta=cs(a),tb=cs(b);
+       const win=ta&&(!tb||ta<tb||ta===tb&&a.seat<b.seat)?a:tb?b:null;
+       matches.push({a,b,ta,tb,win});next.push(win)
+     }
+     rounds.push({stage,title:({16:'Last 16',8:'Quarter-finals',4:'Semi-finals',2:'Final'})[n],matches});
+     drivers=next
+   }
+   return {rounds,winner:drivers[0]}
+ }
+ function tournament(d){
+   const current=d.cups?.find(c=>c.week===d.week),last=d.cups?.find(c=>c.week===d.week-1);
+   const winner=last&&bracket(d,last).winner;
+   const archive=winner?'<p>Last week’s cup · '+esc(winner.name)+'</p>':'';
+   if(!current)return archive+'<p>One knockout per week for 2–16 drivers. Race on your own schedule using this week’s City Cup bests.</p>'+
+     (d.members.length<2?'Invite another driver to open the grid.':d.me===d.captain?
+       '<p>As captain, pick a final city. Starting locks the current roster until Monday.</p><div class="crewCities">'+cities.map((c,i)=>btn('lgPlan'+i,c)).join('')+'</div>':
+       '<p>'+esc(d.members.find(p=>p.seat===d.captain)?.name)+' can open the bracket.</p>');
+   const {rounds,winner:front}=bracket(d,current);
+   const mine=d.members.find(p=>p.seat===d.me),scores=mine.weeks[d.week]||[0,0,0];
+   const next=rounds.find(r=>r.matches.some(m=>m.a?.seat===d.me||m.b?.seat===d.me)&&
+     (r.stage<0?scores.some(s=>!s):!scores[r.stage]));
+   const k=next?.stage===-1?scores.findIndex(s=>!s):next?.stage;
+   const slot=(p,t,win)=>'<span'+(p&&p===win?' class="lgAdvance"':'')+'>'+(p?esc(p.name)+(p.seat===d.me?' · You':''):'Open')+'<b>'+(t?time(t):'—')+'</b></span>';
+   return '<p>'+(front?'Provisional winner · <b>'+esc(front.name)+'</b>':'Live bracket · '+current.seats.length+' drivers')+'</p>'+
+     (k!=null?btn('lgChase'+k,'Race '+cities[k],true):!current.seats.includes(d.me)?'<p>Grid locked. Join the next bracket on Monday.</p>':'')+
+     '<p class="note">Post a time to advance, even with a bye. Faster bests can change any round until Monday 00:00 IST. Earlier seeds win a tie.</p>'+
+     rounds.map(r=>'<div class="region">'+r.title+' · '+(r.stage<0?'Three-city total':cities[r.stage])+'</div>'+
+       r.matches.map(m=>'<div class="lgMatch">'+slot(m.a,m.ta,m.win)+'<small>vs</small>'+slot(m.b,m.tb,m.win)+'</div>').join('')).join('')+archive
+ }
+ function planCup(k){
+   const d=lastBoard;
+   if(!d||busy||d.captain!==d.me||d.cups?.some(c=>c.week===d.week))return;
+   $('#leagueCup').innerHTML='<p>Lock '+d.members.length+' drivers into this week’s knockout? The final will be in '+cities[k]+'. No new entries until Monday.</p>'+
+      '<div class="lgButtons">'+btn('lgRefresh','Cancel')+btn('lgStart'+k,'Lock grid',true)+'</div>'
+ }
+ async function startCup(m,k){
+   if(!lastBoard||busy)return;
+   const ticket=epoch;busy=true;status('Opening tournament…');
+   try{
+     const d=await call('cup',m,{week:lastBoard.week,final:k,revision:lastBoard.revision});
+     if(ticket!==epoch||panel!=='league')return;
+     refresh(d);status('Grid locked · '+cities[k]+' final')
+   }catch(e){if(ticket===epoch)status(error(e))}
+   finally{if(ticket===epoch)busy=false}
+ }
  function champions(d){
    const list=[];
    for(let n=1;n<=8;n++){
@@ -2101,13 +2159,17 @@ const officeLeague=(()=>{
        '<div class="lgDriver'+(r.seat===d.me?' mine':'')+'"><div><strong>'+(r.count?'#'+r.rank:'–')+'</strong><b>'+esc(r.name)+(r.seat===d.me?' · You':'')+'</b><em>'+(r.count===3?time(r.total):r.count+' / 3')+'</em></div>'+
        '<div class="lgTimes">'+r.scores.map((t,i)=>'<span'+(leaders[i]===t?' class="lgFast"':'')+'>'+cities[i]+'<b>'+(t?time(t):'—')+'</b></span>').join('')+'</div></div>').join('')+'</div>'
  }
+ let lastBoard=null;
  function refresh(d){
    if(panel!=='league'||!$('#leagueScores'))return;
+   if(lastBoard&&d.week===lastBoard.week&&d.revision<lastBoard.revision)return;
+   lastBoard=d;
    const sig=d.week+'-'+d.revision;
    if($('#leagueScores').dataset.revision!==sig){
      $('#leagueScores').dataset.revision=sig;
      $('#leagueScores').innerHTML=standings(d);
      $('#leagueSeason').innerHTML=seasonBoard(d);
+     $('#leagueCup').innerHTML=tournament(d);
      $('#leagueRivals').innerHTML=rivals(d);
      $('#leagueTitles').innerHTML=champions(d)
    }
@@ -2158,7 +2220,7 @@ const officeLeague=(()=>{
    finally{if(ticket===epoch)busy=false}
  }
  function board(m,data){
-   stop();panel='league';
+   stop();panel='league';lastBoard=null;
    const other=invite&&invite!==m.invite;
    sheet(esc(m.title),
      (other?'<p>You have an invite to another league.</p>'+btn('lgAdd','Save this group & open invite'):'')+
@@ -2167,6 +2229,7 @@ const officeLeague=(()=>{
      '<div class="lgButtons">'+btn('lgInvite',icon('linkIcon')+'Invite')+btn('lgLive','Live room')+'</div>'+
      '<input id="lgCopy" hidden readonly aria-label="League invite">'+
      '<p>Lowest three-city total wins on Monday at 00:00 IST. Green times lead each stage. Only the best run per city counts.</p>'+
+     '<details><summary>Office tournament · Knockout</summary><div id="leagueCup"></div></details>'+
      '<details><summary>Crew season · Four weeks</summary><div id="leagueSeason"></div></details>'+
      '<details><summary>Switch or add a group</summary>'+shortcuts()+
        (other?'':btn('lgAdd','Save & add another group'))+'<p class="note">Adding a group pauses sharing here. You can switch back on this device.</p></details>'+
@@ -2279,6 +2342,8 @@ const officeLeague=(()=>{
    else if(cmd==='lgCode')landing(true);
    else if(cmd==='lgNew')landing();
    else if(cmd==='lgCreate'||cmd==='lgJoin')void enter(cmd==='lgJoin');
+   else if(/^lgPlan[0-2]$/.test(cmd)&&m)planCup(+cmd.at(-1));
+   else if(/^lgStart[0-2]$/.test(cmd)&&m)void startCup(m,+cmd.at(-1));
    else if(cmd==='lgRefresh')open();
    else if(cmd==='lgInvite'&&m)void share(m);
    else if(cmd==='lgLeave'&&m)leavePrompt(m);

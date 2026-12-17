@@ -83,7 +83,18 @@ async function test(){
  // Client through the same D1 API, with browser-only functions stubbed.
  class Clock extends Date{static now(){return now}}
  const client=fs.readFileSync('public/leagues.js','utf8');
- const make=()=>{
+ // Run every bracket size against the production match resolver.
+ const bracket=Function('location',client.replace('return {open,action,finish,result,boot,close}','return bracket')+';return officeLeague')(new URL(origin));
+ for(let size=2;size<=16;size++){
+   const members=Array.from({length:size},(_,i)=>({seat:i+1,name:'Driver '+i,weeks:{0:[4600,5400,5100]}}));
+   const d={members,week:0},cup={seats:members.map(m=>m.seat),week:0,final:1};
+   const result=bracket(d,cup);
+   assert.equal(result.winner.seat,1);assert.equal(result.rounds.at(-1).stage,1);
+   assert.equal(result.rounds[0].matches.filter(m=>m.a&&m.b).length,size-result.rounds[0].matches.length);
+   for(const m of members)m.weeks={};
+   assert.equal(bracket(d,cup).winner,null)
+ }
+ const make=account=>{
   const ui={},store={},requests=[],online={},page={};let connection=true;
   const api=Function('Date','ui','store','location','window','document','fetch','page',game+';'+client+';'+`
     const storage={get:(k,d)=>structuredClone(store[k]??d),set:(k,v)=>store[k]=structuredClone(v)};
@@ -96,12 +107,12 @@ async function test(){
   `)(Clock,ui,store,new URL(origin),{addEventListener:(event,cb)=>online[event]=cb},{hidden:false},async(_,opts)=>{
     const body=JSON.parse(opts.body);requests.push(body);
     if(!connection)throw Error('offline');
-    return endpoint(body)
+    return endpoint(body,origin,account)
   },page);
   return {api,ui,store,requests,page,setOnline(v){connection=v;if(v)online.online()}}
  };
  const until=async cb=>{for(let i=0;i<100;i++){if(cb())return;await new Promise(r=>setTimeout(r,15))}throw Error('Timed out waiting for league')};
- const a=make(),b=make();
+ const a=make('signed-A'),b=make('signed-B');
  try{
    a.api.open();a.ui['#leagueAlias']={value:'Joy'};a.ui['#leagueTitle']={value:'Local Drivers'};
    a.api.action('lgCreate');
@@ -110,8 +121,20 @@ async function test(){
    b.api.boot(new URLSearchParams({league:invite}));assert.equal(b.requests.length,0);
    b.ui['#leagueAlias']={value:'Ravi'};b.ui['#leagueInvite']={value:origin+'/?league='+invite};b.api.action('lgJoin');
    await until(()=>b.store.officeLeague1);
+   const req={op:'cup',invite,token:b.store.officeLeague1.token,final:1,week:0};
+   assert.equal((await endpoint(req,origin,'signed-B')).status,403);
+   assert.equal((await endpoint(req,origin,'signed-A')).status,409);
+   assert.equal((await endpoint({...req,final:4},origin,'signed-A')).status,400);
+   assert.equal((await endpoint(req)).status,401);
+   a.api.action('lgRefresh');await until(()=>a.ui['#leagueCup'].innerHTML?.includes('lgPlan1'));
+   a.api.action('lgPlan1');assert.match(a.ui['#leagueCup'].innerHTML,/Lock 2 drivers/);
+   a.api.action('lgStart1');await until(()=>a.ui['#leagueCup'].innerHTML?.includes('Final · Kolkata'));
+   const locked=await (await endpoint(req,origin,'signed-A')).json();
+   assert.equal(locked.cups.length,1);
+   assert.equal((await endpoint({...req,final:0},origin,'signed-A')).status,409);
+   const requestCount=a.requests.length;
    const drive=(k,time,w=0)=>({daily:build(w)[k],route:build(w)[k].route,time,hits:1,reds:1});
-   a.api.finish({});a.api.finish(drive(1,40,-1));assert.equal(a.requests.length,1);
+   a.api.finish({});a.api.finish(drive(1,40,-1));assert.equal(a.requests.length,requestCount);
    a.setOnline(false);a.api.finish(drive(0,42));await until(()=>a.api.result().includes('queued'));
    a.api.finish(drive(0,44));await new Promise(r=>setTimeout(r,5));
    assert.equal(a.store.officeLeague1.pending[0].cs,5000);
@@ -120,14 +143,16 @@ async function test(){
    assert.match(a.api.result(),/#1 of 2/);
    b.api.finish(drive(0,36));await until(()=>!b.store.officeLeague1.pending.length);
    assert.match(b.ui['#leagueRivals'].innerHTML,/1 W · 0 L/);
+   assert.match(b.ui['#leagueCup'].innerHTML,/Provisional winner · <b>Joy/);
    assert.match(b.ui['#leagueSeason'].innerHTML,/Joy.*3.12 stages.*6 pts/);
    assert.match(b.ui['#leagueSeason'].innerHTML,/4 \/ 24 crew stages/);
    assert.ok(!a.requests.some(r=>r.code||r.tape||r.location));
    now+=week;b.api.action('lgRefresh');await until(()=>b.ui['#leagueTitles'].innerHTML?.includes('Joy'));
+   assert.match(b.ui['#leagueCup'].innerHTML,/Last week’s cup · Joy/);
    now=monday+week*4;b.api.action('lgRefresh');await until(()=>b.ui['#leagueSeason'].innerHTML?.includes('Last season · Joy · 6 pts'));
    assert.match(b.ui['#leagueSeason'].innerHTML,/0 \/ 24 crew stages/);
    b.api.action('lgLeave');b.api.action('lgDelete');await until(()=>!b.store.officeLeague1)
  }finally{a.api.close();b.api.close()}
- console.log('PASS D1 league privacy, concurrent joins and results, 27 grids, expiry, browser consent, offline retry, rival and champion history')
+ console.log('PASS D1 league privacy, concurrent joins and results, 27 grids, expiry, browser consent, offline retry, account recovery, season rollover and 2–16 driver tournaments')
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose())
