@@ -3110,6 +3110,11 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 #welcome:not([data-menu=all]) .startStage:after{inset:-10% calc(-1 * var(--pad)) -5%;background:linear-gradient(0deg,#080d15 1%,#080d15b5 15%,transparent 50%,#0409116b),linear-gradient(90deg,#050a13df,transparent 76%)}
 #welcome:not([data-menu=all]) .startMotor div{inset:2% -2% -1% -1%}
 #welcome:not([data-menu=all]) .startMotor img{object-position:center 70%}
+/* Keep the entrance inside the phone viewport, including when Back restores the car. */
+@media(prefers-reduced-motion:no-preference){
+ @keyframes arrive101{from{opacity:.5;transform:scale(.97)}to{opacity:1;transform:none}}
+ #welcome:not([data-menu=all]) .startMotor div{animation:arrive101 .28s ease-out both}
+}
 #welcome .launch101{width:100%;align-self:end;justify-content:center;gap:0;border-top:1px solid #c5d5ef36;padding-top:clamp(10px,2.6dvh,25px)}
 #welcome .launch101 button,#welcome #back101{min-width:0;box-shadow:none;height:auto;min-height:48px;width:auto;aspect-ratio:auto;gap:.55em;border:none;background:transparent;font:700 clamp(18px,1.55vw,26px)/1.1 Cond,Arial,sans-serif;text-transform:uppercase;letter-spacing:.025em}
 #welcome .launch101 button{flex:1;max-width:320px;padding:8px 4px;position:relative}
@@ -3132,7 +3137,7 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
  #welcome:not([data-menu=all]) .startStage{grid-template-rows:auto minmax(345px,1fr) auto;row-gap:clamp(12px,2.8dvh,25px);padding-bottom:max(18px,env(safe-area-inset-bottom))}
  #welcome:not([data-menu=all]) .launchGrid{grid-template-rows:minmax(72px,.48fr) minmax(130px,1fr) auto auto;row-gap:clamp(10px,2dvh,22px)}
  #welcome:not([data-menu=all]) .startStage:after{background:linear-gradient(0deg,#080d15 5%,#080d15c9 25%,transparent 57%,#030816b3 94%)}
- #welcome:not([data-menu=all]) .startMotor div{inset:0 -1%}
+ #welcome:not([data-menu=all]) .startMotor div{inset:0 1%}
  #welcome:not([data-menu=all]) .startMotor img{object-position:center 72%}
  #welcome:not([data-menu=all]) .startMotor div:before{bottom:0}
  #welcome .launch101{padding-top:10px}
@@ -3177,5 +3182,7 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
 @media(max-width:510px){
  #race:not(.immersive) #hud nav button:not(#driveMode){width:clamp(29px,8.2vw,35px)}
  #race:not(.immersive) #driveMode{padding-inline:6px;font-size:12px}
- #race:not(.immersive) :is(#location,#nextStop){max-width:35vw}
+ #race:not(.immersive) #hud nav{flex:none}
+ #race:not(.immersive) #location{min-width:0;flex:1 1 0;max-width:42vw;margin-right:5px}
+ #race:not(.immersive) :is(#nextStop,#roadTime){max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 }
