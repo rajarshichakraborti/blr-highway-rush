@@ -1,10 +1,12 @@
 # Highway Rush · India After Hours
 
-**v100** · 7 Free Roam cities · 27 race routes in 3 cities · 15 car models · 75 setups · 160 district contracts
+**v101** · 7 Free Roam cities · 27 race routes in 3 cities · 15 car models · 75 setups · 160 district contracts
 
 [India After Hours](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=afterhours) · [Midnight Motor Club](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=club) · [District campaign](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=campaign) · [Test garage](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=collection) · [Changelog](CHANGELOG.md)
 
-Select **After Hours** below the driving controls and pick a city. Follow the blue arrows and park at the marked stop. Open Pause and choose **India After Hours** for the next city. Seven stops earn a tour. New destinations arrive on Monday at midnight IST. The tour uses your driving settings. Choose Midnight Motor Club for three dedicated night races.
+Quick Drive, Multiplayer, Free Roam and Story Mode are available from the home screen. During a drive, press **I** or tap the sliders next to Pause for **Full controls**. Repeat to return to **Focus**. Your display choice is saved on this device.
+
+Open **All modes**, select **After Hours** and pick a city. Follow the blue arrows and park at the marked stop. Open Pause and choose **India After Hours** for the next city. Seven stops earn a tour. New destinations arrive on Monday at midnight IST. The tour uses your driving settings. Choose Midnight Motor Club for three dedicated night races.
 
 **Test garage** offers five setups for each of the 15 car models. Test them in unranked laps or Free Roam. The clock rivals in Story adapt to your times. They race against your finish time and do not occupy a lane. Spend up to ₹15 lakh in game value on one car and parts in the [budget challenge](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=budget).
 

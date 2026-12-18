@@ -194,6 +194,10 @@ function back(){
 modal.addEventListener('cancel',e=>{e.preventDefault();back()});
 modal.addEventListener('click',e=>{if(e.target===modal&&mode==='home')back()});
 function command(action){
+ if(action==='display101'){
+   if(g&&['drive','count'].includes(mode)&&!modal.open)changePref('hudStyle',hudStyle==='full'?'immersive':'full');
+   return
+ }
  if(typeof guest63!=='undefined'&&guest63.prompt(action))return;
  if(typeof india100!=='undefined'&&india100.action(action))return;
  if(typeof night98!=='undefined'&&night98.action(action))return;
@@ -426,6 +430,7 @@ window.addEventListener('keydown',e=>{
    return
  }
  if(mode!=='drive'&&mode!=='count')return;
+ if(key==='KeyI'){e.preventDefault();if(!e.repeat)command('display101');return}
  if(key==='KeyG'||key==='KeyU'&&g?.roam){e.preventDefault();if(!e.repeat)command(key==='KeyG'?'hazards':'reverse58');return}
  if(key==='F3'&&typeof framePace!=='undefined'){e.preventDefault();if(!e.repeat)framePace.set(framePace.enabled()?'off':'on',g);return}
  if(key==='KeyY'&&typeof chaseMirror!=='undefined'){e.preventDefault();if(!e.repeat)chaseMirror.cycle();return}
@@ -467,6 +472,7 @@ function start(saved=null,tharRun=false){
  if(typeof commute!=='undefined')commute.bind(g);
  if(g.daily?.arcade)gateRush.bind(g);
  if(typeof duel!=='undefined')duel.bind(g);
+ $('#race').classList.toggle('fog101',!!g.daily?.fog);
  if(typeof driverProfile!=='undefined')driverProfile.bind(g);
  if(typeof powertrain!=='undefined')powertrain.setup(g,saved);
  if(typeof cityWeather!=='undefined')cityWeather.prepare(g,tharRun);

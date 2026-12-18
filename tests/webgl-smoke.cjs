@@ -23,8 +23,9 @@ function layout45(home){
  for(const node of new Set([document.documentElement,root,stage])){
   if(node.scrollWidth>node.clientWidth+1)issues.push((node.id||node.className||'page')+' overflows by '+(node.scrollWidth-node.clientWidth)+'px')
  }
- const required=home?['#quickDrive','[data-launch=online]','#startSettings']:
-  ['#steering','[data-control=gas]','[data-control=brake]','[data-control=boost]','[data-cmd=pause]'];
+ const all=home&&root.dataset.menu==='all';
+ const required=all?['#back101','#startSettings']:home?['#quickDrive','[data-launch=online]','#startSettings','#modes101','[data-launch=story101]','[data-launch=explore101]']:
+  ['#steering','[data-control=gas]','[data-control=brake]','[data-control=boost]','#display101','[data-cmd=pause]'];
  const controls=home?[...root.querySelectorAll('button,select')]:required.map(sel=>root.querySelector(sel));
  const visible=[];
  for(const sel of required){
@@ -52,9 +53,15 @@ function layout45(home){
   }
   visible.push([name,r])
  }
- if(home){
+ if(home&&!all){
+  for(const sel of ['.startModes','.driveBar','.startBottom','.streets60']){
+   if(root.querySelector(sel)?.getClientRects().length)issues.push(sel+' on main menu')
+  }
   const car=root.querySelector('.startMotor img'),r=car.getBoundingClientRect();
   if(!car.naturalWidth||r.width<1||r.height<1||r.bottom<=0||r.top>=innerHeight)issues.push('car not visible');
+ }
+ if(all){
+  if(root.querySelector('.launchGrid').getClientRects().length)issues.push('car panel in catalogue');
   const last=root.querySelector('.startModes button:last-child');
   if(!last?.getClientRects().length)issues.push('missing mode buttons');
   else if(last.getBoundingClientRect().bottom>innerHeight+1){
@@ -153,7 +160,12 @@ async function main(){
   }
   const detail=async()=>assert.deepEqual(await evaluate('[visualStyle,prefs.carLook,activeCarLook()]'),['3d','detail','detail']);
   await size(390,844);
+  async function menu101(all,mobile){
+   await press(all?'#modes101':'#back101',mobile);
+   await until(async()=>await evaluate("document.querySelector('#welcome').dataset.menu")===(all?'all':'main'),'change menu')
+  }
   await open('hub100=1');
+  await menu101(true,true);
   await press('#india100',true);
   await until(()=>evaluate("panel==='india100'&&modal.open"),'After Hours touch menu');
   await frame45('HUB100');
@@ -180,6 +192,9 @@ async function main(){
     assert.deepEqual(report.issues,[],label+(home?' home':' drive'))
    };
    await checkLayout(true);await detail();
+   await menu101(true,mobile);
+   if(width===390||width===1360)await frame45('MODES_'+width);
+   await checkLayout(true);
    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#welcome .post51')).map(p=>[p.querySelector('b').textContent,p.scrollWidth<=p.clientWidth+1])"),
      [['@sahilk',true],['@lightroastguy',true]],label+' legible food banner');
    if(width===390){
@@ -187,6 +202,8 @@ async function main(){
      await frame45('MOBILE_POSTS');
      await evaluate("document.querySelector('#welcome').scrollTop=0")
    }
+   await menu101(false,mobile);
+   await checkLayout(true);
    // Observe the countdown inside the real click event, before the first
    // animation frame. Wall-clock assertions would depend on GPU speed.
    await evaluate("document.querySelector('#welcome').addEventListener('click',()=>{window.__film51=[!document.querySelector('#film51').hidden,!!g.rushRide,g.time,g.dist];window.__rushReady=[mode,g?.quickStart,g?.wait,document.querySelector('#callout').textContent]},{once:true})");
@@ -200,6 +217,17 @@ async function main(){
    assert.deepEqual(await evaluate('[g.time,g.dist,prefs.view]'),[0,0,'chase']);
    assert.equal(await evaluate("!g.photo&&document.querySelector('#film51').hidden"),true);
    await checkLayout(false);
+   const instruments=()=>evaluate(`[hudStyle,document.querySelector('#display101').getAttribute('aria-pressed'),
+      !!document.querySelector('#simControls').getClientRects().length]`);
+   assert.deepEqual(await instruments(),['immersive','false',false],label+' focus');
+   await press('#display101',mobile);
+   await until(()=>evaluate("hudStyle==='full'"),label+' toolbar');
+   assert.deepEqual(await instruments(),['full','true',true],label+' full controls');
+   await checkLayout(false);
+   await key('rawKeyDown','KeyI','i',73);
+   await key('keyUp','KeyI','i',73);
+   assert.deepEqual(await instruments(),['immersive','false',false],label+' keyboard');
+   console.log('PASS V101 home, All modes, Back, Focus and full controls '+label);
    await key('rawKeyDown','KeyW','w',87);
    await until(()=>evaluate('g.time>0&&g.v>6&&g.dist>.25'),label+' movement',45000);
    if(width===1360||width===390){
@@ -317,6 +345,7 @@ async function main(){
   for(const [name,expected] of [['garage57','garage57'],['crew59','crew59'],['events60','festival'],['roam58','roam58']]){
    await open('menu60='+name);
    await until(()=>evaluate("!document.querySelector('#welcome').hidden"),'menu '+name);
+   await menu101(true,true);
    await press('[data-launch="'+name+'"]',true);
    await until(()=>evaluate('modal.open&&panel==='+JSON.stringify(expected)),name+' on phone',12000);
    assert.ok(await evaluate('modal.scrollWidth<=modal.clientWidth+1'),name+' horizontal overflow');

@@ -65,6 +65,8 @@ const roadSim=(()=>{
    const lock=g.multi||g.daily;
    for(const k of ['gearUp','gearDown','gearAuto'])controls.querySelector('[data-cmd='+k+']').hidden=!!lock;
    const gear=$('#gearState'),wiper=$('#wiperState');
+   const manual=g.motorState?.manual===true;
+   if(controls.dataset&&controls.dataset.manual!==String(manual))controls.dataset.manual=String(manual);
    gear.textContent=g.motorState?.manual?'M'+g.motorState.gear:'AUTO';
    wiper.textContent=['WIPER OFF','WIPER AUTO','WIPER FAST'][g.wiper??1];
    for(const [cmd,d] of [['turnL',-1],['turnR',1]])controls.querySelector('[data-cmd='+cmd+']').setAttribute('aria-pressed',String(g.indicator===d));

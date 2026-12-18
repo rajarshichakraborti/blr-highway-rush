@@ -64,6 +64,7 @@ const welcome=(()=>{
        '<button type="button" id="startSettings" data-cmd="settings" aria-label="Drive settings" title="Drive settings">'+icon('tuneIcon')+'<span>Drive settings</span></button>'+
      '</nav>'+
    '</div>'+
+   '<div class="modeHead101"><button type="button" id="back101" data-launch="main101">'+icon('prev')+'Back</button><h2>All modes</h2></div>'+
    '<div class="launchGrid">'+
      '<h1 class="startBrand" id="startTitle"><span>Highway</span><em>Rush<i aria-hidden="true"></i></em></h1>'+
      '<div class="startMotor"><div><img alt="" draggable="false" fetchpriority="high"></div></div>'+
@@ -77,6 +78,11 @@ const welcome=(()=>{
        tile('online',friends,'Multiplayer','2–12 players')+'</div>'+
      '</section>'+
    '</div>'+
+   '<nav class="launch101" aria-label="More ways to drive">'+
+     '<button type="button" data-launch="explore101">'+icon('pin')+'Free roam</button>'+
+     '<button type="button" data-launch="story101">'+icon('flag')+'Story mode</button>'+
+     '<button type="button" data-launch="modes101" id="modes101"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>All modes</button>'+
+   '</nav>'+
    '<section class="driveBar" aria-label="Drive setup">'+
       '<button data-cmd="settings" class="driveSetup45" title="All driving preferences">'+icon('dial')+'<span id="startSettingsSummary"></span></button>'+
       '<div class="startOptions">'+choice('handling','Handling')+choice('traffic','Traffic')+choice('weather','Weather')+'</div>'+
@@ -101,8 +107,14 @@ const welcome=(()=>{
    '<button data-cmd="radioToggle" id="startRadioPlay" aria-label="Play music">'+icon('pause')+'</button><button data-cmd="radioNext" aria-label="Next music track"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg></button></div>'+ (typeof localPicks!=='undefined'?localPicks.banner():'') +'<button data-cmd="multiHistory" class="startLeader" aria-label="Recent multiplayer standings" title="Recent multiplayer standings">'+icon('trophy')+'<span>Race results</span></button></footer>'+
   '</div>'
  }
+ function menu(all,focus=true){
+   screen.dataset.menu=all?'all':'main';
+   screen.scrollTop=0;
+   if(focus)screen.querySelector(all?'#back101':'#modes101')?.focus({preventScroll:true})
+ }
  function show(focus=false){
   if(mode!=='home'||modal.open)return;
+  menu(false,false);
   const tip=screen.querySelector('#welcomeTip');
   const hint=typeof encore!=='undefined'?encore.hint():'';
   const profile=typeof driverProfile!=='undefined'&&driverProfile.read?.();
@@ -167,6 +179,9 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
+  if(action==='modes101'||action==='main101')return menu(action==='modes101');
+  if(action==='explore101')action='roam58';
+  if(action==='story101')action='jobs';
   if(action==='events60'&&typeof events60!=='undefined'&&typeof roam58!=='undefined'){
    const place=roam58.summary(routes[ri].city);
    if(place&&place.index<3){events60.open(events60.weekly(events60.weekAt())[place.index].id);return}
@@ -189,6 +204,14 @@ const welcome=(()=>{
   if(mode!=='home'||modal.open||event.metaKey||event.ctrlKey||event.altKey)return;
   if(screen.hidden){
    if(event.code==='Escape'&&!event.repeat)show(true);
+   return
+  }
+  if(screen.dataset.menu==='all'){
+   // Let selects and buttons handle keyboard input without also driving the garage.
+   if(event.code==='Escape'&&event.target?.tagName!=='SELECT'){
+     event.preventDefault();if(!event.repeat)menu(false)
+   }
+   if(['Escape','Enter','ArrowLeft','ArrowRight'].includes(event.code))event.stopImmediatePropagation();
    return
   }
   // Preserve the browser's native keyboard / iOS picker behavior.
@@ -1452,6 +1475,8 @@ const roadSim=(()=>{
    const lock=g.multi||g.daily;
    for(const k of ['gearUp','gearDown','gearAuto'])controls.querySelector('[data-cmd='+k+']').hidden=!!lock;
    const gear=$('#gearState'),wiper=$('#wiperState');
+   const manual=g.motorState?.manual===true;
+   if(controls.dataset&&controls.dataset.manual!==String(manual))controls.dataset.manual=String(manual);
    gear.textContent=g.motorState?.manual?'M'+g.motorState.gear:'AUTO';
    wiper.textContent=['WIPER OFF','WIPER AUTO','WIPER FAST'][g.wiper??1];
    for(const [cmd,d] of [['turnL',-1],['turnR',1]])controls.querySelector('[data-cmd='+cmd+']').setAttribute('aria-pressed',String(g.indicator===d));

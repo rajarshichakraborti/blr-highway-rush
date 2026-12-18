@@ -1,0 +1,83 @@
+/* One landing view, with the complete mode catalogue on a second page.
+   Keep the existing inputs and radio in place so state survives navigation. */
+#welcome:not([data-menu=all]) :is(.startModes,.startBottom,.streets60,.driveBar,.modeHead101),
+#welcome:not([data-menu=all]) .startTools nav :is([data-launch=daily],[data-cmd=help]),
+#welcome[data-menu=all] :is(.launchGrid,.launch101,#homeLogAsk){display:none}
+#welcome:not([data-menu=all]) .startStage{
+ grid-template-rows:auto minmax(330px,1fr) auto;
+ padding-bottom:max(4.6dvh,env(safe-area-inset-bottom));
+ row-gap:clamp(14px,3.8dvh,44px)
+}
+#welcome:not([data-menu=all]) .startStage:before{inset:-10% calc(-1 * var(--pad)) -4%;background-size:cover}
+#welcome:not([data-menu=all]) .startStage:after{inset:-10% calc(-1 * var(--pad)) -5%;background:linear-gradient(0deg,#080d15 1%,#080d15b5 15%,transparent 50%,#0409116b),linear-gradient(90deg,#050a13df,transparent 76%)}
+#welcome:not([data-menu=all]) .startMotor div{inset:2% -2% -1% -1%}
+#welcome:not([data-menu=all]) .startMotor img{object-position:center 70%}
+#welcome .launch101{width:100%;align-self:end;justify-content:center;gap:0;border-top:1px solid #c5d5ef36;padding-top:clamp(10px,2.6dvh,25px)}
+#welcome .launch101 button,#welcome #back101{min-width:0;box-shadow:none;height:auto;min-height:48px;width:auto;aspect-ratio:auto;gap:.55em;border:none;background:transparent;font:700 clamp(18px,1.55vw,26px)/1.1 Cond,Arial,sans-serif;text-transform:uppercase;letter-spacing:.025em}
+#welcome .launch101 button{flex:1;max-width:320px;padding:8px 4px;position:relative}
+#welcome .launch101 button+button:before{content:'';position:absolute;left:0;width:1px;height:50%;background:#fff3}
+#welcome .launch101 button svg,#welcome #back101 svg{width:1.1em;height:1.1em;color:var(--lime)}
+#welcome #modes101{color:var(--lime)}
+#welcome :is(.launch101 button,#back101):is(:focus-visible,:hover){background:#d3e3fa15}
+#welcome[data-menu=all] .startStage{grid-template-rows:auto auto auto auto auto auto;align-content:center;min-height:100%;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+#welcome[data-menu=all] .startStage:before{opacity:.34;inset:-20% calc(-1 * var(--pad)) -92%;background-size:cover}
+#welcome .modeHead101{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:6px 0}
+#welcome #back101{justify-self:start;min-height:44px;padding:6px 10px;background:#0b1525ab;border:1px solid var(--rim);font-size:18px}
+#welcome .modeHead101 h2{font:italic 700 clamp(32px,4.4vw,60px)/1 Race,Impact,sans-serif;letter-spacing:-.02em;text-transform:uppercase}
+#welcome .startTools #save64{display:none}
+@media(min-width:911px){
+ #welcome .startTools .driverEntry.guest64 [data-driver-level]{display:none}
+ #welcome .startTools .driverEntry.guest64:after{content:'Sign in';color:#d5ff67}
+ #welcome .startTools .driverEntry.guest64[data-failed=true]:after{content:'Unsaved';color:#ffb472}
+}
+@media(max-width:810px),(orientation:portrait) and (max-width:980px){
+ #welcome:not([data-menu=all]) .startStage{grid-template-rows:auto minmax(345px,1fr) auto;row-gap:clamp(12px,2.8dvh,25px);padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ #welcome:not([data-menu=all]) .launchGrid{grid-template-rows:minmax(72px,.48fr) minmax(130px,1fr) auto auto;row-gap:clamp(10px,2dvh,22px)}
+ #welcome:not([data-menu=all]) .startStage:after{background:linear-gradient(0deg,#080d15 5%,#080d15c9 25%,transparent 57%,#030816b3 94%)}
+ #welcome:not([data-menu=all]) .startMotor div{inset:0 -1%}
+ #welcome:not([data-menu=all]) .startMotor img{object-position:center 72%}
+ #welcome:not([data-menu=all]) .startMotor div:before{bottom:0}
+ #welcome .launch101{padding-top:10px}
+ #welcome .launch101 button{font-size:clamp(16px,3.6vw,20px);gap:5px;flex-direction:column;min-height:55px;letter-spacing:0;white-space:nowrap}
+ #welcome .launch101 button+button:before{height:68%}
+ #welcome .modeHead101 h2{font-size:32px}
+ #welcome #back101{font-size:16px;padding-inline:7px}
+}
+@media(min-width:560px) and (max-height:550px) and (orientation:landscape){
+ #welcome:not([data-menu=all]) .startStage{grid-template-rows:auto minmax(154px,1fr) auto;gap:7px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+ #welcome:not([data-menu=all]) .launchGrid{grid-template-rows:minmax(68px,1fr) auto;gap:0}
+ #welcome .launch101{padding-top:3px}
+ #welcome .launch101 button{min-height:39px;flex-direction:row;font-size:17px}
+ #welcome[data-menu=all] .startStage{gap:6px}
+ #welcome .modeHead101{margin:0}
+ #welcome .modeHead101 h2{font-size:26px}
+}
+@media(max-width:365px){
+ #welcome .modeHead101 h2{font-size:26px}
+ #welcome #back101{font-size:15px;gap:4px}
+}
+/* Focus: fewer instruments. Never suppress turn guidance, hazard messages,
+   timing, position, fuel/damage or the currently active manual shift controls. */
+#race.immersive #hud nav :is(#driveMode,[data-cmd=radio],[data-cmd=audio]),
+#race.immersive:not(.fog101) #roadTime,
+#race.immersive :is(#potholePoints,#cleanStreak),
+#race.immersive #simControls:not([data-manual=true]),
+#race.immersive #simControls button:not([data-cmd^=gear]),
+#race.immersive:not(:has(#simControls[data-manual=true])) #powerInfo:not(.warm):not(.hot),
+#race.immersive #rush .gauge,
+#race.immersive:not(.roaming) #driveFeedback:not([data-state=braking]){display:none}
+#race #display101[aria-pressed=true]{background:#c1ff29;color:#111721}
+#race #display101 svg{width:1.35em;height:1.35em}
+#race.immersive #hud nav{gap:clamp(5px,.7vw,12px)}
+#race.immersive #hud nav button{min-width:36px;min-height:36px}
+#race.immersive #rush .boost{margin-top:4px}
+#race:not(.immersive) #hud nav{gap:clamp(3px,.44vw,8px)}
+@media(max-width:1090px) and (orientation:landscape){
+ #race:not(.immersive) #hud nav button:not(#driveMode){width:clamp(28px,3.7vw,37px);height:clamp(28px,3.7vw,37px)}
+ #race:not(.immersive) #driveMode{font-size:12px;padding-inline:6px;height:clamp(28px,3.7vw,37px)}
+}
+@media(max-width:510px){
+ #race:not(.immersive) #hud nav button:not(#driveMode){width:clamp(29px,8.2vw,35px)}
+ #race:not(.immersive) #driveMode{padding-inline:6px;font-size:12px}
+ #race:not(.immersive) :is(#location,#nextStop){max-width:35vw}
+}

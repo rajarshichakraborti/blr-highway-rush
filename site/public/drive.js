@@ -34,8 +34,8 @@ function graphicsSettings(){
  return (typeof framePace!=='undefined'?framePace.settings():'')+
    (typeof chaseMirror!=='undefined'?chaseMirror.settings():'')+
    (typeof rushFeel!=='undefined'?rushFeel.settings():'')+
-   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Immersive'],['full','Full controls']],hudStyle)+
-    '<p class="note">Immersive tucks away radio and banter controls. Your speed, map and driving controls stay visible.</p>')
+   (typeof hudStyle==='undefined'?'':'<div class="region">Driving display</div>'+presets('hudStyle',[['immersive','Focus'],['full','Full controls']],hudStyle)+
+    '<p class="note">Focus keeps navigation, speed and warnings visible. Tap the sliders beside Pause or press I to switch displays while driving.</p>')
 }
 function handlingOptions(inRun){
  if(typeof selectedAssist!=='function'||(inRun&&g.tharRun))return '';
@@ -131,7 +131,14 @@ function syncTools(){
  $('#driveMode').textContent=title;
  $('#driveLabel').textContent=prefs.rain?'Monsoon':'Drive settings';
  $('#race').classList.toggle('cockpit',prefs.view==='cockpit');
- if(typeof hudStyle!=='undefined')$('#race').classList.toggle('immersive',hudStyle==='immersive');
+ if(typeof hudStyle!=='undefined'){
+   const compact=hudStyle==='immersive',display=$('#display101');
+   $('#race').classList.toggle('immersive',compact);
+   if(display){
+     display.setAttribute?.('aria-pressed',String(!compact));
+     display.title=compact?'Show full controls (I)':'Switch to Focus (I)'
+   }
+ }
  $('#driveMode').classList.toggle('dynamic',prefs.drive===2);
  $('#race [data-cmd=camera]').classList.toggle('dynamic',prefs.view==='cockpit')
 }

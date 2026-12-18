@@ -137,7 +137,7 @@ const rushCloud=(()=>{
    if(ready)return;
    ready=true;layer.hidden=true;status('Saved to your account');
    if(epoch>posted){status('Saving…');flush()}
-   const entry=document.createElement('script');entry.src='/game.js?v=rush-v100-afterhours1';
+   const entry=document.createElement('script');entry.src='/game.js?v=rush-v101-focus';
    entry.onerror=()=>gate('Unable to load Rush','Check your connection and try again.',[['Retry',()=>location.reload()]]);
    document.body.append(entry)
  }

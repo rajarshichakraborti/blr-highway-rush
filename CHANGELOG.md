@@ -1,5 +1,11 @@
 # Highway Rush changelog
 
+## v101 · Simpler home screen and Focus display
+
+- Start with Quick Drive, Multiplayer, Free Roam or Story Mode. Open All modes for the rest, including After Hours, events, radio and race results. Use Back or Escape to return.
+- Focus keeps the road clear by hiding secondary gauges and audio controls. Manual shifting and overheating warnings still appear when needed.
+- Use the sliders beside Pause or press **I** to switch between Focus and Full controls. The game remembers the selection on this device.
+
 ## v100 · Launch India After Hours with a seven-city parking tour, weekly stops and a shared driver hub
 
 The mobile tour, championship and club headings stay inside their panels. Phone tests check seven destinations and the Mumbai route picker.
