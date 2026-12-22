@@ -2,11 +2,14 @@
 // Perspective road surface, sampled in world space. Scenery is prerendered once.
 const world=document.querySelector('#world'),ctx=world.getContext('2d',{alpha:true});
 let W,H,raster,renderScale=1,trafficArt,lamps,glow,shade,roadNoise,signs,scenery,palette;
-function resizeWorld(){
+function resizeWorld(portrait=false){
  const mobile=window.matchMedia?.('(pointer: coarse)').matches;
  const gpu=typeof roadWorld!=='undefined'&&typeof visualStyle!=='undefined'&&visualStyle==='3d'&&!roadWorld.unavailable?.();
  raster=Math.min(window.devicePixelRatio||1,mobile?1.5:2,1920/innerWidth,Math.sqrt((mobile?1000000:1650000)/innerWidth/innerHeight))*(gpu?1:renderScale);
- const w=Math.round(innerWidth*raster),h=Math.round(innerHeight*raster);
+ // Reframe the physical scene for a portrait export, never CSS-stretch
+ // a landscape framebuffer. All ordinary callers use the device viewport.
+ if(portrait===true)raster=1;
+ const w=portrait===true?720:Math.round(innerWidth*raster),h=portrait===true?1280:Math.round(innerHeight*raster);
  if(shade&&W===w&&H===h&&world.width===w&&world.height===h)return;
  W=world.width=w;H=world.height=h;
  ctx.imageSmoothingEnabled=true;
@@ -690,7 +693,8 @@ function place(g,o,p,project){
    const office=scenery.tech.indexOf(o.art);
    if(o.banner||office!==-1)return street3D.office(c,g,o,p,x,(o.road?p.y:p.ground)-(o.rise||0)*p.u,office)
  }
- const img=o.type==='thar'||o.type==='creta'?roadSUV(o.type,g.night):o.type?(localTrafficSprite(trafficArt,o.police?'':g.route.city,o.type)):o.art;
+ const img=o.type==='thar'||o.type==='creta'?roadSUV(o.type,g.night):o.type?(localTrafficSprite(trafficArt,o.police?'':g.route.city,o.type)):
+   (visualStyle!=='standard'&&globalThis.HighwayScenic?globalThis.HighwayScenic.flat(g,o,o.art,scenery):o.art);
  if(!img?.width)return;
  const sw=(o.w||widths[o.type])*p.u,sh=sw*img.height/img.width*(o.squash||1);
  let y=(o.type||o.road?p.y:p.ground)-(o.rise||0)*p.u;
@@ -1144,17 +1148,22 @@ function drawHorizon(c,g,w,h,base,angle,day){
    c.drawImage(sky,(w-ww)*clamp((delhi?.74:airport?.24:.54)+angle*.24,0,1),0,ww,bottom+h*(airport?.035:.093))
   }
  }
- if((visualStyle==='cinematic'||visualStyle==='3d'))cinema.sky(c,g,w,h,base,angle,day);
+ const cinematicSky=visualStyle==='cinematic'||visualStyle==='3d';
+ const rain=typeof rainPocket==='function'?rainPocket(g,prefs.rain):Number(!!prefs.rain);
+ const natural=cinematicSky&&globalThis.HighwayScenic?
+   globalThis.HighwayScenic.sky(c,g,w,h,bottom,angle,day,weight,offset,rain):0;
+ c.globalAlpha=alpha;
+ if(cinematicSky)cinema.sky(c,g,w,h,base,angle,day);
  const size=Math.max(h*.00099,w*.00033);
  for(const far of [true,false]){
-  if(!far){c.globalAlpha=alpha;cityProfile60.draw(c,g,w,h,bottom,angle,light,weight)}
+  if(!far){c.globalAlpha=alpha*(1-natural*.78);cityProfile60.draw(c,g,w,h,bottom,angle,light,weight)}
   const width=Math.ceil(1280*size),height=220*size;
   const shift=route.i*143+offset*(far?.059:.19)+angle*(g.roam?1280/Math.PI:far?310:410)+(route.reverse?610:0);
   const start=-Math.round(((shift*size%width)+width)%width);
   for(let j=0;j<=(mix?1:0);j++){
    const kind=j?b:a;
    if(far&&kind==='ridge'&&day)continue;
-   const blend=(j?mix:1-mix)*(far?.66:.96)*(kind==='runway'&&day?.26:delhi?.38:1);
+   const blend=(j?mix:1-mix)*(far?.66:.96)*(kind==='runway'&&day?.26:delhi?.38:1)*(1-natural*(far?.92:.76));
    if(blend<.002)continue;
    c.globalAlpha=alpha*blend;
    const tile=horizonTile(kind,light,far);
@@ -1452,6 +1461,9 @@ function drawClassic(g){
    if(lift<.05&&typeof rushFeel!=='undefined')rushFeel.tyre(c,g,carX,carY,cw,prefs.rain,renderScale>.78)
  }
  if(film)cinema.finish(c,g,w,h,day,renderScale);
+ if(typeof drawWeatherLens==='function'&&(!day||prefs.rain))drawWeatherLens(c,w,h,g,hor,day,prefs.rain,items,(z,x)=>{
+   const p=project(z);p.x+=p.u*x;return p
+ });
  if(g.liveWeather&&typeof cityWeather!=='undefined')cityWeather.atmosphere(c,g,w,h,hor);
  if(prefs.rain)drawMonsoon(c,w,h,g,hor,cabin);
  if(cabin&&g.damage?.total>0)damageArt.windscreen(c,g,w,h);

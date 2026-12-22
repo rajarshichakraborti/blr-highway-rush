@@ -1,0 +1,3 @@
+.export1000{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px}
+#modal .export1000 button{border:1px solid #ccff48;border-radius:9px;background:#ccff48;color:#071015;font:700 15px/1.15 Body,system-ui;padding:11px 14px;min-height:44px;cursor:pointer}
+.export1000 small{font:600 12px/1.35 Body,system-ui;color:#cbd5e0}

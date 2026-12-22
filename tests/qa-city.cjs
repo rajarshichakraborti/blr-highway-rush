@@ -430,7 +430,9 @@ test('countdown, stopped timer, no movement from steering alone, HUD, pause and 
  wait(600);near(a.state.time,2.6);assert.ok(a.state.v>35);
  const t=a.state.time,dist=a.state.dist;key('Escape');assert.equal(a.mode,'paused');assert.equal(a.held('gas'),false);wait(10000);near(a.state.time,t);
  a.command('resume');wait(400);near(a.state.time,t+.4);assert.ok(a.state.dist>dist);assert.equal(el('#speed').textContent,Math.round(a.state.v));
- key('ArrowRight');window.emit('blur');assert.equal(a.mode,'paused');assert.equal(a.held('right'),false);key('KeyP');wait(100);assert.equal(a.mode,'drive');
+ key('ArrowRight');window.emit('blur');assert.equal(a.mode,'drive');assert.equal(a.held('right'),false);
+ b.document.hidden=true;b.document.emit('visibilitychange');assert.equal(a.mode,'paused');
+ b.document.hidden=false;b.document.emit('visibilitychange');key('KeyP');wait(100);assert.equal(a.mode,'drive');
  document.hidden=true;document.emit('visibilitychange');assert.equal(a.mode,'paused');assert.equal(b.frames.size,0);
 });
 test('all keyboard mappings, multi-touch, brake priority, recovery, held-input cleanup',()=>{

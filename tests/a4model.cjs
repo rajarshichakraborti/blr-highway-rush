@@ -11,7 +11,7 @@ const THREE = Function(read('three-r180')+'\n;return THREE;')();
 const cars = Function(read('data').split('const widths')[0]+'\n;return cars;')();
 const document = {createElement() {
   const gradient = {addColorStop(){}};
-  const ctx = {fillRect(){},strokeRect(){},beginPath(){},roundRect(){},arc(){},
+  const ctx = {save(){},restore(){},scale(){},translate(){},drawImage(){},clearRect(){},rect(){},clip(){},fillRect(){},strokeRect(){},beginPath(){},roundRect(){},arc(){},
     fill(){},fillText(){},lineTo(){},moveTo(){},createLinearGradient(){return gradient;}};
   return {getContext:()=>ctx};
 }};

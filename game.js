@@ -147,7 +147,7 @@ function openPage(p){
   const touch=window.matchMedia?.('(pointer: coarse)').matches;
   const keys=(a,b)=>'<div class="lineItem"><span>'+a+'</span><strong>'+b+'</strong></div>';
   sheet('How to play','<div class="region">First drive</div>'+
-    '<p>Choose a city and tap <b>Quick drive</b>. Your first target is 100 metres without a bump or a red light.</p>'+
+    '<p>Tap <b>Quick Play</b> for three daily sprints with loaner cars. Race all three for 100 bonus XP. For your own car, choose a city and tap <b>Quick drive</b>. Your first target is 100 metres without a bump or a red light.</p>'+
     keys('Accelerate',touch?'Hold the right pedal':'Hold W or ↑')+
     keys('Steer',touch?'Drag the wheel or tilt':'A / D or ← / →')+
     keys('Brake',touch?'Brake pedal':'S or ↓')+
@@ -448,8 +448,24 @@ for(const b of $$('[data-control]')){
  for(const evt of ['lostpointercapture','pointercancel','pointerup'])b.addEventListener(evt,e=>{fingers.delete(e.pointerId);highlight()});
  b.oncontextmenu=e=>e.preventDefault()
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-window.addEventListener('blur',()=>pause());
+// Toolbars, permission sheets and virtual keyboards can briefly take focus
+// without hiding the page. Release inputs immediately, pause only on real loss.
+let focusGrace1000,scale1000=null;
+function focusBack1000(){clearTimeout(focusGrace1000)}
+window.addEventListener('focus',focusBack1000);
+document.addEventListener('visibilitychange',()=>{
+ focusBack1000();
+ if(document.hidden)pause()
+});
+window.addEventListener('blur',()=>{
+ focusBack1000();
+ if(!['drive','count'].includes(mode))return;
+ release();
+ const race=g;
+ focusGrace1000=setTimeout(()=>{
+   if(g===race&&['drive','count'].includes(mode)&&document.hasFocus?.()===false)pause()
+ },750)
+});
 window.addEventListener('resize',()=>{if(mode==='home'){revealCar();if(['grid','online'].includes(panel))grid.paint()}else if(g){resizeWorld();if(typeof drivePhoto!=='undefined'&&drivePhoto.active())drivePhoto.paint();else drawFrame(g);syncMap(true)}if(modal.open)paintAtlas()});
 function start(saved=null,tharRun=false){
  const skipFilm=!!saved||!!g&&mode!=='home';
@@ -504,6 +520,7 @@ function start(saved=null,tharRun=false){
  if(typeof rushRide!=='undefined')rushRide.setup(g);
  if(g.rushRide&&typeof rushJump!=='undefined')rushJump.setup(g);
  }
+ if(scale1000!==null&&typeof renderScale!=='undefined'){renderScale=scale1000;scale1000=null}
  prepareWorld(g);resizeWorld();syncTools();mode='count';sound.init();if(sound.enabled&&sound.ctx&&sound.pack!=='factory')engineBanks.load(sound.ctx,sound.pack);sound.tick(430,.21);drawFrame(g);updateHUD();
  if(typeof startFilm!=='undefined')startFilm.begin(g,skipFilm);
  requestLoop()
@@ -531,7 +548,7 @@ function quit(){if(typeof insights62!=='undefined')insights62.event('exit',g);if
 function finish(){
  if(typeof collection96!=='undefined'&&collection96.finish(g))return;
  mode='done';
- if(typeof driverProfile!=='undefined')driverProfile.finish(g);
+ if(typeof driverProfile!=='undefined'&&!g.rainCruise)driverProfile.finish(g);
  if(g.daily?.cup&&typeof officeLeague!=='undefined')officeLeague.finish(g);
  activity.send('finishes',null,g.daily?.cup?(g.daily.clincher?'complete':'finish'):'');
  if(g.tharRun){release();sound.drive();pursuit.results(g);return}
@@ -575,9 +592,11 @@ function simulate(dt){
  else if(!surge&&g.v>boostRules.rechargeSpeed)g.charge=Math.min(1,g.charge+dt*boostRules.perSecond);
  if(!held('boost')&&g.charge>boostRules.restart)g.empty=false;
  const profile=driveModes[prefs.drive],ratio=g.v/p.top;
- const pedal=held('gas')||boost||prefs.autoGas||!!g.arcade;
+ // Cruise supplies only the throttle, and yields permanently to a pedal.
+ if(g.rainCruise&&(held('gas')||held('boost')||g.brake))g.rainCruise=false;
+ const pedal=held('gas')||boost||prefs.autoGas||!!g.arcade||!!g.rainCruise;
  if(g.motorState)powertrain.step(g,dt,pedal);
- const target=Math.min((boost?p.top+(perfect?68:51):p.top*profile.top)*(g.damage?collisionDamage.speed(g):1),g.motorState?.hot?p.top*.76:Infinity,g.service?repairService.limit(g):Infinity,g.onShoulder?38:Infinity);
+ const target=Math.min(g.rainCruise?96:Infinity,(boost?p.top+(perfect?68:51):p.top*profile.top)*(g.damage?collisionDamage.speed(g):1),g.motorState?.hot?p.top*.76:Infinity,g.service?repairService.limit(g):Infinity,g.onShoulder?38:Infinity);
  let accel=0;
  if(g.brake)accel=typeof brakeForce==='function'?-brakeForce(g):-52*g.car.grip*(prefs.rain?.78:1);
  else if(g.v>target)accel=-29;
@@ -713,11 +732,22 @@ function loop(t,watchdog=false){
  if(mode==='drive'&&!g.awaitThrottle&&!watchdog&&typeof framePace!=='undefined'&&typeof renderScale!=='undefined'){
    if(document.hidden)framePace.resume(g);
    else {
-     const scale=framePace.sample(g,browserTime,renderScale);
-     if(scale!==renderScale){renderScale=scale;resizeWorld()}
+     // Resize before the next grid. Resizing an active WebGL backing store
+     // erases the previous frame and causes an expensive texture rebuild.
+     scale1000=framePace.sample(g,browserTime,scale1000??renderScale);
    }
  }
  if(!['count','drive'].includes(mode))return;
+ // Redistribute isolated solo stalls over subsequent frames. Preserve all
+ // elapsed simulation time and leave synchronised/ranked clocks untouched.
+ if(mode==='drive'&&!g.multi&&!g.daily&&!g.mission&&!g.awaitThrottle&&!watchdog){
+   const total=dt+(g.frameDebt1000||0);
+   // Treat a continuous 20 FPS stream as normal play. Only smooth longer
+   // stalls, paying back at most 6 ms per frame and carrying at most 150 ms.
+   dt=dt<=.050001 ? Math.min(total,dt+.006)
+      : Math.min(total,Math.max(1/24,dt*.5,total-.15),dt+.006);
+   g.frameDebt1000=total-dt
+ }
  let done=false;
  if(mode==='count'){
    const filming=typeof startFilm!=='undefined'&&startFilm.frame(g);
@@ -775,6 +805,8 @@ if(typeof commute!=='undefined'){
  else if(launch.get('play')==='afterhours')command('india100');
  else if(launch.get('play')==='season')command('season97');
  else if(launch.get('play')==='driver'&&typeof driverProfile!=='undefined')driverProfile.open();
+ else if(launch.get('play')==='monsoon'&&typeof quick1000!=='undefined')quick1000.monsoon();
+ else if(launch.get('play')==='quick'&&typeof quick1000!=='undefined')quick1000.startRace();
  else if(launch.get('play')==='cup'&&typeof cityCup!=='undefined')cityCup.open(true);
  else if(['banter','thar'].includes(launch.get('play'))&&typeof driverTalk!=='undefined')driverTalk.open();
  else if(!fromSetup&&['drop','pickup','sapa','breakfast','bar','friend','concert'].includes(launch.get('play')))setJob(launch.get('play'));

@@ -2,6 +2,7 @@
 // The game thread only moves the filters, gains and playback rates.
 function createDriveAudio(ctx, master) {
   'use strict';
+  if(typeof window!=='undefined')window.TrackEffects?.warm(ctx);
   const sampleRate = 24000, tau = Math.PI * 2;
   const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
   const eight = [0,.112,.203,.326,.449,.585,.725,.863,1.08];
@@ -179,6 +180,41 @@ function createDriveAudio(ctx, master) {
       if(layer)layer.src.stop(t+.09);
     }
   }
+  // The tram and market stalls have real route positions. Their bells are
+  // a sparse passing sound, heard once per location through the engine bus.
+  // No asset requests, persistent voices or timers are needed for these.
+  function streetBell(s,g,t,cabin){
+    if(!ctx.createOscillator||typeof local54==='undefined'||!g.path||!g.route||g.roam||g.photo||
+       g.v<8||g.tunnel56>.2||t<(s.nextBell||0))return;
+    const cells=local54.schedule(g).cells;
+    const places=cells?.get(Math.floor((g.dist+13)/32));
+    if(!places)return;
+    for(const o of places){
+      const rail=o.kind==='tram',metro=o.kind==='metro';
+      if(!rail&&!metro&&o.kind!=='market'&&o.kind!=='coffee')continue;
+      const z=o.z+(rail?53*Math.sin(g.time*.139+o.z*.013):0);
+      if(z-g.dist>24||z<g.dist+3||o===s.lastBell)continue;
+      const city=g.route.city;
+      const hz=rail?987:metro?(city==='Delhi'?554:523):city==='Kolkata'?1397:city==='Delhi'?1175:1568;
+      const volume=(cabin?.023:.041)*(rail?1.5:metro?1:.79);
+      function ring(start,pitch,vol,len){
+        const osc=ctx.createOscillator(),level=gain(s.output);
+        osc.type='sine';osc.frequency.value=pitch;
+        const pan=ctx.createStereoPanner?.();
+        if(pan){osc.connect(pan);pan.pan.value=(o.side||0)*.65;pan.connect(level)}
+        else osc.connect(level);
+        level.gain.setValueAtTime(.0001,start);
+        level.gain.linearRampToValueAtTime(vol,start+.009);
+        level.gain.exponentialRampToValueAtTime(.0001,start+len);
+        osc.onended=()=>{osc.disconnect();pan?.disconnect();level.disconnect()};
+        osc.start(start);osc.stop(start+len+.016)
+      }
+      ring(t,hz,volume,rail?.78:.39);
+      ring(t+.01,hz*(rail?2.47:2.13),volume*.28,.19);
+      ring(t+(rail?.22:.135),hz*(metro?1.26:1.01),volume*.71,rail?.74:.34);
+      s.nextBell=t+(rail?5:8);s.lastBell=o;break
+    }
+  }
   function update(g,throttle,rain,profile,pack="factory",cabin=false){
     if(!g||ctx.state==='closed')return;
     const t=ctx.currentTime, id=g.car?.id;
@@ -222,7 +258,9 @@ function createDriveAudio(ctx, master) {
     s.pressure=spool;s.gas=gas;s.cabin=cabin;
     const load=gas*shift, hard=g.brake?1:g.assistBraking?.55:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
-    const spray=rain?1:unit(g.wetness||0)*.63;
+    const cell=typeof rainPocket==='function'?rainPocket(g,rain):Number(!!rain);
+    const spray=rain?.39+.61*cell:unit(g.wetness||0)*.63;
+    streetBell(s,g,t,cabin);
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     // Shape the exhaust with the same RPM source. A second audio graph
     // would add latency to swaps and duplicate the existing recorded bank.
@@ -276,6 +314,7 @@ function createDriveAudio(ctx, master) {
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
     const slide=unit(Math.abs(g.drift||0));
+    if(typeof window!=='undefined')window.TrackEffects?.drive(ctx,s.output,s,boost,slide,gas&&g.dist<95,cabin);
     // The loaded contact patch develops a narrower scrub tone on dry
     // tarmac. Reuse the existing tyre voice and the simulation ABS phase.
     const abs=g.chassis?.abs||0;
@@ -289,7 +328,14 @@ function createDriveAudio(ctx, master) {
     const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
     target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact+.29*scrub+.19*chatter),abs?.009:surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
-    if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
+    if(s.rain){
+      const cover=1-.89*unit(g.tunnel56||0);
+      const phase=((g.wipeClock||0)/(g.wiper===2?.75:1.55)+.845)%1;
+      const stroke=cabin&&g.wiper&&phase<.77?Math.abs(Math.sin(phase/.77*tau)):0;
+      const glass=rain?cell*cover:0;
+      target(s.rain.level,glass*(.33+.18*road+.11*stroke),.12);
+      target(s.rain.hz,(cabin?3100:4100)+glass*1700-stroke*850,.08)
+    }
   }
   // A passing car sweeps from near the centre of the windscreen to one side.
   function pass(close,type,lateral){

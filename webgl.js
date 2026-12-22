@@ -204,12 +204,13 @@ const roadWorld=(()=>{
    // with the latest observation, even while the same route is in use.
    const code=g.cityWeather?.code,foggy=code===45||code===48;
    scene.fog.color.setHex(foggy?(night?0x3c5067:0xb3c0cc):horizonColor);
-   scene.fog.density=foggy?.016:density;
+   const local=wet&&typeof rainPocket==='function'?rainPocket(g,true):0;
+   scene.fog.density=foggy?.016:wet?density*(.87+.26*local):density;
    return foggy
   }
-  scene.add(new T.HemisphereLight(night?0xa9bde2:wet?0xe1efff:day?0xe3f3ff:0xfff3ec,
-   night?0x322d42:0x99928c,night?1.14:wet?1.62:1.54));
-  const sun=new T.DirectionalLight(night?0xa8c6ff:day?0xfff2de:0xffce98,night?1.12:wet?1.22:day?2.35:2.22);
+  scene.add(new T.HemisphereLight(night?0xa9bde2:wet?0xe1efff:day?0xe3f3ff:0xc2ccec,
+   night?0x322d42:day||wet?0x99928c:0x805564,night?1.14:wet?1.62:day?1.54:1.31));
+  const sun=new T.DirectionalLight(night?0xa8c6ff:day?0xfff2de:0xffb175,night?1.12:wet?1.22:day?2.35:2.22);
   sun.position.set(g.route.reverse?-25:25,night?36:day?41:22,-35);sun.target.position.set(0,0,-14);scene.add(sun,sun.target);
   // Low, cool skylight from the opposite side separates the wheel arches
   // and shoulders from the underside, including on overcast roads.
@@ -223,14 +224,14 @@ const roadWorld=(()=>{
   // These illuminate the bodywork of the vehicle ahead. The soft road
   // patches in roadmesh also follow the same left/right damage readings.
   const lamps=[];
-  if(night||wet)for(const side of [-1,1]){
+  if(!day||wet)for(const side of [-1,1]){
    const lamp=new T.SpotLight(0xe4efff,0,47,.42,.67,1.55);
    lamp.name=side<0?'Left low beam':'Right low beam';
    scene.add(lamp,lamp.target);lamps.push(lamp)
   }
   let reduced=false,litTraffic=0;
   const player=garage.player.build(T,g.car,artReady?g.sprite:null);scene.add(player.root);
-  if(typeof driverProfile!=='undefined')driverProfile.model(player.root);
+  if(!g.publicReel&&typeof driverProfile!=='undefined')driverProfile.model(player.root);
   player.root.userData.carLook=look;player.root.userData.carId=g.car.id;
   const road=g.roam?null:rushRoad.build(T,g,scene);
   const banks=new Map(),pictures=new Map(),tiles=new Map(),tags=[];
@@ -267,10 +268,14 @@ const roadWorld=(()=>{
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
       const x=Math.abs((i+.5)/w-.5)*1.72,z=Math.abs((j+.5)/h-.5)*1.36;
       const edge=Math.hypot(Math.max(0,x-.297),Math.max(0,z-.327)*1.7);
-      const tyre=((x-.419)/.084)**2+((z-.298)/.067)**2;
+      const tyre=((x-.419)/.087)**2+((z-.298)/.070)**2;
+      // Narrow, dark squash patch underneath the rubber and a much
+      // softer penumbra beneath the rounded overhang of the rear bumper.
+      const lip=Math.hypot(Math.max(0,x-.373),Math.max(0,z-.413)*1.85);
+      const bite=.23*Math.exp(-65*lip*lip);
       const soft=Math.exp(-7.9*edge*edge)*.49+.44/(1+Math.exp((edge-.148)*26));
       const fade=clamp((.855-x)/.29,0,1)*clamp((.676-z)/.164,0,1);
-      data[(j*w+i)*4+3]=Math.round(255*fade*fade*(3-2*fade)*Math.min(.995,soft+.68*Math.exp(-tyre)))
+      data[(j*w+i)*4+3]=Math.round(255*fade*fade*(3-2*fade)*Math.min(.995,soft+bite+1.15*Math.exp(-tyre)))
     }
     c.putImageData(pixels,0,0)
   });
@@ -347,6 +352,60 @@ const roadWorld=(()=>{
    if(mesh.count===mesh.instanceMatrix.count)return false;
    mesh.setMatrixAt(mesh.count++,pose);return true
   }
+  // The route deliberately clears a 50 m sight line in front of named
+  // venues. Keep the central lettering readable without flattening that
+  // whole half of the city. Decide once per block after all signs, food
+  // stops and reserved landmarks have been placed. Slots are in metres.
+  const backLots=new WeakMap();
+  function blockLots(block,k){
+    const result=[],R=g.half;
+    for(let j=0;j<6;j++)for(const side of [-1,1]){
+      const seq=k*6+j+(side===1?2:0),z=120*k+j*20+10;
+      if(z>g.route.length-20||Math.abs(g.path.elev[z]||0)>.24)continue;
+      const district=themeAt(g,z);
+      if(district==='country'||district==='airport'||district==='lake'||typeof onHosur==='function'&&onHosur(g,z))continue;
+      const station=lastPassed(g.route.marks,z);
+      if(g.route.stops[station]?.includes('Lake')||g.route.stops[station+1]?.includes('Lake'))continue;
+      if(g.route.marks.some(mark=>Math.abs(z-mark)<16)||
+         g.path.features.some(f=>z>f.from-11&&z<f.to+11)||
+         g.works?.some(w=>z>w.start-10&&z<w.end+10)||
+         g.service?.stations?.some(v=>Math.abs(v.z-z)<38))continue;
+      let shop=false,tree=false,sign=false;
+      for(const v of block){
+        if(!v.art||v.x*side<R)continue;
+        const delta=Math.abs(v.z-z);
+        if((v.restaurant||v.landmark||v.banner)&&delta<13){sign=true;break}
+        if(scenery.trees.includes(v.art)){if(delta<10)tree=true;continue}
+        if(v.w>=9&&delta<=10.5&&v.x*side<R+25)shop=true
+      }
+      const put=(art,w,dx,dz,verge=false)=>{
+        const o={art,w,x:side*(R+dx),z:z+dz};
+        if(verge&&typeof local54!=='undefined'&&local54.reserve(g,o))return;
+        result.push(o)
+      };
+      // Alternating terraces continue around the back of low bungalows.
+      // The front garden has a lower parapet, planted behind the sidewalk.
+      if(!shop||seq%3===1)put(scenery.housing[seq%3===0?2:0],21,shop||sign?36:27+seq%4,0);
+      if(sign||shop)continue;
+      if(!tree)put(scenery.trees[seq%4===2?2:0],10,15.5+seq%3,seq%2?3:-3);
+      put(scenery.shrubs[1],7,4.74,-5,true);
+      put(scenery.shrubs[0],7,5.28,2,true)
+    }
+    backLots.set(block,result);return result
+  }
+  function innerCity(pos,far){
+    if(!g.route.urban||!scenery?.housing||!g.blocks?.entries)return;
+    const reach=Math.min(far,reduced?75:mobile?92:133);
+    for(const [k,block] of g.blocks){
+      if(k*120>g.dist+reach+12||k*120<g.dist-146)continue;
+      for(const o of backLots.get(block)||blockLots(block,k)){
+        const d=o.z-g.dist;
+        if(d< -20||d>reach||Math.abs(o.x)-g.half<8&&d>72)continue;
+        const key=cityScape.key(o,g);
+        if(key)hedge('terrace/'+key,o,pos(o.z,o.x,0,true))
+      }
+    }
+  }
   function props(o,pos,dt,far){
    const m=o.z-g.dist,p=pos(o.z,o.x||0);
    if(o.arch){rushArches.webgl(T,get,g,o,p);return}
@@ -408,6 +467,10 @@ const roadWorld=(()=>{
     if(key.startsWith('hedge/')&&hedge(key,o,base))return;
     const root=get(key,()=>({root:cityScape.make(T,o,g)})).root;
     root.position.set(base.x,base.y,base.z);root.rotation.y=base.yaw;
+    if((key.startsWith('tree/')||key.startsWith('hedge/'))&&m<32&&base.elev<.16&&base.elev>-.12){
+      const plant=key.charAt(0)==='t';
+      mark(base,plant?4.5:2.18,plant?4.6:8.3,ao,.154)
+    }
     if(key.startsWith('lamp')&&night&&m<65){
       const a=pos(o.z,o.x-Math.sign(o.x)*1.85);
       mark(a,6,11,lightPool,.042)
@@ -419,7 +482,21 @@ const roadWorld=(()=>{
     const featured=o.banner||o.restaurant,wall=o.landmark||featured;
     const angle=featured?-.34:wall?-.13:0;
     board(o.art,base,o.w,h,angle*Math.sign(o.x),wall);
-    if(featured){
+    if(wall&&cityScape.arcade){
+      const id='retail/'+(o.restaurant?'dining':o.banner?'commercial':o.landmark)+'/'+o.w+'/'+h.toFixed(2);
+      const bay=get(id,()=>({root:cityScape.arcade(T,o,g)})).root;
+      bay.position.set(base.x,base.y,base.z);bay.rotation.y=base.yaw+angle*Math.sign(o.x);
+      if(m<58){
+        // Doorway shade and amber shop spill. They follow the road profile,
+        // not the renderer's near plane.
+        const side=Math.sign(o.x);
+        const entry=pos(o.z-.64,o.x-side*.76);
+        entry.yaw=bay.rotation.y;
+        mark(entry,o.w*1.32,7,ao,.169);
+        if(night||wet)mark({...entry,z:entry.z+2.1},o.w*.96,7.4,lightPool,.177)
+      }
+    }
+    if(wall){
      const mat=picture(o.art);mat.toneMapped=false;
      if(night&&m<65){
       const spill=pos(o.z,g.half*Math.sign(o.x));
@@ -457,7 +534,25 @@ const roadWorld=(()=>{
     blending:T.AdditiveBlending,depthWrite:false,opacity:night?.29:.108,toneMapped:false});
   const trail=(color,opacity)=>new T.MeshBasicMaterial({map:picture(sheen||exposure.warm).map,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const whiteTrail=trail(0xcce7ff,.35),stopTrail=trail(0xff3e22,.45),tailTrail=trail(0xff5433,night?.23:.13);
+  // A narrow hot filament inside the much softer reflected lens.
+  // The same pair of ground planes handles braking and running lamps.
+  const echo=wet?makeTile(88,176,(c,w,h)=>{
+    const random=generator(2617),data=c.createImageData(w,h);
+    for(let j=0;j<h;j++){
+      const t=(j+.5)/h,shift=(random()-.5)*.23,scatter=.28+.72*random();
+      const width=.08+.21*t+.17*random(),falloff=Math.sin(t*Math.PI)**1.44;
+      for(let i=0;i<w;i++){
+        const u=(i+.5)/w-.5+shift,px=(j*w+i)*4;
+        const core=Math.exp(-12*u*u/(width*width))*.6;
+        const haze=Math.exp(-u*u/(width*width))*(1-Math.abs(2*(i+.5)/w-1)**4);
+        data.data[px]=255;data.data[px+1]=89+148*core;data.data[px+2]=60+180*core;
+        data.data[px+3]=Math.round(255*falloff*Math.min(1,(core+.8*haze)*scatter))
+      }
+    }
+    c.putImageData(data,0,0)
+  }):null;
   const rear=[trail(0xff6655,0),trail(0xff6655,0)];
+  if(echo)for(const m of rear)m.map=picture(echo).map;
   function draw(view){
     // Scrubbing swaps only the render pose. Keep one GPU scene per race.
     g=view;
@@ -551,6 +646,7 @@ const roadWorld=(()=>{
     frustum.setFromProjectionMatrix(pose.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const m of planting.values())m.count=0;
     for(const o of items)props(o,pos,dt,far);
+    if(!g.roam)innerCity(pos,far);
     if(g.roam){district58.draw(T,g,get,board,shadowAt,far,dt);roam58.arrows(T,g,get)}
     else{
       if(typeof local54!=='undefined')local54.draw(T,g,get,pos,far);
@@ -569,14 +665,24 @@ const roadWorld=(()=>{
         mark({...p,yaw:-aim},g.car.width*1.73*blur,length*1.43*blur,ao,.03)
       }else shadowAt({...p,yaw:-aim},g.car.width,length);
       const braking=!!(g.brake||g.assistBraking);
-      if(lift<.05&&(wet||night)&&(braking||night)){
-        const glow=wet?(braking?.46:.13):(braking?.15:.038);
+      if(lift<.05&&(wet||night)){
+        // Project the virtual, mirrored lamp below the asphalt back to
+        // ground level. The highlight shifts sideways with the chase boom
+        // and vanishes in a forward-facing orbit behind the body.
+        const film=wet&&typeof rainPocket==='function'?rainPocket(g,true):0;
+        const glow=wet?(braking?.62+.23*film:night?.41+.19*film:.12+.11*film):(braking?.19:.042);
+        const yLamp=(player.height||1.43)*.545,vertical=Math.max(.3,camera.position.y);
+        const toEye=yLamp/(vertical+yLamp),sn=Math.sin(aim),cs=Math.cos(aim);
+        const zBehind=camera.position.z-tail;
+        const visible=clamp(zBehind*.49,0,1);
         for(const s of [-1,1]){
-          const dx=s*g.car.width*.369,dz=tail+(wet?.44:.095);
-          const a=pos(g.dist-dz*Math.cos(aim)-dx*Math.sin(aim),g.x+dx*Math.cos(aim)-dz*Math.sin(aim));
-          const side=s>0?1:0;
-          rear[side].opacity=glow*(player.rearLevels?.[side]??1);
-          mark({...a,yaw:-aim},wet?.56:.66,wet?3.35:1.07,rear[side],.039)
+          const dx=s*g.car.width*.369,ax=g.x+dx*cs-tail*sn,az=tail*cs+dx*sn;
+          const x=ax+(camera.position.x-ax)*(wet?toEye:.025);
+          const z=az+(camera.position.z-az)*(wet?toEye:.025);
+          const a=pos(g.dist-z,x),side=s>0?1:0;
+          rear[side].opacity=visible*glow*(player.rearLevels?.[side]??1);
+          const yaw=Math.atan2(camera.position.x-ax,Math.max(.01,camera.position.z-az));
+          mark({...a,yaw},wet?.53+.16*film:.66,wet?2.28+1.42*film:1.07,rear[side],.039)
         }
       }
     }
@@ -597,16 +703,21 @@ const roadWorld=(()=>{
     }
     for(const b of banks.values())for(let i=b.used;i<b.slots.length;i++)b.slots[i].root.visible=false;
     if(tick%180===0)for(const [image,v] of pictures){
-      if(v.tick<tick-180&&image!==footprint&&image!==cone&&image!==sheen&&image!==exposure.contact&&image!==exposure.warm&&image!==exposure.red){
+      if(v.tick<tick-180&&image!==footprint&&image!==cone&&image!==sheen&&image!==echo&&image!==exposure.contact&&image!==exposure.warm&&image!==exposure.red){
         v.mat.map.dispose();v.mat.dispose();pictures.delete(image)
       }
     }
+    road?.glass?.reflect(driver,camera,w,h,reduced,mobile);
     driver.render(scene,camera);
     const c=ctx;
     c.clearRect(0,0,w,h);c.save();
     try{
       c.fillStyle=shade;c.globalAlpha=.56;c.fillRect(0,0,w,h);c.globalAlpha=1;
       if(photo){if(wet)drawMonsoon(c,w,h,g,skyline,false);return}
+      if(typeof drawWeatherLens==='function'&&(!day||wet))drawWeatherLens(c,w,h,g,horizon,day,wet,items,(z,x)=>{
+        const p=pos(z,x),u=F/(back-p.z);
+        return {u,x:w*.5+(p.x-camX)*u,y:horizon+(camera.position.y-p.y)*u}
+      });
       for(const {o,p,width,height} of tags){
         const scale=F/(back-p.z);
         if(scale>0)vehicleTag(c,g,o,w/2+(p.x-camX)*scale,horizon+(camera.position.y-p.y-height)*scale,width*scale)
@@ -639,6 +750,7 @@ const roadWorld=(()=>{
   }
   Object.assign(active,{draw,camera,player});
   active.dispose=()=>{
+    road?.glass?.dispose();
     for(const {mat} of pictures.values()){mat.map.dispose();mat.dispose()}
     for(const m of [pin,ao,underbody,flat,lightPool,...rear,trafficBeam,tailTrail,stopTrail,whiteTrail])m.dispose();
     plane.dispose();surface.dispose()

@@ -31,6 +31,7 @@ const grid=(()=>{
   const dir=(rev)=>'<button data-cmd="dir'+Number(rev)+'" aria-pressed="'+(direction===rev)+'"><span>'+(rev?'↶':'↗')+'</span>'+directionLabel(r,rev)+'</button>';
   const cpu='<div class="region">AI rivals</div><div class="presets racers">'+[0,1,2,3].map(n=>'<button data-cmd="cpu'+n+'" aria-pressed="'+(n===bots)+'">'+(n?n+' AI':'Solo')+'</button>').join('')+'</div>';
   sheet(online?'Live multiplayer':'Race setup',
+   (online?btn('quickMatch',icon('flag')+'Quick Match · 1 vs 1',true)+'<p class="note">Race another driver on a rotating route. Same stock car. No invite needed.</p>':'')+
    (online?'<div class="teamModes liveActions">'+btn('pasteRoom',icon('linkIcon')+'Join with link')+btn('multiHistory',icon('trophy')+'Race results')+'</div>'+(typeof duel!=='undefined'&&duel.lastButton?duel.lastButton():''):'')+
    (online&&typeof crew59!=='undefined'?'<button class="officeLaunch" data-cmd="crew59">'+icon('flag')+'<span>Racing crew<small>Weekly goals · race a friend’s ghost</small></span>'+icon('next')+'</button>':'')+
    (online&&typeof officeLeague!=='undefined'?'<button class="officeLaunch" data-cmd="lgWars">'+icon('flag')+'<span>City Wars<small>Represent your city · Weekly team scores</small></span>'+icon('next')+'</button>':'')+

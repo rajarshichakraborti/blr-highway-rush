@@ -1,5 +1,5 @@
 'use strict';
-// Ephemeral, invite-only time trials. Each browser owns one car. Remote cars
+// Private invites and opt-in Quick Match. Each browser owns one car. Remote cars
 // are non-contact and dead reckoned over short gaps between server updates.
 const duel=(()=>{
  const endpoint=(location.hostname==='rajarshichakraborti.github.io'?'https://ring-rush-india.raj-chakraborti.chatgpt.site':'')+'/api/room';
@@ -9,7 +9,7 @@ const duel=(()=>{
  const lane=(state,i)=>((i%state.route.lanes)-(state.route.lanes-1)*.5)*3.65;
  const carOf=(p,d)=>cars[p?.car??d.car]||cars[d.car];
  const semi=d=>d.format==='knockout',final=d=>d.format==='final';
- const label=d=>semi(d)?'Knockout · Semi-finals':final(d)?'Knockout · Final':team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
+ const label=d=>d.quick?'Quick Match · 1 vs 1':semi(d)?'Knockout · Semi-finals':final(d)?'Knockout · Final':team(d)?'2 vs 2 · Team race':d.size===2?'1 vs 1 · Live race':d.size+'-player · Free-for-all';
  const clock=()=>Date.now();
  const errorText='Lost the connection. Retrying…';
  let session=null,requestNo=0,invite='',spectator=null;
@@ -203,6 +203,38 @@ const duel=(()=>{
      return data
    }finally{clearTimeout(timer)}
  }
+ function quickPrompt(){
+   panel='invite';
+   sheet('Quick Match','<div class="region">1 vs 1 · Live online</div>'+
+     '<p>Race the next available driver. The route and stock car rotate every 15 minutes. No contact between cars.</p>'+
+     '<p class="note">Your rival sees your position, time, penalties and score. Your account, nickname, plate and custom paint stay private. No spectators or chat.</p>'+
+     '<p class="matchTip">The countdown starts automatically. Hold ↑ or Accelerator at GO.</p>'+
+     btn('findRival','Find a rival',true)+btn('online','Back to multiplayer'))
+ }
+ function quickFallback(message){
+   panel='invite';
+   sheet('Quick Match','<p id="quickStatus" role="status"></p>'+
+     btn('quickMatch','Search again',true)+btn('quickSolo','Solo race setup')+btn('online','Private rooms'));
+   $('#quickStatus').textContent=message
+ }
+ function quickLobby(s){
+   const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=cars[d.car];
+   panel='waiting';
+   sheet('Quick Match','<div class="inviteSummary"><img alt="" src="art/'+(c.sprite||c.id)+'.webp"><div><b>'+esc(r.name)+'</b>'+
+     '<small>'+esc(c.name)+' · Stock · '+kmLabel(d.metres/1000)+'</small></div></div>'+
+     '<p class="connect" role="status" id="roomInfo"></p>'+
+     '<p class="matchTip">Hold ↑ or Accelerator at GO. Use ← → or drag to steer. Hits add 3s and red lights add 5s.</p>'+
+     btn('backLobby','Cancel search')+btn('quickSolo','Solo race setup'),false);
+   const tick=()=>{
+     if(session!==s||s.started)return;
+     if(document.hidden){leave();quickFallback('Search cancelled when you left the game.');return}
+     const left=Math.ceil(((s.d.joined?s.matchedUntil:s.d.queueUntil)-clock()-s.offset)/1000);
+     if(left<=0){leave();quickFallback(s.d.joined?'The other driver didn’t reach the grid.':'No driver joined this time.');return}
+     const status=$('#roomInfo');
+     if(status)status.textContent=s.d.joined?'Rival found · Connecting to the grid…':'Finding a live rival… '+Math.min(26,left)+'s';
+   };
+   s.clock=setInterval(tick,500);tick()
+ }
  function create(size,reverse,format){return enter({op:'create',size,format,reverse,car:ci,track:ri,hour:gameHour(),rain:!!prefs.rain,contact:prefs.roomContact==='on'})}
  async function enter(body,instant=false,received=null){
    const ticket=++requestNo;
@@ -213,10 +245,18 @@ const duel=(()=>{
      const d=received||await call(body);
      if(ticket!==requestNo){call({op:'leave',room:d.room,token:d.token},true).catch(()=>{});return}
      const lastCar=body.op==='join'?storage.get('roomLastCar',null):null;
-     const s=session={room:d.room,token:d.token,ready:instant,moments:[],alias:d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     const s=session={room:d.room,token:d.token,ready:instant,moments:[],alias:d.quick?'':d.self.alias||aliasOf(storage.get('roomAlias','')),carChoice:Number.isInteger(lastCar)&&cars[lastCar]?lastCar:d.self.car??d.car,d,net:clock(),offset:d.now-(at+clock())/2,peers:[],busy:false};
+     if(d.quick){
+       s.matchedUntil=d.now+18000;
+       quickLobby(s);schedule(s,0);return
+     }
      const u=new URL(location.href);u.hash='';u.search='';u.searchParams.set('room',d.room);s.url=u.href;s.ping=clock()-at;
      lobby(s);schedule(s,instant?0:550)
-   }catch(e){if(ticket===requestNo)failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.',body.op==='join'&&e.permanent)}
+   }catch(e){
+     if(ticket!==requestNo)return;
+     if(body.op==='quick'){if(session?.d.quick)leave();quickFallback(e.permanent?e.message:'Could not reach the live queue. Try again in a moment.');return}
+     failed(e.permanent?e.message:'Cannot reach the race server. Try the public game link again.',body.op==='join'&&e.permanent)
+   }
  }
  function lobby(s){
    const d=s.d,r=runRoute(d.track,false,null,d.reverse),c=cars[s.carChoice];
@@ -268,13 +308,14 @@ const duel=(()=>{
    const at=clock(),go=s.started&&g?.multi,done=!!s.done,chat=s.chat||0;
    try{
      // Paint and stripe are the only cosmetic data shared with the grid.
-     const look=!go&&typeof garage57!=='undefined'?garage57.look(cars[s.carChoice]):null;
-     const d=await call({op:'sync',...(look?{paint:look.paint,stripe:look.stripe}:{}),room:s.room,token:s.token,ready:s.ready,alias:s.alias,chat,car:s.carChoice,...(go?{
+     const look=!s.d.quick&&!go&&typeof garage57!=='undefined'?garage57.look(cars[s.carChoice]):null;
+     const d=await call({op:'sync',...(look?{paint:look.paint,stripe:look.stripe}:{}),room:s.room,token:s.token,ready:s.ready&&(!s.d.quick||s.d.joined),...(s.d.quick?{}:{alias:s.alias,chat,car:s.carChoice}),...(go?{
        z:done?g.route.length:Math.floor(g.dist*100)/100,x:+g.x.toFixed(3),v:+g.v.toFixed(1),penalty:penalty(g),reds:g.reds,busHit:!!s.busHit,points:gamePoints(g),damage:Math.round(g.damage?.total||0),done
      }:{})});
      if(session!==s)return;
      const rtt=clock()-at;s.ping=s.ping==null?rtt:s.ping*.72+rtt*.28;
      if(!s.started&&(!s.rtt||rtt<s.rtt)){s.offset=d.now-at-rtt*.5;s.rtt=rtt}
+     if(d.quick&&d.joined&&!s.d.joined)s.matchedUntil=d.now+18000;
      s.d=d;s.net=clock();if(s.chat===chat)s.chat=0;
      if(go&&!done&&d.self.impact>(s.impact||0)){
        s.impact=d.self.impact;
@@ -288,13 +329,14 @@ const duel=(()=>{
      if(go&&!done&&g.damage.total<d.self.damage)g.damage.total=d.self.damage;
 
      if(!s.started){
-       if(d.left){leave();failed('A driver left the grid. Invite your friends to a new race.');return}
+       if(d.left){leave();if(d.quick){quickFallback('The other driver left the grid.');return}failed('A driver left the grid. Invite your friends to a new race.');return}
        if(d.start&&d.joined&&s.ready)launch(s);
-       else drawLobby(s)
+       else if(!d.quick)drawLobby(s)
      }else if(s.done&&d.self.done)result(s)
    }catch(e){
      if(session!==s)return;
      if(e.permanent){
+       if(!s.started&&s.d.quick){leave();quickFallback('The live grid closed. Try another match.');return}
        if(s.started){stopLoop();release();quit()}else leave();
        failed(e.message);return
      }
@@ -307,7 +349,8 @@ const duel=(()=>{
  function launch(s){
    const d=s.d;
    s.original={ri,ci,tune,dealerPref,prefs:{...prefs}};
-   storage.set('roomLastCar',d.self.car??d.car);
+   clearInterval(s.clock);
+   if(!d.quick)storage.set('roomLastCar',d.self.car??d.car);
    s.started=true;ci=d.self.car??d.car;ri=d.track;tune=0;
    Object.assign(prefs,{hour:d.hour,light:'clock',density:'normal',job:null,rain:+d.rain,drive:1,longDrive:false,autoGas:0,section:null,reverse:d.reverse,opponent:'solo'});
    start()
@@ -315,7 +358,7 @@ const duel=(()=>{
  function bind(state){
    if(!session?.started)return;
    const s=session,d=s.d;
-   state.multi=true;state.contactMode=!!d.contact;state.x=lane(state,d.me);$('#quickChat').hidden=false;$('#roomChat').hidden=true;state.wait=Math.max(.01,delay());
+   state.multi=true;state.contactMode=!!d.contact;state.x=lane(state,d.me);$('#quickChat').hidden=!!d.quick;$('#roomChat').hidden=true;state.wait=Math.max(.01,delay());
    $('#driveMode').hidden=true;
    s.peers=d.players.map((_,i)=>i===d.me?null:{i,tag:name(i,d).toUpperCase()+' · '+carOf(d.players[i],d).name.toUpperCase(),paint:d.players[i].paint??null,stripe:d.players[i].stripe??null,colour:team(d)?(i%2?'#ff7781':'#5aeaff'):colours[i],rival:true,road:true,car:carOf(d.players[i],d),art:art((carOf(d.players[i],d).sprite||carOf(d.players[i],d).id)+'-r'),w:carOf(d.players[i],d).width,x:lane(state,i),z:4.9+i*.9,v:0,finishTime:0,hidden:false}).filter(Boolean);
    if(typeof ghostTape!=='undefined')ghostTape.record(state);
@@ -406,12 +449,12 @@ const duel=(()=>{
    }
    s.resultShown=true;
    sheet(esc(title),'<div id="standings">'+standings+'</div><p id="roomInfo" class="connect" role="status">'+esc(summary)+'</p><p>Your race · '+raceTime(d.self.finish)+' + '+d.self.penalty+'s penalties. '+d.self.points+' arcade points.</p>'+surfaceResult()+
-     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+(semi(d)?btn('rematch','Continue to final · Race or watch',true):
+     '<div id="rematchPanel"'+(rematch?'':' hidden')+'>'+(d.quick?btn('newRival','Find another rival',true):semi(d)?btn('rematch','Continue to final · Race or watch',true):
        btn('quickAgain','Rematch & ready',true)+btn('rematch','Rematch · Round '+((d.round||1)+1))+'<p class="note">Everyone opts in. Rematch &amp; ready keeps your car. Choose a round to change it.</p>')+'</div>'+
      btn('quit','Back to garage'),false)
  }
  function finish(){
-   if(typeof crew59!=='undefined')session.replay=crew59.capture(g,session.d);
+   if(!session.d.quick&&typeof crew59!=='undefined')session.replay=crew59.capture(g,session.d);
    session.done=true;panel='result';
    sheet('Finish line','<p id="roomInfo">Checking race times…</p>'+btn('quit','Back to garage'),false);
    schedule(session,0)
@@ -420,7 +463,7 @@ const duel=(()=>{
    requestNo++;clearURL();stopWatch();$('#quickChat').hidden=true;$('#roomChat').hidden=true;
    const s=session;session=null;
    if(!s)return;
-   clearTimeout(s.timer);
+   clearTimeout(s.timer);clearInterval(s.clock);
    if(!s.done)call({op:'leave',room:s.room,token:s.token},true).catch(()=>{});
    if(s.original){
      const o=s.original;ri=o.ri;ci=o.ci;tune=o.tune;dealerPref=o.dealerPref;
@@ -429,7 +472,7 @@ const duel=(()=>{
    }
  }
  async function share(native){
-   const s=session;if(!s)return;
+   const s=session;if(!s||s.d.quick)return;
    if(native&&navigator.share)try{await navigator.share({title:'Highway Rush',text:(s.d.joined?'Watch':'Join')+' my '+routes[s.d.track].city+' race · '+label(s.d)+'. '+(s.d.joined?'Choose Watch live.':'Choose your car and tap Ready.'),url:s.url});return}catch(e){if(e.name==='AbortError')return}
    try{await navigator.clipboard.writeText(s.url);if(session===s&&panel==='waiting')$('[data-cmd=copyRoom]').textContent='Link copied ✓'}
    catch{if(session!==s)return;const field=$('#inviteUrl');if(field){field.hidden=false;field.focus();field.select()}}
@@ -503,11 +546,11 @@ const duel=(()=>{
    update()
  }
  async function fillBots(){
-   const s=session;if(!s||s.d.me!==0||s.d.start)return;
+   const s=session;if(!s||s.d.quick||s.d.me!==0||s.d.start)return;
    try{s.d=await call({op:'fill',room:s.room,token:s.token});if(session===s){drawLobby(s);schedule(s,0)}}catch(e){if($('#roomInfo'))$('#roomInfo').textContent=e.message}
  }
  async function nextRound(s,instant){
-   if(s.restarting||final(s.d))return;
+   if(s.d.quick||s.restarting||final(s.d))return;
    s.restarting=true;
    const body={op:semi(s.d)?'advance':'rematch',room:s.room,token:s.token};
    try{
@@ -521,6 +564,13 @@ const duel=(()=>{
    }
  }
  function action(cmd){
+   if(cmd==='quickMatch'&&mode==='home'&&!session){quickPrompt();return true}
+   if(cmd==='findRival'&&mode==='home'&&panel==='invite'&&!session){
+     rushRadio.drive();sound.init();enter({op:'quick'},true);return true
+   }
+   if(cmd==='quickSolo'&&mode==='home'){leave();dismiss();grid.show(false);return true}
+   if(cmd==='newRival'&&mode==='done'&&session?.d.quick){quit();quickPrompt();return true}
+   if(session?.d.quick&&['ready','toggleChat','say1','say2','say3','say4'].includes(cmd))return true;
    if(cmd==='crewShare'&&session?.replay&&typeof crew59!=='undefined'){void crew59.share(session.replay);return true}
    if(cmd==='multiHistory'){pastRaces();return true}
    if(cmd==='pasteRoom'&&panel==='online'){pasteInvite();return true}

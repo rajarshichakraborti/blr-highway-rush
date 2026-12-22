@@ -94,6 +94,7 @@ const rushHighlights=(()=>{
    s.node.setAttribute('aria-label',s.control.textContent+' highlight · '+s.moment.label)
  }
  function stop(){
+   if(typeof reel1000!=='undefined')reel1000.stop();
    const s=active;if(!s)return;
    active=null;pause(s);
    modal.classList.remove('showingReel');
@@ -144,6 +145,7 @@ const rushHighlights=(()=>{
    const calm=typeof rushFeel!=='undefined'?rushFeel.calm():!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
    const s=active={run,node,canvas,moment,calm,index:-1,control:node.querySelector('.reelControl'),bar:node.querySelector('i'),id:0};
    modal.classList.add('showingReel');
+   if(typeof reel1000!=='undefined')reel1000.mount(run,node,()=>pause(s));
    node.addEventListener('click',e=>{e.stopPropagation();if(s.id)pause(s);else play(s)});
    s.visibility=()=>{if(document.hidden)pause(s)};
    document.addEventListener('visibilitychange',s.visibility);

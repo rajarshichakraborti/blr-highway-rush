@@ -72,12 +72,15 @@ const welcome=(()=>{
        '<button class="openGarage" data-launch="garage" aria-label="Garage · Change car" title="Change car and route">'+garageIcon+'<span><strong id="heroCarName"></strong><small id="heroCarVariant"></small></span><b>Garage</b></button>'+
        '<button data-launch="nextCar" aria-label="Next car">'+icon('next')+'</button></div>'+
      '<section class="startRun" aria-label="Start a drive">'+
-       '<p id="welcomeTip"></p><button type="button" id="continue61" data-launch="continue61" hidden></button>'+
+       '<div class="rainStart1000"><p id="welcomeTip"></p><button type="button" id="continue61" data-launch="continue61" hidden></button>'+
+       '<button type="button" id="monsoon1000" data-launch="monsoon" title="Drive this car at night in heavy rain. Auto throttle until you use a pedal." aria-label="Monsoon night drive with automatic throttle">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 .5-8 6.2 6.2 0 0 1 11.8 1 3.6 3.6 0 0 1 1.2 7M9 12l-2 4m7-4l-3 6m7-2l-2 4M7 19l-1 2"/></svg>Monsoon</button></div>'+
        '<div class="driveNow"><button id="quickDrive" data-launch="quick" aria-label="Quick drive" aria-describedby="quickRoute" aria-keyshortcuts="Enter">'+icon('flag')+'<span><strong>Quick drive</strong><small id="quickRoute"></small></span></button>'+
        tile('online',friends,'Multiplayer','2–12 players')+'</div>'+
      '</section>'+
    '</div>'+
    '<nav class="launch101" aria-label="More ways to drive">'+
+     '<button type="button" id="quickPlay1000" data-launch="quick1000">'+icon('bolt')+'<span>Quick Play<small>Daily trio</small></span></button>'+
      '<button type="button" data-launch="explore101">'+icon('pin')+'Free roam</button>'+
      '<button type="button" data-launch="story101">'+icon('flag')+'Story mode</button>'+
      '<button type="button" data-launch="modes101" id="modes101"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>All modes</button>'+
@@ -132,6 +135,7 @@ const welcome=(()=>{
   if(typeof cityCup!=='undefined')cityCup.sync();
   if(typeof driverProfile!=='undefined')driverProfile.sync();
   if(typeof festival!=='undefined')festival.sync?.();
+  if(typeof quick1000!=='undefined')quick1000.sync();
   paintCity();syncOptions();if(typeof rushRadio!=='undefined')rushRadio.syncWelcome?.();
   screen.scrollTop=0;
   if(focus)screen.querySelector('#quickDrive').focus({preventScroll:true})
@@ -178,6 +182,8 @@ const welcome=(()=>{
  }
  function launch(action){
   if(mode!=='home'||modal.open||screen.hidden)return;
+  if(action==='monsoon')return quick1000.monsoon();
+  if(action==='quick1000')return quick1000.startRace();
   if(action==='modes101'||action==='main101')return menu(action==='modes101');
   if(action==='explore101')action='roam58';
   if(action==='story101')action='jobs';
@@ -252,7 +258,7 @@ const welcome=(()=>{
   window.addEventListener('hashchange',()=>{
    if(!screen.hidden&&/ghost=|daily=/.test(window.location.hash))garage()
   });
-  const refresh=()=>{if(!document.hidden&&mode==='home'){paintTime();if(typeof cityWeather!=='undefined')cityWeather.syncHome(routes[ri])}};
+  const refresh=()=>{if(!document.hidden&&mode==='home'){if(!screen.hidden&&typeof quick1000!=='undefined')quick1000.sync();paintTime();if(typeof cityWeather!=='undefined')cityWeather.syncHome(routes[ri])}};
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
   if(typeof window.setInterval==='function')window.setInterval(refresh,10000);
@@ -278,7 +284,7 @@ const welcome=(()=>{
 // needs next. The first clean 100 m is already tracked by cleanRun.
 const firstDrive=(()=>{
  const touch=()=>!!window.matchMedia?.('(pointer: coarse)').matches;
- const prompt=()=>touch()?'Hold Accelerator to start':'Hold W or ↑ to drive';
+ const prompt=()=>touch()?'Hold pedal · Drag wheel':'Hold W · Steer with A / D';
  let race,learnt,step;
  function start(run){
    race=$('#race');step='';race.dataset.teach='';

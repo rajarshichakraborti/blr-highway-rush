@@ -18,6 +18,281 @@ const rushRoad=(()=>{
   pos.basis={d,X,Y,dir,slope};
   return {pos,slope,dir}
  }
+ // Orthographic contact and detail atlas, shared across scene rebuilds.
+ // The original photographic base retains its UVs; the additional fields
+ // repeat independently to avoid a pattern every 12 m of road.
+  let atlas;
+  function makeAtlas(T){
+    // R aggregate, G fractal roughness, B repairs and tar seams, A projected
+    // shade. Independent UVs let all four layers tile at different scales.
+    const n=512,rgba=new Uint8Array(4*n*n);
+    let seed=7513;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+    const min=Math.min,max=Math.max,floor=Math.floor;
+    function field(size){
+      const a=new Float32Array(size*size),mask=size-1;
+      for(let i=0;i<a.length;i++)a[i]=random();
+      return (x,y)=>{
+        const u=x*(size/n),v=y*(size/n),i=floor(u),j=floor(v);
+        const p=u-i,q=v-j,row=j*size,next=((j+1)&mask)*size,k=(i+1)&mask;
+        return (1-q)*(a[row+i]*(1-p)+a[row+k]*p)+q*(a[next+i]*(1-p)+a[next+k]*p)
+      }
+    }
+    const broad=field(8),chips=field(32),sand=field(128);
+    for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
+      const fine=sand(x,y),m=chips(x,y);
+      rgba[i]=184*random()+71*fine;
+      rgba[i+1]=134*broad(x,y)+78*m+43*fine
+    }
+    // Wrap the brush at each border so mipmapped seams join continuously.
+    function dab(channel,x,y,w,h,k){
+      for(let b=Math.ceil(y-h);b<=y+h;b++){
+        const r=w*Math.sqrt(max(0,1-((b-y)/h)**2)),row=(b&511)*n;
+        for(let a=Math.ceil(x-r);a<=x+r;a++){
+          const i=((row+(a&511))<<2)+channel;
+          if(rgba[i]<k)rgba[i]=k
+        }
+      }
+    }
+    function line(c,x,y,u,v,r,k){
+      const steps=1+floor(Math.hypot(x-u,y-v)/max(.85,r));
+      for(let i=0;i<=steps;i++)dab(c,x+(u-x)*i/steps,y+(v-y)*i/steps,r,r,k)
+    }
+    // Freshly filled patches with irregular sealed edges and branching cracks.
+    for(let i=0;i<9;i++){
+      const x=random()*n,y=random()*n,w=12+floor(random()*34),h=7+floor(random()*32);
+      let offset=0;
+      for(let j=0;j<=h;j++){
+        offset=offset*.78+random()*1.5-.75;
+        line(2,x+offset,y+j,x+w+offset,y+j,1,j===0||j===h?149:67);
+        dab(2,x+offset,y+j,1.25,1,175);dab(2,x+w+offset,y+j,1.25,1,165)
+      }
+    }
+    for(let i=0;i<15;i++){
+      let x=random()*n,y=random()*n;
+      for(let j=0;j<19;j++){
+        const u=x+6*random()-2,v=y+4*random();
+        line(2,x,y,u,v,.6+random()*.36,146+random()*82);
+        if(random()<.09)line(2,x,y,x-6-random()*9,y+random()*9,.62,137);
+        x=u;y=v
+      }
+    }
+    // Orthographic projection of roofs, trunks, branches and foliage onto a
+    // continuous 120 m strip. Shadows run from the verge over the curb.
+    const fx=x=>(x+11)*n/22,fy=d=>d*n/120;
+    for(let i=0;i<6;i++){
+      const d=i*20+1,edge=[-3.8,.9,-5.4,-2.7,2.1,-4.6][i];
+      for(let k=0;k<fx(edge);k++){
+        const slope=k*.22;
+        const start=fy(d-11.25)+slope;
+        const end=start+fy(13+i%3*2);
+        for(let j=Math.ceil(start);j<end;j++)rgba[4*((j&511)*n+k)+3]=151;
+        if(k>fx(edge)-9&&k%5===1)line(3,k,start,k,end,1,159)
+      }
+      for(const side of [-1,1]){
+        const anchor=side<0?d+4:d+14;
+        const x=fx(side<0?-3.1-random()*1.7:6.7+random()),y=fy(anchor+5);
+        const trunk=fx(side*8.2),root=fy(anchor);
+        line(3,trunk,root,x,y,1.7,205);
+        for(let j=0;j<10;j++){
+          const a=j*.628+random()*.4,r=.58+.45*random();
+          const u=x+Math.cos(a)*r*52,v=y+Math.sin(a)*r*13;
+          line(3,x,y,u,v,1.1,185);
+          for(let m=0;m<47;m++){
+            const t=random()*6.283,r=Math.sqrt(random());
+            dab(3,u+r*Math.cos(t)*28,v+r*Math.sin(t)*7,1+6*random(),.55+random()*1.5,130+123*random())
+          }
+        }
+      }
+    }
+    const tex=new T.DataTexture(rgba,n,n,T.RGBAFormat);
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;
+    tex.magFilter=T.LinearFilter;tex.anisotropy=2;tex.needsUpdate=true;
+    return tex
+  }
+ // A camera below the local road plane, with roll and lens shift mirrored.
+ // The inverse view is independent of the car's heading or photo orbit.
+ // Piggyback on each object's real tint/texture and only draw the near field.
+ function wetGlass(T,slab,edge,scene){
+   const state=slab.userData.roadGlass;
+   if(!state||!T.WebGLRenderTarget)return;
+   const eye=new T.PerspectiveCamera(),hide=[];
+   let target,failed=false;
+   function reflect(renderer,camera,w,h,low,phone){
+     state.amount.value=0;
+     if(low||failed||!renderer.setRenderTarget||!renderer.capabilities?.isWebGL2)return;
+     const backdrop=scene.background,previous=renderer.getRenderTarget();
+     try{
+       // Fix the target to display shape, not adaptive render-scale steps.
+       // One bilinearly filtered RGBA8 texture, no readback or MSAA.
+       const factor=Math.min(phone?.32:.42,(phone?338:568)/Math.max(w,h));
+       const x=Math.max(1,Math.round(w*factor)),y=Math.max(1,Math.round(h*factor));
+       if(!target){
+         target=new T.WebGLRenderTarget(x,y,{stencilBuffer:false,depthBuffer:true});
+         target.texture.generateMipmaps=false;
+         target.texture.colorSpace=T.SRGBColorSpace;
+         target.texture.name='Monsoon • road glass'
+       }else if(target.width!==x||target.height!==y)target.setSize(x,y);
+       eye.position.copy(camera.position);eye.position.y*=-1;
+       eye.quaternion.copy(camera.quaternion);eye.quaternion.x*=-1;eye.quaternion.z*=-1;
+       eye.near=camera.near;eye.far=camera.far;eye.layers.mask=camera.layers.mask;
+       eye.projectionMatrix.copy(camera.projectionMatrix);eye.projectionMatrix.elements[9]*=-1;
+       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();eye.updateMatrixWorld();
+       state.matrix.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+       // The verge batch includes a solid slab under the viaduct. Keep the
+       // camera out of its interior, and never reflect screen effects or decals.
+       for(const o of scene.children){
+          if(!o.visible||o.isLight)continue;
+          if(o===slab||o===edge||o.material?.transparent||o.renderOrder>0||
+             o.position.z<-(phone?40:74)||o.position.z>14||o.userData?.noGlass||
+             phone&&o.isInstancedMesh&&o!==edge||
+             o.isMesh&&o.geometry?.type==='PlaneGeometry'&&Math.abs(o.rotation.x)>1.4){
+            o.visible=false;hide.push(o)
+          }
+       }
+       // Use transparent black as the empty pixel so the probe can supply
+       // an unbroken sky. ACES is applied in the main road shader only.
+       scene.background=null;renderer.setRenderTarget(target);renderer.render(scene,eye);
+       state.map.value=target.texture;state.amount.value=phone?.83:1
+     }catch(error){
+       failed=true;
+       console.warn('Using material road reflections',error)
+     }finally{
+       for(const o of hide)o.visible=true;
+       hide.length=0;scene.background=backdrop;renderer.setRenderTarget(previous)
+     }
+   }
+   const dispose=()=>{target?.dispose();target=null;state.map.value=null};
+   return {reflect,dispose}
+ }
+ function roadFinish(T,slab,g){
+  if(!atlas)atlas=makeAtlas(T);
+  // Keep the texture in the scene's existing resource disposal path.
+  const mat=slab.material;
+  mat.sealAtlas=atlas;
+  const surface=new T.Vector4(0,g.half,0,0),sky=new T.Vector4();
+  const tailA=new T.Vector4(),tailB=new T.Vector4(),driver=new T.Vector4();
+  const glass=prefs.rain?slab.userData.roadGlass={map:{value:null},amount:{value:0},matrix:{value:new T.Matrix4()}}:null;
+  mat.customProgramCacheKey=()=>glass?'road-seal-rain-v2':'road-seal-v2';
+  mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{
+    hrStone:{value:atlas},hrRoad:{value:surface},hrSky:{value:sky},hrPilot:{value:driver},
+    hrLampA:{value:tailA},hrLampB:{value:tailB}
+   });
+   if(glass)Object.assign(shader.uniforms,{hrScene:glass.map,hrProject:glass.matrix,hrAmount:glass.amount});
+   const common='varying vec3 hrCoord; uniform vec4 hrRoad;\n'+(glass?'varying vec4 hrUV; uniform mat4 hrProject; uniform sampler2D hrScene; uniform float hrAmount;\n':'');
+   shader.vertexShader=common+shader.vertexShader.replace('#include <begin_vertex>',
+     `#include <begin_vertex>
+      ${glass?'hrUV=hrProject*modelMatrix*vec4(position,1.0);':''}
+      hrCoord=vec3((uv.x-0.5)*2.0*hrRoad.y,uv.y*12.0+hrRoad.x,-(modelMatrix*vec4(position,1.0)).z);`);
+   shader.fragmentShader=common+`
+     uniform sampler2D hrStone;
+     uniform vec4 hrSky,hrPilot,hrLampA,hrLampB;
+     // Project a pair of lamp reflections onto the traffic lane. Streaks
+     // stay in metres on bends and taper toward the camera.
+     vec3 hrLamps(vec4 lamp,float slopeNoise,float film) {
+       vec2 delta=hrCoord.xz-lamp.xy;
+       float spread=0.105+abs(delta.y)*0.039;
+       float lateral=abs(abs(delta.x+slopeNoise)-lamp.z)/spread;
+       float reach=delta.y*(delta.y<0.0?0.25:1.3);
+       float sheen=1.0/(1.0+lateral*lateral+reach*reach);
+       vec3 hue=lamp.w<0.0?vec3(0.68,0.82,1.0):vec3(1.0,0.032,0.008);
+       return hue*film*abs(lamp.w)*sheen;
+     }
+   `+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader
+     .replace('#include <map_fragment>',`#include <map_fragment>
+       vec2 route=hrCoord.xy;
+       float rim=hrRoad.y-abs(route.x);
+       float rain=hrRoad.z,night=hrRoad.w;
+       vec4 stone=texture2D(hrStone,route*vec2(0.163,0.125));
+       vec4 patchwork=texture2D(hrStone,route*vec2(0.055,0.041666667));
+       float canopy=texture2D(hrStone,vec2(0.5+route.x/(2.*hrRoad.y+9.),route.y/120.)).a;
+       float micro=(stone.r-0.5)*0.69+(patchwork.r-0.5)*0.26;
+       float rock=stone.g-0.5,slopeNoise=0.067*micro+0.24*rock;
+       float tyre=abs(abs(mod(route.x+hrRoad.y-0.49,3.65)-1.825)-0.82+0.09*rock);
+       float rubber=1.0-smoothstep(0.04,0.38,tyre);
+       float bitumen=patchwork.b*(1.0-smoothstep(0.28,0.85,diffuseColor.r));
+       float drain=1.0-smoothstep(0.03,0.22,rim+0.021*rock);
+       float grain=1.0+micro*(1.0-hrSky.x*0.36)+0.31*rock+0.25*(patchwork.g-0.5);
+       float shadow=canopy*(1.0-night*.72)*(1.0-0.44*rain)*(1.0-hrSky.y)*hrSky.z;
+       float pools=smoothstep(0.606,0.734,patchwork.g+rock*0.44+0.086*drain-0.12*rubber);
+       float slick=rain*(0.29+0.71*pools);
+       float roof=hrSky.w*(.4+.60*(1.-smoothstep(.0,.97,abs(route.x)/(hrRoad.y+.12))));
+       float deckOcclusion=1.-roof*(.34+.19*cos(6.2831853*route.y/12.));
+       diffuseColor.rgb*=deckOcclusion;
+       diffuseColor.rgb*=max(0.21,grain)*(1.0-0.49*bitumen)*(1.0-0.13*rubber-0.3*drain);
+       diffuseColor.rgb*=vec3(1.0)-shadow*vec3(0.52,0.43,0.32);
+       diffuseColor.rgb*=1.0-0.16*slick;`)
+     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+       float compress=0.18*rubber+0.26*bitumen;
+       roughnessFactor=clamp(roughnessFactor*(1.0-compress-0.34*slick)+0.105*rock,0.095,0.96);`)
+     .replace('#include <opaque_fragment>',`
+       // Grazing reflections in the standing film respond to photo orbit,
+       // the driver's viewpoint, tunnels and the nearest traffic.
+       vec3 sight=normalize(vViewPosition);
+       float graze=1.0-clamp(abs(dot(normal,sight)),0.0,1.0);
+       float film=(0.025+0.48*rain+0.26*night+0.21*hrSky.y)*(0.76+rock*0.46+micro*0.44);
+       if(film>0.05){
+         outgoingLight+=hrLamps(hrLampA,slopeNoise,film)+hrLamps(hrLampB,slopeNoise,film);
+         outgoingLight+=hrLamps(hrPilot,slopeNoise,film);
+       }
+       float glint=1.0-smoothstep(0.005,0.24,abs(sight.x-0.145+slopeNoise*0.54));
+       float skyGain=slick*(0.046+0.18*glint*glint)*graze*graze*(1.0-hrSky.y);
+       outgoingLight+=mix(vec3(0.84,0.94,1.0),vec3(0.2,0.38,0.62),night)*skyGain;
+       ${glass?`if(hrAmount>0.001&&hrUV.w>.01){
+         // The road and a puddle are different optical surfaces. Break up
+         // the vertical image with slope variations on the stone, weighted
+         // by polish, local water and how far the surface is from the eye.
+         vec2 coord=.5+.5*hrUV.xy/hrUV.w;
+         float nearFade=1.-smoothstep(29.,62.,hrCoord.z);
+         float gloss=clamp(.15+.75*slick+.08*bitumen+.13*rubber,0.,1.);
+         vec2 wav=texture2D(hrStone,route*vec2(.089,.625)).rg-.5;
+         coord+=vec2(.008*(rock+micro),.013*wav.x+.022*wav.y+.013*rock)*(1.08-.73*gloss)*nearFade;
+         vec2 spread=vec2(.0009,.0023+.012*(1.-gloss))*(.35+.65*nearFade);
+         vec4 gathered=texture2D(hrScene,coord)*.44;
+         gathered+=.28*(texture2D(hrScene,coord+spread)+texture2D(hrScene,coord-spread));
+         float fade=nearFade*hrAmount*smoothstep(.002,.05,min(min(coord.x,1.-coord.x),min(coord.y,1.-coord.y)));
+         float fresnel=.22+.78*graze*graze;
+         float clear=fade*(.31+.69*rain)*(.33+.62*gloss)*(.36+.64*fresnel);
+         clear*=1.-.7*smoothstep(.25,.62,diffuseColor.r);
+         // Empty areas retain the sky. Our alpha coverage is a separate
+         // term from roughness to avoid fringes along tyres and foliage.
+         outgoingLight=outgoingLight*(1.-clear*gathered.a)+clear*gathered.rgb*vec3(.77,.85,.93);
+       }`:''}
+       #include <opaque_fragment>`)
+  };
+  // The GPU sees only two nearby headlights or brake pairs. Reuse their
+  // uniform objects, including during replay, instead of allocating lights.
+  return g=>{
+   const wet=typeof rainPocket==='function'?rainPocket(g,prefs.rain):Number(!!prefs.rain);
+   const rain=clamp(wet||0,0,1),night=g.night?1:0;
+   const start=Math.floor(g.dist/8)*8-(g.photo?.gl?116:22);
+   surface.set((start-start%12)%120,g.half,rain,night);
+   let roof=0;
+   for(const f of g.path.features)if(f.kind==='double'){
+     roof=clamp(Math.min(g.dist+18-f.from,f.to-g.dist)/16,0,1);
+     if(roof>0)break
+   }
+   sky.set(clamp((g.v||0)/230,0,1),g.tunnel56||0,g.route.urban?.86:.71,roof);
+   tailA.set(0,0,0,0);tailB.set(0,0,0,0);
+   const braking=g.brake||g.longG<-.25;
+   driver.set(g.x||0,-2.14,(g.car?.width||1.84)*.35,(braking?.64:.068)*(night||rain||g.tunnel56?1:.3));
+   let best=44,next=44;
+   if(!night&&!rain&&!g.tunnel56)return;
+   for(const o of g.traffic||[]){
+     if(o.hidden||o.ghost||o.streetUser||o.type==='person'||o.type==='cycle'||!Number.isFinite(o.x))continue;
+     const d=o.z-g.dist;
+     if(!(d>1.2&&d<next))continue;
+     let slot=tailB;
+     if(d<best){next=best;tailB.copy(tailA);best=d;slot=tailA}
+     else next=d;
+     const width=o.w||1.78,level=o.opposing?-.71:o.brake?.58:.136;
+     slot.set(o.x,d-(width>2.35?3.62:width<1?.79:1.94),width<1?0:width*.33,level*(1-d/44))
+   }
+  }
+ }
  function asphalt(T,g){
   const wet=prefs.rain,w=1024,n=g.route.lanes;
   const tile=makeTile(w,w,c=>{c.fillStyle='#5d6068';c.fillRect(0,0,w,w)});
@@ -277,16 +552,63 @@ const rushRoad=(()=>{
   const normal=new T.BufferAttribute(new Float32Array((n+1)*6),3).setUsage(T.DynamicDrawUsage);
   road.setAttribute('normal',normal);
   const slab=new T.Mesh(road,asphalt(T,g));slab.frustumCulled=false;slab.receiveShadow=true;scene.add(slab);
+  const finishRoad=roadFinish(T,slab,g);
   // Pack all guardrails, median reflectors, bridge stays, supports and
   // underpasses into two batches. No per-segment scene graph churn.
   const shape=new T.BoxGeometry(),paint=new T.MeshLambertMaterial();
+  // Instance-space weathering. A 2 m segment always uses the same paving
+  // stones and rain channels after an origin rebase, rewind or route bend.
+  const edgeFilm=new T.Vector4(g.dist,prefs.rain?1:0,g.night?1:0,R);
+  paint.customProgramCacheKey=()=> 'metro-cut-stone-v1';
+  paint.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{hrSeal:{value:atlas},hrStreet:{value:edgeFilm}});
+    const channel='varying vec4 hrFace; varying vec3 hrAxes; uniform vec4 hrStreet;\n';
+    shader.vertexShader=channel+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec4 vertex=instanceMatrix*vec4(position,1.);
+      vec3 metres=position*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      float z=hrStreet.x-(modelMatrix*vertex).z;
+      hrFace=vec4(metres.x,metres.y,z,length(instanceMatrix[0].xyz));
+      hrAxes=abs(normal);`);
+    shader.fragmentShader=channel+'uniform sampler2D hrSeal;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 metre=hrAxes.y>.5?hrFace.xz:hrAxes.x>.5?hrFace.zy:hrFace.xy;
+      vec4 gravel=texture2D(hrSeal,metre*vec2(.24,.25));
+      vec4 coarse=texture2D(hrSeal,metre*vec2(.091,.125));
+      float wetStone=hrStreet.y;
+      float weathering=(gravel.r-.5)*.52+(gravel.g-.5)*.4+(coarse.g-.5)*.43-.38*gravel.b;
+      vec3 patina=vec3(.91+weathering);
+      if(hrAxes.y>.5&&hrFace.w>3.4){
+        // Staggered tile bonds with recessed, filtered grout. Keep broad
+        // planted verges and the overhead deck separate from the walkway.
+        float footpath=1.-step(.04,abs(hrFace.w-3.5));
+        vec2 tile=metre*vec2(2.,3.);
+        tile.x+=.5*mod(floor(tile.y),2.);
+        vec2 d=.5-abs(fract(tile)-.5),fw=max(vec2(.001),fwidth(metre)*vec2(2.,3.));
+        vec2 gap=1.-smoothstep(vec2(.003),vec2(.026)+fw*.54,d);
+        float gaps=max(gap.x,gap.y)*(1.-smoothstep(.13,.52,max(fw.x,fw.y)));
+        float stone=fract(sin(dot(floor(tile),vec2(63.49,34.741)))*551.871);
+        float rolloff=smoothstep(1.32,1.76,abs(hrFace.x));
+        float shade=texture2D(hrSeal,vec2(.22+hrFace.x*.065,hrFace.z/120.)).a;
+        float bond=(.85+.22*stone-.5*gaps-.15*rolloff);
+        patina*=mix(.92,mix(bond,1.,smoothstep(.35,1.,fw.x+fw.y)),footpath);
+        patina*=1.-(.32-.18*hrStreet.z)*shade;
+        patina*=mix(vec3(1.),vec3(.64,.73,.8)+vec3(.33,.37,.4)*smoothstep(.46,.82,coarse.g+.36*(gravel.g-.5)),wetStone);
+        if(hrFace.w>35.)patina*=.72;
+      }else if(hrAxes.y<.5){
+        vec4 wash=texture2D(hrSeal,metre*vec2(.89,.065));
+        float soot=smoothstep(.46,.83,wash.g+gravel.g*.15);
+        float line=1.-smoothstep(.002,.023+fwidth(metre.y),abs(fract(metre.y*1.85)-.5));
+        patina*=1.-.3*soot-.18*line;
+        patina*=mix(vec3(1.),vec3(.85,.89,.97),wetStone);
+      }
+      diffuseColor.rgb*=clamp(patina,vec3(.26),vec3(1.34));`);
+  };
   function batch(count,cast){
     const mesh=new T.InstancedMesh(shape,paint,count);mesh.frustumCulled=false;
     mesh.castShadow=cast;mesh.receiveShadow=true;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.count=0;scene.add(mesh);return mesh
   }
-  const roadEdge=batch(1900,false),bridge=batch(680,true);
+  const roadEdge=batch(1990,false),bridge=batch(880,true);
   const staticMeshes=[slab,roadEdge,bridge];
   for(const m of staticMeshes)m.matrixAutoUpdate=false;
   let anchor;
@@ -331,6 +653,7 @@ const rushRoad=(()=>{
     .map(light=>({light,base:light.intensity}));
   function update(g,pos,far,aim=0,left=1,right=1){
    g.tunnel56=cover(g);
+   finishRoad(g);edgeFilm.x=g.dist;
    for(const {light,base} of lights){
      light.intensity=base*(1-(light.isDirectionalLight?.84:.22)*g.tunnel56)
    }
@@ -419,7 +742,13 @@ const rushRoad=(()=>{
            beam(roadEdge,a,b,side*(R+.15),[.37,.04],h-.06,0x685f52);
            block(roadEdge,a,side*(R-.018),h*.53,0,.014,h-.12,.018,0x565148)
          }
-         if(seq%4===0)block(roadEdge,a,side*(R-.06),h-.13,0,.095,.098,.124,0xffe8ab)
+         if(seq%4===0){
+          block(roadEdge,a,side*(R-.06),h-.13,0,.095,.098,.124,0xffe8ab);
+          if(Math.abs(z-g.dist)<48){
+            block(roadEdge,a,side*(R+.145),h+.085,0,.118,.142,.085,0x343a3f);
+            block(roadEdge,a,side*(R+.143),h+.102,.049,.103,.075,.021,0xffd385)
+          }
+         }
        }
      }
      if(!low){
@@ -527,7 +856,7 @@ const rushRoad=(()=>{
      }
    }
   }
-  return {update}
+  return {update,glass:wetGlass(T,slab,roadEdge,scene)}
  }
  return {local,build,cover}
 })();

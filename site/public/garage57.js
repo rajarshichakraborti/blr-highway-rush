@@ -40,7 +40,7 @@ const garage57=(()=>{
  }
  function look(car,d=career.read()){
   const s=style(car?.id||car,d);
-  const kit={paint:paints[s.paint][1],stripe:accents[s.stripe][1],rims:alloys[s.rims][1],plate:s.plate,voice:s.voice};
+  const kit={paint:paints[s.paint][1],stripe:accents[s.stripe][1],rims:alloys[s.rims][1],plate:car?.publicReel?'':s.plate,voice:s.voice};
   return typeof night98!=='undefined'?night98.paint(kit):kit
  }
  function store(d){

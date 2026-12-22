@@ -24,7 +24,8 @@ const driverProfile=(()=>{
  function finish(run){
    if(run.driverGain||!Number.isFinite(run.time)||run.time<=0||!Number.isFinite(run.route?.length)||run.route.length<1)return;
    const d=read(),km=Math.min(4,Math.floor(run.route.length/1000)),clean=!run.hits&&!run.reds;
-   const xp=30+10*km+(clean?20:0)+(run.arcade?Math.min(30,2*run.arcade.hits+3*run.arcade.perfect):0);
+   const quickBonus=run.daily?.quick?quick1000.complete(run)?.bonus||0:0;
+   const xp=quickBonus+30+10*km+(clean?20:0)+(run.arcade?Math.min(30,2*run.arcade.hits+3*run.arcade.perfect):0);
    run.driverGain={before:d.lv,xp,clean};
    if(typeof cityPassport!=='undefined'){
      run.passportRain=typeof prefs!=='undefined'&&!!prefs.rain;

@@ -614,6 +614,7 @@ const rushCar = (() => {
     }
     const phase={roll:0,pitch:0,rot:0};
     function update(g={},dt=0){
+      if(typeof rushClearcoat!=='undefined')rushClearcoat.update(g);
       const v=g.v||0, steer=max(-1,min(1,g.steer||0));
       const brake=!!(g.brake||g.assistBraking), delta=max(0,min(.1,dt)), weight=1-Math.exp(-delta*8);
       phase.pitch=mix(phase.pitch,max(-.031,min(.031,(g.longG||0)*.028)),weight);
@@ -1347,6 +1348,7 @@ const roadCars3D=(()=>{
      batch.p=batch.c=batch.i=batch.uv=null;
      const mat=lit?new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.43,envMapIntensity:.64}):
        new T.MeshBasicMaterial({vertexColors:true,map:atlas||null,toneMapped:false});
+     if(lit&&!o.ghost&&type!=='person'&&typeof rushClearcoat!=='undefined')rushClearcoat.apply(mat,'traffic');
      if(o.ghost){
        mat.transparent=true;mat.opacity=.47;mat.depthWrite=false;
        mat.color.setHex(0x89eefb)

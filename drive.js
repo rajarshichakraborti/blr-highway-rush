@@ -245,6 +245,7 @@ function syncMap(force=false){
  if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true,-1,g.multi?duel.mapPeers():[]);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
+ if(g?.daily?.monsoon)return;
  if(g?.roam)return roam58.save(g);
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
  storage.set('trip',{...(g.service?repairService.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,weather:g.weather?{base:g.weather.base}:null,id:g.route.id,ci,tune,dealerPref,prefs:g.weather?{...prefs,rain:g.weather.base}:prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})

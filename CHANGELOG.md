@@ -1,5 +1,13 @@
 # Highway Rush changelog
 
+## v1000 · Monsoon, Quick Play and Quick Match
+
+- Drive at night in the rain with layered city scenery, wet-road reflections and new engine, drift and boost effects.
+- Race three daily city sections, earn one-time XP for each and replay personal ghosts.
+- Pair up in an anonymous stock-car sprint or use a private invitation. Room tests use synthetic drivers and a local database.
+- Export a short portrait replay on supported devices. Keyboard and touch controls are released immediately on blur. A brief interruption no longer pauses a visible race.
+- Keep the simulation clock in step at 20 FPS while smoothing longer frame stalls in casual solo play.
+
 ## v101 · Simpler home screen and Focus display
 
 - Start with Quick Drive, Multiplayer, Free Roam or Story Mode. Open All modes for the rest, including After Hours, events, radio and race results. Use Back or Escape to return.

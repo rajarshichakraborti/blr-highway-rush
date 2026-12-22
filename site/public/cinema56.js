@@ -61,6 +61,7 @@ const cinema56=(()=>{
  }
  function spray(T,g,get,pos,items,camera,reduced){
    const wet=!!prefs.rain&&g.tunnel56<.75,drift=sat(Math.abs(g.drift||0)*1.45);
+   const cell=wet&&typeof rainPocket==='function'?rainPocket(g,true):1;
    const leaving=g.onShoulder&&g.v>32&&!g.rushRide?.airborne;
    if(!wet&&!drift&&!leaving)return;
    const b=get('v56/spray',()=>batch(T,true)),node=b.node;
@@ -71,15 +72,21 @@ const cinema56=(()=>{
      const strength=sat((Math.abs(speed)-15)/68);
      if(!strength)return;
      const tint=!wet?(leaving?0xd7a674:0xcad0d5):braking?0xf2c7bc:g.night?0x9cb6d2:0xbccfdf;
-     const amount=wet?strength:leaving?.81*strength:drift*.85;
+     // The existing water zones physically locate short deep-water plumes.
+     let puddle=0;
+     if(wet)for(const zone of g.streetZones||[]){
+       if(zone.kind!=='water'||z<zone.start||z>zone.end||Math.abs(x-zone.x)>2.1)continue;
+       puddle=Math.max(puddle,Math.min(1,(z-zone.start)*.4,(zone.end-z)*.4))
+     }
+     const amount=wet?strength*(.38+.62*cell+.72*puddle)*(1-.8*(g.tunnel56||0)):leaving?.81*strength:drift*.85;
      // The player plume sits low and spreads outwards below the bumper,
      // leaving the glass, instrument overlay and chase view unobscured.
      for(const side of [-1,1])for(let j=0;j<(reduced?1:3);j++){
        const age=(time*(1.42+strength*1.37)+side*.2+j/3+1)%1;
        const length=(player?1.8:3.6)*age*strength;
        const span=(.25+age*.67)*(.68+amount*.59);
-       const p=pos(z-length,x+side*(width*.392+age*.39*strength));
-       const height=(player?.78:1.34)*span;
+       const p=pos(z-length,x+side*(width*.392+age*(.39+puddle*.57)*strength));
+       const height=(player?.78:1.34)*span*(1+.54*puddle);
        node.position.set(p.x,p.y+height*.45+.03,p.z);
        node.scale.set(span*.93,height,1);
        node.quaternion.copy(camera.quaternion);

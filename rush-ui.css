@@ -1498,6 +1498,9 @@ header nav button.how{gap:.45em;padding:0 .9em}
 #simControls button{background:#101a29ed;color:#f2f5fa;border:1px solid #78879580;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:800;min-height:32px;white-space:nowrap;touch-action:manipulation}
 #simControls button[aria-pressed=true]{background:#c1ff29;color:#101a29}
 #policeStatus{position:absolute;left:50%;top:27%;transform:translateX(-50%);background:#201f38e8;color:white;box-shadow:0 0 12px #666cf5;padding:8px 12px;border-radius:7px;font-size:12px;font-weight:800;z-index:6;white-space:nowrap}
+#policeStatus[data-level]{--signal:#77c9ff;pointer-events:none;line-height:1.25;background:#111e30f2;border:1px solid #bdd7fc42;border-left:4px solid var(--signal);box-shadow:0 4px 12px #0004;font-variant-numeric:tabular-nums}
+#policeStatus[data-level="2"]{--signal:#ffbe4d;background:#36230ff0}
+#policeStatus[data-level="3"]{--signal:#ff5e63;background:#490f21f0}
 @media(max-width:700px){#simControls{bottom:2px;gap:2px}#simControls button{padding:5px 5px;font-size:9px;min-height:28px}#policeStatus{top:22%}}
 .hosted #simControls{bottom:max(20px,env(safe-area-inset-bottom))}
 @media (orientation:portrait){.hosted #simControls,#simControls{bottom:max(16px,env(safe-area-inset-bottom))}#simControls button{font-size:10px;padding:7px 8px}}
@@ -1944,6 +1947,11 @@ button.job94:disabled{opacity:.66}
 .reelControl{left:auto;bottom:11px;right:10px;min-width:66px;padding:7px 10px;text-align:center;background:#050b15c4;border:1px solid #ffffff60;border-radius:7px}
 .rushReel i{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--lime);transform-origin:left;transform:scaleX(0)}
 @media(max-height:555px){#modal .rushReel{height:108px}.reelTitle{font-size:20px}}
+
+/* reel1000.css */
+.export1000{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px}
+#modal .export1000 button{border:1px solid #ccff48;border-radius:9px;background:#ccff48;color:#071015;font:700 15px/1.15 Body,system-ui;padding:11px 14px;min-height:44px;cursor:pointer}
+.export1000 small{font:600 12px/1.35 Body,system-ui;color:#cbd5e0}
 
 /* highlight99.css */
 #modal .card99{grid-column:1/-1;min-width:0;margin:9px 0 13px;border:1px solid #b5d2f03d;border-radius:12px;background:#0d1825;color:#f7fbff;text-align:left;font:700 14px/1.4 Body,Arial,sans-serif}
@@ -3185,4 +3193,55 @@ fieldset.g57sw{padding:0;margin:10px 0 0;display:flex;min-width:0;gap:3px;border
  #race:not(.immersive) #hud nav{flex:none}
  #race:not(.immersive) #location{min-width:0;flex:1 1 0;max-width:42vw;margin-right:5px}
  #race:not(.immersive) :is(#nextStop,#roadTime){max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+
+/* quick1000.css */
+/* Daily sprint shortcut within the existing navigation row. */
+#welcome .launch101 #quickPlay1000{background:linear-gradient(110deg,#c6ff321a,#c6ff3205);border:1px solid #c8ff4a66;color:var(--lime);border-radius:9px}
+#welcome .launch101 #quickPlay1000:is(:focus-visible,:hover){background:#c6ff3229;border-color:var(--lime)}
+#welcome #quickPlay1000 span{display:grid;gap:4px;text-align:left}
+#welcome #quickPlay1000 small{font:600 clamp(11px,.82vw,14px)/1.1 Body,system-ui,sans-serif;letter-spacing:0;color:#e5eaf0;text-transform:none}
+#welcome #quickPlay1000[data-done=true] small{color:var(--lime)}
+#welcome .launch101 #quickPlay1000+button:before{display:none}
+#modal .trioFinish{text-align:center;margin:14px 0}
+#modal .trioFinish strong{font:italic 700 clamp(41px,6.7dvh,64px)/1.1 Race,Impact,sans-serif;color:var(--lime);font-variant-numeric:tabular-nums}
+#modal .trioFinish p,#modal .trioDetails{font:500 14px/1.42 Body,system-ui,sans-serif;margin:8px 0;color:#c4cfdd;text-align:center}
+#modal .trioBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#090e16;border:1px solid #ffffff21;border-radius:10px;overflow:hidden}
+#modal .trioBoard span{display:grid;text-align:center;gap:5px;font:600 clamp(12px,3.2vw,15px)/1.2 Body,system-ui,sans-serif;padding:11px 2px;color:#aab7c7}
+#modal .trioBoard b{font:700 clamp(17px,4.4vw,26px)/1.1 Cond,Arial,sans-serif;color:#f0f4f7;font-variant-numeric:tabular-nums}
+#modal .trioBoard .current{background:#baff3015}
+#modal .trioBoard .current b{color:var(--lime)}
+#modal .trioActions{display:flex;gap:8px;margin-top:8px}
+#modal .trioActions button{flex:1;min-width:0;margin:0;font-size:clamp(15px,4.1vw,20px)}
+@media(max-width:810px),(orientation:portrait) and (max-width:980px){
+  #welcome .launch101 #quickPlay1000 svg{display:none}
+  #welcome #quickPlay1000 span{text-align:center}
+  #welcome #quickPlay1000 small{font-size:clamp(9px,2.45vw,12px)}
+  #welcome .launch101 button{font-size:clamp(13px,3.65vw,18px);padding-inline:2px}
+  #welcome .launch101 #quickPlay1000{flex:1.23}
+}
+@media(min-width:560px) and (max-height:550px) and (orientation:landscape){
+  #welcome .launch101 #quickPlay1000{padding:3px}
+  #welcome #quickPlay1000 span{gap:1px}
+  #welcome .launch101 button{font-size:clamp(13px,2.3vw,17px)}
+  #welcome #quickPlay1000 small{font-size:10px}
+}
+
+/* Wet drive sits next to the launch hint, clear of the car and mode controls. */
+#welcome .rainStart1000{display:flex;align-items:center;gap:10px;margin:0 0 10px;min-width:0}
+#welcome .rainStart1000 :is(#welcomeTip,#continue61){flex:1;min-width:0;margin:0}
+#welcome #monsoon1000{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;width:auto;height:auto;min-height:39px;
+ background:linear-gradient(165deg,#1f354cdd,#0b1725ef);border:1px solid #99cbf577;
+ color:#e3f4ff;font:700 clamp(14px,1.05vw,18px)/1.12 Cond,Arial,sans-serif;
+ text-transform:uppercase;letter-spacing:.05em;padding:7px 12px;border-radius:8px;
+ box-shadow:inset 0 1px 0 #c3dff619,0 2px 8px #0002
+}
+#welcome #monsoon1000 svg{display:block;width:19px;height:19px;fill:none;stroke:#9ad7ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#welcome #monsoon1000:is(:focus-visible,:hover){border-color:#d9efff;background:#1f405e;outline:2px solid #9ad7ff;outline-offset:2px}
+@media(max-width:980px),(max-height:550px){
+ #welcome .rainStart1000{gap:7px;margin-bottom:6px}
+ #welcome .rainStart1000 #welcomeTip{text-align:left;line-height:1.25}
+ #welcome #monsoon1000{padding:5px 8px;gap:5px;min-height:36px;font-size:13px}
+ #welcome #monsoon1000 svg{width:17px;height:17px}
 }

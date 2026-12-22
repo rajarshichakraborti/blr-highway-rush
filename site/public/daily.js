@@ -85,20 +85,27 @@ const commute=(()=>{
    ci=d.car;ri=d.i;tune=cars[ci].builds[d.map].stage;
    Object.assign(prefs,{hour:d.hour,density:'normal',light:'clock',section:d.section,rain:d.rain,
      longDrive:false,reverse:d.crew?d.reverse:false,opponent:'solo',drive:1,autoGas:0,tuner:cars[ci].builds[d.map].kind,job:null,view:'chase'});
+   if(d.monsoon)Object.assign(prefs,{longDrive:d.longDrive,reverse:d.reverse});
    if(d.event)prefs.density=d.density||'normal';
-   if(d.cup||d.event||d.arcade||d.crew)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
+   if(d.monsoon||d.quick||d.cup||d.event||d.arcade||d.crew)Object.assign(prefs,{weatherCycle:'off',weatherMode:'manual',clockZone:'IST',gearbox:'auto'});
    start()
  }
  function bind(g){
    $('#driveMode').hidden=!!active;
    if(!active)return;
    g.daily=active;
+   if(active.quick||active.monsoon){g.quickStart=true;g.wait=.72}
+   if(active.monsoon){
+     g.wait=.86;g.v=64;g.peak=64;g.awaitThrottle=false;
+     g.rainCruise=true
+   }
    if(active.event&&active.fog){g.wetness=0;g.liveWeather=true;g.cityWeather={code:45,cloud:95,rain:0}}
    g.tape=active.tape;ghostTape.record(g)
  }
  function restore(){
    if(!original)return;
    ci=original.ci;ri=original.ri;tune=original.tune;dealerPref=original.dealerPref;
+   if(active?.quick||active?.monsoon)for(const key of Object.keys(prefs))if(!(key in original.prefs))delete prefs[key];
    if(active?.cup||active?.event||active?.arcade||active?.crew)for(const key of ['weatherCycle','gearbox'])if(!(key in original.prefs))delete prefs[key];
    delete prefs.reverse;delete prefs.section;Object.assign(prefs,original.prefs);
    original=active=result=null;$('#driveMode').hidden=false;
@@ -107,16 +114,28 @@ const commute=(()=>{
  }
  function hud(g){
    const d=g.daily,tag=$('#position'),marker=$('#rivalMark'),delta=d.target-jobClock();
+   if(d.monsoon){
+     marker.hidden=true;tag.hidden=!g.rainCruise;tag.classList.remove('leading');
+     $('#trackName').textContent='Monsoon · '+g.route.city;
+     if(g.rainCruise){
+       $('#position strong').textContent='Cruise';
+       $('#position span').textContent='Auto throttle';
+       $('#position b').textContent=window.matchMedia?.('(pointer:coarse)').matches?'Tap pedal to drive':'W to take over'
+     }
+     return
+   }
    tag.hidden=false;marker.hidden=!g.rival;
    tag.classList.toggle('leading',delta>0);
    $('#position strong').textContent=time(d.target);
-   $('#position span').textContent=d.cup||g.rival?d.label:'Daily';
+   $('#position span').textContent=d.quick||d.cup||g.rival?d.label:'Daily';
    const gap=g.rival?g.dist-g.rival.z:0;
    $('#position b').textContent=g.rival&&!g.awaitThrottle?(g.rival.finishTime?'Ghost finished':Math.abs(gap)<1?'Level':formatDistance(Math.abs(gap))+(gap>0?' ahead':' behind')):'Time to beat';
    if(g.rival)marker.style.left=g.rival.z/g.route.length*100+'%';
-   $('#trackName').textContent=d.crew?'Ghost · '+d.route.name:d.cup?'City Cup · '+d.route.city:'Daily challenge'
+   $('#trackName').textContent=d.quick?'Sprint '+(d.slot+1)+'/3 · '+d.route.city:d.crew?'Ghost · '+d.route.name:d.cup?'City Cup · '+d.route.city:'Daily challenge'
  }
  function finish(g){
+   if(g.daily?.monsoon)return quick1000.wetFinish(g);
+   if(g.daily?.quick)return quick1000.finish(g);
    if(g.daily?.crew)return crew59.finish(g);
    if(g.daily?.arcade)return gateRush.finish(g);
    if(g.daily?.event)return festival.finish(g);
@@ -168,6 +187,7 @@ const commute=(()=>{
    }
  }
  function action(cmd){
+   if(typeof quick1000!=='undefined'&&quick1000.action(cmd))return true;
    if(cmd==='leaderboard')leaderboard();
    else if(cmd==='daily')open();
    else if(cmd==='close'&&panel==='daily'){

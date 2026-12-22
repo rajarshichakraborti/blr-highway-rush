@@ -615,6 +615,7 @@ const rushCar = (() => {
     }
     const phase={roll:0,pitch:0,rot:0};
     function update(g={},dt=0){
+      if(typeof rushClearcoat!=='undefined')rushClearcoat.update(g);
       const v=g.v||0, steer=max(-1,min(1,g.steer||0));
       const brake=!!(g.brake||g.assistBraking), delta=max(0,min(.1,dt)), weight=1-Math.exp(-delta*8);
       phase.pitch=mix(phase.pitch,max(-.031,min(.031,(g.longG||0)*.028)),weight);
@@ -1348,6 +1349,7 @@ const roadCars3D=(()=>{
      batch.p=batch.c=batch.i=batch.uv=null;
      const mat=lit?new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.43,envMapIntensity:.64}):
        new T.MeshBasicMaterial({vertexColors:true,map:atlas||null,toneMapped:false});
+     if(lit&&!o.ghost&&type!=='person'&&typeof rushClearcoat!=='undefined')rushClearcoat.apply(mat,'traffic');
      if(o.ghost){
        mat.transparent=true;mat.opacity=.47;mat.depthWrite=false;
        mat.color.setHex(0x89eefb)
@@ -1500,6 +1502,289 @@ const roadCars3D=(()=>{
 ;
 /* a4model.js */
 'use strict';
+// Project the nearby street into the existing physical coat. The distant
+// environment stays in the PMREM probe. Nearby panes and lamps need parallax
+// over the curved sheet metal, especially with a moving chase/photo camera.
+const rushClearcoat=(()=>{
+  const state=new Float32Array(4);
+  function update(g){
+    state[0]=(g.roam?.z??g.dist??0)%96;
+    state[1]=g.night?1:0;
+    const rain=typeof prefs!=='undefined'&&prefs.rain;
+    state[2]=typeof rainPocket==='function'?rainPocket(g,rain):Math.min(1,Math.max(0,g.wetness??Number(!!rain)));
+    state[3]=g.tunnel56||0
+  }
+  // Three consecutive 120 m scenery sectors at a time. Bake the actual
+  // verge, trees, signs and overhead beams into two elevations and a ceiling.
+  // Reuse each sector until the vehicle has passed it by a full sector.
+  // No cube cameras, extra passes, per-frame readbacks or time-driven scroll.
+  function surroundings(T) {
+    const scale=typeof innerWidth==='number'&&innerWidth<900?.5:1;
+    const cv=document.createElement('canvas');
+    cv.width=1152*scale;cv.height=288*scale;
+    const c=cv.getContext('2d'),tex=new T.CanvasTexture(cv);
+    tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;
+    tex.name='Roadside elevations';
+    const road=new T.Vector4(0,8,0,0),slots=[null,null,null],contact=new T.Vector4();
+    let sky=-1;
+    function paintSky(g) {
+      const h=g.sky?.naturalHeight||0,w=g.sky?.naturalWidth||0;
+      if(sky===w)return false;
+      sky=w;
+      c.save();c.scale(scale,scale);
+      const light=g.lightAt,night=g.night;
+      const day=light==='day'||!light||light==='route'&&(g.route?.theme==='country'||['sky1','sky2'].includes(g.route?.art));
+      const gradient=c.createLinearGradient(0,0,0,64);
+      gradient.addColorStop(0,night?'#071631':day?'#587da6':'#505386');
+      gradient.addColorStop(.77,night?'#364d70':day?'#ddf0fa':'#feab65');
+      gradient.addColorStop(1,night?'#8294a5':day?'#b3c9dc':'#a4a2a1');
+      c.fillStyle=gradient;c.fillRect(0,0,1152,64);
+      // Mirror the edges of the cloud strip so crossing North has no seam.
+      if(h&&w){
+        c.globalAlpha=night?.27:.66;
+        for(let i=0;i<2;i++){
+          if(i){c.translate(1152,0);c.scale(-1,1)}
+          c.drawImage(g.sky,0,0,w,h*(night?.44:day?.38:.56),0,0,576,64)
+        }
+      }
+      c.restore();return true
+    }
+    function sector(g,k,slot,objects){
+      const start=k*120,offset=384*slot;
+      c.save();c.scale(scale,scale);c.translate(offset,0);
+      c.clearRect(0,64,384,224);
+      const sorted=objects.filter(o=>o.art?.width&&o.art?.height&&o.art.complete!==false&&o.w>0&&o.w<100&&
+        Number.isFinite(o.z+o.x)&&!o.type&&!o.roadDetail).sort((a,b)=>Math.abs(b.x)-Math.abs(a.x));
+      const trees=typeof scenery!=='undefined'&&scenery?.trees;
+      const lights=typeof lamps!=='undefined'&&lamps;
+      for(const side of [-1,1]){
+        const y0=side===-1?64:144;
+        c.save();c.beginPath();c.rect(0,y0,384,80);c.clip();
+        for(const o of sorted) {
+          if(o.x*side<.1)continue;
+          const lamp=lights&&lights.includes(o.art);
+          const art=o.art,z=(o.z-start)*3.2;
+          const w=o.w*3.2,h=w*art.height/art.width*(o.squash||1);
+          const y=y0+80-3.2*(o.rise||0);
+          c.drawImage(art,z-w*.5,y-h,w,h);
+          if(lamp){
+            c.fillStyle=g.night?'#ffdeb1':'#ecf8ff';
+            c.fillRect(z-1.8,y-h+1,3.6,1.2)
+          }
+        }
+        c.restore()
+      }
+      c.save();c.beginPath();c.rect(0,224,384,64);c.clip();
+      const half=g.half||6;
+      // Looking up through the same overhanging crowns and gantries that
+      // shade the roof. Their positions are in road metres, even in replay.
+      for(const o of sorted){
+        const z=(o.z-start)*3.2,side=Math.sign(o.x);
+        if(trees?.includes(o.art)){
+          const spread=Math.min(36,Math.max(0,half+2.8+o.w*.62-Math.abs(o.x))*32/(half+2.8));
+          if(spread<1)continue;
+          const w=o.w*3.2;
+          c.drawImage(o.art,0,0,o.art.width,o.art.height*.65,z-w*.5,side>0?288-spread:224,w,spread)
+        }else if(lights&&lights.includes(o.art)){
+          c.fillStyle='#151d26';c.fillRect(z-.5,side>0?274:224,1,14);
+          c.fillStyle=g.night?'#ffedca':'#687180';c.fillRect(z-1.9,side>0?274:235,3.8,2.7)
+        }else if(o.banner&&o.w>5&&Math.abs(o.x)<half){
+          c.fillStyle='#38455a';c.fillRect(z-1,224,2,64)
+        }
+      }
+      if(g.route?.urban||g.route?.theme==='local'){
+        c.lineWidth=.76;c.strokeStyle='#131b26cf';
+        for(const j of [0,1,3]){
+          const x=43+((k*31+31)%250)+j*2.4;
+          c.beginPath();c.moveTo(x,224);c.quadraticCurveTo(x+5,249,x+12,288);c.stroke()
+        }
+      }
+      const elevation=g.path?.features;
+      if(elevation)for(const f of elevation){
+        if(f.kind!=='double'||f.to<start||f.from>start+120)continue;
+        const x=(f.from-start)*3.2,w=(f.to-f.from)*3.2;
+        c.fillStyle=g.night?'#24272f':'#7e8389';c.fillRect(x,224,w,64);
+        c.fillStyle=g.night?'#0d1019':'#454954';
+        for(const pos of [236,273])c.fillRect(x,pos,w,3);
+        for(let j=Math.ceil(Math.max(start,f.from)/28);j*28<Math.min(start+120,f.to);j++){
+          const sx=(j*28-start)*3.2;
+          c.fillRect(sx,224,4,64);c.fillStyle=g.night?'#ffda99':'#c5caca';
+          c.fillRect(sx+4,234,3,7);c.fillRect(sx+4,271,3,7);
+          c.fillStyle=g.night?'#0d1019':'#454954'
+        }
+      }
+      c.restore();c.restore()
+    }
+    function update(g){
+      const d=g.roam?.z??g.dist??0;
+      road.set(d%360,(g.half||6)+2.8,(g.half||6),0);
+      contact.set(g.brake||g.assistBraking?1:0,Math.min(1,Math.abs(g.v||0)/140),
+        1-Math.min(.92,(g.damage?.left||0)*.019),1-Math.min(.92,(g.damage?.right||0)*.019));
+      let dirty=paintSky(g);
+      if(g.blocks?.get&&!g.roam){
+        const k=Math.floor(d/120);
+        for(let n=k-1;n<=k+1;n++){
+          const slot=(n%3+3)%3,block=g.blocks.get(n);
+          if(slots[slot]?.n===n&&(!block||slots[slot].block===block))continue;
+          if(!block&&slots[slot]===null)continue;
+          sector(g,n,slot,block||[]);
+          slots[slot]={n,block};dirty=true
+        }
+        road.w=1
+      }
+      if(dirty)tex.needsUpdate=true
+    }
+    return {update,tex,road,contact}
+  }
+  function apply(material,role,probe){
+    const previous=material.onBeforeCompile;
+    const traffic=role==='traffic',glass=role==='glass';
+    // Scene teardown disposes texture-valued material fields once.
+    if(probe)material.rushStreetMap=probe.tex;
+    material.customProgramCacheKey=()=> 'rush-lacquer-2-'+role;
+    material.onBeforeCompile=(shader,renderer)=>{
+      previous.call(material,shader,renderer);
+      shader.uniforms.hrStreet={value:state};
+      if(probe){
+        shader.uniforms.hrCorridor={value:probe.tex};
+        shader.uniforms.hrRoad={value:probe.road};
+        shader.uniforms.hrContact={value:probe.contact};
+        shader.fragmentShader='uniform sampler2D hrCorridor; uniform vec4 hrRoad,hrContact;\n'+shader.fragmentShader
+      }
+      const varying='varying vec3 hrWorld,hrBody;\n';
+      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n hrBody=position; hrWorld=(modelMatrix*vec4(position,1.0)).xyz;');
+      shader.fragmentShader=varying+'uniform vec4 hrStreet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        {
+          vec3 viewDirHR=normalize(vViewPosition);
+          vec3 ray=inverseTransformDirection(reflect(-viewDirHR,normal),viewMatrix);
+          float edge=1.0-clamp(dot(normal,viewDirHR),0.,1.);
+          float night=hrStreet.y,wet=hrStreet.z,enclosed=hrStreet.w;
+          float coat=${glass?'0.96':role==='chrome'?'0.72':role==='panel'?'0.32':'0.54'};
+          ${traffic?`
+            // Tyres and dark trim remain matte. Blue-tinted glazing has
+            // lower roughness and catches the sky at shallower angles.
+            float tinted=smoothstep(.014,.052,diffuseColor.b-diffuseColor.r);
+            float painted=smoothstep(.026,.13,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+            coat=mix(.38*painted,.79,tinted)*smoothstep(.3,.7,hrBody.y);
+            coat*=1.-smoothstep(18.,44.,length(vViewPosition));
+          `:''}
+          ${!probe?`          float reach=clamp((8.0-sign(ray.x)*hrWorld.x)/max(.25,abs(ray.x)),2.,27.);
+          float along=hrStreet.x-hrWorld.z-ray.z*reach;
+          float rise=hrWorld.y+ray.y*reach;
+          vec2 windows=vec2(along/2.,rise/2.85);
+          vec2 span=fwidth(windows);
+          vec2 pane=abs(fract(windows)-.5);
+          float mullion=smoothstep(.39,.47,pane.x);
+          float beams=smoothstep(.32,.42,pane.y);
+          float gap=sin(along*.39269908+.8*sign(ray.x));
+          float wall=smoothstep(-.82,-.52,gap)*(1.-smoothstep(6.4,10.6,rise));
+          wall*=smoothstep(-.12,.85,rise)*(1.-enclosed);
+          float clearView=1.-smoothstep(.06,.67,max(span.x,span.y));
+          float panes=(1.-mullion)*(1.-beams)*clearView;
+          vec3 horizon=mix(vec3(.61,.77,.92),vec3(.05,.095,.17),night);
+          vec3 hue=mix(vec3(.63,.83,1.),vec3(1.,.55,.20),step(0.,ray.x));
+          vec3 frontage=vec3(.047,.058,.076)+hue*panes*(.16+night*.25);
+          vec3 reflected=mix(horizon,frontage,wall);
+          float ground=1.-smoothstep(-.15,.16,ray.y);
+          reflected=mix(reflected,vec3(.048,.053,.066),ground);
+          // A passing strip of warm light glides across reflective panels.
+          float source=abs(fract(along/16.+.17)-.5)*16.;
+          float light=clearView/(1.+source*source*3.6+2.1*(rise-4.1)*(rise-4.1));
+          reflected+=hue*light*(.54+night*2.75+wet*.72);
+          reflected=mix(reflected,vec3(.16,.21,.28),enclosed*.8);
+          float glaze=coat*(.102+.36*edge*edge+.066*wet);
+`:`
+          float barrier=hrRoad.y;
+          float traceS=hrRoad.x-hrWorld.z;
+          float reach=clamp((barrier-sign(ray.x)*hrWorld.x)/max(.07,abs(ray.x)),.4,86.);
+          float top=(10.2-hrWorld.y)/max(.045,ray.y);
+          float zSide=traceS-ray.z*reach;
+          float ySide=hrWorld.y+ray.y*reach;
+          float zTop=traceS-ray.z*top;
+          float xTop=hrWorld.x+ray.x*top;
+          float topWeight=step(top,reach);
+          float scanZ=mix(zSide,zTop,topWeight);
+          float scanY=mix((ray.x<0.?144.:224.)-clamp(ySide*3.2,2.,78.),
+                           256.+30.*clamp(xTop/barrier,-1.,1.),topWeight);
+          vec2 uvRoad=vec2(scanZ/360.,1.-scanY/288.);
+          float farView=1.-smoothstep(34.,74.,min(reach,top));
+          float sideFade=smoothstep(-.1,1.0,ySide)*(1.-smoothstep(20.,24.,ySide));
+          float coverHR=hrRoad.w*farView*mix(sideFade,1.,topWeight);
+          vec4 sampleHR=texture2D(hrCorridor,uvRoad);
+          vec2 skyUV=vec2(.5+ray.x*.34+ray.z*.14,1.-(59.-54.*max(0.,ray.y))/288.);
+          vec3 skyHR=texture2D(hrCorridor,skyUV).rgb;
+          skyHR=mix(skyHR,vec3(dot(skyHR,vec3(.20,.69,.11)))*vec3(.77,.90,1.05),wet*.75);
+          vec3 reflected=mix(skyHR, sampleHR.rgb*(.72+night*1.1),sampleHR.a*coverHR);
+          // Reflected lane markings cross the lower doors and rear panel.
+          float groundHit=hrWorld.y/max(.085,-ray.y);
+          vec2 laneHR=vec2(hrWorld.x+ray.x*groundHit,traceS-ray.z*groundHit);
+          float roadside=abs(laneHR.x);
+          float paintHR=(1.-smoothstep(.035,.13,abs(mod(laneHR.x+hrRoad.z-.49+1.825,3.65)-1.825)))*
+            (1.-smoothstep(1.4,1.8,abs(mod(laneHR.y+6.,12.)-6.)))*(1.-smoothstep(hrRoad.z-.97,hrRoad.z,roadside));
+          vec3 pavement=vec3(.047,.055,.065)+.26*paintHR*(1.-smoothstep(.25,1.,fwidth(roadside)));
+          pavement+=vec3(.38,.28,.09)*(1.-smoothstep(.055,.18,abs(roadside-hrRoad.z+.16)));
+          reflected=mix(reflected,pavement*(1.-night*.65),1.-smoothstep(-.14,.10,ray.y));
+          // Small, warm specular highlights only at the bright window and
+          // luminaire pixels. At night clear glass lets the cabin read.
+          float hot=smoothstep(.38,.94,max(sampleHR.r,max(sampleHR.b,sampleHR.g)));
+          reflected+=sampleHR.rgb*hot*sampleHR.a*coverHR*(.31+1.95*night+.3*wet);
+          float lampHR=abs(mod(traceS-ray.z*min(top,40.)+4.,8.)-4.);
+          float barHR=(1.-smoothstep(.18,.76,lampHR))*smoothstep(.16,.61,ray.y);
+          reflected=mix(reflected,vec3(.033,.042,.063)+barHR*vec3(1.46,1.18,.77),enclosed);
+          float fresnelHR=.13+.64*edge*edge+.067*wet;
+          float glaze=coat*fresnelHR;
+          ${glass?`
+            // Laminate transmits the interior most strongly at normal
+            // incidence. Suppress the broad studio probe under real foliage.
+            outgoingLight*=.49+.20*(1.-wet)+night*.14;
+            glaze=clamp(.29+.50*edge*edge+.092*wet,0.,.81);
+          `:`
+            // Grazing panels mirror the street, the base paint remains
+            // opaque at normal incidence. Only lower sills receive road dirt.
+            float dh=smoothstep(.24,.67,hrBody.y);
+            float wash=step(.35,coat)*(.19+.09*wet);
+            outgoingLight*=mix(.61,.99,dh);
+            outgoingLight*=1.-wash*coverHR*sampleHR.a;
+            glaze=min(.72,glaze+.072*coat);
+          `}
+          `}
+          outgoingLight=mix(outgoingLight,reflected,glaze);
+          ${!probe?'':`
+            // Spill onto the boot comes from each working light circuit.
+            // The outer LED strips stay saturated under soft overcast skies.
+            vec2 lobeHR=(vec2(abs(hrBody.x),hrBody.y)-vec2(.677,.784))*vec2(3.3,7.8);
+            float lampLife=mix(hrContact.z,hrContact.w,step(0.,hrBody.x));
+            float spillHR=(.038+.094*night+.30*hrContact.x)*smoothstep(1.93,2.22,hrBody.z);
+            outgoingLight+=vec3(1.,.023,.005)*lampLife*spillHR/(1.+dot(lobeHR,lobeHR)*2.7);
+            // Film adheres to the panel in object space. Small droplets gain
+            // a bright caustic lip and an opposite dark edge. The larger drops
+            // stretch back along the panel under the slipstream.
+            vec2 filmUV=vec2(hrBody.x+hrBody.z*.53,hrBody.y-hrBody.z*.68)*vec2(23.,17.);
+            vec2 pixel=fwidth(filmUV);
+            float aaHR=max(pixel.x,pixel.y);
+            if(wet>.03&&aaHR<.71){
+              vec2 cell=floor(filmUV);
+              vec3 hash3=fract(cell.xyx*vec3(.1031,.1030,.0973));
+              hash3+=dot(hash3,hash3.yzx+33.33);
+              vec2 jitter=fract((hash3.xx+hash3.yz)*hash3.zy);
+              vec2 bead=fract(filmUV)-.5+(jitter-.5)*.55;
+              float radius=.056+.128*jitter.y*jitter.y;
+              bead.y*=1.0-.24*hrContact.y*jitter.x;
+              float q=length(bead);
+              float mask=(1.-smoothstep(radius*.56,radius+.34*aaHR,q))*
+                (1.-smoothstep(.16,.70,aaHR))*wet;
+              float rimHR=smoothstep(-.52,.64,(bead.y-bead.x*.64)/radius);
+              vec3 spark=mix(vec3(.34,.42,.49),vec3(1.56,1.81,2.04),rimHR);
+              outgoingLight=outgoingLight*(1.-mask*.56)+mask*rimHR*spark*(.18+coat*.48)*(1.-.57*night);
+            }
+          `}
+        }
+        #include <opaque_fragment>`);
+    }
+  }
+  return {apply,update,surroundings}
+})();
 // Original metre-scale bodywork. Local +Z is aft. Panels share station
 // functions at the cut lines, so a change in roof or belt updates the glass,
 // window seals, shut lines and mouldings together.
@@ -1745,6 +2030,7 @@ const rushCar = (() => {
     // Use the existing road probe. Turning the reflection independently of
     // glass UVs lets the street slide over the seats and heater elements.
     function reflections(g){
+      rushClearcoat.update(g);probe.update(g);
       const scene=root.parent,env=scene?.environment;
       if(!env)return;
       const wet=sat(g.wetness??(typeof prefs!=='undefined'&&prefs.rain?1:0));
@@ -1760,7 +2046,7 @@ const rushCar = (() => {
       // rhythm as the tunnel fixtures. No per-lamp shadow cameras.
       const cover=g.tunnel56||0;
       const strip=sat(Math.cos((dist-(g.tunnelOrigin56||0))*pi/4))**5;
-      const glint=mix(g.night?1.09+.33*arc:1+.1*arc,.71+strip*.87,cover);
+      const glint=mix(g.night?1.03+.30*arc:1+.10*arc,.71+strip*.87,cover);
       const tilt=body.rotation.x*1.7,lean=body.rotation.z*1.7;
       for(const m of reflective){
         if(m.envMap!==env){m.envMap=env;m.needsUpdate=true}
@@ -1820,6 +2106,9 @@ const rushCar = (() => {
         `);
     }
     for(const mat of [coat,chrome,backGlass,windowGlass])mat.onBeforeCompile=trafficShine;
+    const probe=rushClearcoat.surroundings(T);
+    rushClearcoat.apply(coat,'paint',probe);rushClearcoat.apply(chrome,'chrome',probe);
+    rushClearcoat.apply(backGlass,'glass',probe);rushClearcoat.apply(windowGlass,'glass',probe);
     // Project the retained rear artwork onto the actual panel and glass
     // meshes. Each model has its own UV landmarks. The tyres, roof, deck,
     // suspension and flanks remain independent pieces in the depth buffer.
@@ -1878,6 +2167,7 @@ const rushCar = (() => {
       return {panel,paintUV,glassUV,illuminate};
     }
     const finish=reference?.naturalWidth?photographicFinish(reference):null;
+    if(finish)rushClearcoat.apply(finish.panel,'panel',probe);
     const tire=(suv?.332:.336)*min(1,1.142/sy);
     const L=2.35;
     const fall=(x,r)=>sat(1-abs(x)/r);
@@ -2272,15 +2562,21 @@ const rushCar = (() => {
     // A shared 96×64 feathered light texture. Two small single-pass shells
     // hug the lamp lenses, remain depth-tested against the boot and crease
     // with it after a collision. No full-frame blur or render target.
-    const halo=finish?null:canvasMap(96,64,(c,w,h)=>{
+    const halo=finish?null:canvasMap(160,80,(c,w,h)=>{
       function feather(vertical,levels){
         const gradient=c.createLinearGradient(0,0,vertical?0:w,vertical?h:0);
         for(const [t,a] of levels)gradient.addColorStop(t,'rgba(255,255,255,'+a+')');
         c.fillStyle=gradient;c.fillRect(0,0,w,h)
       }
-      feather(false,[[0,0],[.13,.2],[.28,.85],[.51,1],[.74,.8],[.91,.21],[1,0]]);
+      feather(false,[[0,0],[.09,.07],[.24,.45],[.34,.90],[.49,.84],[.64,1],[.78,.42],[.91,.13],[1,0]]);
       c.globalCompositeOperation='destination-in';
-      feather(true,[[0,0],[.22,.13],[.42,.47],[.5,1],[.58,.47],[.78,.13],[1,0]])
+      feather(true,[[0,0],[.20,.08],[.365,.21],[.45,.52],[.49,.77],[.5,1],[.51,.86],[.55,.49],[.68,.18],[.81,.073],[1,0]]);
+      // The cut-glass lens and diffuser have a narrow horizontal glare
+      // kernel within the broader glow. Both are occluded by the boot.
+      c.globalCompositeOperation='source-over';
+      const core=c.createLinearGradient(0,0,w,0);
+      for(const [v,a] of [[0,0],[.27,.21],[.72,.24],[1,0]])core.addColorStop(v,'rgba(255,210,160,'+a+')');
+      c.fillStyle=core;c.fillRect(0,h/2-1,w,2)
     });
     const haze=halo?[-1,1].map(()=>lit(0xff3516,{name:'Brake aura',map:halo,transparent:true,
       blending:T.AdditiveBlending,toneMapped:false,depthWrite:false,forceSinglePass:true,opacity:0})):[];
@@ -2325,8 +2621,8 @@ const rushCar = (() => {
       for(let j=0;j<3;j++)strip(signal,rear,.41+j*.16,.554+j*.16,.442,.431,.166,.038,8);
       fracture(cracks[side],rear);
       const centre=rear(.48,.61,0)[1];
-      patch(haze[side],12,4,(u,v)=>wrap(mix(lightStart-.152,lightEnd+.05,u),
-        centre+(v-.5)*.403,.048));
+      patch(haze[side],12,4,(u,v)=>wrap(mix(lightStart-.230,lightEnd+.126,u),
+        centre+(v-.5)*.518,.048));
       patch(black,36,4,(u,v)=>rear(u,v,.007));
       patch(red,36,4,(u,v)=>rear(.009+.982*u,.032+.93*v,.012));
       patch(smoked,30,3,(u,v)=>rear(.029+.947*u,.119+.736*v,.016));
@@ -2789,11 +3085,11 @@ const rushCar = (() => {
         signals[i].visible=on&&(hazard||g.indicator===(i?1:-1));
         signals[i].color.setHex(0xffac18).multiplyScalar(Math.sqrt(head*light));
         beams[i].color.setHex(lights?0xf3faff:0xd4efff).multiplyScalar(head);
-        tails[i].color.setHex(brake?0xffb98d:lights?0xff4431:0xf91929).multiplyScalar(light);
+        tails[i].color.setHex(brake?0xffc3a0:lights?0xff5132:0xff2536).multiplyScalar(light);
         if(halo){
           const bloom=haze[i],flash=signals[i].visible;
           bloom.color.setHex(flash?0xff760b:brake?0xff3017:0xff1222);
-          bloom.opacity=(brake?.66:flash?.51:lights?.36:.093)*light*light;
+          bloom.opacity=(brake?.85:flash?.68:lights?.50:.119)*light*light;
           bloom.visible=bloom.opacity>.03
         }
         prisms[i].emissive.setHex(brake?0xf61a0d:lights?0x73030a:0x420108).multiplyScalar(light);

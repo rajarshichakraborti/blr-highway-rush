@@ -1043,6 +1043,7 @@ const roadCars3D=(()=>{
      batch.p=batch.c=batch.i=batch.uv=null;
      const mat=lit&&distant?new T.MeshLambertMaterial({vertexColors:true}):lit?new T.MeshStandardMaterial({vertexColors:true,metalness:.24,roughness:.325,envMapIntensity:.74}):
        new T.MeshBasicMaterial({vertexColors:true,map:atlas||null,toneMapped:false});
+     if(lit&&!distant&&!o.ghost&&type!=='person'&&typeof rushClearcoat!=='undefined')rushClearcoat.apply(mat,'traffic');
      if(o.ghost){
        mat.transparent=true;mat.opacity=.47;mat.depthWrite=false;
        mat.color.setHex(0x89eefb)

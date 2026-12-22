@@ -1,6 +1,7 @@
 // Private 1v1, 3–12 player individual, and 2v2 sprints. The invite can reserve an open seat, never
 // to update another car. Race clocks and grid release use the worker's time.
 import { gameOrigin, inBudget, readObject } from './protection';
+import { playerId } from './saves';
 const idle = 15 * 60_000;
 const countdown = 6000;
 const disconnectGrace = 60_000;
@@ -52,7 +53,7 @@ function player(data: string | null, start:number, now:number, defaultCar:number
 
 // One atomic UPDATE per tick. Each request mutates only the authenticated
 // seat. The last ready update sets the shared start time exactly once.
-function syncStatement(seat:Seat, leave:boolean) {
+function syncStatement(seat:Seat, leave:boolean, quick=false) {
   const ready = seats.map((k,i) => k === seat ? '?5=1' :
     `(json_extract(setup,'$.size')<=${i} OR json_extract(${column(k)},'$.ready')=1)`).join(' AND ');
   const mine = (key:string) => `json_extract(${column(seat)}, '$.${key}')`;
@@ -72,7 +73,13 @@ function syncStatement(seat:Seat, leave:boolean) {
                 '$.finish', CASE WHEN ?10=1 AND ?6>=json_extract(setup,'$.metres')-0.5
                            THEN (?1-start)/1000.0 ELSE 0 END)
          END`)}`;
-  return `UPDATE race_rooms SET ${change}, expires=min(?2,coalesce(json_extract(setup,'$.until'),?2))
+  const lifetime = "min(?2,coalesce(json_extract(setup,'$.until'),?2))";
+  // Unmatched clients refresh a short lease, never the hard deadline.
+  // Once paired, both seats must acknowledge the grid within 18 seconds.
+  const expire = !quick ? lifetime : `CASE WHEN start>0 THEN ${lifetime}
+      WHEN ${leave?1:0} THEN min(expires,?1+12000)
+      WHEN b IS NULL THEN min(?1+9500,json_extract(setup,'$.queueUntil')) ELSE expires END`;
+  return `UPDATE race_rooms SET ${change}, expires=${expire}${quick&&leave?', c_key=NULL':''}
           WHERE id=?3 AND ${column(seat,true)}=?4 AND expires>?1
             AND (start=0 OR ${mine('finish')}>0 OR ?1-max(start,${mine('at')})<${disconnectGrace})
           RETURNING ${fields}`;
@@ -123,11 +130,19 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
   if (!body) return invalid();
 
   const {op,track,reverse,car,hour,rain,size=2,format=size===4?'team':'individual'} = body;
-  const room = op === 'create' ? uuid() : body.room;
-  if (!hex(room)) return fail(400,'Invalid room link.');
-  if (!await inBudget(request,(op==='create'||op==='rematch'||op==='advance')?'create':op==='join'?'join':op==='watch'?'watch':'updates'))
+  // Private invite IDs are digests containing only hex characters. A Quick
+  // Match uses a separate namespace that can never be a private room key.
+  const room = op === 'quick' ? 'q'+uuid() : op === 'create' ? uuid() : body.room;
+  if (typeof room!=='string'||(!hex(room)&&!/^q[a-f0-9]{32}$/.test(room))) return fail(400,'Invalid room link.');
+  const quick=room.startsWith('q');
+  if (quick&&op!=='quick'&&op!=='sync'&&op!=='leave') return fail(404,'This room is private.');
+  const account=quick?playerId(request):null;
+  if(quick&&!account)return fail(401,'Sign in to race.');
+  if(op==='quick'&&Object.keys(body).length!==1)return invalid();
+  if (!await inBudget(request,(op==='quick'||op==='create'||op==='rematch'||op==='advance')?'create':op==='join'?'join':op==='watch'?'watch':'updates'))
     return fail(429,'Too many race requests. Please wait a minute.');
-  const id = await digest(room);
+  const id = quick ? room : await digest(room);
+  const seatKey = (pass:string) => digest(quick?'quick-seat-v1/'+account+'/'+pass:pass);
   const now = Date.now(), expires = now + idle;
   const respond = (row:Row, seat:Seat|null, token?:string, round=room) => {
     const {until: _limit, ...setup} = JSON.parse(row.setup), me = seat===null?-1:seats.indexOf(seat);
@@ -138,6 +153,42 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
       ...setup,me,players,self:players[me]??null,other,left:players.some(p=>p?.left)},{headers});
   };
   try {
+    if(op==='quick'){
+      // The same race rules apply to both drivers. No saved name, plate,
+      // paint, custom car choice or other account data crosses the grid.
+      const slots=[[7,3],[21,6],[13,1],[22,8],[17,5],[14,2]];
+      const [course,stock]=slots[Math.floor(now/900000)%slots.length];
+      const setup=JSON.stringify({quick:1,queueUntil:now+26000,until:now+idle,size:2,
+        format:'individual',track:course,car:stock,reverse:false,hour:15,rain:false,
+        metres:distance[course],contact:0,round:1,series:[0,0]});
+      const pass=uuid(),key=await seatKey(pass);
+      // Only an unmatched row carries a rotating duplicate-search tag.
+      // Compare both minutes at a clock boundary. c_key is never returned.
+      const minute=Math.floor(now/60000);
+      const tag=(n:number)=>digest('quick-wait-v1/'+n+'/'+account);
+      const [current,previous]=await Promise.all([tag(minute),tag(minute-1)]);
+      const waiting=`id>='q' AND id<'r' AND start=0 AND b IS NULL
+        AND json_extract(setup,'$.quick')=1 AND json_extract(a,'$.left')=0`;
+      // D1 batch is a transaction. Claim a live waiting driver or create
+      // exactly one new row. An in-flight search cannot double-claim a seat.
+      const result=await db.batch<Row & {id:string}>([
+        db.prepare('DELETE FROM race_rooms WHERE id IN (SELECT id FROM race_rooms WHERE expires<=? ORDER BY expires LIMIT 64)').bind(now),
+        db.prepare(`UPDATE race_rooms SET b=?1,b_key=?2,c_key=NULL,expires=?3,a=json_set(a,'$.ready',0)
+          WHERE id=(SELECT id FROM race_rooms WHERE ${waiting} AND expires>?4
+            AND json_extract(setup,'$.queueUntil')>?5 AND c_key NOT IN (?6,?7)
+            ORDER BY expires,id LIMIT 1)
+          AND NOT EXISTS(SELECT 1 FROM race_rooms WHERE ${waiting} AND expires>?8 AND c_key IN (?6,?7))
+          RETURNING id,${fields}`).bind(empty(now),key,now+18000,now+1200,now+3000,current,previous,now),
+        db.prepare(`INSERT INTO race_rooms(id,expires,setup,a_key,a,c_key)
+          SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS (
+            SELECT 1 FROM race_rooms WHERE id>='q' AND id<'r' AND start=0 AND expires>?7
+            AND (b_key=?4 OR (b IS NULL AND c_key IN (?6,?8))))
+          RETURNING id,${fields}`).bind(id,now+9500,setup,key,empty(now),current,now,previous)
+      ]);
+      const guest=result[1].results[0],row=guest||result[2].results[0];
+      if(!row)return fail(409,'A search is already open. Cancel it or wait a few seconds.');
+      return guest ? respond(row,'b','b'+pass,row.id) : respond(row,'a','a'+pass,row.id)
+    }
     if(op==='watch'){
       const row=await db.prepare(`SELECT ${fields} FROM race_rooms WHERE id=? AND expires>?`).bind(id,now).first<Row>();
       return row?respond(row,null):fail(404,'Race ended or expired.');
@@ -173,7 +224,8 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
     const {token,ready=false,done=false,z=0,x=0,v=0,penalty=0,points=0,damage=0} = body;
     if (typeof token!=='string' || !/^[a-l][0-9a-f]{32}$/.test(token)) return fail(403,'Missing race pass.');
     const seat = token[0] as Seat;
-    const args: (string|number)[] = [now,expires,id,await digest(token.slice(1))];
+    if(quick&&seat!=='a'&&seat!=='b')return fail(403,'Invalid race pass.');
+    const args: (string|number)[] = [now,expires,id,await seatKey(token.slice(1))];
     if(op==='fill'){
       if(seat!=='a')return fail(403,'Only the host can add pace bots.');
       const bot=(k:Seat,key:boolean)=>`CASE WHEN json_extract(setup,'$.size')>${seats.indexOf(k)} AND ${column(k)} IS NULL THEN ${key?"'bot'":"json_set(?5,'$.bot',1,'$.ready',1,'$.car',json_extract(setup,'$.car'))"} ELSE ${column(k,key)} END`;
@@ -253,9 +305,9 @@ export async function rooms(request: Request, env: Cloudflare.Env) {
     if (op==='sync') {
       if ((car!=null&&!natural(car,14)) || !natural(damage,100) || !natural(points,1_000_000) || typeof ready!=='boolean' || typeof done!=='boolean' || !bounded(z,0,25000) ||
           !bounded(x,-8,8) || !bounded(v,0,speedLimit) || !bounded(penalty,0,7200)) return invalid();
-      args.push(+ready,z,x,v,penalty,+done,points,damage,typeof car==='number'?car:-1,aliasOf(body.alias),natural(body.chat,4)?body.chat:0,natural(body.reds,1440)?body.reds:0,body.busHit===true?1:0,natural(body.paint,0xffffff)?body.paint:-1,natural(body.stripe,0xffffff)?body.stripe:-1);
+      args.push(+ready,z,x,v,penalty,+done,points,damage,!quick&&typeof car==='number'?car:-1,quick?'':aliasOf(body.alias),!quick&&natural(body.chat,4)?body.chat:0,natural(body.reds,1440)?body.reds:0,body.busHit===true?1:0,!quick&&natural(body.paint,0xffffff)?body.paint:-1,!quick&&natural(body.stripe,0xffffff)?body.stripe:-1);
     }
-    let row = await db.prepare(syncStatement(seat,op==='leave')).bind(...args).first<Row>();
+    let row = await db.prepare(syncStatement(seat,op==='leave',quick)).bind(...args).first<Row>();
     if (!row) return fail(404,'Race pass invalid, expired or disconnected for 60 seconds.');
     if(op==='sync'&&row.start>0&&JSON.parse(row.setup).contact===1){row=await contact(db,row,seat,now,id)}
     return respond(row,seat);

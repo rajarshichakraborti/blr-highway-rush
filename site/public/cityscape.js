@@ -8,6 +8,9 @@ const cityScape=(()=>{
  function random(seed){
    return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  }
+ function plate(g,o,tree=false){
+   return globalThis.HighwayScenic?.active(g,o,tree)?'/photo':''
+ }
  function key(o,g){
    if(!o.art||!scenery||o.banner||o.restaurant)return null;
    const i=lamps.indexOf(o.art),w=o.w;
@@ -24,15 +27,15 @@ const cityScape=(()=>{
      // The two Hosur verges have mirrored, broad, low rain-tree crowns.
      const size=o.squash?(w<22?18:25):w<9?8:w<11?10:w<13?12:14;
      const lean=o.squash&&Math.abs(o.lean)>.1?Math.sign(o.lean):0;
-     return 'tree/'+t+'/'+size+'/'+lean
+     return 'tree/'+t+'/'+size+'/'+lean+plate(g,o,true)
    }
    const s=scenery.shrubs.indexOf(o.art);
    if(s>=0)return 'hedge/'+s;
    const night=g.night;
    const shop=scenery.shops.indexOf(o.art);
-   if(shop>=0)return 'shop/'+shop+'/'+(w<20?18.5:21)+'/'+(night?'night':'day')+'/'+g.route.city;
+   if(shop>=0)return 'shop/'+shop+'/'+(w<20?18.5:21)+'/'+(night?'night':'day')+'/'+g.route.city+plate(g,o);
    const home=scenery.housing.indexOf(o.art);
-   if(home>=0)return 'home/'+home+'/'+(w<17?16:w<20?18:21)+'/'+(night?'night':'day')+'/'+g.route.city;
+   if(home>=0)return 'home/'+home+'/'+(w<17?16:w<20?18:21)+'/'+(night?'night':'day')+'/'+g.route.city+plate(g,o);
    const tech=scenery.tech.indexOf(o.art),office=tech<0?scenery.facades.indexOf(o.art):tech;
    if(office<0)return null;
    const mode=g.lightAt||lighting();
@@ -330,15 +333,16 @@ const cityScape=(()=>{
    }
    c.fillStyle=light;c.fillRect(0,1,96,2);c.fillRect(0,24,96,2);c.restore()
  }
- function neighbourhood(T,i,w,night,shop,city){
+ function neighbourhood(T,i,w,night,shop,city,real){
    const art=(shop?scenery.shops:scenery.housing)[i];
    const offset=art.width+30,levels=shop?2:[4,7,3][i],base=shop?80:24;
    const fresh=levels*48+base;
-   const m=surface(T,(shop?'shop':'home')+i+night+city,()=>{
+   const m=surface(T,(shop?'shop':'home')+i+night+city+(real?'/photo':''),()=>{
      const c=canvas(offset+260,Math.max(fresh+36,art.height+4));
      c.fillStyle=night?'#20283a':'#b6a894';c.fillRect(0,0,c.canvas.width,c.canvas.height);
      c.drawImage(art,20,0);
      facades.streetWall(c,offset,night,city,i,levels,shop?art:null);
+     if(real)globalThis.HighwayScenic.paintBlock(c,art,shop,city,i,night,offset);
      if(shop)frontage(c,offset,fresh,night,i);
      else balconyArt(c,offset+64,fresh+4,city,night);
      // The moulded bands on distant rooftop tanks are narrow enough to
@@ -533,8 +537,9 @@ const cityScape=(()=>{
    foliageSheet=c;return c
  }
 
- function vegetation(T,i,w,lean,hedge){
-   const m=surface(T,'leaves',foliageAtlas,false,true);
+ function vegetation(T,i,w,lean,hedge,real){
+   const m=real?surface(T,'leaves/photo',()=>globalThis.HighwayScenic.foliage(foliageAtlas()),false,true):
+     surface(T,'leaves',foliageAtlas,false,true);
    const {pole,box,quad,build}=batch(T,m),r=random(39361+i*1841+w*433);
    const bark=0x926f52,bloom=i===1?2:i===3?3:-1;
    function spray(x,y,z,width,height,variety,angle,tilt,brightness){
@@ -556,6 +561,33 @@ const cityScape=(()=>{
        spray(x+Math.cos(a)*radius,y+size*squash*(bloom?.26:(r()-.52)*.35),z+Math.sin(a)*radius,
          span,span*squash,bloom?flowers:r()>.73?1:0,a+.82,t,light*(.86+r()*.25))
      }
+   }
+   if(real&&w<18&&i!==1){
+     // Two crossed crowns share a physical trunk. Preserve the original
+     // tabebuias, and the long arched mesh canopies on Hosur Road.
+     const palm=i===2,tile=palm?1:i===0?0:2;
+     const rise=palm?1.48:.888,root=[.454,.326,.467][tile];
+     const leaf=[2+tile*340,515,337,378];
+     function cutout(x,z,width,angle){
+       const high=width*rise,ca=Math.cos(angle),sa=Math.sin(angle);
+       const a=-root*width,b=a+width;
+       quad([x+a*ca,-.05,z+a*sa],[x+b*ca,-.05,z+b*sa],
+         [x+b*ca,high,z+b*sa],[x+a*ca,high,z+a*sa],0xffffff,leaf,.96);
+       const top=high*(palm?.72:.48),bend=(palm?.14:.017)*width;
+       pole([x,-.56,z],[x+bend*ca,top,z+bend*sa],width*.024,width*.011,0x786451,7,false,true);
+       // Turn a second, shorter branch into the depth axis. Its texture
+       // stops above the fork so a passing camera sees a single trunk.
+       const layer=palm?.46:.68,span=width*(palm?.87:.78);
+       const cx=x+bend*ca,cz=z+bend*sa,ax=-root*span,bx=ax+span;
+       const y=high*(1-layer*.90),h=high*.975;
+       quad([cx-ax*sa,y,cz+ax*ca],[cx-bx*sa,y,cz+bx*ca],
+         [cx-bx*sa,h,cz+bx*ca],[cx-ax*sa,h,cz+ax*ca],
+         0xffffff,palm?[leaf[0],leaf[1],leaf[2],leaf[3]*layer]:[tile===0?2:258,2,252,250],.86)
+     }
+     cutout(0,0,w,(r()-.5)*.57);
+     if(palm)cutout(-.13*w,w*.29,w*.69,.51);
+     for(let j=0;j<4;j++)spray((r()-.5)*1.24,.12,(r()-.5)*1.2,.68,.51,j%2,j*2.4,.27,.64);
+     return build()
    }
    if(hedge){
      const planted=i===1;
@@ -663,12 +695,79 @@ const cityScape=(()=>{
    if(!id)return null;
    if(!models.has(id)){
      const [kind,index,size,light,shift]=id.split('/'),i=+index,w=+size,night=light==='night';
+     const real=id.endsWith('/photo');
      let mesh;
      if(kind==='lamp')mesh=streetlamp(T,i,w,night,+shift);
-     else if(kind==='tree'||kind==='hedge')mesh=vegetation(T,i,w||7,+light||0,kind==='hedge');
-     else if(kind==='home'||kind==='shop')mesh=neighbourhood(T,i,w,night,kind==='shop',g.route.city);
+     else if(kind==='tree'||kind==='hedge')mesh=vegetation(T,i,w||7,+light||0,kind==='hedge',real);
+     else if(kind==='home'||kind==='shop')mesh=neighbourhood(T,i,w,night,kind==='shop',g.route.city,real);
      else mesh=tower(T,i,w,light,kind==='park',g.route.city);
      mesh.name=id;models.set(id,mesh)
+   }
+   return models.get(id).clone()
+ }
+ // Footings, awnings and fascia lie in front of the route-authored shop
+ // name. Projecting them as geometry gives the sign a changing silhouette
+ // at street level, without baking the shopkeeper's name onto another atlas.
+ function arcade(T,o,g){
+   const w=o.w,h=o.w*o.art.height/o.art.width,night=g.night;
+   const lot=o.restaurant?'food':o.banner?'office':o.landmark;
+   const id='fascia/'+lot+'/'+w+'/'+h.toFixed(2)+'/'+night;
+   if(!models.has(id)){
+     const m=surface(T,'street-metal/'+night,null,night);
+     const {box,pole,quad,build}=batch(T,m);
+     const steel=night?0x202638:0x343d44,cream=night?0x857869:0xdcd2c0;
+     const led=night?0xffe8b5:0xfff2da,edge=night?0x645348:0x887669;
+     const x=w*.48,awning=w*(o.restaurant?.207:.229),red=/BAKERY|MARKET/.test(lot);
+     const skin=red?0x951f23:lot==='food'?0x11534f:0x355265;
+     // A solid plinth follows the site even on a grade. Terraced footings
+     // keep angled returns seated on the kerb at each end of the building.
+     box(0,-1.25,-2.85,w*.993,1.32,6.15,steel);
+     for(let j=0;j<3;j++)box(0,-.51,.4+j*.35,w*(.985-.027*j),.59-.056*j,.42,j===2?steel:edge);
+     if(lot!=='LOTUS TEMPLE'){
+       for(const sign of [-1,1]){
+        box(sign*x,-.19,.072,.37,h*.934,.44,cream);
+        box(sign*(x+.17),.3,.26,.08,h*.84,.09,steel);
+        for(const y of [.56,h*.47,h*.8])box(sign*(x+.17),y,.274,.129,.054,.117,edge);
+        // Sheet-panel side bays wrap around the corner instead of a bare
+        // 6 m concrete end wall. Offset mullions from the glass.
+        box(sign*(x+w*.014),.16,-3.03,.18,h*.91,5.94,0x273242);
+        for(let row=1;row<h-1.6;row+=3.26){
+          for(let i=0;i<3;i++){
+           const glass=night?((i+row|0)%3===0?0xc99359:0x1f364e):0x537187;
+           box(sign*(w*.495+.099),row,-1.08-i*1.91,.07,1.73,1.72,glass);
+           box(sign*(w*.495+.154),row+.64,-1.08-i*1.91,.047,.086,1.76,steel)
+          }
+          box(sign*(w*.493+.13),row+1.84,-3.05,.47,.11,6,cream)
+        }
+       }
+       if(lot!=='RUSSELL MARKET')box(0,h*.93,-2.96,w*.999,.16,6.38,cream);
+       if(!o.banner){
+         box(0,awning-.105,.69,x*2,.16,1.48,steel);
+         box(0,awning-.2,1.35,x*2,.086,.13,led);
+         for(let i=0;i<20;i++){
+           const a=x*(i*.1-1),b=a+x*.1,col=i%2&&red?0xf7ddbd:skin;
+           quad([a,awning-.07,1.63],[b,awning-.07,1.63],[b,awning+.49,.035],[a,awning+.49,.035],col);
+           box((a+b)*.5,awning-.29,1.59,b-a,.235,.087,col);
+           if(i%3===0)box((a+b)*.5,awning-.32,1.41,.43,.075,.24,led)
+         }
+         for(const u of [-.93,-.51,.51,.93]){
+           box(u*x,.02,1.26,.117,awning-.14,.147,steel);
+           box(u*x,.04,1.26,.236,.37,.245,edge);
+           pole([u*x,awning-.99,1.26],[u*x,awning-.19,.16],.055,.055,cream)
+         }
+         // Local flowerpots and spiked leaves on the front steps.
+         for(const sign of [-1,1])for(let j=0;j<2;j++){
+           const u=sign*(x*.81-j*.94),z=.93+.55*j;
+           pole([u,-.02,z],[u,.68,z],.21,.36,0xb36342,8,true);
+           pole([u,.64,z],[u,.75,z],.38,.38,0xd38a60,8,true);
+           for(let i=0;i<11;i++){
+             const t=i*2.4,r=.18+i*.043;
+             pole([u,.67,z],[u+Math.sin(t)*r,1.84-r*1.21,z+Math.cos(t)*r],.13,.01,i%3?0x427048:0x748344,3)
+           }
+         }
+       }
+     }
+     const root=build();root.name=id;models.set(id,root)
    }
    return models.get(id).clone()
  }
@@ -696,5 +795,5 @@ const cityScape=(()=>{
  }
  // The renderer disposes the pooled meshes and their shared GPU resources.
  function clear(){models.clear();materials.clear()}
- return {key,make,clear,pier,batch,surface}
+ return {key,make,arcade,clear,pier,batch,surface}
 })();

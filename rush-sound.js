@@ -686,7 +686,7 @@ const rushRadio = (() => {
       '<div class="fm-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>'+
       '<div class="fm-transport">'+controls('prev','Previous track','previous')+controls('play','Play music','play')+controls('next','Next track','next')+
       '<div class="fm-level">'+controls('mute','Mute music','sound')+'<input type="range" min="0" max="100" step="1" aria-label="Music volume"><output></output></div></div></div>'+
-      '<p class="fm-error" role="alert" hidden></p>'+
+      '<p class="fm-error" role="alert" hidden></p><small class="fm-info">Engine, drift and boost effects by elevenlabs.io</small>'+
       '<div class="fm-queue" aria-live="polite"></div>'+
       '<div class="fm-order" role="group" aria-label="Playback order">'+Object.entries(orders).map(([k,label])=>'<button type="button" data-fm="order-'+k+'">'+label+'</button>').join('')+'</div>'+
       '<button type="button" class="fm-auto" data-fm="drive">Play on first drive <b></b></button>'+
@@ -1007,6 +1007,7 @@ function syncMap(force=false){
  if(force||!g.mapUpdate||now-g.mapUpdate>=90){drawRouteMap($('#miniMap'),g.route,g.dist/g.route.length,true,-1,g.multi?duel.mapPeers():[]);window.drawTraffic?.($('#flowMap'),g);g.mapUpdate=now}
 }
 function saveTrip(){
+ if(g?.daily?.monsoon)return;
  if(g?.roam)return roam58.save(g);
  if(!g?.route.longDrive||g.dist<40||g.dist>=g.route.length||mode==='home')return;
  storage.set('trip',{...(g.service?repairService.save(g):{}),heat:g.motorState?.heat,hot:g.motorState?.hot,weather:g.weather?{base:g.weather.base}:null,id:g.route.id,ci,tune,dealerPref,prefs:g.weather?{...prefs,rain:g.weather.base}:prefs,dist:g.dist,time:g.time,reds:g.reds,dodges:g.dodges,potholes:g.potholes,lateAmbers:g.lateAmbers,unstaffedReds:g.unstaffedReds,challans:g.challans,x:g.x,hits:g.hits,damage:g.damage,passes:g.passes,peak:g.peak,charge:g.charge})
@@ -1500,11 +1501,59 @@ const engineRoom=(()=>{
 })();
 
 ;
+/* track-effects.js */
+/* ElevenLabs free sports car sound library, credited in the audio panel.
+   Network or decode failure leaves the procedural engine and effects intact. */
+(()=>{
+  'use strict';
+  const banks=new WeakMap();
+  const sounds=['engine','drift','nitro'];
+  function warm(ctx){
+    if(!ctx||banks.has(ctx)||!ctx.decodeAudioData||typeof fetch!=='function')return;
+    const bank=Object.create(null);
+    banks.set(ctx,bank);
+    for(const name of sounds)fetch('/el-'+name+'.mp3',{credentials:'omit',redirect:'error'})
+      .then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
+      .then(b=>ctx.decodeAudioData(b)).then(audio=>{if(audio&&audio.duration<3)bank[name]=audio})
+      .catch(()=>{})
+  }
+  function drive(ctx,bus,scene,boost,drift,rev,cabin=false){
+    const bank=banks.get(ctx);
+    if(!bank||ctx.state!=='running'||document.hidden||!bus)return;
+    const time=ctx.currentTime;
+    function play(name,level,rate,duration){
+      const audio=bank[name];
+      if(!audio)return false;
+      try{
+        const node=ctx.createBufferSource(),out=ctx.createGain(),len=Math.min(duration,audio.duration/rate);
+        const peak=level*(cabin?.62:1);
+        node.buffer=audio;node.playbackRate.value=rate;
+        out.gain.setValueAtTime(0,time);out.gain.linearRampToValueAtTime(peak,time+.028);
+        out.gain.setValueAtTime(peak,time+len*.56);out.gain.linearRampToValueAtTime(0,time+len);
+        node.connect(out);out.connect(bus);
+        node.onended=()=>{node.disconnect();out.disconnect()};
+        node.start(time);node.stop(time+len);return true
+      }catch{return false}
+    }
+    if(!scene.sampleStart)scene.sampleStart=time+.001;
+    if(rev&&!scene.revTake&&time-scene.sampleStart<1.56)scene.revTake=play('engine',.15,.94,1.95);
+    if(boost&&!scene.surgeTake)scene.surgeTake=play('nitro',.52,1.05,.98);
+    if(!boost)scene.surgeTake=false;
+    if(drift>.56&&time>=(scene.sampleSlide||0)){
+      scene.sampleSlide=time+1.44;
+      play('drift',.109,.87+Math.min(1,drift)*.21,.81)
+    }
+  }
+  window.TrackEffects={warm,drive}
+})();
+
+;
 /* engine.js */
 // Drive audio with optional recorded exhaust. All continuous sources run on the Web Audio clock.
 // The game thread only moves the filters, gains and playback rates.
 function createDriveAudio(ctx, master) {
   'use strict';
+  if(typeof window!=='undefined')window.TrackEffects?.warm(ctx);
   const sampleRate = 24000, tau = Math.PI * 2;
   const up = [0, .132, .243, .392, .535, .695, .847, 1.08]; // cockpit ratios
   const eight = [0,.112,.203,.326,.449,.585,.725,.863,1.08];
@@ -1682,6 +1731,41 @@ function createDriveAudio(ctx, master) {
       if(layer)layer.src.stop(t+.09);
     }
   }
+  // The tram and market stalls have real route positions. Their bells are
+  // a sparse passing sound, heard once per location through the engine bus.
+  // No asset requests, persistent voices or timers are needed for these.
+  function streetBell(s,g,t,cabin){
+    if(!ctx.createOscillator||typeof local54==='undefined'||!g.path||!g.route||g.roam||g.photo||
+       g.v<8||g.tunnel56>.2||t<(s.nextBell||0))return;
+    const cells=local54.schedule(g).cells;
+    const places=cells?.get(Math.floor((g.dist+13)/32));
+    if(!places)return;
+    for(const o of places){
+      const rail=o.kind==='tram',metro=o.kind==='metro';
+      if(!rail&&!metro&&o.kind!=='market'&&o.kind!=='coffee')continue;
+      const z=o.z+(rail?53*Math.sin(g.time*.139+o.z*.013):0);
+      if(z-g.dist>24||z<g.dist+3||o===s.lastBell)continue;
+      const city=g.route.city;
+      const hz=rail?987:metro?(city==='Delhi'?554:523):city==='Kolkata'?1397:city==='Delhi'?1175:1568;
+      const volume=(cabin?.023:.041)*(rail?1.5:metro?1:.79);
+      function ring(start,pitch,vol,len){
+        const osc=ctx.createOscillator(),level=gain(s.output);
+        osc.type='sine';osc.frequency.value=pitch;
+        const pan=ctx.createStereoPanner?.();
+        if(pan){osc.connect(pan);pan.pan.value=(o.side||0)*.65;pan.connect(level)}
+        else osc.connect(level);
+        level.gain.setValueAtTime(.0001,start);
+        level.gain.linearRampToValueAtTime(vol,start+.009);
+        level.gain.exponentialRampToValueAtTime(.0001,start+len);
+        osc.onended=()=>{osc.disconnect();pan?.disconnect();level.disconnect()};
+        osc.start(start);osc.stop(start+len+.016)
+      }
+      ring(t,hz,volume,rail?.78:.39);
+      ring(t+.01,hz*(rail?2.47:2.13),volume*.28,.19);
+      ring(t+(rail?.22:.135),hz*(metro?1.26:1.01),volume*.71,rail?.74:.34);
+      s.nextBell=t+(rail?5:8);s.lastBell=o;break
+    }
+  }
   function update(g,throttle,rain,profile,pack="factory",cabin=false){
     if(!g||ctx.state==='closed')return;
     const t=ctx.currentTime, id=g.car?.id;
@@ -1725,7 +1809,9 @@ function createDriveAudio(ctx, master) {
     s.pressure=spool;s.gas=gas;s.cabin=cabin;
     const load=gas*shift, hard=g.brake?1:g.assistBraking?.55:0;
     const slip=unit((g.slip||0)*.87+Math.abs(g.steer||0)*road*.4+Math.abs(g.vx||0)*.038);
-    const spray=rain?1:unit(g.wetness||0)*.63;
+    const cell=typeof rainPocket==='function'?rainPocket(g,rain):Number(!!rain);
+    const spray=rain?.39+.61*cell:unit(g.wetness||0)*.63;
+    streetBell(s,g,t,cabin);
     const target=(param,value,lag)=>param.setTargetAtTime(value,t,lag);
     // Shape the exhaust with the same RPM source. A second audio graph
     // would add latency to swaps and duplicate the existing recorded bank.
@@ -1779,6 +1865,7 @@ function createDriveAudio(ctx, master) {
     target(s.air.rate,.65+.49*road+.16*boost,.14);
     target(s.air.level,muffle*roll*(.038+.31*road**1.6+.096*boost+(elevated?.061*road:0)),.12);
     const slide=unit(Math.abs(g.drift||0));
+    if(typeof window!=='undefined')window.TrackEffects?.drive(ctx,s.output,s,boost,slide,gas&&g.dist<95,cabin);
     // The loaded contact patch develops a narrower scrub tone on dry
     // tarmac. Reuse the existing tyre voice and the simulation ABS phase.
     const abs=g.chassis?.abs||0;
@@ -1792,7 +1879,14 @@ function createDriveAudio(ctx, master) {
     const tarmac=.071+.108*road+.12*slip+.25*slide+.145*hard+.078*spray+(g.wall?.12:0);
     target(s.tires.level,(cabin?.84:1)*roll*(tarmac+.22*tread+.41*impact+.29*scrub+.19*chatter),abs?.009:surface?.015:.054);
     if(rain&&!s.rain)s.rain=layer(s.output,texture(true),'lowpass',4800,-2);
-    if(s.rain)target(s.rain.level,spray*(.34+.147*road),.15);
+    if(s.rain){
+      const cover=1-.89*unit(g.tunnel56||0);
+      const phase=((g.wipeClock||0)/(g.wiper===2?.75:1.55)+.845)%1;
+      const stroke=cabin&&g.wiper&&phase<.77?Math.abs(Math.sin(phase/.77*tau)):0;
+      const glass=rain?cell*cover:0;
+      target(s.rain.level,glass*(.33+.18*road+.11*stroke),.12);
+      target(s.rain.hz,(cabin?3100:4100)+glass*1700-stroke*850,.08)
+    }
   }
   // A passing car sweeps from near the centre of the windscreen to one side.
   function pass(close,type,lateral){
@@ -1844,7 +1938,7 @@ function createDriveAudio(ctx, master) {
 /* monsoon.js */
 // Rain is clocked to the race. A pause, camera switch or restart does not
 // change where a raindrop is, or which part of the glass was just wiped.
-var {drawWetRoad, drawMonsoon} = (() => {
+var {drawWetRoad, drawMonsoon, rainPocket, drawWeatherLens} = (() => {
   const pi = Math.PI, unit = v => Math.max(0, Math.min(1, v));
   let seed = 945184;
   const rand = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
@@ -1852,6 +1946,23 @@ var {drawWetRoad, drawMonsoon} = (() => {
     x:rand(), y:rand(), start:rand(), size:rand(), speed:.68 + .66*rand()
   }));
   const trafficWidth = {swiggy:.86,zomato:.86,zepto:.86,blinkit:.86,school:2.45,bike:.86,truck:2.55, cab:1.94, van:1.76, auto:1.33, bus:2.55};
+  // Rain cells move slowly across a fixed corridor. Every camera and the
+  // audio engine sample the same field without changing grip or race time.
+  function rainPocket(g,wet){
+    if(!wet)return 0;
+    const route=g.route||{},city=route.city;
+    const d=(g.dist||0)+(g.time||0)*3.25;
+    const phase=(route.i||0)*1.81+(city==='Kolkata'?2.4:city==='Delhi'?4.1:.3);
+    const cell=.5+.32*Math.sin(d*.0087+phase)+.18*Math.sin(d*.023-phase);
+    // The dedicated wet-night route starts in an established rain band;
+    // retain spatial variation and the natural underpass transition.
+    if(g.daily?.monsoon)return .76+.24*cell;
+    const local=city==='Kolkata'?.52:city==='Delhi'?.32:.39;
+    const sample=g.liveWeather&&g.cityWeather;
+    const observed=sample?.rain>0?.76+.24*unit(sample.rain/5):1;
+    const start=(g.weather||g.liveWeather)?.32+.68*unit((g.wetness??1)*2.5):1;
+    return (local+(1-local)*cell)*observed*start
+  }
   let images, glass;
   function surface(w,h) {
     const a = document.createElement('canvas');
@@ -1883,6 +1994,9 @@ var {drawWetRoad, drawMonsoon} = (() => {
     const bloom=surface(96,96),warm=bloom.createRadialGradient(48,48,0,48,48,48);
     for(const [r,tint] of [[0,'#fff6d7'],[.09,'#ff8b52ed'],[.21,'#ff3b18b0'],[.48,'#ff311449'],[1,'#ff301100']])warm.addColorStop(r,tint);
     bloom.fillStyle=warm;bloom.fillRect(0,0,96,96);
+    const halo=surface(112,112),cool=halo.createRadialGradient(56,56,0,56,56,56);
+    for(const [r,col] of [[0,'#fffef7'],[.11,'#d5edffed'],[.29,'#9fc7ff75'],[1,'#6c95ef00']])cool.addColorStop(r,col);
+    halo.fillStyle=cool;halo.fillRect(0,0,112,112);
     const c=surface(16,20);c.scale(.5,.5);
     const rim=c.createLinearGradient(0,2,5,36);
     rim.addColorStop(0,'#fcffffd5');rim.addColorStop(.28,'#789bb52a');
@@ -1896,7 +2010,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     c.strokeStyle='#efffff';c.lineCap='round';c.lineWidth=3;
     c.beginPath();c.moveTo(8,15);c.quadraticCurveTo(9,10,14,8);c.stroke();
     c.fillStyle='#ffffff';c.beginPath();c.arc(21,29,2,0,pi*2);c.fill();
-    return images={bead:c.canvas,bloom:bloom.canvas,red:glint('#ff391e','#ffba75'),
+    return images={bead:c.canvas,bloom:bloom.canvas,halo:halo.canvas,red:glint('#ff391e','#ffba75'),
       amber:glint('#ffd68e','#fffbe1'),silver:glint('#b3dbff','#f2fcff')};
   }
 
@@ -2013,7 +2127,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       const p=rows[1];
       const px=p.x+g.x*p.u,sw=p.u*g.car.width;
       if(detail)reflect(c,g.sprite,px,p.y,sw,night?.43:.61);
-      tail(p,px,sw,g.brake?.92:night?.62:.23);
+      tail(p,px,sw,g.brake?.92:night?(g.daily?.monsoon?.8:.62):.23);
     }
     c.restore();
   }
@@ -2082,13 +2196,57 @@ var {drawWetRoad, drawMonsoon} = (() => {
     }
   }
 
+  // Capture light only from actual nearby lamps. Projection is provided by
+  // the active camera, so the halos turn with traffic on bends and flyovers.
+  function drawWeatherLens(c,w,h,g,hor,day,wet,items,project){
+    const dusk=!day&&!g.night;
+    if(!dusk&&!g.night&&!wet)return;
+    const rain=rainPocket(g,wet),outside=1-(g.tunnel56||0);
+    c.save();
+    if(dusk){
+      const grade=c.createLinearGradient(0,0,0,h);
+      grade.addColorStop(0,'#181a55a4');grade.addColorStop(unit(hor/h*.84),'#91395f3b');
+      grade.addColorStop(unit(hor/h),'#ff9b502e');grade.addColorStop(1,'#18254a45');
+      c.globalAlpha=outside*(1-.55*rain);c.fillStyle=grade;c.fillRect(0,0,w,h)
+    }
+    let budget=typeof renderScale!=='undefined'&&renderScale<.76?2:5;
+    for(let i=items.length-1;i>=0&&budget;i--){
+      const o=items[i],d=o.z-g.dist;
+      if(d<4||d>46||!o.type||o.parked||o.ghost||o.hidden||o.streetUser||o.type==='person')continue;
+      const white=o.opposing||o.type==='ebike';
+      const stop=o.brake||o.v<2;
+      if(!white&&!stop&&!g.night&&!dusk)continue;
+      const width=o.w||trafficWidth[o.type]||1.9,large=width>2.25,bike=width<1;
+      const p=project(o.z-(bike?.82:large?4:2),o.x||0);
+      if(!(p.u>0)||!Number.isFinite(p.x+p.y))continue;
+      const span=p.u*width,y=p.y-p.u*(bike?.79:large?.94:.69);
+      if(p.x+span<0||p.x-span>w||y<0||y>h)continue;
+      const a=artwork(),img=white?a.halo:a.bloom;
+      const r=Math.min(h*.087,span*(white?.36:bike?.56:.24))*(1+.27*rain);
+      const dx=bike?0:span*.34;
+      c.globalAlpha=unit((46-d)/23)*unit((d-4)/5)*(white?.68:stop?.56:.24)*(.71+.29*rain);
+      c.drawImage(img,p.x-dx-r,y-r,2*r,2*r);
+      if(dx)c.drawImage(img,p.x+dx-r,y-r,2*r,2*r);
+      if(g.night&&rain>.3){
+        // A restrained horizontal veil catches on the wet lens. Anchor it
+        // to the actual moving traffic lamps, never to screen coordinates.
+        const glow=white?a.silver:a.red;
+        c.globalAlpha*=.42*rain;
+        c.drawImage(glow,p.x-dx-2.25*r,y-r*.11,r*4.5,r*.22);
+        if(dx)c.drawImage(glow,p.x+dx-2.25*r,y-r*.11,r*4.5,r*.22)
+      }
+      budget--
+    }
+    c.restore()
+  }
+
   function drawMonsoon(c,w,h,g,hor,cabin){
     const night=g.night,time=g.time,velocity=unit(g.v/235);
     const size=Math.min(w,h), end=cabin?h*.76:h;
     // The windshield retains its beads under cover, but the rain in
     // the air falls away through the transition into an underpass.
     const outside=1-(g.tunnel56||0);
-    const a=artwork();
+    const a=artwork(),cell=rainPocket(g,true);
     c.save();
     const mist=c.createLinearGradient(0,0,0,h);
     mist.addColorStop(0,night?'#0211278a':'#12294091');
@@ -2097,21 +2255,21 @@ var {drawWetRoad, drawMonsoon} = (() => {
     mist.addColorStop(horizon,night?'#a2c9ff31':'#d0e4ec53');
     mist.addColorStop(unit(horizon+.15),'#617d9212');
     mist.addColorStop(1,night?'#02132e2c':'#10294239');
-    c.globalAlpha=outside;c.fillStyle=mist;c.fillRect(0,0,w,end);
+    c.globalAlpha=outside*(.35+.65*cell);c.fillStyle=mist;c.fillRect(0,0,w,end);
 
     // Three batches of streaks. Distance advances their phase continuously
     // under acceleration. The streaks fan away from the vanishing point.
-    const count=size<560?40:65;
-    const drift=.027+.012*Math.sin(time*.83);
+    const storm=!!g.daily?.monsoon,count=storm?(size<560?55:80):size<560?40:65;
+    const drift=(g.route?.city==='Kolkata'?-.044:.027)+.012*Math.sin(time*.83)+.027*(g.steer||0)*velocity;
     const clock=time*1.23+g.dist*.012;
     for(let band=0;outside>.02&&band<3;band++){
-      const length=(.013+.009*band)*(1+velocity*.82);
+      const length=(.013+.009*band)*(1+velocity*.82)*(storm?1.18:1);
       c.lineWidth=Math.max(.62,size*(.00075+band*.00046));
       c.strokeStyle=night?'#daeeff':'#f1fbff';
-      c.globalAlpha=(.13+band*.063)*(cabin?.78:1)*outside;
+      c.globalAlpha=(.13+band*.063)*(cabin?.78:storm?1.23:1)*outside*(.24+.86*cell);
       c.beginPath();
       for(let i=0;i<count;i++){
-        const q=field[i+band*65],t=(q.start+clock*q.speed)%1;
+        const q=field[i+band*(storm?80:65)],t=(q.start+clock*q.speed)%1;
         const y=(t*1.13-.085)*end;
         const slope=(q.x-.5)*velocity*1.24-drift;
         const x=q.x*w+(t-.48)*slope*size;
@@ -2124,7 +2282,15 @@ var {drawWetRoad, drawMonsoon} = (() => {
     const s=cabin?windscreen(w,h):null;
     // Heavy rain and road spray refill the wiped area faster. A fast
     // blade makes another pass before most drops have time to form.
-    const rain=unit(g.wetness??1),film=(.27+.54*rain+.19*velocity)*(.36+.64*outside);
+    // Following a bus in the same lane throws more spray onto the glass.
+    let wake=0;
+    if(cabin&&velocity>.05)for(const t of g.traffic||[]){
+      const gap=t.z-g.dist;
+      if(gap<=1||gap>28||t.hidden||t.parked||t.passed||t.ghost)continue;
+      const size=trafficWidth[t.type]||1.9,dx=Math.abs(t.x-g.x);
+      if(dx<2.8)wake=Math.max(wake,unit(1-gap/28)*unit(1-dx/2.8)*unit(size/2.4)*velocity)
+    }
+    const rain=unit(g.wetness??1),film=unit((.27+.54*rain+.19*velocity)*(.36+.64*outside)*(.52+.48*cell)+.39*wake);
     const refill=(g.wiper===2?.53:1)*film;
     let lamp=0;
     if(cabin&&night&&!g.roam&&g.traffic){
@@ -2135,7 +2301,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
       }
     }
     let flares=0;
-    const n=cabin?(size<520?99:148):58;
+    const n=cabin?(size<520?99:148):storm?95:58;
     for(let i=0;i<n;i++){
       const q=field[i], drop=s?.drops[i];
       const x=cabin?drop.x:q.x*w;
@@ -2155,12 +2321,12 @@ var {drawWetRoad, drawMonsoon} = (() => {
       const travel=age*age*size*(cabin?q.size**3*.023:.026);
       const y=(cabin?drop.y:q.y*h)+travel;
       const r=Math.max(1.9,size*(.0034+q.size*q.size*.012));
-      c.globalAlpha=Math.min(1,opacity*(.32+.54*edge)*(cabin?.48+.52*outside:.08+.92*outside));
+      c.globalAlpha=Math.min(1,opacity*(.32+.54*edge)*(.44+.56*cell+.28*wake)*(cabin?.48+.52*outside:.08+.92*outside));
       if(cabin&&travel>4&&r>6){
         c.strokeStyle=night?'#b6d3f331':'#eaf3ff47';c.lineWidth=r*.18;
         c.beginPath();c.moveTo(x,y-r*.26);c.quadraticCurveTo(x+r*.22,y-travel*.7,x-r*.13,y-travel);c.stroke()
       }
-      if(cabin&&night&&q.size>.7&&flares<12&&Math.abs(y-hor)<size*.22){
+      if((cabin||storm)&&night&&q.size>.7&&flares<12&&Math.abs(y-hor)<size*.22){
         // Bounded lens halos only, no sampling the framebuffer.
         const warm=lamp>.04&&Math.abs(x-w*.5)<size*.37;
         const alpha=c.globalAlpha;
@@ -2174,7 +2340,7 @@ var {drawWetRoad, drawMonsoon} = (() => {
     if(cabin)wipe(c,s,phase,film);
     c.restore();
   }
-  return {drawWetRoad,drawMonsoon};
+  return {drawWetRoad,drawMonsoon,rainPocket,drawWeatherLens};
 })();
 
 ;

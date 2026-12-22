@@ -44,6 +44,9 @@
 #simControls button{background:#101a29ed;color:#f2f5fa;border:1px solid #78879580;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:800;min-height:32px;white-space:nowrap;touch-action:manipulation}
 #simControls button[aria-pressed=true]{background:#c1ff29;color:#101a29}
 #policeStatus{position:absolute;left:50%;top:27%;transform:translateX(-50%);background:#201f38e8;color:white;box-shadow:0 0 12px #666cf5;padding:8px 12px;border-radius:7px;font-size:12px;font-weight:800;z-index:6;white-space:nowrap}
+#policeStatus[data-level]{--signal:#77c9ff;pointer-events:none;line-height:1.25;background:#111e30f2;border:1px solid #bdd7fc42;border-left:4px solid var(--signal);box-shadow:0 4px 12px #0004;font-variant-numeric:tabular-nums}
+#policeStatus[data-level="2"]{--signal:#ffbe4d;background:#36230ff0}
+#policeStatus[data-level="3"]{--signal:#ff5e63;background:#490f21f0}
 @media(max-width:700px){#simControls{bottom:2px;gap:2px}#simControls button{padding:5px 5px;font-size:9px;min-height:28px}#policeStatus{top:22%}}
 .hosted #simControls{bottom:max(20px,env(safe-area-inset-bottom))}
 @media (orientation:portrait){.hosted #simControls,#simControls{bottom:max(16px,env(safe-area-inset-bottom))}#simControls button{font-size:10px;padding:7px 8px}}

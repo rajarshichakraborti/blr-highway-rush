@@ -519,7 +519,7 @@ const rushRadio = (() => {
       '<div class="fm-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>'+
       '<div class="fm-transport">'+controls('prev','Previous track','previous')+controls('play','Play music','play')+controls('next','Next track','next')+
       '<div class="fm-level">'+controls('mute','Mute music','sound')+'<input type="range" min="0" max="100" step="1" aria-label="Music volume"><output></output></div></div></div>'+
-      '<p class="fm-error" role="alert" hidden></p>'+
+      '<p class="fm-error" role="alert" hidden></p><small class="fm-info">Engine, drift and boost effects by elevenlabs.io</small>'+
       '<div class="fm-queue" aria-live="polite"></div>'+
       '<div class="fm-order" role="group" aria-label="Playback order">'+Object.entries(orders).map(([k,label])=>'<button type="button" data-fm="order-'+k+'">'+label+'</button>').join('')+'</div>'+
       '<button type="button" class="fm-auto" data-fm="drive">Play on first drive <b></b></button>'+
