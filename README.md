@@ -50,6 +50,14 @@ bash tests/check.sh
 
 The export refreshes the static assets, packs the scripts in load order and generates cache-stamped versions of both HTML entry points. The check verifies that the export matches the source. Real WebGL coverage runs when Chrome or Chromium is available.
 
+### Play Rain Line in Monsoon
+
+Serve the static game and open [Monsoon on localhost](http://127.0.0.1:8000/?play=monsoon). The car starts at 64 km/h and cruises at 96 km/h. Steer with **A** or **D**. Cruise alone earns no points. Press **W**, **S** or **Space**, or tap a pedal, to take over.
+
+Keep the speedometer between **70 and 100 km/h** for 240 metres. Try easing off at 92 and tapping the accelerator again around 80. Each clean 80 metres earns more style points, from 100 to 200 to 300. A collision, running a red light or leaving the speed range resets the streak. All three sections earn **600 points**. Once you finish the challenge, the score is yours for the rest of the drive.
+
+Pause to see your best streak or turn Rain Line off for this drive. Style points stay separate from race times, XP and saved trips. Run `node tests/monsoon-drive.cjs` from the repository root to replay the challenge with simulated keyboard and touch controls.
+
 ### Build the application and test the server
 
 ```sh

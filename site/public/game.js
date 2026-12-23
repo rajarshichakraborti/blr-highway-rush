@@ -166,6 +166,7 @@ function openPage(p){
  }else if(p==='pause'){
   if(g.roam)return roam58.paused(g);
   sheet('Drive paused',(typeof framePace!=='undefined'?framePace.summary(g):'')+'<p class="note">'+(g.assist?'Easy handling':'Standard handling')+'</p>'+(g.tharRun?'<p>Thar challenge · Avoid contact and cover 400 m in 22s.</p>':g.mission?'<p>'+g.mission.name+' · '+g.mission.goal+'</p>':'')+'<p>'+g.route.name+' · '+formatDistance(g.route.length-g.dist)+' left<br>'+g.car.name+' · '+tuneName()+' · '+driveModes[prefs.drive].name+'</p>'+(typeof collisionDamage==='undefined'?'':collisionDamage.summary(g))+(typeof cleanRun==='undefined'?'':cleanRun.summary(g))+btn('resume','Resume',true)+
+   (g.daily?.monsoon?quick1000.rainSummary(g,true):'')+
    (g.multi||typeof drivePhoto==='undefined'?'':btn('photo',icon('camera')+' Photo mode'))+(g.service&&g.damage?.total>=45?btn('tow','Call recovery truck'+(g.mission?' · '+career.money(career.repairCost(g.damage.total)+900):'')):'')+
    '<div class="aux">'+btn('map',icon('mapIcon')+'Map')+btn('radio',icon('radioIcon')+'Radio')+btn('settings','Drive settings')+btn('audio',sound.enabled?'Mute engine & traffic':'Enable engine & traffic')+'</div>'+
    (typeof driverTalk==='undefined'||g.tharRun?'':btn('resetSlang',g.pursuit?'Reset Slang · End chase':'Reset Slang'))+
@@ -637,6 +638,7 @@ function simulate(dt){
  if(ride&&typeof rushJump!=='undefined'&&rushJump.step(g,dt,prev)?.landed)rushRide.landing(g);
  if(g.jam)jamTick(g,dt);else moveTraffic(g,dt);if(!g.jam&&typeof streetTick==='function')streetTick(g,dt);surfaceTick(g,prev,dt);if(g.multi)duel.step(g,dt);else moveRival(g,dt,prev);checkLight(g,prev);
  if(typeof timeLog!=='undefined')timeLog.step(g,prev,dt);
+ if(g.daily?.monsoon)quick1000.rainStep(g,prev);
  if(g.daily?.event)festival.step(g,prev);
  else if(typeof events60!=='undefined')events60.ambient(g,prev);
  if(g.arcade)gateRush.step(g,prev,dt);

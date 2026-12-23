@@ -68,6 +68,63 @@ const quick1000=(()=>{
      i:ri,car:ci,map:cars[ci].builds[map]?map:0,hour:21,rain:1,
      section:prefs.section,longDrive:!!prefs.longDrive,reverse:!!route.reverse})
  }
+ // Rain Line observes resolved physics. Its distance, style score and toggle
+ // belong to this drive only, separate from race times, XP and saved trips.
+ const sectionMetres=80, style=[0,100,300,600], goal=sectionMetres*(style.length-1);
+ function rainStep(run,prev){
+   if(!run.daily?.monsoon||run.rainCruise||run.rainLineOff)return;
+   const s=run.rainLine??={metres:0,best:0,points:0,hits:run.hits,reds:run.reds,resetUntil:0};
+   if(s.metres===goal)return;
+   // Match the integer speedometer at both edges of the band.
+   const speed=Math.round(run.v);
+   const fault=run.hits!==s.hits||run.wall?'Contact':run.reds!==s.reds?'Red light':
+     speed<70?'Speed up':speed>100?'Ease off':'';
+   s.hits=run.hits;s.reds=run.reds;
+   if(fault){
+     if(s.metres>0){s.resetUntil=run.time+1;s.reason=fault}
+     s.metres=s.points=0;
+     return
+   }
+   const travelled=Math.max(0,Math.min(run.dist,run.route.length)-prev);
+   s.metres=Math.min(goal,s.metres+travelled);
+   s.points=style[Math.floor(s.metres/sectionMetres)];
+   s.best=Math.max(s.best,s.metres)
+ }
+ function rainHUD(run,tag){
+   const s=run.rainLine;
+   const won=s?.metres===goal;
+   tag.hidden=!!run.rainLineOff&&!run.rainCruise;
+   tag.classList.toggle('leading',!!won);
+   if(tag.hidden)return;
+   // Compact layouts hide the middle span. Keep both instructions and
+   // progress in the two visible fields.
+   const set=(part,value)=>{
+     const el=$('#position '+part);
+     if(el.textContent!==value)el.textContent=value
+   };
+   if(run.rainCruise){
+     set('strong','Cruise');
+     set('span',run.rainLineOff?'Auto throttle':'Rain Line · '+goal+' m');
+     set('b',window.matchMedia?.('(pointer:coarse)').matches?'Tap pedal to drive':'W to take over');
+     return
+   }
+   const speed=Math.round(run.v),reset=s&&run.time<s.resetUntil;
+   const hint=reset?s.reason+' · Reset':speed<70?'Speed up':speed>100?'Ease off':'70–100 km/h';
+   set('strong',won?'Rain Line ✓':hint);
+   set('span',won?'All three sections':'Rain Line · '+(s?.points||0)+' pts');
+   set('b',won?s.points+' pts':reset||speed<70||speed>100?'70–100 km/h':Math.floor(s?.metres||0)+' / '+goal+' m')
+ }
+ function rainSummary(run,paused){
+   if(run.rainLineOff)return paused?btn('rainLineToggle','Start Rain Line'):'';
+   if(!paused&&!run.rainLine)return '';
+   const best=run.rainLine?.best||0;
+   const score=style[Math.floor(best/sectionMetres)];
+   const title=best===goal?'Rain Line complete':'Rain Line · best streak';
+   return '<section class="cleanRecap"><div><strong>'+title+'</strong><b>'+score+' pts</b></div>'+
+     '<div>'+Math.floor(best)+' / '+goal+' m · Hold 70–100 km/h</div></section>'+
+     (paused?'<p class="note">Take over from cruise. Each clean 80 m earns 100, then 200, then 300 points. Contact, a red light violation or leaving the speed band resets the streak.</p>'+
+      btn('rainLineToggle','Turn off Rain Line for this drive'):'')
+ }
  function wetFinish(run){
    panel='result';
    const seconds=run.time+run.hits*3+run.reds*5;
@@ -75,6 +132,7 @@ const quick1000=(()=>{
     '<div class="trioFinish"><p>'+run.route.city+' · '+run.car.name+'</p><strong>'+fmt(Math.round(seconds*100))+'</strong>'+
     '<p>'+run.route.stops[0]+' → '+run.route.stops.at(-1)+'</p></div>'+
     '<div class="trioBoard"><span>Distance<b>'+(run.dist/1000).toFixed(1)+' km</b></span><span>Top speed<b>'+Math.round(run.peak)+' km/h</b></span><span>Penalties<b>+'+(run.hits*3+run.reds*5)+'s</b></span></div>'+
+    rainSummary(run,false)+
     '<p class="trioDetails">Night drive · 21:00 IST</p>'+
     btn('monsoonRetry',icon('flag')+' Drive again',true)+
     '<div class="trioActions">'+btn('monsoonTrio','Quick Play')+btn('monsoonHome','Main menu')+'</div>')
@@ -133,6 +191,14 @@ const quick1000=(()=>{
      (ram?' · Times saved for this session':'')+'</p>')
  }
  function action(cmd){
+   if(cmd==='rainLineToggle'){
+     if(mode==='paused'&&panel==='pause'&&g?.daily?.monsoon){
+       g.rainLineOff=!g.rainLineOff;
+       delete g.rainLine;
+       openPage('pause')
+     }
+     return true
+   }
    if(['monsoonRetry','monsoonHome','monsoonTrio'].includes(cmd)){
      if(mode==='done'&&g?.daily?.monsoon){
        if(cmd==='monsoonRetry')start();
@@ -147,5 +213,5 @@ const quick1000=(()=>{
    startRace(g.daily.day===today()?slot:undefined);
    return true
  }
- return {startRace,pick,complete,finish,sync,action,today,monsoon,wetFinish}
+ return {startRace,pick,complete,finish,sync,action,today,monsoon,wetFinish,rainStep,rainHUD,rainSummary}
 })();

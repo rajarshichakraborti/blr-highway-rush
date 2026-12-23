@@ -2491,13 +2491,9 @@ const commute=(()=>{
  function hud(g){
    const d=g.daily,tag=$('#position'),marker=$('#rivalMark'),delta=d.target-jobClock();
    if(d.monsoon){
-     marker.hidden=true;tag.hidden=!g.rainCruise;tag.classList.remove('leading');
+     marker.hidden=true;
      $('#trackName').textContent='Monsoon · '+g.route.city;
-     if(g.rainCruise){
-       $('#position strong').textContent='Cruise';
-       $('#position span').textContent='Auto throttle';
-       $('#position b').textContent=window.matchMedia?.('(pointer:coarse)').matches?'Tap pedal to drive':'W to take over'
-     }
+     quick1000.rainHUD(g,tag);
      return
    }
    tag.hidden=false;marker.hidden=!g.rival;
