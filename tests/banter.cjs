@@ -179,3 +179,64 @@ for (const mode of ['off', 'mission', 'multi', 'daily', 'jam']) {
 console.log('PASS manual Slang trigger, 22-second timer, 12-second reset, Off and all drive modes');
 assert.deepEqual(vehicles, ['thar', 'thar'], 'both starting sides should spawn a Thar');
 console.log('PASS Thar on both sides');
+
+// The co-driver follows the route as driven, including a reversed section.
+// The actual city fixtures and timed HUD are covered in monsoon-drive.cjs.
+for (const [city, stop, lang, clue] of [
+  ['Bengaluru', 'Cooke Town', 'kn', /Thom’s/],
+  ['Delhi', 'Moolchand', 'hi', /Paranthe/],
+  ['Kolkata', 'Allen Kitchen', 'bn', /কাটলেট/]
+]) {
+  const {g, talk, read} = drive('mix');
+  Object.assign(g, {time: 1, daily: {quick: true}, checkpoint: 1});
+  Object.assign(g.route, {city, stops: ['Start', stop], reverse: true});
+  assert.equal(read(), null);
+  g.time = 2;
+  assert.equal(read(true), null, 'a warning takes priority');
+  const rider = read();
+  check(rider, lang);
+  assert.match(rider.first, clue);
+  assert.equal(rider.otherFirst, true);
+  assert.equal(talk.state(g).meter, 0);
+  const horn = talk.hornReply(g);
+  assert.ok(horn);
+  assert.notEqual(talk.hornReply(g), horn);
+  assert.equal(talk.state(g).meter, 0);
+  talk.trigger(g);
+  assert.notEqual(talk.state(g).live.first, rider.first, 'a manual tap does not replay the opening');
+  assert.equal(talk.state(g).meter, 1);
+}
+for (const lang of [...languages, 'off']) {
+  const {g, talk, read} = drive(lang);
+  Object.assign(g, {time: 2, daily: {monsoon: true}});
+  const opening = read();
+  if (lang === 'off') {
+    assert.equal(opening, null);
+    assert.equal(talk.hornReply(g), '');
+  } else {
+    check(opening, lang);
+    assert.ok(talk.hornReply(g));
+  }
+  g.time = 12;
+  g.rainLine = {points: 300};
+  assert.equal(read(), null);
+  g.rainLine.points = 600;
+  assert.equal(read(true), null);
+  if (lang === 'off') assert.equal(read(), null);
+  else check(read(), lang);
+  g.time += 10;
+  assert.equal(read(), null, 'do not celebrate repeatedly');
+  assert.equal(talk.state(g).meter, 0);
+}
+{
+  const {g, talk, read} = drive('mix');
+  Object.assign(g, {time: 2, daily: {monsoon: true}, rainLine: {points: 600}});
+  assert.equal(read(true), null);
+  g.time += 8;
+  assert.equal(read(), null, 'stale reactions are discarded');
+  g.time = 2;
+  talk.clearMeter(g);
+  g.multi = true;
+  assert.equal(read(), null, 'no passenger in a multiplayer run');
+}
+console.log('PASS local passenger, warning priority, language settings, horn replies and one-shot Rain Line congratulations');

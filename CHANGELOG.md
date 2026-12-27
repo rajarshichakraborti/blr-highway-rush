@@ -1,5 +1,11 @@
 # Highway Rush changelog
 
+## Neighbourhood banter
+
+- Cooke Town, BTM Layout, Howrah Bridge and Moolchand have their own passing remarks. Mix starts each drive in the city’s language.
+- A passenger can chime in during Monsoon, on selected Quick Play sections and after a clean 240 m Rain Line. Road warnings get priority.
+- Horn replies follow the banter setting, including Off. The horn itself still works.
+
 ## v1000 · Monsoon, Quick Play and Quick Match
 
 - Drive at night in the rain with layered city scenery, wet-road reflections and new engine, drift and boost effects.

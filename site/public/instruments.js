@@ -210,11 +210,13 @@ const horn=(()=>{
    h.at=now;h.times=h.times.filter(t=>now-t<3000);h.times.push(now);
    play(g.car.width>1.89);
    const yielding=h.times.length<3&&typeof hornYield==='function'&&hornYield(g);
-   const slang=h.times.length>=3&&now-h.reply>=1450;
-   if(slang){h.reply=now;h.times=[]}
+   const burst=h.times.length>=3&&now-h.reply>=1450;
+   const slang=burst&&(typeof driverTalk!=='undefined'?driverTalk.hornReply(g):reactions[h.n++%reactions.length]);
+   if(burst)h.times=[];
+   if(slang)h.reply=now;
    const el=$('#hornReply');
    if(slang||now-h.reply>=1450){
-    el.textContent=slang?reactions[h.n++%reactions.length]:yielding?'Making room':'Beep!';
+    el.textContent=slang||(yielding?'Making room':'Beep!');
     el.className=slang?'chat':'';el.hidden=false;
     clearTimeout(h.hide);h.hide=setTimeout(()=>{if(g?.honks===h)el.hidden=true},slang?1450:yielding?900:320)
    }

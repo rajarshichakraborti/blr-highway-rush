@@ -21,6 +21,12 @@ Hold **W** or **↑** to accelerate. Steer with **A/D** or **←/→**, brake wi
 - **Quick Match** pairs signed-in drivers in the same stock car. Private rooms still use an invitation. Sign in on the hosted site for cloud saves and multiplayer.
 - **Replay** can export a 15-second portrait video after eligible solo drives on browsers with recording support. The export uses the recorded driving line and its own soundtrack.
 
+## Local banter
+
+Open [Monsoon](https://ring-rush-india.raj-chakraborti.chatgpt.site/?play=monsoon) on the Cooke Town route. When the road is clear, your passenger has an urgent question about egg puffs at Thom’s. Try Moolchand for paranthas or Allen Kitchen for a cutlet. The reactions follow the last stop you passed, even on reversed routes. Finishing Rain Line earns a reply, too.
+
+Press **B** or switch to **Full controls** with **I** and tap **Slang** for a comeback. Four taps before the meter expires trigger a 22-second Thar chase. Press **X** to reset. Three quick honks get a shorter reply. Choose **Driver banter** in settings for Mix, Kannada, Hinglish, Bangla, English, Tamil or Off. Only manual Slang taps fill the chase meter. No dialogue is sent to another driver.
+
 ## Inside the game
 
 | Design question | Where to look |

@@ -48,34 +48,133 @@ const driverTalk=(()=>{
  const local={
   Bengaluru:{
    kn:{
+    incoming:[['En guru, slow motion aa?','Ninna reel ge, maga!'],['Maga, catch maadu!','Signal alli sigtiya!']],
+    bike:[['Maga, parcel yaarige?','Nim manege, guru!'],['Ee gap alli bike aa?','Swalpa adjust maadi!']],
+    suv:[['Guru, horn saaku!','Sari, concert mugithu!']],
+    cab:[['Anna, OTP helbekaa?','Modlu location kalisi!']],
     bus:[['Anna, Silk Board ge?','Traffic bittre hogona!'],['Guru, swalpa side!','Next stop alli, maga!']],
     auto:[['Indiranagar ge barthira?','Return khaali, guru!'],['Meter haaki, anna!','Meter ge break, saar!']],
     car:[['Silk Board daatbitra?','Innu alle iddini!']]
    },
-   en:{bus:[['Does this go to Silk Board?','Eventually.']],auto:[['Straight to Koramangala?','Via three shortcuts, boss!']]}
+   ta:{bike:[['Gap enga, machi?','Oru cycle alavu podhum!']],car:[['Machi, signal maariyacha?','Rendu birthday aachu!']]},
+   hi:{auto:[['Bhaiya, meter chalega?','Meter bhi WFH pe hai!']],car:[['Office kitna door hai?','Bas teen stand-up aur!']]},
+   en:{incoming:[['Late for stand-up?','I joined at the last red!']],bike:[['Ten-minute delivery?','I live at the signal.']],bus:[['Does this go to Silk Board?','Eventually.']],auto:[['Straight to Koramangala?','Via three shortcuts, boss!']]}
   },
   Kolkata:{
    bn:{
+    incoming:[['কী রে, আড্ডা দিচ্ছিস?','তোকে নিয়েই তো!'],['চললাম দাদা!','পরের মোড়ে চা হবে!']],
+    bike:[['কী রে, এত তাড়া?','রোলটা ঠান্ডা হবে যে!']],
+    suv:[['দাদা, হর্ন না ঢাক?','পুজোর রিহার্সাল!']],
     cab:[['দাদা, হাওড়া যাবেন?','ব্রিজ পেরোলেই তো!'],['মিটারে যাবেন তো?','আগে জ্যামটা কাটুক!'],['দাদা, সল্টলেক যাবেন?','কোন ব্লক বলুন!']],
     bus:[['দাদা, নামব কোথায়?','ধর্মতলায় নামিয়ে দেব!'],['বাসটা একটু থামবে?','আস্তে, লেডিস নামবে!']],
     auto:[['করুণাময়ী যাবেন?','আর একজন হলেই ছাড়ব!']],
     car:[['পুজোর ভিড় নাকি?','এ তো রোজকার জ্যাম!']]
    },
-   en:{cab:[['Howrah before my train?','Depends on the bridge!']],bus:[['Room for one more?','Move inside, dada!']]}
+   hi:{cab:[['Dada, Park Street?','Pehle ek cha ho jaaye!']]},
+   en:{incoming:[['Still waiting, dada?','For the tea to cool!']],cab:[['Howrah before my train?','Depends on the bridge!']],bus:[['Room for one more?','Move inside, dada!']]}
   },
   Delhi:{
    hi:{
+    incoming:[['Kya scene hai, bhai?','Teri entry late thi!'],['Oye, paidal aa ja!','Parking tu dhoondh lena!']],
+    bike:[['Bhai, itni jaldi?','Chole garam hain yaar!']],
+    cab:[['Bhaiya, AC chalega?','Gaadi chalne de pehle!']],
     bus:[['Bhai, AIIMS kab aayega?','Pehle jam toh khulega!'],['DTC hai ya express?','Ticket toh le, boss!']],
     auto:[['Bhaiya, Munirka chaloge?','U-turn ka extra lagega!']],
     car:[['Ring Road pe race?','Ashram pe milte hain!'],['Flyover se chalein?','Neeche bhi jam hai!']],
     suv:[['Bhai, dikh raha hai!','High beam band karun?']]
    },
-   en:{bus:[['Does this stop at AIIMS?','At every red on the way!']],car:[['Another flyover?','Welcome to Ring Road!']]}
+   en:{incoming:[['Got a shortcut, boss?','Yes. The Metro.']],bus:[['Does this stop at AIIMS?','At every red on the way!']],car:[['Another flyover?','Welcome to Ring Road!']]}
   }
  };
+ // A local passenger comments on the current stretch, never a real player.
+ // Index by the last stop passed so reversed and partial routes work too.
+ const corners={
+  Bengaluru:{
+   'Cooke Town':[['Thom’s alli en beku, maga?','Egg puff. Eradu!'],['Cooke Town alli yen scene?','Bakery munde queue, guru!']],
+   'Frazer Town':[['Maga, biryani smell!','Window muchbeda!']],
+   'Ulsoor Lake':[['Guru, lake yavdu?','Idu pothole, maga!']],
+   'Indiranagar':[['100 Feet Road, maga!','Parking ge 2 feet illa!']],
+   'Ejipura':[['Flyover ready aa, guru?','Nanna retirement ge!']],
+   'Sony World':[['Sony World ge bandya?','Signal nanna bidtilla!']],
+   'BTM Layout':[['Tavarekere PG rent eshtu?','Deposit keli nodu, maga!']],
+   'Silk Board':[['Silk Board daatbitvi?','Screenshot togondya?']],
+   'Ragigudda':[['Mele Metro, kelage naavu!','Race beda guru, adu gellutte!']],
+   'Hebbal':[['Hebbal alli free aa?','Lake maatra, maga!']],
+   'Manyata Tech Park':[['Office ge bandya, guru?','Gate inda innu ondu km!']],
+   'Marathahalli':[['Stand-up mugitha, maga?','Bridge mugililla!']],
+   'KR Puram':[['Train sigutta, guru?','Window inda nodu!']],
+   'Tin Factory':[['Bridge alli photo aa?','Traffic camera ide, guru!']],
+   'Bidadi':[['Ondu tatte idli?','Ondu yaarige saaku!']],
+   'Maddur':[['Vade thagolona, maga?','Parcel eradu, guru!']]
+  },
+  Kolkata:{
+   'Howrah Station':[['দাদা, ট্রেনটা পাব তো?','ফেরারটা পেয়ে যাবেন!']],
+   'Howrah Bridge':[['ওই যে গঙ্গা!','আর এদিকে গাড়ির ঢল!']],
+   'Burrabazar':[['দাদা, ফাঁক আছে?','পাইকারি নেবেন নাকি?']],
+   'Allen Kitchen':[['কী রে, চিংড়ির কাটলেট?','একটা তোর, দুটো আমার!']],
+   'Shobhabazar':[['এক ভাঁড় চা হবে?','আড্ডাটা কে দেবে?']],
+   'Gariahat':[['দাদা, একটু কম হবে?','ভাড়া না হর্ন?']],
+   'Salt Lake Sector V':[['আজও অফিস, ভাই?','লগ আউট করতেই এসেছি!']],
+   'Ultadanga':[['ভিআইপি রোড তো?','জ্যামটাও ভিআইপি!']],
+   'Karunamoyee':[['সেক্টর ফাইভ যাবেন?','আর একজন হলেই ছাড়ব!']]
+  },
+  Delhi:{
+   'Dhaula Kuan':[['Bhai, kaunsa flyover?','Jo miss ho gaya!']],
+   'Munirka':[['Munirka mein parking?','Bhai, sapne free hain!']],
+   'AIIMS':[['Bhai, Dilli ka haal?','Pulse theek, traffic slow.']],
+   'Moolchand':[['Paranthe ka kya scene?','Makhan double, bhai!']],
+   'Lajpat Nagar':[['Bhai, final kitna?','Meter pe bhi bargaining?']],
+   'Ashram':[['Ashram tak kitna time?','Ek podcast aur, bhai!']],
+   'Nehru Place':[['Bhai, laptop slow hai!','Road pe bhi virus hai kya?']],
+   'Chirag Dilli':[['Bhai, shortcut bata!','Metro ka gate le le!']]
+  }
+ };
+ const rain={
+  kn:[['En maga, male shuru!','Bajji elli sigutte?'],['Wiper nodu, guru!','Sakkath dance, maga!']],
+  hi:[['Bhai, naav laaya hai?','EMI toh car ki hai!'],['Baarish ka kya plan hai?','Chai, pakode aur jam!']],
+  bn:[['দাদা, ছাতা এনেছেন?','গাড়ির মাথায় ধরব?'],['ঝমঝম বৃষ্টি, ভাই!','খিচুড়ি আর ডিমভাজা!']],
+  en:[['Did we pack an umbrella?','For the car?'],['Those wipers have rhythm.','Better than my playlist!']],
+  ta:[['Machi, mazhai da!','Bajji saapdalaama?'],['Boat eduthuttu vandhiya?','Car EMI mudiyattum!']]
+ };
+ const victory={
+  kn:[['Sakkath control, guru!','Coffee nindu, maga!']],
+  hi:[['Kya control hai, bhai!','Ab chai teri taraf se!']],
+  bn:[['কী চালালি রে ভাই!','এবার চা তোর তরফে!']],
+  en:[['Clean through the rain!','Tea’s on you, then.']],
+  ta:[['Semma control, machi!','Tea un selavu da!']]
+ };
+ const horns={
+  kn:['Horn beda, guru!','Swalpa shaanti, maga!','Concert aa, boss?','Signal kivi kelalla!','Saaku, pressure cooker!'],
+  hi:['Bhai, bas kar!','Horn se udega kya?','Baraat kidhar hai?','DJ wale bhaiya, bas!','Jam hai, jagran nahi!'],
+  bn:['কী দাদা, ঢাক বাজাচ্ছেন?','হর্নে জ্যাম গলবে?','বাসনটা নামান দাদা!','উফ্‌, কানের দফারফা!'],
+  en:['Horn on a subscription?','Save it for the wedding!','Red lights can’t hear!','Still stuck, boss!'],
+  ta:['Podhum, machi!','Kalyana band ah?','Horn adicha parakkuma?','Kaadhu valikkudhu da!']
+ };
+ const native={Bengaluru:'kn',Kolkata:'bn',Delhi:'hi'};
+ // Only script text rotates. No random draws or changes to the saved drive.
+ const turns=new Map();
+ function pick(key,menu){
+  const i=turns.get(key)||0;
+  turns.set(key,(i+1)%menu.length);
+  return menu[i%menu.length]
+ }
+ function hornReply(game){
+  if(language()==='off')return '';
+  const lang=choice==='mix'?native[game.route.city]||'en':choice;
+  return pick('horn/'+lang,horns[lang])
+ }
+ function corner(game,lang){
+  const route=game.route,stop=route.stops?.[game.checkpoint??0];
+  if(lang!==native[route.city])return;
+  const menu=corners[route.city]?.[stop];
+  const s=state(game);
+  if(!menu||s.lastStop===stop)return;
+  s.lastStop=stop;
+  return pick('stop/'+stop,menu)
+ }
  const names={auto:'Auto',bus:'BMTC',school:'Bus',van:'Van',truck:'Truck',cab:'Cab',bike:'Bike',thar:'Thar',creta:'Creta',swiggy:'Swiggy',blinkit:'Blinkit',zepto:'Zepto',zomato:'Zomato'};
  const states=new WeakMap(),behind=new WeakSet(),ahead=new WeakSet();
- let choice,serial=0;
+ let choice;
  function language(){
   if(choice==null){
    const saved=storage.get('banter','mix');
@@ -89,7 +188,7 @@ const driverTalk=(()=>{
   if(typeof g!=='undefined'&&g){const s=state(g);s.next=null;s.live=null;hud(g)}
  }
  function state(game){
-  if(!states.has(game))states.set(game,{meter:0,cool:0,decay:0,next:null,live:null,shown:null});
+  if(!states.has(game))states.set(game,{meter:0,cool:0,decay:0,next:null,live:null,shown:null,serial:0});
   return states.get(game)
  }
  function dialogue(game,t,incoming){
@@ -98,15 +197,15 @@ const driverTalk=(()=>{
   const label=t.rival?'AI rival':kind==='bus'&&city==='Kolkata'?'City bus':kind==='bus'&&city==='Delhi'?'DTC':kind==='cab'&&city==='Kolkata'?'Taxi':names[kind]||'Driver';
   const group=incoming?'incoming':kind==='auto'?'auto':['bus','school'].includes(kind)?'bus':['thar','creta'].includes(kind)?'suv':
     ['swiggy','blinkit','zomato','zepto','bike'].includes(kind)?'bike':'car';
-  const cycle=language()!=='mix'?[choice]:city==='Kolkata'?['bn','bn','hi','en']:city==='Delhi'?['hi','hi','en']:['kn','hi','en','ta'];
-  const lang=cycle[serial++%cycle.length],extra=incoming?null:local[city]?.[lang]?.[kind==='cab'?'cab':group];
+  const s=state(game);
+  const cycle=city==='Kolkata'?['bn','bn','hi','en']:city==='Delhi'?['hi','hi','en']:['kn','kn','hi','en','ta'];
+  const lang=language()==='mix'?cycle[s.serial++%cycle.length]:choice;
+  const speaker=kind==='cab'&&!incoming?'cab':group;
+  const extra=local[city]?.[lang]?.[speaker];
   const menu=extra?extra.concat(lines[lang][group]):lines[lang][group];
-  // Advance by speaker and language. Two Bangla slots in Mix give two
-  // exchanges, even when the same taxi is still the nearest vehicle.
-  const s=state(game),key=lang+'/'+(kind==='cab'&&!incoming?'cab':group);
-  const turns=s.turns??=new Map(),index=turns.get(key)||0;
-  turns.set(key,index+1);
-  const [first,second]=menu[index%menu.length];
+  // Passing drivers speak first. Keep their retort distinct from your taunt.
+  const here=!incoming&&corner(game,lang);
+  const [first,second]=here||pick([city,lang,speaker].join('/'),menu);
   return {label,lang,first,second,otherFirst:incoming}
  }
  function clear(game,t){
@@ -165,10 +264,29 @@ const driverTalk=(()=>{
  function cool(s,now){
   if(s.meter&&now>=s.decay){s.meter=0;s.live=null;s.next=null;}
  }
+ // Limit the passenger to a short opening and one Rain Line celebration.
+ // Leave room for game cues and real passes. Never queue a stale reaction.
+ const opened=new WeakSet(),won=new WeakSet();
+ function passenger(game,s,now){
+  if(!(game.daily?.monsoon||game.daily?.quick)||game.multi||game.mission||
+    game.inv||game.wall||game.wait>0||game.v<16||game.route.length-game.dist<80)return;
+  const complete=game.rainLine?.points===600;
+  if(complete?won.has(game)||now-s.winAt>6:opened.has(game)||now<1.8||now>6)return;
+  const city=game.route.city,lang=language()==='mix'?native[city]||'en':choice;
+  const here=!complete&&corner(game,lang);
+  if(!here&&!complete&&!game.daily.monsoon){opened.add(game);return}
+  const [first,second]=here||pick((complete?'win/':'wet/')+lang,(complete?victory:rain)[lang]);
+  opened.add(game);
+  if(complete)won.add(game);
+  s.live={label:'Rider',lang,first,second,otherFirst:true,until:now+3.15};
+  s.cool=now+7.5;
+  return s.live
+ }
  function step(game,blocked){
   const s=state(game),now=game.time;
   cool(s,now);
   if(!canChase(game))s.meter=0;
+  if(game.rainLine?.points===600)s.winAt??=now;
   if(language()==='off'||game.pursuit||(!s.live?.manual&&game.streetUsers?.some(u=>u.elapsed>0))){
    s.next=s.live=null;return null
   }
@@ -205,16 +323,17 @@ const driverTalk=(()=>{
     return s.live
    }
   }
+  if(!blocked&&!s.live&&!s.next&&now>=s.cool)return passenger(game,s,now)||null;
   return null
  }
  function settings(preview=false){
   return (preview?'':'<div class="region">Driver banter</div>')+'<div class="talkModes">'+presets('banter',modes,language())+'</div>'+
-    '<p class="note">Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. The meter resets after 12 seconds without Slang. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
+    '<p class="note">Mix starts in the local language. Tap Slang or press B four times to trigger a 22-second Thar chase. Brake or change lanes to dodge. The meter resets after 12 seconds without Slang. Tap Reset or press X to end a chase. Damage stays until your next drive. In the timed challenge, X exits the run. Only you see the banter and the Thar.</p>'+(typeof mode!=='undefined'&&mode==='home'&&!preview?btn('sampleBanter','Try the Thar challenge'):'')
  }
  const previewCar={route:{}};
  function sample(){
   const city=typeof routes!=='undefined'&&typeof ri!=='undefined'?routes[ri]?.city:'Bengaluru';
-  previewCar.route.city=city;
+  previewCar.route=typeof routes!=='undefined'&&typeof ri!=='undefined'&&routes[ri]||{city};
   const text=language()==='off'?null:dialogue(previewCar,{type:city==='Kolkata'?'cab':'bus'},false);
   return text?'<div class="talkSample"><p><b>You</b>'+text.first+'</p><p><b>'+text.label+'</b>'+text.second+'</p></div>':'<p>Driver banter and the Slang button are off.</p>'
  }
@@ -263,5 +382,5 @@ const driverTalk=(()=>{
    box.classList.toggle('otherFirst',msg.otherFirst)
   }
  }
- return {reset,clearMeter,set,pass,observe,step,trigger,settings,hud,open,state}
+ return {reset,clearMeter,set,pass,observe,step,trigger,settings,hud,open,state,hornReply}
 })();

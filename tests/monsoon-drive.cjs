@@ -3,10 +3,23 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const fixture = fs.readFileSync(__dirname + '/qa-city.cjs', 'utf8').split('function test(label,fn)')[0]
-  .replace("'missions','game'", "'missions','ghost','daily','quick1000','game'")
+  .replace("'missions','game'", "'missions','ghost','daily','quick1000','banter','game'")
+  .replace("const el=s=>{", "const el=s=>{if(s.includes('warnings > span'))return null;")
   .replace('get state(){return g}', 'quick1000,get state(){return g}')
   .replace('https://game.test/', 'https://game.test/?play=monsoon');
 const openDrive = new Function('require', fixture + ';return store => createBrowser(store, 10, false, roadEngine)')(require);
+
+// A new guest should see the opener without touching the Slang button.
+{
+  const b = openDrive();
+  b.startLine();
+  b.wait(2200);
+  assert.equal(b.el('#driverTalk').hidden, false);
+  assert.match(b.el('#lineOne').textContent, /Thom’s/);
+  assert.match(b.el('#lineTwo').textContent, /Egg puff/);
+  assert.equal(b.el('#slang').dataset.level, '0');
+  assert.equal(b.a.state.rainCruise, true);
+}
 
 // Each pedal must take over on its own. Testing them in sequence would miss
 // a broken brake or boost handoff once the accelerator had cancelled cruise.
